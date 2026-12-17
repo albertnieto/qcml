@@ -15,15 +15,16 @@
 # parameter_grid.py
 
 import itertools
-from typing import Optional, List, Callable, Dict, Any, Tuple
+from collections.abc import Callable
+from typing import Any
 
 
 class ParameterGrid:
     def __init__(
         self,
-        param_grid: Dict[str, List[Any]],
-        transformations: Optional[List[Callable]] = None,
-        transformation_params: Optional[List[Dict[str, List[Any]]]] = None,
+        param_grid: dict[str, list[Any]],
+        transformations: list[Callable] | None = None,
+        transformation_params: list[dict[str, list[Any]]] | None = None,
     ):
         self.param_grid = param_grid
         self.transformations = transformations or []
@@ -32,7 +33,7 @@ class ParameterGrid:
 
     def _create_param_combinations(
         self,
-    ) -> List[Tuple[Dict[str, Any], Optional[Callable], Dict[str, Any]]]:
+    ) -> list[tuple[dict[str, Any], Callable | None, dict[str, Any]]]:
         # Generate parameter combinations
         param_names = list(self.param_grid.keys())
         param_values = list(self.param_grid.values())
@@ -55,7 +56,7 @@ class ParameterGrid:
 
     def _generate_transformation_combinations(
         self,
-    ) -> List[Tuple[Optional[Callable], Dict[str, Any]]]:
+    ) -> list[tuple[Callable | None, dict[str, Any]]]:
         if not self.transformations or not self.transformation_params:
             return [(None, {})]
         transformation_combinations = []

@@ -16,7 +16,9 @@
 """Generate datasets for the BARS & STRIPES benchmark."""
 
 import os
+
 import numpy as np
+
 from qcml.data import generate_bars_and_stripes
 
 os.makedirs("bars_and_stripes", exist_ok=True)
@@ -26,7 +28,6 @@ n_samples_test = 200
 noise_std = 0.5
 
 for size in [4, 8, 16, 32]:
-
     np.random.seed(42)
 
     width = size

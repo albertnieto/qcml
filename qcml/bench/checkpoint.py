@@ -12,147 +12,143 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
+"""Save and resume long grid searches.
+
+Checkpoints are JSON files named
+``qcml-<experiment>-<classifier>-<dataset>-batch<N>.json`` inside
+``results_path``. Every function in this module builds names with the same
+helper, so a checkpoint written by :func:`save_checkpoint` is always found by
+:func:`load_checkpoint` and removed by :func:`delete_checkpoints`.
+"""
+
+from __future__ import annotations
+
 import json
 import logging
+import os
+import re
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
+_BATCH_RE = re.compile(r"-batch(\d+)\.json$")
+
+
+def _classifier_label(classifier_name) -> str:
+    """Accept a name, a class, or a list of classes and return a file-safe label."""
+    if isinstance(classifier_name, (list, tuple)):
+        return "+".join(getattr(c, "__name__", str(c)) for c in classifier_name)
+    return getattr(classifier_name, "__name__", str(classifier_name))
+
+
+def _prefix(classifier_name, experiment_name, dataset_name) -> str:
+    return f"qcml-{experiment_name}-{_classifier_label(classifier_name)}-{dataset_name}"
+
+
+def _matching_files(classifier_name, experiment_name, dataset_name, results_path):
+    """Return ``(batch_index, filename)`` for every checkpoint of this run."""
+    if not os.path.isdir(results_path):
+        return []
+    prefix = _prefix(classifier_name, experiment_name, dataset_name) + "-batch"
+    found = []
+    for filename in os.listdir(results_path):
+        match = _BATCH_RE.search(filename)
+        if filename.startswith(prefix) and match:
+            found.append((int(match.group(1)), filename))
+    return sorted(found)
+
+
 def save_checkpoint(
-    results,
+    results: Any,
     classifier_name,
-    experiment_name,
-    batch_idx,
-    dataset_name,
-    results_path="checkpoints/",
-):
-    # Handle classifier_name being either a string or a list
-    if isinstance(classifier_name, list):
-        classifier_name_str = "+".join([clf.__name__ for clf in classifier_name])
-    else:
-        classifier_name_str = classifier_name
+    experiment_name: str,
+    batch_idx: int,
+    dataset_name: str,
+    results_path: str = "checkpoints/",
+) -> str | None:
+    """Write ``results`` for batch ``batch_idx`` to a JSON checkpoint.
 
-    checkpoint_file_name = (
-        f"qcml-{experiment_name}-{classifier_name_str}-{dataset_name}-batch{batch_idx}.json"
-    )
-    checkpoint_file_path = os.path.join(results_path, checkpoint_file_name)
-
-    # Ensure the results_path directory exists
+    Returns:
+        The path of the file written, or ``None`` if writing failed.
+    """
     os.makedirs(results_path, exist_ok=True)
-
-    checkpoint_data = {"results": results, "batch_idx": batch_idx}
-
+    filename = f"{_prefix(classifier_name, experiment_name, dataset_name)}-batch{batch_idx}.json"
+    path = os.path.join(results_path, filename)
     try:
-        with open(checkpoint_file_path, "w") as f:
-            json.dump(checkpoint_data, f)
-        logger.info(f"Checkpoint saved to {checkpoint_file_path}")
-    except IOError as e:
-        logger.error(f"Failed to save checkpoint: {e}")
-
-def load_checkpoint(
-    classifier_name, experiment_name, dataset_name, results_path="checkpoints/"
-):
-    if isinstance(classifier_name, list):
-        classifier_name_str = "+".join([clf.__name__ for clf in classifier_name])
-    else:
-        classifier_name_str = classifier_name
-
-    checkpoint_file_name = (
-        f"qcml-{experiment_name}-{classifier_name_str}-{dataset_name}.json"
-    )
-    checkpoint_file_path = os.path.join(results_path, checkpoint_file_name)
-
-    if not os.path.exists(checkpoint_file_path):
-        logger.info("No checkpoint found for this classifier, dataset, and experiment.")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"results": results, "batch_idx": batch_idx}, f)
+    except (OSError, TypeError) as exc:
+        logger.error("Failed to save checkpoint %s: %s", path, exc)
         return None
+    logger.info("Checkpoint saved to %s", path)
+    return path
 
-    try:
-        with open(checkpoint_file_path, "r") as f:
-            checkpoint_data = json.load(f)
-        logger.info(f"Checkpoint loaded from {checkpoint_file_path}")
-        return checkpoint_data
-    except IOError as e:
-        logger.error(f"Failed to load checkpoint: {e}")
-        return None
-
-def delete_checkpoints(
-    classifier_name, experiment_name, dataset_name, results_path="checkpoints/"
-):
-    if isinstance(classifier_name, list):
-        classifier_name_str = "+".join([clf.__name__ for clf in classifier_name])
-    else:
-        classifier_name_str = classifier_name
-
-    checkpoint_file_name = (
-        f"qcml-{experiment_name}-{classifier_name_str}-{dataset_name}.json"
-    )
-    checkpoint_file_path = os.path.join(results_path, checkpoint_file_name)
-    if os.path.exists(checkpoint_file_path):
-        try:
-            os.remove(checkpoint_file_path)
-            logger.info(
-                f"Checkpoint {checkpoint_file_path} deleted after successful completion of the experiment."
-            )
-        except OSError as e:
-            logger.error(f"Failed to delete checkpoint: {e}")
-    else:
-        logger.info(
-            f"No checkpoint found to delete for {classifier_name_str} on {dataset_name}."
-        )
 
 def get_highest_batch_checkpoint(
     classifier_name, experiment_name, dataset_name, results_path="checkpoints/"
 ):
-    if isinstance(classifier_name, list):
-        classifier_name_str = "+".join([clf.__name__ for clf in classifier_name])
-    else:
-        classifier_name_str = classifier_name
+    """Load the checkpoint with the highest batch index.
 
-    checkpoint_file_pattern = (
-        f"qcml-{experiment_name}-{classifier_name_str}-{dataset_name}-batch"
+    Returns:
+        ``(checkpoint_data, batch_idx)``, or ``(None, None)`` if there is none.
+    """
+    files = _matching_files(
+        classifier_name, experiment_name, dataset_name, results_path
     )
-
-    if not os.path.exists(results_path):
-        logger.debug(f"No checkpoints directory found at {results_path}.")
-        return None, None
-
-    # List all files in the checkpoints directory that match the pattern
-    checkpoint_files = [
-        f
-        for f in os.listdir(results_path)
-        if f.startswith(checkpoint_file_pattern) and f.endswith(".json")
-    ]
-
-    if not checkpoint_files:
+    if not files:
         logger.debug(
-            f"No checkpoint found for {classifier_name_str} on {dataset_name} with experiment {experiment_name}."
+            "No checkpoint found for %s on %s (experiment %s).",
+            _classifier_label(classifier_name),
+            dataset_name,
+            experiment_name,
         )
         return None, None
+    batch_idx, filename = files[-1]
+    path = os.path.join(results_path, filename)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.error("Failed to load checkpoint %s: %s", path, exc)
+        return None, None
+    logger.debug("Checkpoint found: %s (batch %s).", filename, batch_idx)
+    return data, batch_idx
 
-    # Extract batch numbers and find the highest
-    highest_batch = -1
-    latest_checkpoint_file = None
-    for file in checkpoint_files:
+
+def load_checkpoint(
+    classifier_name, experiment_name, dataset_name, results_path="checkpoints/"
+):
+    """Load the most recent checkpoint for this run, or ``None`` if there is none."""
+    data, _ = get_highest_batch_checkpoint(
+        classifier_name, experiment_name, dataset_name, results_path
+    )
+    if data is not None:
+        logger.info("Checkpoint loaded for %s.", _classifier_label(classifier_name))
+    return data
+
+
+def delete_checkpoints(
+    classifier_name, experiment_name, dataset_name, results_path="checkpoints/"
+) -> int:
+    """Delete every checkpoint of this run.
+
+    Returns:
+        The number of files deleted.
+    """
+    deleted = 0
+    for _, filename in _matching_files(
+        classifier_name, experiment_name, dataset_name, results_path
+    ):
+        path = os.path.join(results_path, filename)
         try:
-            batch_str = file.split("-batch")[-1].split(".json")[0]
-            batch_idx = int(batch_str)
-            if batch_idx > highest_batch:
-                highest_batch = batch_idx
-                latest_checkpoint_file = file
-        except ValueError:
-            continue
-
-    if latest_checkpoint_file:
-        checkpoint_file_path = os.path.join(results_path, latest_checkpoint_file)
-        try:
-            with open(checkpoint_file_path, "r") as f:
-                checkpoint_data = json.load(f)
-            logger.debug(
-                f"Checkpoint found: {latest_checkpoint_file} with batch {highest_batch}."
-            )
-            return checkpoint_data, highest_batch
-        except IOError as e:
-            logger.error(f"Failed to load checkpoint: {e}")
-            return None, None
-
-    return None, None
+            os.remove(path)
+            deleted += 1
+        except OSError as exc:
+            logger.error("Failed to delete checkpoint %s: %s", path, exc)
+    logger.info(
+        "Deleted %d checkpoint(s) for %s on %s.",
+        deleted,
+        _classifier_label(classifier_name),
+        dataset_name,
+    )
+    return deleted

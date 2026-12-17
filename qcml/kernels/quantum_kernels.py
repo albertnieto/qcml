@@ -12,79 +12,141 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import pennylane as qml
+"""Pairwise quantum kernels built with PennyLane and JAX.
+
+Every function takes two feature vectors ``x1`` and ``x2`` of shape
+``(n_features,)`` and returns a scalar, so they can be used directly with
+:func:`qcml.utils.kernel.compute_gram_matrix` or inside the benchmark grids.
+
+The *fidelity* kernels (:func:`iqp_embedding_kernel`,
+:func:`angle_embedding_kernel` and :func:`amplitude_embedding_kernel`) return
+the overlap ``|<phi(x2)|phi(x1)>|^2``, measured as the probability of reading
+the all-zeros bit string after applying ``U(x1)`` followed by ``U(x2)^dagger``.
+This value is always in ``[0, 1]`` and equals ``1`` when ``x1 == x2``.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
 import jax
 import jax.numpy as jnp
 import numpy as np
-import logging
-from qcml.utils.jax import min_max_scale
+import pennylane as qml
 
 logger = logging.getLogger(__name__)
 jax.config.update("jax_enable_x64", True)
+
+DEFAULT_DEVICE = "default.qubit"
+"""PennyLane device used when ``dev_type`` is not given."""
+
+
+def _qnode_kwargs(qnode_kwargs: dict[str, Any] | None) -> dict[str, Any]:
+    """Return the QNode options, defaulting to the JAX interface."""
+    return {"interface": "jax"} if qnode_kwargs is None else dict(qnode_kwargs)
+
+
+def _maybe_jit(fn, jit: bool):
+    return jax.jit(fn) if jit else fn
 
 
 def separable_kernel(
     x1,
     x2,
-    encoding_layers=1,
-    jit=False,
-    dev_type="default.qubit.jax",
-    qnode_kwargs={"interface": "jax", "diff_method": None},
+    encoding_layers: int = 1,
+    jit: bool = False,
+    dev_type: str = DEFAULT_DEVICE,
+    qnode_kwargs: dict[str, Any] | None = None,
 ):
-    n_qubits = x1.shape[0]
+    """Product kernel where every feature is encoded on its own qubit.
 
-    def construct_circuit():
-        # Directly define the observable without re-checking for Hermiticity
-        projector = np.array([[1.0, 0.0], [0.0, 0.0]])
-        dev = qml.device(dev_type, wires=1)
+    For each feature ``i`` a single-qubit circuit encodes ``x1[i]`` and then
+    un-encodes ``x2[i]``. The kernel is the product over features of the
+    probability of measuring ``|0>``. This is the kernel used by
+    :class:`qcml.models.SeparableKernelClassifier`.
 
-        @qml.qnode(dev, **qnode_kwargs)
-        def qubit_circuit(x):
-            for layer in range(encoding_layers):
-                qml.RX(-np.pi / 4, wires=0)
-                qml.RY(-x[0], wires=0)
-            for layer in range(encoding_layers):
-                qml.RY(x[1], wires=0)
-                qml.RX(np.pi / 4, wires=0)
-            return qml.expval(qml.Hermitian(projector, wires=0))
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        encoding_layers: Number of times the encoding block is repeated.
+        jit: Whether to JIT-compile the circuit with JAX.
+        dev_type: PennyLane device name.
+        qnode_kwargs: Extra keyword arguments for :func:`pennylane.qnode`.
 
-        return qubit_circuit
+    Returns:
+        A scalar in ``[0, 1]``.
+    """
+    n_features = x1.shape[0]
+    projector = np.array([[1.0, 0.0], [0.0, 0.0]])
+    dev = qml.device(dev_type, wires=1)
 
-    # Initialize the circuit
-    qubit_circuit = construct_circuit()
+    @qml.qnode(dev, **_qnode_kwargs(qnode_kwargs))
+    def qubit_circuit(x):
+        for _ in range(encoding_layers):
+            qml.RX(-np.pi / 4, wires=0)
+            qml.RY(-x[0], wires=0)
+        for _ in range(encoding_layers):
+            qml.RY(x[1], wires=0)
+            qml.RX(np.pi / 4, wires=0)
+        return qml.expval(qml.Hermitian(projector, wires=0))
 
-    def full_circuit(x):
+    def full_circuit(z):
         probs = [
-            qubit_circuit(jnp.array([x[i], x[i + n_qubits]])) for i in range(n_qubits)
+            qubit_circuit(jnp.array([z[i], z[i + n_features]]))
+            for i in range(n_features)
         ]
         return jnp.prod(jnp.array(probs))
 
-    if jit:
-        full_circuit = jax.jit(full_circuit)
-
-    # Combine x1 and x2 to form the input to the circuit
-    z = jnp.concatenate((x1, x2))
-
-    # Compute the kernel value
-    kernel_value = full_circuit(z)
-
-    return kernel_value
+    return _maybe_jit(full_circuit, jit)(jnp.concatenate((x1, x2)))
 
 
 def projected_quantum_kernel(
     x1,
     x2,
-    embedding="Hamiltonian",
-    t=1.0 / 3,
-    trotter_steps=5,
-    gamma_factor=1.0,
-    jit=False,
-    dev_type="default.qubit.jax",
-    qnode_kwargs={"interface": "jax-jit", "diff_method": None},
+    embedding: str = "Hamiltonian",
+    t: float = 1.0 / 3,
+    trotter_steps: int = 5,
+    gamma_factor: float = 1.0,
+    seed: int = 42,
+    jit: bool = False,
+    dev_type: str = DEFAULT_DEVICE,
+    qnode_kwargs: dict[str, Any] | None = None,
 ):
+    """Projected quantum kernel (Huang et al., 2021).
+
+    Both inputs are embedded in a quantum state, every qubit is "projected" to
+    its single-qubit Pauli expectation values ``<X_i>, <Y_i>, <Z_i>``, and a
+    Gaussian kernel is applied to those classical vectors.
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        embedding: ``"Hamiltonian"`` (Trotterised Heisenberg evolution) or
+            ``"IQP"``.
+        t: Total evolution time for the Hamiltonian embedding.
+        trotter_steps: Number of Trotter steps for the Hamiltonian embedding.
+        gamma_factor: Multiplier for the Gaussian bandwidth.
+        seed: Seed for the random single-qubit rotations that prepare the
+            initial state of the Hamiltonian embedding. The same seed must be
+            used for every pair of a Gram matrix, otherwise the kernel is not
+            symmetric.
+        jit: Whether to JIT-compile the circuit with JAX.
+        dev_type: PennyLane device name.
+        qnode_kwargs: Extra keyword arguments for :func:`pennylane.qnode`.
+
+    Returns:
+        A scalar in ``(0, 1]``.
+
+    Note:
+        The bandwidth is ``gamma_factor / (n_features * var)``, where ``var`` is
+        the variance of the projected features of *this pair* of points. This
+        keeps the function symmetric and self-contained. For a bandwidth based
+        on the variance of the whole dataset (as in the original paper) use
+        :class:`qcml.models.ProjectedQuantumKernel`.
+    """
     n_features = x1.shape[0]
 
-    # Determine the number of qubits based on the embedding type
     if embedding == "IQP":
         n_qubits = n_features
 
@@ -93,28 +155,27 @@ def projected_quantum_kernel(
 
     elif embedding == "Hamiltonian":
         n_qubits = n_features + 1
-        rotation_angles = jnp.array(np.random.uniform(size=(n_qubits, 3)) * np.pi * 2)
+        rng = np.random.default_rng(seed)
+        rotation_angles = rng.uniform(size=(n_qubits, 3)) * 2 * np.pi
         evol_time = t / trotter_steps * (n_qubits - 1)
 
         def embedding_fn(x):
             for i in range(n_qubits):
-                qml.Rot(
-                    rotation_angles[i, 0],
-                    rotation_angles[i, 1],
-                    rotation_angles[i, 2],
-                    wires=i,
-                )
-            for __ in range(trotter_steps):
+                qml.Rot(*rotation_angles[i], wires=i)
+            for _ in range(trotter_steps):
                 for j in range(n_qubits - 1):
                     qml.IsingXX(x[j] * evol_time, wires=[j, j + 1])
                     qml.IsingYY(x[j] * evol_time, wires=[j, j + 1])
                     qml.IsingZZ(x[j] * evol_time, wires=[j, j + 1])
 
-    # Initialize the quantum device
+    else:
+        raise ValueError(
+            f"Unknown embedding {embedding!r}. Expected 'Hamiltonian' or 'IQP'."
+        )
+
     dev = qml.device(dev_type, wires=n_qubits)
 
-    # Define the quantum circuit within a QNode
-    @qml.qnode(dev, **qnode_kwargs)
+    @qml.qnode(dev, **_qnode_kwargs(qnode_kwargs))
     def circuit(x):
         embedding_fn(x)
         return (
@@ -123,106 +184,122 @@ def projected_quantum_kernel(
             + [qml.expval(qml.PauliZ(wires=i)) for i in range(n_qubits)]
         )
 
-    # Optionally JIT compile the circuit
-    if jit:
-        circuit = jax.jit(circuit)
-
-    # Compute expectation values for both input vectors
+    circuit = _maybe_jit(circuit, jit)
     expvals_x1 = jnp.array(circuit(x1))
     expvals_x2 = jnp.array(circuit(x2))
 
-    # Compute the squared differences
-    diff = expvals_x1 - expvals_x2
-    diff_squared_sum = jnp.sum(diff**2)
-
-    # Calculate default gamma value based on the variance of the expectation values
-    default_gamma = 1 / jnp.var(expvals_x1) / n_features
-
-    # Compute the final kernel value using the Gaussian kernel formula
-    kernel_value = jnp.exp(-default_gamma * gamma_factor * diff_squared_sum)
-
-    return kernel_value
+    diff_squared_sum = jnp.sum((expvals_x1 - expvals_x2) ** 2)
+    variance = jnp.var(jnp.concatenate((expvals_x1, expvals_x2)))
+    gamma = gamma_factor / (n_features * jnp.maximum(variance, 1e-12))
+    return jnp.exp(-gamma * diff_squared_sum)
 
 
 def iqp_embedding_kernel(
     x1,
     x2,
-    repeats=1,
-    jit=False,
-    dev_type="default.qubit.jax",
-    qnode_kwargs={"interface": "jax-jit", "diff_method": None},
+    repeats: int = 1,
+    jit: bool = False,
+    dev_type: str = DEFAULT_DEVICE,
+    qnode_kwargs: dict[str, Any] | None = None,
 ):
-    n_qubits = x1.shape[0]  # Number of qubits equals the number of features
+    """Fidelity kernel with an IQP feature map (Havlíček et al., 2019).
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        repeats: Number of times the IQP block is repeated.
+        jit: Whether to JIT-compile the circuit with JAX.
+        dev_type: PennyLane device name.
+        qnode_kwargs: Extra keyword arguments for :func:`pennylane.qnode`.
+
+    Returns:
+        ``|<phi(x2)|phi(x1)>|^2``, a scalar in ``[0, 1]``.
+    """
+    n_qubits = x1.shape[0]
+    wires = range(n_qubits)
     dev = qml.device(dev_type, wires=n_qubits)
-    # logger.debug(f"IQP embedding kernel is using {n_qubits} qubits")
 
-    @qml.qnode(dev, **qnode_kwargs)
-    def circuit(x1, x2):
-        qml.IQPEmbedding(x1, wires=range(n_qubits), n_repeats=repeats)
-        qml.adjoint(qml.IQPEmbedding(x2, wires=range(n_qubits), n_repeats=repeats))
-        return qml.expval(
-            qml.PauliZ(0)
-        )  # Expectation value of the Pauli-Z operator on the first qubit
+    @qml.qnode(dev, **_qnode_kwargs(qnode_kwargs))
+    def circuit(a, b):
+        qml.IQPEmbedding(a, wires=wires, n_repeats=repeats)
+        qml.adjoint(qml.IQPEmbedding)(b, wires=wires, n_repeats=repeats)
+        return qml.probs(wires=wires)
 
-    if jit:
-        circuit = jax.jit(circuit)
-
-    kernel_value = circuit(x1, x2)
-
-    # Add a small jitter to prevent identical values
-    kernel_value += 1e-8 * jnp.sign(kernel_value)
-
-    return kernel_value
+    return _maybe_jit(circuit, jit)(x1, x2)[0]
 
 
 def angle_embedding_kernel(
     x1,
     x2,
-    rotation="Y",
-    jit=False,
-    dev_type="default.qubit.jax",
-    qnode_kwargs={"interface": "jax-jit", "diff_method": None},
+    rotation: str = "Y",
+    jit: bool = False,
+    dev_type: str = DEFAULT_DEVICE,
+    qnode_kwargs: dict[str, Any] | None = None,
 ):
+    """Fidelity kernel with one rotation per feature (angle encoding).
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        rotation: Rotation axis, one of ``"X"``, ``"Y"`` or ``"Z"``. Note that
+            ``"Z"`` rotations act trivially on ``|0>``, so that kernel is
+            constant and equal to ``1``.
+        jit: Whether to JIT-compile the circuit with JAX.
+        dev_type: PennyLane device name.
+        qnode_kwargs: Extra keyword arguments for :func:`pennylane.qnode`.
+
+    Returns:
+        ``|<phi(x2)|phi(x1)>|^2``, a scalar in ``[0, 1]``.
+    """
     n_qubits = x1.shape[0]
+    wires = range(n_qubits)
     dev = qml.device(dev_type, wires=n_qubits)
-    # logger.debug(f"Angle embedding kernel is using {n_qubits} qubits")
 
-    @qml.qnode(dev, **qnode_kwargs)
-    def circuit(x1, x2):
-        qml.AngleEmbedding(x1, wires=range(n_qubits), rotation=rotation)
-        qml.adjoint(qml.AngleEmbedding)(x2, wires=range(n_qubits), rotation=rotation)
-        return qml.expval(qml.PauliZ(0))
+    @qml.qnode(dev, **_qnode_kwargs(qnode_kwargs))
+    def circuit(a, b):
+        qml.AngleEmbedding(a, wires=wires, rotation=rotation)
+        qml.adjoint(qml.AngleEmbedding)(b, wires=wires, rotation=rotation)
+        return qml.probs(wires=wires)
 
-    if jit:
-        circuit = jax.jit(circuit)
-
-    return circuit(x1, x2)
+    return _maybe_jit(circuit, jit)(x1, x2)[0]
 
 
 def amplitude_embedding_kernel(
     x1,
     x2,
-    pad_with=0.0,
-    normalize=True,  # This controls the normalization within the embedding
-    jit=False,
-    dev_type="default.qubit.jax",
-    qnode_kwargs={"interface": "jax-jit", "diff_method": None},
+    pad_with: float = 0.0,
+    normalize: bool = True,
+    jit: bool = False,
+    dev_type: str = DEFAULT_DEVICE,
+    qnode_kwargs: dict[str, Any] | None = None,
 ):
-    n_qubits = int(np.ceil(np.log2(max(len(x1), len(x2)))))
+    """Fidelity kernel with amplitude encoding.
+
+    The (padded and normalised) feature vector is loaded into the amplitudes of
+    ``ceil(log2(n_features))`` qubits.
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        pad_with: Value used to pad the vectors to a power of two.
+        normalize: Whether to normalise the vectors to unit length.
+        jit: Whether to JIT-compile the circuit with JAX.
+        dev_type: PennyLane device name.
+        qnode_kwargs: Extra keyword arguments for :func:`pennylane.qnode`.
+
+    Returns:
+        ``|<phi(x2)|phi(x1)>|^2``, a scalar in ``[0, 1]``.
+    """
+    n_qubits = max(1, int(np.ceil(np.log2(max(len(x1), len(x2))))))
+    wires = range(n_qubits)
     dev = qml.device(dev_type, wires=n_qubits)
 
-    @qml.qnode(dev, **qnode_kwargs)
-    def circuit(x1, x2, n_qubits):
-        logger.info(f"Amplitude circuit has {n_qubits} qubits")
-        qml.AmplitudeEmbedding(
-            x1, wires=range(n_qubits), pad_with=pad_with, normalize=normalize
-        )
+    @qml.qnode(dev, **_qnode_kwargs(qnode_kwargs))
+    def circuit(a, b):
+        qml.AmplitudeEmbedding(a, wires=wires, pad_with=pad_with, normalize=normalize)
         qml.adjoint(qml.AmplitudeEmbedding)(
-            x2, wires=range(n_qubits), pad_with=pad_with, normalize=normalize
+            b, wires=wires, pad_with=pad_with, normalize=normalize
         )
-        return qml.expval(qml.PauliZ(0))
+        return qml.probs(wires=wires)
 
-    if jit:
-        circuit = jax.jit(circuit)
-
-    return circuit(x1, x2, n_qubits)
+    return _maybe_jit(circuit, jit)(x1, x2)[0]

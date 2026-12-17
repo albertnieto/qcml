@@ -12,12 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import pandas as pd
-import seaborn as sns
-import matplotlib.pyplot as plt
 import numpy as np
-from sklearn.decomposition import PCA
-from matplotlib.colors import ListedColormap, rgb_to_hsv, hsv_to_rgb
+import seaborn as sns
+from matplotlib.colors import hsv_to_rgb, rgb_to_hsv
 
 
 def palette_saturated(palette_name="coolwarm", n_colors=2, midpoint=0.2):

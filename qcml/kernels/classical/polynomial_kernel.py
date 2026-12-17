@@ -12,28 +12,34 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .jax.polynomial_kernel import polynomial_kernel as polynomial_kernel_jax
-from .numpy.polynomial_kernel import polynomial_kernel as polynomial_kernel_numpy
-from .torch.polynomial_kernel import polynomial_kernel as polynomial_kernel_torch
+
+from ._backend import get_backend
 
 
 def polynomial_kernel(x1, x2, backend="numpy", degree=3, coef0=1):
-    """
-    Compute the polynomial kernel between two vectors.
+    """Polynomial kernel.
+
+    ``k(x, y) = (<x, y> + coef0) ** degree``
 
     Args:
-        x1: First input vector.
-        x2: Second input vector.
-        backend (str): Backend to use ('jax', 'numpy', 'torch'). Default is 'numpy'.
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        backend (str): Array library to use: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
         degree (int): Degree of the polynomial.
-        coef0 (float): Independent term in polynomial kernel.
+        coef0 (float): Constant term added before raising to ``degree``.
 
     Returns:
-        Kernel result based on the selected backend.
+        The kernel value, as an array of the selected backend.
+
+    Raises:
+        ValueError: If ``backend`` is not supported.
+        ImportError: If the backend library is not installed.
+
+    Example:
+        >>> import numpy as np
+        >>> from qcml.kernels import polynomial_kernel
+        >>> x, y = np.array([1.0, 2.0]), np.array([2.0, 0.5])
+        >>> round(float(polynomial_kernel(x, y)), 4)
+        64.0
     """
-    if backend == "jax":
-        return polynomial_kernel_jax(x1, x2, degree, coef0)
-    elif backend == "torch":
-        return polynomial_kernel_torch(x1, x2, degree, coef0)
-    else:
-        return polynomial_kernel_numpy(x1, x2, degree, coef0)
+    return get_backend(backend).polynomial_kernel(x1, x2, degree=degree, coef0=coef0)

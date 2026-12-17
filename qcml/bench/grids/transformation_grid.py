@@ -12,9 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import logging
+
 from qcml.bench.grids.kernel_grid import kernel_grid
 from qcml.utils.kernel import kernel_transform
-import logging
 
 logger = logging.getLogger(__name__)
 

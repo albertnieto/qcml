@@ -13,11 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import pennylane as qml
-import numpy as np
 import jax
+import jax.numpy as jnp
+import numpy as np
+import optax
+import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
-from qcml.utils.model import *
+
+from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
 
@@ -35,7 +38,7 @@ class CircuitCentricClassifier(BaseEstimator, ClassifierMixin):
         jit=True,
         scaling=1.0,
         random_state=42,
-        dev_type="default.qubit.jax",
+        dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
     ):
         r"""
@@ -76,7 +79,7 @@ class CircuitCentricClassifier(BaseEstimator, ClassifierMixin):
             max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
                 must divide batch_size.
             jit (bool): Whether to use just in time compilation.
-            dev_type (str): Pennylane device type; e.g. 'default.qubit.jax'.
+            dev_type (str): Pennylane device type; e.g. 'default.qubit'.
             qnode_kwargs (str): Keyword arguments for the circuit qnode.
             scaling (float): Factor by which to scale the input data.
             random_state (int): Seed used for pseudorandom number generation.
@@ -127,7 +130,7 @@ class CircuitCentricClassifier(BaseEstimator, ClassifierMixin):
             # since AmplitudeEmbedding cannot be called
             # multiple times on jax device
             tensor_x = x
-            for i in range(self.n_input_copies - 1):
+            for _ in range(self.n_input_copies - 1):
                 tensor_x = jnp.kron(tensor_x, x)
 
             qml.AmplitudeEmbedding(tensor_x, wires=range(self.n_qubits_))
@@ -160,8 +163,11 @@ class CircuitCentricClassifier(BaseEstimator, ClassifierMixin):
 
         self.classes_ = classes
         self.n_classes_ = len(self.classes_)
-        assert self.n_classes_ == 2
-        assert 1 in self.classes_ and -1 in self.classes_
+        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
+            raise ValueError(
+                f"{type(self).__name__} supports binary labels -1 and 1, "
+                f"got {list(self.classes_)}."
+            )
 
         n_qubits_per_copy = int(np.ceil(np.log2(n_features)))
         self.n_qubits_ = self.n_input_copies * n_qubits_per_copy

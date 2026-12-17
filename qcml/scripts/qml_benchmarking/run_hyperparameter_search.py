@@ -16,28 +16,40 @@
 
 """Run hyperparameter search and store results with a command-line script."""
 
-import numpy as np
-import sys
-import os
-import time
 import argparse
 import logging
+import os
+import sys
+import time
+
+import numpy as np
 
 logging.getLogger().setLevel(logging.INFO)
 from importlib import import_module
-import pandas as pd
 from pathlib import Path
+
 import matplotlib.pyplot as plt
+import pandas as pd
 from sklearn.model_selection import GridSearchCV
+
+from qcml.bench.qml_benchmarking.hyperparameter_settings import hyper_parameter_settings
 from qcml.utils.hyperparam_search import (
-    read_data,
     construct_hyperparameter_grid,
+    read_data,
 )
-from qcml.bench.hyperparameter_settings import hyper_parameter_settings
 
 np.random.seed(42)
 
 logging.info("cpu count:" + str(os.cpu_count()))
+
+
+def _str2bool(value: str) -> bool:
+    """Parse 'True'/'False' style command-line values (argparse's bool() does not)."""
+    if value.lower() in ("1", "true", "yes", "y"):
+        return True
+    if value.lower() in ("0", "false", "no", "n"):
+        return False
+    raise argparse.ArgumentTypeError(f"Expected True or False, got {value!r}.")
 
 
 if __name__ == "__main__":
@@ -66,12 +78,12 @@ if __name__ == "__main__":
         help="True or False. Remove previous results if it exists",
         dest="clean",
         default=False,
-        type=bool,
+        type=_str2bool,
     )
 
     parser.add_argument(
         "--hyperparameter-scoring",
-        type=list,
+        type=str,
         nargs="+",
         default=["accuracy", "roc_auc"],
         help="Scoring for hyperparameter search.",
@@ -89,7 +101,7 @@ if __name__ == "__main__":
         help="True or False. Plot loss history for single fit",
         dest="plot_loss",
         default=False,
-        type=bool,
+        type=_str2bool,
     )
 
     parser.add_argument(
@@ -102,7 +114,7 @@ if __name__ == "__main__":
     if any(arg is None for arg in [args.classifier_name, args.dataset_path]):
         msg = "\n================================================================================"
         msg += "\nA classifier from qml.benchmarks.model and dataset path are required. E.g., \n \n"
-        msg += "python run_hyperparameter_search \ \n--classifier DataReuploadingClassifier \ \n--dataset-path train.csv\n"
+        msg += "python run_hyperparameter_search \\ \n--classifier DataReuploadingClassifier \\ \n--dataset-path train.csv\n"
         msg += "\nCheck all arguments for the script with \n"
         msg += "python run_hyperparameter_search --help\n"
         msg += "================================================================================"
@@ -139,7 +151,7 @@ if __name__ == "__main__":
         "Hyperparam grid:"
         + " ".join(
             [
-                (str(key) + str(":") + str(hyperparam_grid[key]))
+                (str(key) + ":" + str(hyperparam_grid[key]))
                 for key in hyperparam_grid.keys()
             ]
         )

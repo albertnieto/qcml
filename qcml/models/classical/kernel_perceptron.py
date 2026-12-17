@@ -12,10 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import numpy as np
 import jax
-from jax import jit
 import jax.numpy as jnp
+from jax import jit
 from sklearn.base import BaseEstimator, ClassifierMixin
 
 
@@ -56,7 +55,10 @@ class KernelPerceptron(BaseEstimator, ClassifierMixin):
 
     def _compute_kernel_matrix(self, X):
         """Compute the kernel matrix for the input data X."""
-        kernel_func = lambda x_, y_: self.kernel(x_, y_, **self.params)
+
+        def kernel_func(x_, y_):
+            return self.kernel(x_, y_, **self.params)
+
         K = jax.vmap(lambda x: jax.vmap(lambda y: kernel_func(x, y))(X))(X)
         return K
 
@@ -150,7 +152,10 @@ class KernelPerceptron(BaseEstimator, ClassifierMixin):
                 lambda i: jnp.sum(self.alpha * self.sv_y * X[i, self.sv])
             )(jnp.arange(len(X)))
         elif callable(self.kernel):
-            kernel_func = lambda x_, y_: self.kernel(x_, y_, **self.params)
+
+            def kernel_func(x_, y_):
+                return self.kernel(x_, y_, **self.params)
+
             y_predict = jax.vmap(
                 lambda x: jnp.sum(
                     self.alpha

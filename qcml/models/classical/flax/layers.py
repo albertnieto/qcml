@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import flax.linen as nn
+import jax.numpy as jnp
 
 
 class KernelLayer(nn.Module):

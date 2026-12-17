@@ -14,15 +14,15 @@
 # limitations under the License.
 
 import time
-import pennylane as qml
-import numpy as np
+
 import jax
 import jax.numpy as jnp
+import numpy as np
+import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.svm import SVC
 from sklearn.preprocessing import MinMaxScaler
-from qcml.utils.model import chunk_vmapped_fn
-from qcml.models.classical import KernelPerceptron
+
+from qcml.utils.model import chunk_vmapped_fn, make_kernel_classifier
 
 jax.config.update("jax_enable_x64", True)
 
@@ -39,7 +39,7 @@ class ProjectedQuantumKernel(BaseEstimator, ClassifierMixin):
         jit=True,
         max_vmap=None,
         scaling=1.0,
-        dev_type="default.qubit.jax",
+        dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit", "diff_method": None},
         random_state=42,
     ):
@@ -70,7 +70,8 @@ class ProjectedQuantumKernel(BaseEstimator, ClassifierMixin):
         which fits a classifier.
 
         Args:
-            svm (sklearn.svm.SVC): scikit-learn SVC class object.
+            classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
+                estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
             gamma_factor (float): the factor that multiplies the default scaling parameter in the kernel.
             C (float): regularization parameter when fitting the kernel model.
             embedding (str): The choice of embedding circuit used to construct the kernel.
@@ -240,8 +241,11 @@ class ProjectedQuantumKernel(BaseEstimator, ClassifierMixin):
 
         self.classes_ = classes
         self.n_classes_ = len(self.classes_)
-        assert self.n_classes_ == 2
-        assert 1 in self.classes_ and -1 in self.classes_
+        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
+            raise ValueError(
+                f"{type(self).__name__} supports binary labels -1 and 1, "
+                f"got {list(self.classes_)}."
+            )
 
         self.n_features_ = n_features
 
@@ -261,7 +265,9 @@ class ProjectedQuantumKernel(BaseEstimator, ClassifierMixin):
             X (np.ndarray): Data of shape (n_samples, n_features)
             y (np.ndarray): Labels of shape (n_samples,)
         """
-        self.svm.random_state = self.rng.integers(100000)
+        self.classifier_ = make_kernel_classifier(
+            self.classifier, C=self.C, random_state=int(self.rng.integers(100000))
+        )
 
         self.initialize(X.shape[1], classes=np.unique(y))
 
@@ -273,9 +279,7 @@ class ProjectedQuantumKernel(BaseEstimator, ClassifierMixin):
         kernel_matrix = self.precompute_kernel(X, X)
 
         start = time.time()
-        if isinstance(self.classifier, SVC):
-            self.svm.C = self.C
-        self.svm.fit(kernel_matrix, y)
+        self.classifier_.fit(kernel_matrix, y)
         end = time.time()
         self.training_time_ = end - start
 
@@ -292,7 +296,7 @@ class ProjectedQuantumKernel(BaseEstimator, ClassifierMixin):
         """
         X = self.transform(X)
         kernel_matrix = self.precompute_kernel(X, self.params_["X_train"])
-        return self.svm.predict(kernel_matrix)
+        return self.classifier_.predict(kernel_matrix)
 
     def predict_proba(self, X):
         """Predict label probabilities for data X.
@@ -311,7 +315,7 @@ class ProjectedQuantumKernel(BaseEstimator, ClassifierMixin):
 
         X = self.transform(X)
         kernel_matrix = self.precompute_kernel(X, self.params_["X_train"])
-        return self.svm.predict_proba(kernel_matrix)
+        return self.classifier_.predict_proba(kernel_matrix)
 
     def transform(self, X, preprocess=True):
         """

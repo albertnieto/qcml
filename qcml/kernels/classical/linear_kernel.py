@@ -12,26 +12,32 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .jax.linear_kernel import linear_kernel as linear_kernel_jax
-from .numpy.linear_kernel import linear_kernel as linear_kernel_numpy
-from .torch.linear_kernel import linear_kernel as linear_kernel_torch
+
+from ._backend import get_backend
 
 
 def linear_kernel(x1, x2, backend="numpy"):
-    """
-    Compute the linear kernel between two vectors.
+    """Linear kernel.
+
+    ``k(x, y) = <x, y>``
 
     Args:
-        x1: First input vector.
-        x2: Second input vector.
-        backend (str): Backend to use ('jax', 'numpy', 'torch'). Default is 'numpy'.
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        backend (str): Array library to use: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
 
     Returns:
-        Kernel result based on the selected backend.
+        The kernel value, as an array of the selected backend.
+
+    Raises:
+        ValueError: If ``backend`` is not supported.
+        ImportError: If the backend library is not installed.
+
+    Example:
+        >>> import numpy as np
+        >>> from qcml.kernels import linear_kernel
+        >>> x, y = np.array([1.0, 2.0]), np.array([2.0, 0.5])
+        >>> round(float(linear_kernel(x, y)), 4)
+        3.0
     """
-    if backend == "jax":
-        return linear_kernel_jax(x1, x2)
-    elif backend == "torch":
-        return linear_kernel_torch(x1, x2)
-    else:
-        return linear_kernel_numpy(x1, x2)
+    return get_backend(backend).linear_kernel(x1, x2)

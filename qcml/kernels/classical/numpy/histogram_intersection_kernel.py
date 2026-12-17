@@ -12,8 +12,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 import numpy as np
 
 
 def histogram_intersection_kernel(x1, x2):
-    return np.sum(np.minimum(x1, x2))
+    """Histogram intersection kernel implemented with NumPy.
+
+    ``k(x, y) = sum_i min(x_i, y_i)``
+
+    This kernel is intended for non-negative features such as histograms.
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+
+    Returns:
+        The kernel value. Leading batch dimensions are broadcast, so passing
+        arrays of shape ``(..., n_features)`` returns shape ``(...)``.
+    """
+    return np.sum(np.minimum(x1, x2), axis=-1)

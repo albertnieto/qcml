@@ -12,13 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import pandas as pd
-import seaborn as sns
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
+import seaborn as sns
+from matplotlib.colors import ListedColormap
 from sklearn.decomposition import PCA
-from matplotlib.colors import ListedColormap, rgb_to_hsv, hsv_to_rgb
-from qic.utils.visualization.seaborn import palette_saturated, adjust_saturation
+
+from qcml.utils.visualization.seaborn import adjust_saturation, palette_saturated
 
 
 def plot_decision_boundary(X, y, model, ax, palette, saturation_factor=1.5):

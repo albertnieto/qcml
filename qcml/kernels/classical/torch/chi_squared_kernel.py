@@ -12,8 +12,24 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 import torch
 
 
-def chi_squared_kernel(x1, x2):
-    return torch.sum((2 * x1 * x2) / (x1 + x2 + 1e-8))
+def chi_squared_kernel(x1, x2, eps=1e-8):
+    """Additive chi-squared kernel implemented with PyTorch.
+
+    ``k(x, y) = sum_i 2 * x_i * y_i / (x_i + y_i)``
+
+    This kernel is intended for non-negative features such as histograms.
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        eps (float): Small constant that avoids division by zero.
+
+    Returns:
+        The kernel value. Leading batch dimensions are broadcast, so passing
+        arrays of shape ``(..., n_features)`` returns shape ``(...)``.
+    """
+    return torch.sum((2 * x1 * x2) / (x1 + x2 + eps), dim=-1)

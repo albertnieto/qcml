@@ -15,16 +15,17 @@
 import math
 import random
 import time
+
 from pynvml import (
-    nvmlInit,
+    nvmlDeviceGetCount,
     nvmlDeviceGetHandleByIndex,
     nvmlDeviceGetMemoryInfo,
-    nvmlDeviceGetUtilizationRates,
-    nvmlDeviceGetTemperature,
-    nvmlDeviceGetCount,
     nvmlDeviceGetName,
-    nvmlShutdown,
+    nvmlDeviceGetTemperature,
+    nvmlDeviceGetUtilizationRates,
     nvmlDeviceGetUUID,
+    nvmlInit,
+    nvmlShutdown,
     nvmlSystemGetDriverVersion,
 )
 
@@ -112,8 +113,8 @@ def getAvailable(
     maxMemory=0.5,
     memoryFree=0,
     includeNan=False,
-    excludeID=[],
-    excludeUUID=[],
+    excludeID=(),
+    excludeUUID=(),
 ):
     GPUs = getGPUs()
     GPUavailability = getAvailability(
@@ -156,8 +157,8 @@ def getAvailability(
     maxMemory=0.5,
     memoryFree=0,
     includeNan=False,
-    excludeID=[],
-    excludeUUID=[],
+    excludeID=(),
+    excludeUUID=(),
 ):
     GPUavailability = [
         (
@@ -187,12 +188,12 @@ def getFirstAvailable(
     interval=900,
     verbose=False,
     includeNan=False,
-    excludeID=[],
-    excludeUUID=[],
+    excludeID=(),
+    excludeUUID=(),
 ):
     for i in range(attempts):
         if verbose:
-            print(f"Attempting ({i+1}/{attempts}) to locate available GPU.")
+            print(f"Attempting ({i + 1}/{attempts}) to locate available GPU.")
         available = getAvailable(
             order=order,
             limit=1,
@@ -280,7 +281,7 @@ def showUtilization(all=False, attrList=None, useOldCode=False):
             print(" ID  GPU  MEM")
             print("--------------")
             for gpu in GPUs:
-                print(f" {gpu.id:2d} {gpu.load*100:.0f}% {gpu.memoryUtil*100:.0f}%")
+                print(f" {gpu.id:2d} {gpu.load * 100:.0f}% {gpu.memoryUtil * 100:.0f}%")
         elif attrList is None:
             attrList = [
                 [
@@ -307,12 +308,12 @@ def showUtilization(all=False, attrList=None, useOldCode=False):
         GPUstrings = [""] * len(GPUs)
         for attrGroup in attrList:
             for attrDict in attrGroup:
-                headerString += f'| {attrDict["name"]} '
+                headerString += f"| {attrDict['name']} "
                 headerWidth = len(attrDict["name"])
                 minWidth = len(attrDict["name"])
 
                 attrPrecision = (
-                    f'.{attrDict["precision"]}' if "precision" in attrDict else ""
+                    f".{attrDict['precision']}" if "precision" in attrDict else ""
                 )
                 attrSuffix = str(attrDict["suffix"]) if "suffix" in attrDict else ""
                 attrTransform = (
@@ -329,7 +330,7 @@ def showUtilization(all=False, attrList=None, useOldCode=False):
                         attrStr = attr
                     else:
                         raise TypeError(
-                            f'Unhandled object type ({type(attr)}) for attribute {attrDict["name"]}'
+                            f"Unhandled object type ({type(attr)}) for attribute {attrDict['name']}"
                         )
 
                     attrStr += attrSuffix
@@ -349,7 +350,7 @@ def showUtilization(all=False, attrList=None, useOldCode=False):
                         attrStr = f"{attr:{minWidthStr}s}"
                     else:
                         raise TypeError(
-                            f'Unhandled object type ({type(attr)}) for attribute {attrDict["name"]}'
+                            f"Unhandled object type ({type(attr)}) for attribute {attrDict['name']}"
                         )
 
                     attrStr += attrSuffix

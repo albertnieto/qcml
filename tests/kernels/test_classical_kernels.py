@@ -12,20 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import pytest
 import jax.numpy as jnp
 import numpy as np
 import torch
+
 from qcml.kernels.classical import (
-    rbf_kernel,
-    sigmoid_kernel,
-    laplacian_kernel,
     anova_kernel,
     chi_squared_kernel,
+    gaussian_kernel,
     histogram_intersection_kernel,
+    laplacian_kernel,
     linear_kernel,
     polynomial_kernel,
-    gaussian_kernel,
+    rbf_kernel,
+    sigmoid_kernel,
 )
 
 x1 = np.array([1, 2, 3])

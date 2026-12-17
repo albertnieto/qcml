@@ -15,16 +15,20 @@
 
 """Utility functions shared by models."""
 
-import operator
-from functools import reduce
 import logging
+import operator
 import time
-import numpy as np
-import optax
+import warnings
+from functools import reduce
+
 import jax
 import jax.numpy as jnp
+import numpy as np
+import optax
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.utils import gen_batches
+
+logger = logging.getLogger(__name__)
 
 
 def train(
@@ -54,10 +58,15 @@ def train(
 
     Returns:
         params (dict): The new parameters after training has completed.
+
+    Warns:
+        ConvergenceWarning: If the loss has not converged after ``model.max_steps``
+            steps, or became NaN. The latest parameters are still returned, the same
+            behaviour as scikit-learn estimators.
     """
 
     if not model.batch_size / model.max_vmap % 1 == 0:
-        raise Exception("Batch size must be multiple of max_vmap.")
+        raise ValueError("Batch size must be a multiple of max_vmap.")
 
     params = model.params_
     opt = optimizer(learning_rate=model.learning_rate)
@@ -89,10 +98,10 @@ def train(
         X_batch, y_batch = get_batch(X, y, key, batch_size=model.batch_size)
         params, opt_state, loss_val = update(params, opt_state, X_batch, y_batch)
         loss_history.append(loss_val)
-        logging.debug(f"{step} - loss: {loss_val}")
+        logger.debug("%s - loss: %s", step, loss_val)
 
         if np.isnan(loss_val):
-            logging.info(f"nan encountered. Training aborted.")
+            logger.warning("NaN loss encountered at step %s. Training aborted.", step)
             break
 
         # decide convergence
@@ -106,8 +115,8 @@ def train(
             std1 = np.std(loss_history[-convergence_interval:])
             # if the difference in averages is small compared to the statistical fluctuations, stop training.
             if np.abs(average2 - average1) <= std1 / np.sqrt(convergence_interval) / 2:
-                logging.info(
-                    f"Model {model.__class__.__name__} converged after {step} steps."
+                logger.info(
+                    "Model %s converged after %s steps.", model.__class__.__name__, step
                 )
                 converged = True
                 break
@@ -118,9 +127,12 @@ def train(
     model.training_time_ = end - start
 
     if not converged:
-        print("Loss did not converge:", loss_history)
-        raise ConvergenceWarning(
-            f"Model {model.__class__.__name__} has not converged after the maximum number of {model.max_steps} steps."
+        logger.debug("Loss history of the non-converged run: %s", loss_history)
+        warnings.warn(
+            f"Model {model.__class__.__name__} has not converged after "
+            f"{len(loss_history)} of at most {model.max_steps} steps.",
+            ConvergenceWarning,
+            stacklevel=2,
         )
 
     return params
@@ -179,7 +191,7 @@ def set_in_dict(dict, keys, value):
     dict[keys[-1]] = value
 
 
-def get_nested_keys(d, parent_keys=[]):
+def get_nested_keys(d, parent_keys=()):
     """
     Returns the nested keys of a nested dictionary.
 
@@ -191,7 +203,7 @@ def get_nested_keys(d, parent_keys=[]):
     """
     keys_list = []
     for key, value in d.items():
-        current_keys = parent_keys + [key]
+        current_keys = [*parent_keys, key]
         if isinstance(value, dict):
             keys_list.extend(get_nested_keys(value, current_keys))
         else:
@@ -294,3 +306,48 @@ def chunk_loss(loss_fn, max_vmap):
         return jnp.mean(res)
 
     return chunked_loss
+
+
+def make_kernel_classifier(classifier=None, C=1.0, random_state=None):
+    """Build a fresh classifier that works on a precomputed kernel matrix.
+
+    Used by the quantum kernel models (for example
+    :class:`qcml.models.IQPKernelClassifier`) so that each call to ``fit``
+    trains its own estimator and never shares state with another model.
+
+    Args:
+        classifier: ``None`` or ``"svc"`` for ``SVC(kernel="precomputed")``,
+            ``"perceptron"`` for :class:`qcml.models.KernelPerceptron`, or any
+            scikit-learn estimator instance (it is cloned).
+        C (float): Regularisation strength, applied when the estimator has a
+            ``C`` parameter.
+        random_state (int | None): Seed, applied when the estimator has a
+            ``random_state`` parameter.
+
+    Returns:
+        An unfitted scikit-learn compatible estimator.
+    """
+    from sklearn.base import clone
+    from sklearn.svm import SVC
+
+    if classifier is None or classifier == "svc":
+        estimator = SVC(kernel="precomputed", probability=True)
+    elif classifier == "perceptron":
+        from qcml.models.classical.kernel_perceptron import KernelPerceptron
+
+        estimator = KernelPerceptron(kernel="precomputed")
+    elif isinstance(classifier, str):
+        raise ValueError(
+            f"Unknown classifier {classifier!r}. Use None, 'svc', 'perceptron' or "
+            "a scikit-learn estimator instance."
+        )
+    else:
+        estimator = clone(classifier)
+
+    params = estimator.get_params()
+    updates = {}
+    if "C" in params:
+        updates["C"] = C
+    if "random_state" in params and random_state is not None:
+        updates["random_state"] = random_state
+    return estimator.set_params(**updates)

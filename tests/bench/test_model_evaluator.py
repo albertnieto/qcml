@@ -14,10 +14,12 @@
 
 # test_model_evaluator.py
 
-import pytest
 import logging
-from sklearn.svm import SVC
+
+import pytest
 from sklearn.datasets import make_classification
+from sklearn.svm import SVC
+
 from qcml.bench.model_evaluator import ModelEvaluator
 
 

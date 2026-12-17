@@ -16,8 +16,10 @@
 """Generate datasets for the  LINEARLY SEPARABLE benchmark."""
 
 import os
+
 import numpy as np
 from sklearn.model_selection import train_test_split
+
 from qcml.data import generate_linearly_separable
 
 np.random.seed(42)

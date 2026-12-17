@@ -14,15 +14,15 @@
 # limitations under the License.
 
 import time
-import pennylane as qml
-import numpy as np
+
 import jax
 import jax.numpy as jnp
+import numpy as np
+import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.svm import SVC
 from sklearn.preprocessing import MinMaxScaler
-from qcml.utils.model import chunk_vmapped_fn
-from qcml.models.classical import KernelPerceptron
+
+from qcml.utils.model import chunk_vmapped_fn, make_kernel_classifier
 
 jax.config.update("jax_enable_x64", True)
 
@@ -37,7 +37,7 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
         random_state=42,
         scaling=1.0,
         max_vmap=250,
-        dev_type="default.qubit.jax",
+        dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit", "diff_method": None},
     ):
         r"""
@@ -57,7 +57,8 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
         samples, and is therefore only appropriate for relatively small datasets.
 
         Args:
-            svm (sklearn.svm.SVC): scikit-learn SVM class object used to fit the model from the kernel matrix
+            classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
+                estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
             repeats (int): number of times the IQP structure is repeated in the embedding circuit.
             C (float): regularization parameter for SVC. Lower values imply stronger regularization.
             jit (bool): Whether to use just in time compilation.
@@ -161,8 +162,11 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
 
         self.classes_ = classes
         self.n_classes_ = len(self.classes_)
-        assert self.n_classes_ == 2
-        assert 1 in self.classes_ and -1 in self.classes_
+        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
+            raise ValueError(
+                f"{type(self).__name__} supports binary labels -1 and 1, "
+                f"got {list(self.classes_)}."
+            )
 
         self.n_qubits_ = n_features
 
@@ -176,10 +180,8 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
             y (np.ndarray): Labels of shape (n_samples,)
         """
 
-        self.classifier.random_state = int(
-            jax.random.randint(
-                self.generate_key(), shape=(1,), minval=0, maxval=1000000
-            )
+        self.classifier_ = make_kernel_classifier(
+            self.classifier, C=self.C, random_state=int(self.rng.integers(1_000_000))
         )
 
         self.initialize(X.shape[1], np.unique(y))
@@ -192,11 +194,7 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
         kernel_matrix = self.precompute_kernel(X, X)
 
         start = time.time()
-        # we are updating this value here, in case it was
-        # changed after initialising the model
-        if isinstance(self.classifier, SVC):
-            self.classifier.C = self.C
-        self.classifier.fit(kernel_matrix, y)
+        self.classifier_.fit(kernel_matrix, y)
         end = time.time()
         self.training_time_ = end - start
         return self
@@ -212,7 +210,7 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
         """
         X = self.transform(X)
         kernel_matrix = self.precompute_kernel(X, self.params_["x_train"])
-        return self.svm.predict(kernel_matrix)
+        return self.classifier_.predict(kernel_matrix)
 
     def predict_proba(self, X):
         """Predict label probabilities for data X.
@@ -231,7 +229,7 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
 
         X = self.transform(X)
         kernel_matrix = self.precompute_kernel(X, self.params_["x_train"])
-        return self.svm.predict_proba(kernel_matrix)
+        return self.classifier_.predict_proba(kernel_matrix)
 
     def transform(self, X, preprocess=True):
         """

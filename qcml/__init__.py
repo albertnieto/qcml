@@ -11,3 +11,23 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
+"""qcml: benchmarking tools for quantum and classical machine learning.
+
+The package is organised in sub-packages that are imported on demand:
+
+* :mod:`qcml.kernels` - classical kernels (NumPy / JAX / PyTorch) and quantum kernels.
+* :mod:`qcml.models` - scikit-learn compatible quantum and classical classifiers.
+* :mod:`qcml.bench` - grid-search engine, parameter grids and checkpoints.
+* :mod:`qcml.data` - synthetic dataset generators and CSV loaders.
+* :mod:`qcml.simulator` - a small, dependency-light state-vector simulator.
+"""
+
+from importlib.metadata import PackageNotFoundError, version
+
+try:
+    __version__ = version("qcml")
+except PackageNotFoundError:  # pragma: no cover - only when running from a raw checkout
+    __version__ = "0.0.0+unknown"
+
+__all__ = ["__version__"]

@@ -13,13 +13,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from sklearn.base import BaseEstimator, ClassifierMixin
-import pennylane as qml
+import time
+
+import jax
+import jax.numpy as jnp
 import numpy as np
-from qcml.utils.model import *
-from sklearn.svm import SVC
+import optax
+import pennylane as qml
+from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
-from qcml.models.classical import KernelPerceptron
+
+from qcml.utils.model import chunk_vmapped_fn, make_kernel_classifier, train
 
 jax.config.update("jax_enable_x64", True)
 
@@ -36,7 +40,7 @@ class SeparableVariationalClassifier(BaseEstimator, ClassifierMixin):
         random_state=42,
         scaling=1.0,
         convergence_interval=200,
-        dev_type="default.qubit.jax",
+        dev_type="default.qubit",
         qnode_kwargs={"interface": "jax"},
     ):
         r"""
@@ -146,8 +150,11 @@ class SeparableVariationalClassifier(BaseEstimator, ClassifierMixin):
 
         self.classes_ = classes
         self.n_classes_ = len(self.classes_)
-        assert self.n_classes_ == 2
-        assert 1 in self.classes_ and -1 in self.classes_
+        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
+            raise ValueError(
+                f"{type(self).__name__} supports binary labels -1 and 1, "
+                f"got {list(self.classes_)}."
+            )
 
         self.n_qubits_ = n_features
         self.initialize_params()
@@ -251,7 +258,7 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
         jit=True,
         random_state=42,
         scaling=1.0,
-        dev_type="default.qubit.jax",
+        dev_type="default.qubit",
         qnode_kwargs={"interface": "jax", "diff_method": None},
     ):
         r"""
@@ -266,7 +273,8 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
 
         Args:
             encoding_layers (int): number of layers in the data encoding circuit.
-            svm (sklearn.svm.SVC): scikit-learn SVC class object used to fit the model from the kernel matrix.
+            classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
+                estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
             C (float): regularization parameter for the SVC. Lower values imply stronger regularization.
             jit (bool): Whether to use just in time compilation.
             random_state (int): Seed used for pseudorandom number generation.
@@ -307,10 +315,10 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
             Compute the overlap probability for a single qubit to avoid large state vectors.
             This is used to compute the full overlap below.
             """
-            for layer in range(self.encoding_layers):
+            for _ in range(self.encoding_layers):
                 qml.RX(-np.pi / 4, wires=0)
                 qml.RY(-x[0], wires=0)
-            for layer in range(self.encoding_layers):
+            for _ in range(self.encoding_layers):
                 qml.RY(x[1], wires=0)
                 qml.RX(np.pi / 4, wires=0)
             return qml.expval(qml.Hermitian(projector, wires=0))
@@ -365,8 +373,11 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
 
         self.classes_ = classes
         self.n_classes_ = len(self.classes_)
-        assert self.n_classes_ == 2
-        assert 1 in self.classes_ and -1 in self.classes_
+        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
+            raise ValueError(
+                f"{type(self).__name__} supports binary labels -1 and 1, "
+                f"got {list(self.classes_)}."
+            )
 
         self.n_qubits_ = n_features
         self.params_ = {}
@@ -380,10 +391,8 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
             y (np.ndarray): Labels of shape (n_samples,)
         """
 
-        self.svm.random_state = int(
-            jax.random.randint(
-                self.generate_key(), shape=(1,), minval=0, maxval=1000000
-            )
+        self.classifier_ = make_kernel_classifier(
+            self.classifier, C=self.C, random_state=int(self.rng.integers(1_000_000))
         )
 
         self.initialize(X.shape[1], np.unique(y))
@@ -396,11 +405,7 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
         kernel_matrix = self.precompute_kernel(X, X)
 
         start = time.time()
-        # we are updating this value here, in case it was
-        # changed after initialising the model
-        if isinstance(self.classifier, SVC):
-            self.svm.C = self.C
-        self.svm.fit(kernel_matrix, y)
+        self.classifier_.fit(kernel_matrix, y)
         end = time.time()
         self.training_time_ = end - start
 
@@ -417,7 +422,7 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
         """
         X = self.transform(X)
         kernel_matrix = self.precompute_kernel(X, self.params_["x_train"])
-        return self.svm.predict(kernel_matrix)
+        return self.classifier_.predict(kernel_matrix)
 
     def predict_proba(self, X):
         """Predict label probabilities for data X.
@@ -435,7 +440,7 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
 
         X = self.transform(X)
         kernel_matrix = self.precompute_kernel(X, self.params_["x_train"])
-        return self.svm.predict_proba(kernel_matrix)
+        return self.classifier_.predict_proba(kernel_matrix)
 
     def transform(self, X, preprocess=True):
         """

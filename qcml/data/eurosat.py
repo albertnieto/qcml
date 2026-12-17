@@ -12,15 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 import json
-import pandas as pd
+import os
+
 import numpy as np
+import pandas as pd
 import torch
-from torch.utils.data import Dataset
-from torchvision.io import read_image
-from torchvision import transforms
 from sklearn.preprocessing import StandardScaler
+from torch.utils.data import Dataset
+from torchvision import transforms
+from torchvision.io import read_image
 
 
 class EuroSAT(Dataset):
@@ -98,7 +99,7 @@ class EuroSAT(Dataset):
         dict
             Dictionary mapping from index to label.
         """
-        with open(label_map_path, "r") as f:
+        with open(label_map_path) as f:
             return json.load(f)
 
     def _get_size(self):

@@ -13,10 +13,10 @@
 # limitations under the License.
 
 
-from qcml.models.classical.kernel_perceptron import KernelPerceptron
-from qcml.models.classical.svc import SVCCustom
 from qcml.models.classical.kernel_mlp import KernelMLPClassifier
+from qcml.models.classical.kernel_perceptron import KernelPerceptron
 from qcml.models.classical.perceptron import Perceptron as PerceptronCustom
+from qcml.models.classical.svc import SVCCustom
 
 __all__ = [
     "PerceptronCustom",

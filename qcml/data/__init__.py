@@ -19,8 +19,14 @@ from qcml.data.bars_and_stripes import generate_bars_and_stripes
 from qcml.data.hidden_manifold import generate_hidden_manifold_model
 from qcml.data.hyperplanes import generate_hyperplanes_parity
 from qcml.data.linearly_separable import generate_linearly_separable
-from qcml.data.two_curves import generate_two_curves
 from qcml.data.load_data import get_dataset
+from qcml.data.two_curves import generate_two_curves
 
-# from qcml.data.two_curves import generate_two_curves
-# from qcml.data.two_curves import generate_two_curves
+__all__ = [
+    "generate_bars_and_stripes",
+    "generate_hidden_manifold_model",
+    "generate_hyperplanes_parity",
+    "generate_linearly_separable",
+    "generate_two_curves",
+    "get_dataset",
+]

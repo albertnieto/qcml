@@ -14,13 +14,15 @@
 # limitations under the License.
 
 import warnings
-import pennylane as qml
-import numpy as np
+
 import jax
-from jax import numpy as jnp
+import numpy as np
 import optax
+import pennylane as qml
+from jax import numpy as jnp
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
+
 from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
@@ -55,7 +57,7 @@ class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
         jit=True,
         random_state=42,
         scaling=1.0,
-        dev_type="default.qubit.jax",
+        dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
     ):
         """
@@ -169,8 +171,11 @@ class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
 
         self.classes_ = classes
         self.n_classes_ = len(self.classes_)
-        assert self.n_classes_ == 2
-        assert 1 in self.classes_ and -1 in self.classes_
+        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
+            raise ValueError(
+                f"{type(self).__name__} supports binary labels -1 and 1, "
+                f"got {list(self.classes_)}."
+            )
 
         self.n_features_ = n_features
         self.n_qubits_ = (
@@ -204,7 +209,8 @@ class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
 
         if self.batch_size > min(len(A), len(B)):
             warnings.warn(
-                "batch size too large, setting to " + str(min(len(A), len(B)))
+                "batch size too large, setting to " + str(min(len(A), len(B))),
+                stacklevel=2,
             )
             self.batch_size = min(len(A), len(B))
 
@@ -266,7 +272,8 @@ class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
         )
         if self.n_examples_predict > max_examples:
             warnings.warn(
-                "n_examples_predict too large, setting to " + str(max_examples)
+                "n_examples_predict too large, setting to " + str(max_examples),
+                stacklevel=2,
             )
             self.n_examples_predict = max_examples
 

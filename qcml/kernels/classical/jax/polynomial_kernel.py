@@ -12,8 +12,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 import jax.numpy as jnp
 
 
 def polynomial_kernel(x1, x2, degree=3, coef0=1):
-    return (jnp.dot(x1, x2) + coef0) ** degree
+    """Polynomial kernel implemented with JAX.
+
+    ``k(x, y) = (<x, y> + coef0) ** degree``
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        degree (int): Degree of the polynomial.
+        coef0 (float): Constant term added before raising to ``degree``.
+
+    Returns:
+        The kernel value. Leading batch dimensions are broadcast, so passing
+        arrays of shape ``(..., n_features)`` returns shape ``(...)``.
+    """
+    return (jnp.sum(x1 * x2, axis=-1) + coef0) ** degree

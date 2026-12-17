@@ -12,21 +12,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import logging
+import time
+from collections.abc import Callable
+
 import flax.linen as nn
-import optax
 import jax
 import jax.numpy as jnp
-from jax import jit
-from typing import Callable, List, Dict, Union
+import optax
 from flax.training import train_state
-from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.model_selection import train_test_split
-import time
+
+logger = logging.getLogger(__name__)
 
 
 class CenterKernelLayer(nn.Module):
     kernel_func: Callable
-    kernel_params: Dict
+    kernel_params: dict
 
     def __call__(self, x, rng):
         if x.ndim == 1:
@@ -49,7 +51,7 @@ class CenterKernelLayer(nn.Module):
 
 class KernelMappingLayer(nn.Module):
     kernel_func: Callable
-    kernel_params: Dict
+    kernel_params: dict
 
     def __call__(self, x, w):
         # Calculate kernel value between input x and weight vector w for each sample in the batch
@@ -61,10 +63,10 @@ class KernelMappingLayer(nn.Module):
 
 
 class KernelMLPClassifierModule(nn.Module):
-    hidden_layer_sizes: List[Union[int, str]]
+    hidden_layer_sizes: list[int | str]
     num_classes: int
     kernel_func: Callable
-    kernel_params: Dict
+    kernel_params: dict
 
     def setup(self):
         layers = []
@@ -73,16 +75,16 @@ class KernelMLPClassifierModule(nn.Module):
             if isinstance(layer_spec, int):
                 layers.append(nn.Dense(features=layer_spec))
             elif isinstance(layer_spec, str):
-                if layer_spec.endswith("k"):
+                if layer_spec == "k":
                     layers.append(
-                        CenterKernelLayer(
+                        KernelMappingLayer(
                             kernel_func=self.kernel_func,
                             kernel_params=self.kernel_params,
                         )
                     )
-                elif layer_spec == "k":
+                elif layer_spec.endswith("k"):
                     layers.append(
-                        KernelMappingLayer(
+                        CenterKernelLayer(
                             kernel_func=self.kernel_func,
                             kernel_params=self.kernel_params,
                         )
@@ -117,11 +119,11 @@ class KernelMLPClassifierModule(nn.Module):
 class KernelMLPClassifier:
     def __init__(
         self,
-        hidden_layer_sizes: List[Union[int, str]],
+        hidden_layer_sizes: list[int | str],
         learning_rate_init: float,
         num_classes: int,
         kernel_func: Callable = None,
-        kernel_params: Dict = None,
+        kernel_params: dict = None,
         max_iter: int = 3000,
         batch_size: int = 32,
         one_hot_encode: bool = True,
@@ -225,7 +227,7 @@ class KernelMLPClassifier:
             epoch_time = time.time() - start_time
 
             val_loss = self.evaluate(state, model, X_val, y_val)
-            print(
+            logger.debug(
                 f"Epoch {epoch}: Train Loss = {epoch_loss:.4f}, Val Loss = {val_loss:.4f}, Time = {epoch_time:.2f}s"
             )
 
@@ -236,7 +238,7 @@ class KernelMLPClassifier:
             else:
                 no_improvement_epochs += 1
                 if no_improvement_epochs >= self.early_stopping_rounds:
-                    print(f"Early stopping at epoch {epoch}")
+                    logger.debug(f"Early stopping at epoch {epoch}")
                     state = best_state
                     break
 
@@ -275,14 +277,14 @@ class KernelMLPClassifier:
         num_samples = X.shape[0]  # Total number of samples in X
         logits_list = []
 
-        print(f"Number of samples: {num_samples}")
-        print(f"Batch size: {self.batch_size}")
+        logger.debug(f"Number of samples: {num_samples}")
+        logger.debug(f"Batch size: {self.batch_size}")
 
         for i in range(0, num_samples, self.batch_size):
             batch_X = X[i : i + self.batch_size]
             actual_batch_size = batch_X.shape[0]
 
-            print(
+            logger.debug(
                 f"Processing batch from {i} to {i + actual_batch_size} (actual batch size: {actual_batch_size})"
             )
 
@@ -290,7 +292,7 @@ class KernelMLPClassifier:
                 # Pad the batch to the expected size if it's smaller than the batch size
                 padding_size = self.batch_size - actual_batch_size
                 batch_X = jnp.pad(batch_X, ((0, padding_size), (0, 0)), mode="constant")
-                print(f"Padded batch size to {batch_X.shape}")
+                logger.debug(f"Padded batch size to {batch_X.shape}")
 
             # Predict logits for the batch
             rng = jax.random.PRNGKey(2)
@@ -298,7 +300,7 @@ class KernelMLPClassifier:
                 {"params": self.state.params}, batch_X, rng=rng
             )
 
-            print(f"batch_logits shape: {batch_logits.shape}")
+            logger.debug(f"batch_logits shape: {batch_logits.shape}")
 
             # Only keep the logits corresponding to the actual batch size (ignore padded parts)
             logits_list.extend(batch_logits[:actual_batch_size])
@@ -307,7 +309,7 @@ class KernelMLPClassifier:
         logits = jnp.array(
             logits_list
         )  # Use jnp.array to convert the list of arrays into a single array
-        print(f"Total logits shape after concatenation: {logits.shape}")
+        logger.debug(f"Total logits shape after concatenation: {logits.shape}")
 
         # Ensure we have the correct number of predictions
         if logits.shape[0] != num_samples:

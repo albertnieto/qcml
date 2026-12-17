@@ -12,27 +12,33 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .jax.gaussian_kernel import gaussian_kernel as gaussian_kernel_jax
-from .numpy.gaussian_kernel import gaussian_kernel as gaussian_kernel_numpy
-from .torch.gaussian_kernel import gaussian_kernel as gaussian_kernel_torch
+
+from ._backend import get_backend
 
 
 def gaussian_kernel(x1, x2, backend="numpy", gamma=1):
-    """
-    Compute the Gaussian kernel between two vectors.
+    """Gaussian kernel.
+
+    ``k(x, y) = exp(-gamma * ||x - y||^2)``
 
     Args:
-        x1: First input vector.
-        x2: Second input vector.
-        backend (str): Backend to use ('jax', 'numpy', 'torch'). Default is 'numpy'.
-        gamma (float): Scaling parameter.
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        backend (str): Array library to use: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
+        gamma (float): Inverse length scale. Must be positive.
 
     Returns:
-        Kernel result based on the selected backend.
+        The kernel value, as an array of the selected backend.
+
+    Raises:
+        ValueError: If ``backend`` is not supported.
+        ImportError: If the backend library is not installed.
+
+    Example:
+        >>> import numpy as np
+        >>> from qcml.kernels import gaussian_kernel
+        >>> x, y = np.array([1.0, 2.0]), np.array([2.0, 0.5])
+        >>> round(float(gaussian_kernel(x, y)), 4)
+        0.0388
     """
-    if backend == "jax":
-        return gaussian_kernel_jax(x1, x2, gamma)
-    elif backend == "torch":
-        return gaussian_kernel_torch(x1, x2, gamma)
-    else:
-        return gaussian_kernel_numpy(x1, x2, gamma)
+    return get_backend(backend).gaussian_kernel(x1, x2, gamma=gamma)

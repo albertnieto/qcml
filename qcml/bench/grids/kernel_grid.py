@@ -13,23 +13,24 @@
 # limitations under the License.
 
 import itertools
+
+from qcml.kernels import (
+    amplitude_embedding_kernel,
+    angle_embedding_kernel,
+    iqp_embedding_kernel,
+    projected_quantum_kernel,
+    separable_kernel,
+)
 from qcml.kernels.classical.jax import (
-    sigmoid_kernel,
-    laplacian_kernel,
     anova_kernel,
     chi_squared_kernel,
+    gaussian_kernel,
     histogram_intersection_kernel,
+    laplacian_kernel,
     linear_kernel,
     polynomial_kernel,
-    gaussian_kernel,
     rbf_kernel,
-)
-from qcml.kernels import (
-    separable_kernel,
-    projected_quantum_kernel,
-    iqp_embedding_kernel,
-    angle_embedding_kernel,
-    amplitude_embedding_kernel,
+    sigmoid_kernel,
 )
 
 classical_kernel_param_map = {

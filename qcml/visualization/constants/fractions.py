@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import sympy as sp
 import numpy as np
+import sympy as sp
 
 # Common fractions
 common_fractions = {

@@ -14,29 +14,31 @@
 # limitations under the License.
 
 import time
-import pennylane as qml
-import numpy as np
+
 import jax
+import numpy as np
+import pennylane as qml
+from sklearn.base import BaseEstimator, ClassifierMixin, clone
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
+from sklearn.utils.extmath import softmax
+
+from qcml.utils.circuits import broadcast
+from qcml.utils.model import chunk_vmapped_fn
 
 jax.config.update("jax_enable_x64", True)
-from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.utils.extmath import softmax
-from sklearn.linear_model import LogisticRegression
-from sklearn.preprocessing import StandardScaler
-from sklearn.preprocessing import MinMaxScaler
-from qcml.utils.model import chunk_vmapped_fn
 
 
 class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
     def __init__(
         self,
-        linear_model=LogisticRegression(penalty=None, solver="lbfgs", tol=10e-4),
+        linear_model=None,
         n_episodes=100,
         n_qfeatures="full",
         var=1.0,
         jit=True,
         max_vmap=None,
-        dev_type="default.qubit.jax",
+        dev_type="default.qubit",
         qnode_kwargs={"interface": "jax", "diff_method": None},
         scaling=1.0,
         random_state=42,
@@ -68,7 +70,9 @@ class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
             of CNOT gates on nearest neighbour and next-nearest neighbour qubits.
 
         Args:
-            linear_model (sklearn Estimator): linear model to use with the transformed features
+            linear_model (sklearn Estimator): linear model to use with the transformed features.
+                It is cloned on every call to ``fit``. Defaults to an unregularised
+                ``LogisticRegression(C=np.inf, solver="lbfgs", tol=1e-3)``.
             n_episodes (int): Number of features fed into the linear model after data transformation.
             n_qfeatures (str, int): Determines the number of features fed into the quantum circuit to transform the
                 data. This is the number of qubits used by the model. If 'full', the number of qubits is equal
@@ -123,17 +127,17 @@ class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
         dev = qml.device(
             self.dev_type,
             wires=self.n_qubits_,
-            shots=1,
-            prng_key=self.generate_key(),
+            seed=self.generate_key(),
         )
 
+        @qml.set_shots(1)
         @qml.qnode(dev, **self.qnode_kwargs)
         def circuit(Q):
 
             for i, q in enumerate(Q):
                 qml.RX(q, wires=i)
-            qml.broadcast(qml.CNOT, wires=range(self.n_qubits_), pattern="double")
-            qml.broadcast(qml.CNOT, wires=range(self.n_qubits_), pattern=pattern)
+            broadcast(qml.CNOT, wires=range(self.n_qubits_), pattern="double")
+            broadcast(qml.CNOT, wires=range(self.n_qubits_), pattern=pattern)
 
             return qml.sample(wires=range(self.n_qubits_))
 
@@ -157,8 +161,11 @@ class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
 
         self.classes_ = classes
         self.n_classes_ = len(self.classes_)
-        assert self.n_classes_ == 2
-        assert 1 in self.classes_ and -1 in self.classes_
+        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
+            raise ValueError(
+                f"{type(self).__name__} supports binary labels -1 and 1, "
+                f"got {list(self.classes_)}."
+            )
 
         self.n_features_ = n_features
 
@@ -195,7 +202,13 @@ class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
             y (np.ndarray): Labels 1-, 1 of shape (n_samples,)
         """
 
-        self.linear_model.random_state = self.rng.integers(100000)
+        base_model = (
+            LogisticRegression(C=np.inf, solver="lbfgs", tol=1e-3)
+            if self.linear_model is None
+            else self.linear_model
+        )
+        self.linear_model_ = clone(base_model)
+        self.linear_model_.random_state = self.rng.integers(100000)
 
         self.initialize(X.shape[1], np.unique(y))
 
@@ -204,9 +217,9 @@ class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
         features = self.transform(X)
 
         start = time.time()
-        self.linear_model.fit(features, y)
+        self.linear_model_.fit(features, y)
         end = time.time()
-        self.params_["weights"] = self.linear_model.coef_
+        self.params_["weights"] = self.linear_model_.coef_
         self.training_time_ = end - start
         return self
 
@@ -231,7 +244,7 @@ class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
             (n_samples, n_classes)
         """
         X = self.transform(X)
-        predictions_2d = self.linear_model.predict_proba(X)
+        predictions_2d = self.linear_model_.predict_proba(X)
         return softmax(predictions_2d, copy=False)
 
     def transform(self, X, preprocess=True):

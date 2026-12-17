@@ -13,8 +13,9 @@
 # limitations under the License.
 
 import pytest
-from qcml.simulator.gates import X_gate, Y_gate, Z_gate
+
 from qcml.simulator.backend import set_backend
+from qcml.simulator.gates import X_gate, Y_gate, Z_gate
 
 
 @pytest.fixture(autouse=True)

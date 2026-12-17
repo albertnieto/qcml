@@ -13,7 +13,7 @@
 # limitations under the License.
 
 import time
-from typing import Optional, Callable
+from collections.abc import Callable
 
 
 class Timer:
@@ -41,7 +41,7 @@ class Timer:
     def __init__(
         self,
         time_unit: str = "seconds",
-        log_fn: Optional[Callable[[str], None]] = None,
+        log_fn: Callable[[str], None] | None = None,
         msg: str = "",
     ):
         """
@@ -77,7 +77,7 @@ class Timer:
             return elapsed_time / 60
         return elapsed_time  # Default to seconds
 
-    def time(self) -> Optional[float]:
+    def time(self) -> float | None:
         """Retrieve the execution time after the block has finished."""
         return self.execution_time
 

@@ -12,28 +12,34 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .jax.sigmoid_kernel import sigmoid_kernel as sigmoid_kernel_jax
-from .numpy.sigmoid_kernel import sigmoid_kernel as sigmoid_kernel_numpy
-from .torch.sigmoid_kernel import sigmoid_kernel as sigmoid_kernel_torch
+
+from ._backend import get_backend
 
 
 def sigmoid_kernel(x1, x2, backend="numpy", alpha=1, c=0):
-    """
-    Compute the sigmoid kernel between two vectors.
+    """Sigmoid (hyperbolic tangent) kernel.
+
+    ``k(x, y) = tanh(alpha * <x, y> + c)``
 
     Args:
-        x1: First input vector.
-        x2: Second input vector.
-        backend (str): Backend to use ('jax', 'numpy', 'torch'). Default is 'numpy'.
-        alpha (float): Scaling parameter.
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        backend (str): Array library to use: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
+        alpha (float): Slope applied to the inner product.
         c (float): Bias term.
 
     Returns:
-        Kernel result based on the selected backend.
+        The kernel value, as an array of the selected backend.
+
+    Raises:
+        ValueError: If ``backend`` is not supported.
+        ImportError: If the backend library is not installed.
+
+    Example:
+        >>> import numpy as np
+        >>> from qcml.kernels import sigmoid_kernel
+        >>> x, y = np.array([1.0, 2.0]), np.array([2.0, 0.5])
+        >>> round(float(sigmoid_kernel(x, y)), 4)
+        0.9951
     """
-    if backend == "jax":
-        return sigmoid_kernel_jax(x1, x2, alpha, c)
-    elif backend == "torch":
-        return sigmoid_kernel_torch(x1, x2, alpha, c)
-    else:
-        return sigmoid_kernel_numpy(x1, x2, alpha, c)
+    return get_backend(backend).sigmoid_kernel(x1, x2, alpha=alpha, c=c)

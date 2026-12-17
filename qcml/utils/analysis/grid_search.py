@@ -12,13 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
-import pandas as pd
-import seaborn as sns
-import matplotlib.pyplot as plt
 import json
 import re
+
+import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
+import seaborn as sns
 
 
 class GridSearchAnalysis:
@@ -95,7 +95,7 @@ class GridSearchAnalysis:
             group_label = (
                 group_names[i]
                 if group_names and i < len(group_names)
-                else f"Grupo {i+1}"
+                else f"Grupo {i + 1}"
             )
             sns.scatterplot(
                 data=accuracy_range,

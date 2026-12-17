@@ -16,21 +16,32 @@
 
 """Score a model using the best hyperparameters, using a command-line script."""
 
-import numpy as np
-import sys
-import os
 import argparse
 import logging
+import os
+import sys
+
+import numpy as np
 import pandas as pd
 
 logging.getLogger().setLevel(logging.INFO)
 from importlib import import_module
 from pathlib import Path
-from qcml.utils.hyperparam_search import read_data, csv_to_dict
+
+from qcml.utils.hyperparam_search import csv_to_dict, read_data
 
 np.random.seed(42)
 
 logging.info("cpu count:" + str(os.cpu_count()))
+
+
+def _str2bool(value: str) -> bool:
+    """Parse 'True'/'False' style command-line values (argparse's bool() does not)."""
+    if value.lower() in ("1", "true", "yes", "y"):
+        return True
+    if value.lower() in ("0", "false", "no", "n"):
+        return False
+    raise argparse.ArgumentTypeError(f"Expected True or False, got {value!r}.")
 
 
 if __name__ == "__main__":
@@ -70,7 +81,7 @@ if __name__ == "__main__":
         help="True or False. Remove previous results if it exists",
         dest="clean",
         default=False,
-        type=bool,
+        type=_str2bool,
     )
 
     parser.add_argument(
@@ -87,8 +98,8 @@ if __name__ == "__main__":
         msg = "\n================================================================================"
         msg += "\nA classifier from qml.benchmarks.model and dataset path are required. E.g., \n \n"
         msg += (
-            "python score_with_best_hyperparameters \ \n"
-            "--classifier DataReuploadingClassifier \ \n"
+            "python score_with_best_hyperparameters \\ \n"
+            "--classifier DataReuploadingClassifier \\ \n"
             "--trainset-path my_train_data.csv\n"
             "--testset-path my_test_data.csv\n"
         )

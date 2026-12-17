@@ -12,8 +12,22 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 import numpy as np
 
 
 def gaussian_kernel(x1, x2, gamma=1):
-    return np.exp(-gamma * np.sum((x1 - x2) ** 2))
+    """Gaussian kernel implemented with NumPy.
+
+    ``k(x, y) = exp(-gamma * ||x - y||^2)``
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        gamma (float): Inverse length scale. Must be positive.
+
+    Returns:
+        The kernel value. Leading batch dimensions are broadcast, so passing
+        arrays of shape ``(..., n_features)`` returns shape ``(...)``.
+    """
+    return np.exp(-gamma * np.sum((x1 - x2) ** 2, axis=-1))

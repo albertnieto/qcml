@@ -12,29 +12,33 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# rbf_kernel.py
 
-from .jax.rbf_kernel import rbf_kernel as rbf_kernel_jax
-from .numpy.rbf_kernel import rbf_kernel as rbf_kernel_numpy
-from .torch.rbf_kernel import rbf_kernel as rbf_kernel_torch
+from ._backend import get_backend
 
 
 def rbf_kernel(x1, x2, backend="numpy", gamma=None):
-    """
-    Compute the Radial Basis Function (RBF) kernel between two vectors.
+    """Radial basis function (RBF) kernel.
+
+    ``k(x, y) = exp(-gamma * ||x - y||^2)``
 
     Args:
-        x1: First input vector.
-        x2: Second input vector.
-        backend (str): Backend to use ('jax', 'numpy', 'torch'). Default is 'numpy'.
-        gamma (float): Scaling parameter.
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        backend (str): Array library to use: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
+        gamma (float | None): Inverse length scale. When ``None`` it defaults to ``1 / n_features``, the same default as scikit-learn.
 
     Returns:
-        Kernel result based on the selected backend.
+        The kernel value, as an array of the selected backend.
+
+    Raises:
+        ValueError: If ``backend`` is not supported.
+        ImportError: If the backend library is not installed.
+
+    Example:
+        >>> import numpy as np
+        >>> from qcml.kernels import rbf_kernel
+        >>> x, y = np.array([1.0, 2.0]), np.array([2.0, 0.5])
+        >>> round(float(rbf_kernel(x, y)), 4)
+        0.1969
     """
-    if backend == "jax":
-        return rbf_kernel_jax(x1, x2, gamma)
-    elif backend == "torch":
-        return rbf_kernel_torch(x1, x2, gamma)
-    else:
-        return rbf_kernel_numpy(x1, x2, gamma)
+    return get_backend(backend).rbf_kernel(x1, x2, gamma=gamma)

@@ -13,9 +13,9 @@
 # limitations under the License.
 
 import pytest
-from qcml.simulator.simulator import QuantumSimulator
-from qcml.simulator.circuit import QuantumCircuit
+
 from qcml.simulator.backend import set_backend
+from qcml.simulator.simulator import QuantumSimulator
 
 
 @pytest.fixture(autouse=True)

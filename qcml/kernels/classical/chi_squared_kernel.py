@@ -12,26 +12,35 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .jax.chi_squared_kernel import chi_squared_kernel as chi_squared_kernel_jax
-from .numpy.chi_squared_kernel import chi_squared_kernel as chi_squared_kernel_numpy
-from .torch.chi_squared_kernel import chi_squared_kernel as chi_squared_kernel_torch
+
+from ._backend import get_backend
 
 
-def chi_squared_kernel(x1, x2, backend="numpy"):
-    """
-    Compute the Chi-Squared kernel between two vectors.
+def chi_squared_kernel(x1, x2, backend="numpy", eps=1e-8):
+    """Additive chi-squared kernel.
+
+    ``k(x, y) = sum_i 2 * x_i * y_i / (x_i + y_i)``
+
+    This kernel is intended for non-negative features such as histograms.
 
     Args:
-        x1: First input vector.
-        x2: Second input vector.
-        backend (str): Backend to use ('jax', 'numpy', 'torch'). Default is 'numpy'.
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        backend (str): Array library to use: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
+        eps (float): Small constant that avoids division by zero.
 
     Returns:
-        Kernel result based on the selected backend.
+        The kernel value, as an array of the selected backend.
+
+    Raises:
+        ValueError: If ``backend`` is not supported.
+        ImportError: If the backend library is not installed.
+
+    Example:
+        >>> import numpy as np
+        >>> from qcml.kernels import chi_squared_kernel
+        >>> x, y = np.array([1.0, 2.0]), np.array([2.0, 0.5])
+        >>> round(float(chi_squared_kernel(x, y)), 4)
+        2.1333
     """
-    if backend == "jax":
-        return chi_squared_kernel_jax(x1, x2)
-    elif backend == "torch":
-        return chi_squared_kernel_torch(x1, x2)
-    else:
-        return chi_squared_kernel_numpy(x1, x2)
+    return get_backend(backend).chi_squared_kernel(x1, x2, eps=eps)

@@ -12,12 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import logging
 import os
-import logging
-from jax.lib import xla_bridge
-import jax.numpy as jnp
+
 import jax
-import logging
+import jax.numpy as jnp
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +82,7 @@ def jax_setup(
             )
 
             # Get and print backend platform
-            backend = xla_bridge.get_backend().platform
+            backend = jax.default_backend()
             logger.info(f"Backend in use: {backend}")
 
             # Get and print GPU devices

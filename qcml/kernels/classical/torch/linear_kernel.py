@@ -12,8 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 import torch
 
 
 def linear_kernel(x1, x2):
-    return torch.matmul(x1, x2)
+    """Linear kernel implemented with PyTorch.
+
+    ``k(x, y) = <x, y>``
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+
+    Returns:
+        The kernel value. Leading batch dimensions are broadcast, so passing
+        arrays of shape ``(..., n_features)`` returns shape ``(...)``.
+    """
+    return torch.sum(x1 * x2, dim=-1)

@@ -13,11 +13,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import pennylane as qml
+import jax
+import jax.numpy as jnp
 import numpy as np
+import optax
+import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
-from qcml.utils.model import *
+
+from qcml.utils.model import chunk_vmapped_fn, train
 
 
 class IQPVariationalClassifier(BaseEstimator, ClassifierMixin):
@@ -33,7 +37,7 @@ class IQPVariationalClassifier(BaseEstimator, ClassifierMixin):
         convergence_interval=200,
         random_state=42,
         scaling=1.0,
-        dev_type="default.qubit.jax",
+        dev_type="default.qubit",
         qnode_kwargs={"interface": "jax"},
     ):
         r"""
@@ -131,8 +135,11 @@ class IQPVariationalClassifier(BaseEstimator, ClassifierMixin):
 
         self.classes_ = classes
         self.n_classes_ = len(self.classes_)
-        assert self.n_classes_ == 2
-        assert 1 in self.classes_ and -1 in self.classes_
+        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
+            raise ValueError(
+                f"{type(self).__name__} supports binary labels -1 and 1, "
+                f"got {list(self.classes_)}."
+            )
 
         self.n_qubits_ = n_features
         self.initialize_params()

@@ -12,8 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import numpy as np
 import sympy as sp
-from constants.fractions import common_fractions
+
+from .fractions import common_fractions
 
 # Define symbolic constants
 hbar, pi = sp.symbols("ħ π", real=True, positive=True)

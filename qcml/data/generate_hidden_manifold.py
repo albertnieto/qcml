@@ -16,8 +16,10 @@
 """Generate datasets for the HIDDEN MANIFOLD and HIDDEN MANIFOLD DIFF benchmarks."""
 
 import os
+
 import numpy as np
 from sklearn.model_selection import train_test_split
+
 from qcml.data import generate_hidden_manifold_model
 
 np.random.seed(3)

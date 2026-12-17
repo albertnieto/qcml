@@ -16,8 +16,10 @@
 """Generate datasets for the HYPERPLANES DIFF benchmark."""
 
 import os
+
 import numpy as np
 from sklearn.model_selection import train_test_split
+
 from qcml.data import generate_hyperplanes_parity
 
 np.random.seed(1)
@@ -29,7 +31,6 @@ dim_hyperplanes = 3
 n_samples = 300
 
 for n_hyperplanes in range(2, 21):
-
     X, y = generate_hyperplanes_parity(
         n_samples, n_features, n_hyperplanes, dim_hyperplanes
     )
