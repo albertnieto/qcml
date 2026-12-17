@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import inspect
+
 import numpy as np
 from sklearn.svm import SVC as SVC_base
 
@@ -27,8 +29,25 @@ from qcml.kernels import (
     sigmoid_kernel,
 )
 
+# scikit-learn's own default for SVC(probability=...): False on older releases,
+# a "deprecated" sentinel from 1.9 on. Using it avoids a FutureWarning on every fit.
+_PROBABILITY_DEFAULT = (
+    inspect.signature(SVC_base.__init__).parameters["probability"].default
+)
+
 
 class SVCCustom(SVC_base):
+    """scikit-learn ``SVC`` that uses the kernels from :mod:`qcml.kernels`.
+
+    Args:
+        kernel: A qcml kernel name (``"rbf"``, ``"laplacian"``, ``"anova"``, ...),
+            ``"precomputed"``, or any callable ``k(X, Y) -> Gram matrix``.
+        **kernel_params: Extra keyword arguments for the qcml kernel, for
+            example ``gamma=0.5`` for ``"laplacian"``.
+
+    The other arguments are those of :class:`sklearn.svm.SVC`.
+    """
+
     def __init__(
         self,
         C=1.0,
@@ -37,7 +56,7 @@ class SVCCustom(SVC_base):
         gamma="scale",
         coef0=0.0,
         shrinking=True,
-        probability=False,
+        probability=_PROBABILITY_DEFAULT,
         tol=0.001,
         max_iter=-1,
         random_state=None,
@@ -61,12 +80,15 @@ class SVCCustom(SVC_base):
             kernel_function = kernel_map[kernel]
 
             def custom_kernel(X, Y):
-                return np.array(
-                    [[kernel_function(x, y, **kernel_params) for y in Y] for x in X]
+                # qcml kernels broadcast over leading axes, so the whole Gram
+                # matrix is computed in one vectorised call.
+                X, Y = np.asarray(X), np.asarray(Y)
+                return np.asarray(
+                    kernel_function(X[:, None, :], Y[None, :, :], **kernel_params)
                 )
 
             kernel = custom_kernel
-        elif kernel != "precomputed":
+        elif not callable(kernel) and kernel != "precomputed":
             raise ValueError(
                 f"Unknown kernel '{kernel}' specified. Available kernels are: {list(kernel_map.keys())} or 'precomputed'."
             )

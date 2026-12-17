@@ -29,6 +29,17 @@ from qcml.utils.model import chunk_vmapped_fn
 jax.config.update("jax_enable_x64", True)
 
 
+def _unregularised_logistic_regression():
+    """LogisticRegression without regularisation, for any scikit-learn >= 1.4.
+
+    scikit-learn 1.10 replaced ``C`` by ``alpha = 1 / C``; older versions only
+    have ``C``.
+    """
+    if "alpha" in LogisticRegression().get_params():
+        return LogisticRegression(alpha=0.0, solver="lbfgs", tol=1e-3)
+    return LogisticRegression(C=np.inf, solver="lbfgs", tol=1e-3)
+
+
 class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
     def __init__(
         self,
@@ -72,7 +83,7 @@ class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
         Args:
             linear_model (sklearn Estimator): linear model to use with the transformed features.
                 It is cloned on every call to ``fit``. Defaults to an unregularised
-                ``LogisticRegression(C=np.inf, solver="lbfgs", tol=1e-3)``.
+                ``LogisticRegression`` (no regularisation, ``solver="lbfgs"``).
             n_episodes (int): Number of features fed into the linear model after data transformation.
             n_qfeatures (str, int): Determines the number of features fed into the quantum circuit to transform the
                 data. This is the number of qubits used by the model. If 'full', the number of qubits is equal
@@ -203,7 +214,7 @@ class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
         """
 
         base_model = (
-            LogisticRegression(C=np.inf, solver="lbfgs", tol=1e-3)
+            _unregularised_logistic_regression()
             if self.linear_model is None
             else self.linear_model
         )

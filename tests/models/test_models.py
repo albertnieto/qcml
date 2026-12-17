@@ -1,0 +1,107 @@
+# Copyright 2024 Albert Nieto
+
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+
+#     http://www.apache.org/licenses/LICENSE-2.0
+
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Every model in qcml.models must fit and predict on a tiny dataset.
+
+These are smoke tests: they run very few optimisation steps and only check
+that the full fit / predict path works end to end with current PennyLane, JAX
+and scikit-learn releases.
+"""
+
+from __future__ import annotations
+
+import inspect
+import warnings
+
+import numpy as np
+import pytest
+from sklearn.base import clone
+
+import qcml.models as M
+
+FAST_SETTINGS = {
+    "max_steps": 3,
+    "n_episodes": 2,
+    "max_iter": 20,
+    "batch_size": 4,
+    "max_vmap": 4,
+    "n_layers": 1,
+    "convergence_interval": 2,
+}
+IMAGE_MODELS = {"ConvolutionalNeuralNetwork", "QuanvolutionalNeuralNetwork", "WeiNet"}
+PRECOMPUTED = {"SVC", "KernelPerceptron"}
+REQUIRED_ARGS = {
+    "KernelMLPClassifier": {
+        "hidden_layer_sizes": [8],
+        "learning_rate_init": 0.01,
+        "num_classes": 2,
+    }
+}
+
+
+def build(name):
+    cls = getattr(M, name)
+    params = inspect.signature(cls.__init__).parameters
+    kwargs = {k: v for k, v in FAST_SETTINGS.items() if k in params}
+    kwargs.update(REQUIRED_ARGS.get(name, {}))
+    return cls(**kwargs)
+
+
+def dataset(name):
+    rng = np.random.default_rng(0)
+    X = rng.uniform(-1, 1, size=(16, 16 if name in IMAGE_MODELS else 4))
+    y = np.where(X[:, 0] + X[:, 1] > 0, 1, -1)
+    if name == "KernelMLPClassifier":
+        y = (y > 0).astype(int)
+    return X, y
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", M.__all__)
+def test_fit_and_predict(name):
+    model = build(name)
+    X, y = dataset(name)
+    if name in PRECOMPUTED:
+        X = X @ X.T
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # convergence warnings are expected here
+        model.fit(X, y)
+        predictions = np.asarray(model.predict(X)).ravel()
+    assert predictions.shape == (len(y),)
+    assert set(np.unique(predictions)) <= set(np.unique(y))
+
+
+@pytest.mark.parametrize("name", [n for n in M.__all__ if n != "KernelMLPClassifier"])
+def test_models_follow_the_scikit_learn_parameter_api(name):
+    """get_params / clone must work so models can be used in grid searches."""
+    model = build(name)
+    assert clone(model).get_params().keys() == model.get_params().keys()
+
+
+@pytest.mark.parametrize(
+    "name", ["IQPKernelClassifier", "CircuitCentricClassifier", "VanillaQNN"]
+)
+def test_non_binary_labels_are_rejected(name):
+    model = build(name)
+    X, _ = dataset(name)
+    with pytest.raises(ValueError, match="binary labels"):
+        model.fit(X, np.arange(len(X)) % 3)
+
+
+@pytest.mark.slow
+def test_quantum_kitchen_sinks_instances_do_not_share_state():
+    X, y = dataset("QuantumKitchenSinks")
+    a = M.QuantumKitchenSinks(n_episodes=2, random_state=0).fit(X, y)
+    b = M.QuantumKitchenSinks(n_episodes=2, random_state=1).fit(X, y)
+    assert a.linear_model_ is not b.linear_model_
