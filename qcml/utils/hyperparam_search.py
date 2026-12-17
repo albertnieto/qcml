@@ -15,6 +15,7 @@
 
 """Utility functions for hyperparameter search"""
 
+import ast
 import csv
 
 import numpy as np
@@ -56,7 +57,7 @@ def construct_hyperparameter_grid(hyperparameter_settings, classifier_name):
             val = hyperparameter_settings[classifier_name][hyperparam]["val"]
             dtype = hyperparameter_settings[classifier_name][hyperparam]["dtype"]
             if dtype == "tuple":
-                hyperparameter_grid[hyperparam] = [eval(v) for v in val]
+                hyperparameter_grid[hyperparam] = [ast.literal_eval(v) for v in val]
             else:
                 hyperparameter_grid[hyperparam] = np.array(val, dtype=dtype)
 

@@ -1,0 +1,37 @@
+name: Bug report
+description: Something does not work as documented, crashes or gives a wrong number.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report a bug! Please fill in the details below.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal example
+      description: The smallest script that shows the problem.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: traceback
+    attributes:
+      label: Error message or output
+      render: text
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Paste the output of the command below.
+      value: |
+        python -c "import sys, qcml, jax, pennylane, sklearn, numpy; print(sys.version); print('qcml', qcml.__version__, '| jax', jax.__version__, '| pennylane', pennylane.__version__, '| sklearn', sklearn.__version__, '| numpy', numpy.__version__)"
+      render: text
+    validations:
+      required: true

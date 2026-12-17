@@ -1,31 +1,40 @@
-PYTHON := python3
+# Common development tasks. Run `make help` to list them.
+.DEFAULT_GOAL := help
+PY ?= python
 
-all: test lint
+.PHONY: help install test test-all coverage lint format doctest build clean
 
-install:
-	$(PYTHON) -m pip install -r requirements.txt
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
 
-test:
-	tox
+install: ## Install qcml in editable mode with development tools
+	uv pip install -e . --group dev
+	pre-commit install
 
-lint:
-	tox -e lint
+test: ## Run the fast test suite
+	$(PY) -m pytest -m "not slow"
 
-build:
-	$(PYTHON) -m build
+test-all: ## Run every test, including model smoke tests (slow)
+	$(PY) -m pytest
 
-clean:
-	rm -rf build dist *.egg-info
-	find . -name '__pycache__' -exec rm -rf {} +
+coverage: ## Run tests with a coverage report
+	$(PY) -m pytest -m "not slow" --cov=qcml --cov-report=term-missing
 
-tox:
-	tox
+doctest: ## Run the examples in docstrings
+	$(PY) -m pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/simulator/circuit.py qcml/utils/circuits.py
 
-pytest:
-	pytest
+lint: ## Check code style
+	ruff check .
+	ruff format --check .
 
-format:
-	black qcml tests
+format: ## Fix code style
+	ruff check --fix .
+	ruff format .
 
-release: clean build
-	$(PYTHON) -m twine upload dist/*
+build: clean ## Build wheel and sdist into dist/
+	$(PY) -m build
+	twine check --strict dist/*
+
+clean: ## Remove build artefacts and caches
+	rm -rf build dist *.egg-info .pytest_cache .ruff_cache .coverage htmlcov
+	find . -name '__pycache__' -type d -prune -exec rm -rf {} +
