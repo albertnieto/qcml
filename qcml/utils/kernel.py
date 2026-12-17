@@ -230,9 +230,31 @@ def batched_gram_matrix(X1, X2, kernel_func, batch_size=100, **kernel_params):
 
 
 def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
-    Gram_matrix = batched_gram_matrix(
-        X1, X2, kernel_func, batch_size=100, **kernel_params
-    )
+    """Return the matrix ``K[i, j] = kernel_func(X1[i], X2[j], **kernel_params)``.
+
+    If ``kernel_func`` has a ``gram_matrix`` attribute (all quantum kernels in
+    :mod:`qcml.kernels.quantum_kernels` do), that function is used: it simulates
+    every data point once instead of once per pair. Otherwise the pairwise
+    kernel is vectorised with :func:`jax.vmap` in blocks of 100 x 100.
+
+    Args:
+        X1: Array of shape ``(n1, n_features)``.
+        X2: Array of shape ``(n2, n_features)``. For kernels with data-dependent
+            defaults (such as the bandwidth of the projected quantum kernel) this
+            is the reference set, so pass the training data here.
+        kernel_func: Pairwise kernel ``k(x1, x2, **kernel_params)``.
+        **kernel_params: Keyword arguments for ``kernel_func``.
+
+    Returns:
+        Array of shape ``(n1, n2)``.
+    """
+    fast_gram = getattr(kernel_func, "gram_matrix", None)
+    if fast_gram is not None:
+        Gram_matrix = fast_gram(X1, X2, **kernel_params)
+    else:
+        Gram_matrix = batched_gram_matrix(
+            X1, X2, kernel_func, batch_size=100, **kernel_params
+        )
 
     # Log details about the computation after the matrix has been computed
     logger.debug(

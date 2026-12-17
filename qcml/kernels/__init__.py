@@ -42,6 +42,8 @@ _QUANTUM_KERNELS = (
     "iqp_embedding_kernel",
     "angle_embedding_kernel",
     "amplitude_embedding_kernel",
+    "projected_quantum_features",
+    "default_projected_gamma",
 )
 
 __all__ = [

@@ -37,7 +37,7 @@ Plain pip works too: `pip install -e . && pip install --group dev` (pip ≥ 25.1
 | Coverage | `pytest --cov=qcml --cov-report=term-missing` |
 | Lint | `ruff check .` |
 | Format | `ruff format .` (check only: `ruff format --check .`) |
-| Doctests (examples in docstrings) | `pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/simulator/circuit.py qcml/utils/circuits.py` |
+| Doctests (examples in docstrings) | `pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/simulator/circuit.py qcml/utils/circuits.py` |
 | Build wheel + sdist | `python -m build && twine check dist/*` |
 | All pre-commit hooks | `pre-commit run --all-files` |
 
@@ -54,7 +54,7 @@ qcml/
     classical/            one file per kernel = dispatcher with `backend=` arg
       _backend.py         lazy loader: imports numpy/jax/torch sub-package on demand
       numpy/ jax/ torch/  one implementation per backend, same signature
-    quantum_kernels.py    pairwise quantum kernels (PennyLane, JAX interface)
+    quantum_kernels.py    quantum kernels (PennyLane + JAX), each with a .gram_matrix fast path
   models/
     quantum/              quantum classifiers (most adapted from XanaduAI/qml-benchmarks)
     classical/            SVC/perceptron/MLP baselines and kernel variants
@@ -82,9 +82,14 @@ tools/                    developer scripts, not shipped in the wheel
    value against scikit-learn or a closed-form formula.
 3. **Quantum kernels must be valid kernels**: symmetric, positive
    semi-definite, `K(x, x) = 1`, values in `[0, 1]`. Fidelity kernels return
-   `qml.probs(...)[0]`, never an expectation value. Any randomness inside a
-   kernel must be seeded (see `projected_quantum_kernel(seed=...)`), otherwise
-   `K(a, b)` is computed with a different circuit on every call.
+   the overlap `|<phi(y)|phi(x)>|^2` (computed from state vectors, equal to
+   `qml.probs(...)[0]` of the overlap circuit), never an expectation value.
+   Any randomness inside a kernel must be seeded (see
+   `projected_quantum_kernel(seed=...)`), and hyperparameters such as a
+   bandwidth must not depend on the pair of points. Each quantum kernel has a
+   `kernel.gram_matrix(X1, X2)` fast path; keep it and the pairwise form in
+   sync (`test_pairwise_matches_gram_matrix`), and test new kernels against the
+   overlap circuit in PennyLane and the formula in the paper they cite.
 4. **Never import optional libraries at module import time** in code that
    core modules import. `torch`, `matplotlib`, `seaborn`, `qiskit`, `qutip`,
    `umap`, `pynvml`, … must stay optional (see the extras in

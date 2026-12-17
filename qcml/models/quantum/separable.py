@@ -23,6 +23,7 @@ import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.kernels.quantum_kernels import separable_kernel
 from qcml.utils.model import chunk_vmapped_fn, make_kernel_classifier, train
 
 jax.config.update("jax_enable_x64", True)
@@ -276,10 +277,12 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
             classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
                 estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
             C (float): regularization parameter for the SVC. Lower values imply stronger regularization.
-            jit (bool): Whether to use just in time compilation.
+            jit (bool): Not used. The kernel is always JIT-compiled. Kept for
+                backward compatibility.
             random_state (int): Seed used for pseudorandom number generation.
-            dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
-            qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
+            dev_type (str): Not used: the kernel of a product state is computed
+                directly. Kept for backward compatibility.
+            qnode_kwargs (dict): Not used. Kept for backward compatibility.
             scaling (float): Factor by which to scale the input data.
         """
         # attributes that do not depend on data
@@ -303,63 +306,22 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
     def generate_key(self):
         return jax.random.PRNGKey(self.rng.integers(1000000))
 
-    def construct_circuit(self):
-        projector = np.zeros([2, 2])
-        projector[0, 0] = 1.0
-
-        dev = qml.device(self.dev_type, wires=1)
-
-        @qml.qnode(dev, **self.qnode_kwargs)
-        def qubit_circuit(x):
-            """
-            Compute the overlap probability for a single qubit to avoid large state vectors.
-            This is used to compute the full overlap below.
-            """
-            for _ in range(self.encoding_layers):
-                qml.RX(-np.pi / 4, wires=0)
-                qml.RY(-x[0], wires=0)
-            for _ in range(self.encoding_layers):
-                qml.RY(x[1], wires=0)
-                qml.RX(np.pi / 4, wires=0)
-            return qml.expval(qml.Hermitian(projector, wires=0))
-
-        self.circuit = qubit_circuit
-
-        def circuit(x):
-            probs = [
-                qubit_circuit(jnp.array([x[i], x[i + self.n_qubits_]]))
-                for i in range(self.n_qubits_)
-            ]
-            return jnp.prod(jnp.array(probs))
-
-        if self.jit:
-            circuit = jax.jit(circuit)
-        self.forward = circuit
-
-        return self.forward
-
     def precompute_kernel(self, X1, X2):
-        """
-        compute the kernel matrix relative to data sets X1 and X2
+        """Compute the kernel matrix ``K[i, j] = k(X1[i], X2[j])``.
+
+        Uses :func:`qcml.kernels.quantum_kernels.separable_kernel`. The state is
+        a product state, so the overlap is the product of single-qubit overlaps.
+
         Args:
-            X1 (np.array): first dataset of input vectors
-            X2 (np.array): second dataset of input vectors
+            X1 (np.ndarray): First data set, shape ``(n1, n_features)``.
+            X2 (np.ndarray): Second data set, shape ``(n2, n_features)``.
+
         Returns:
-            kernel_matrix (np.array): matrix of size (len(X1),len(X2)) with elements K(x_1,x_2)
+            np.ndarray: Kernel matrix of shape ``(n1, n2)``.
         """
-        dim1 = len(X1)
-        dim2 = len(X2)
-
-        # concatenate all pairs of vectors
-        Z = np.array(
-            [np.concatenate((X1[i], X2[j])) for i in range(dim1) for j in range(dim2)]
+        return np.asarray(
+            separable_kernel.gram_matrix(X1, X2, encoding_layers=self.encoding_layers)
         )
-        self.construct_circuit()
-        kernel_values = [self.forward(z) for z in Z]
-        # reshape the values into the kernel matrix
-        kernel_matrix = np.reshape(kernel_values, (dim1, dim2))
-
-        return kernel_matrix
 
     def initialize(self, n_features, classes=None):
         """Initialize attributes that depend on the number of features and the class labels.
@@ -381,7 +343,6 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
 
         self.n_qubits_ = n_features
         self.params_ = {}
-        self.construct_circuit()
 
     def fit(self, X, y):
         """Fit the model to data X and labels y. Uses sklearn's SVM classifier

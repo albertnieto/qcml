@@ -32,8 +32,27 @@ suite, CI and contributor documentation.
   return the state overlap `|<phi(y)|phi(x)>|^2`.
 - `projected_quantum_kernel` drew new random rotation angles on every call,
   so each entry of a Gram matrix used a different circuit and the matrix was
-  not symmetric. The angles now come from a `seed` argument (default `42`) and
-  the bandwidth is symmetric in both inputs.
+  not symmetric. The initial states now come from a `seed` argument
+  (default `42`).
+- `ProjectedQuantumKernel` (model) computed the bandwidth `gamma` from the
+  variance of the data passed to `predict`, not from the training data. The
+  prediction for a point therefore depended on which other points were
+  predicted with it (also present upstream). `gamma` is now computed once in
+  `fit` and stored in `gamma_`.
+- The projected quantum kernel now follows Huang et al. (2021) exactly, in the
+  function and in the model:
+  - the initial single-qubit states are Haar random, as in the paper (before,
+    the three rotation angles were drawn uniformly, which is not uniform on
+    the Bloch sphere);
+  - the evolution time matches Eq. (L4): PennyLane's `IsingXX(phi)` is
+    `exp(-i phi/2 XX)`, so the angles were half of the paper's
+    `exp(-i t/T x_j XX)`. With the default `t=1/3` the total time is now
+    `n_features/3`, as in the paper;
+  - the standalone kernel uses one bandwidth for the whole Gram matrix. The
+    default is the paper's `1 / (n_features * Var[features])`, computed from
+    the reference set `X2`. Before, it was recomputed for every pair of points,
+    which does not give a valid kernel. The pairwise form
+    `projected_quantum_kernel(x1, x2, ...)` now needs an explicit `gamma`.
 - `WeiNet`: all nine filter circuits used the same `(nu, mu)` because of a
   late-binding closure in a loop (also present upstream). Each filter now uses
   its own unitary.
@@ -89,9 +108,27 @@ suite, CI and contributor documentation.
 - `kernel_transform` accepts `random_state` for reproducible centres.
 - Kernel models get `predict_proba` from `CalibratedClassifierCV` on
   scikit-learn ≥ 1.9, where `SVC(probability=True)` is deprecated.
+- Quantum kernel functions no longer take `jit` and `qnode_kwargs`: the
+  simulations are always compiled, once per set of hyperparameters. The
+  separable, angle and amplitude kernels no longer take `dev_type`, because
+  their overlaps are computed directly from the product or amplitude states.
+  Their docstrings now state the maths and the paper each kernel comes from.
+- The `jit`, `max_vmap` and `qnode_kwargs` arguments of the three kernel
+  models are accepted but no longer used.
 
 ### Added
 
+- Every quantum kernel has a `gram_matrix(X1, X2, **params)` attribute that
+  simulates each data point once (`n1 + n2` simulations instead of `n1 * n2`
+  overlap circuits) and builds the matrix from the states. It gives the same
+  values as the overlap circuit (tested to `1e-12`).
+  `qcml.utils.kernel.compute_gram_matrix` uses it automatically, and so do
+  `IQPKernelClassifier`, `SeparableKernelClassifier` and
+  `ProjectedQuantumKernel`. On 150 training points, fit plus predict went from
+  12 s to 1.6 s for `IQPKernelClassifier` and from 440 s to 0.8 s for
+  `SeparableKernelClassifier`.
+- `qcml.kernels.projected_quantum_features` and
+  `qcml.kernels.default_projected_gamma`.
 - `qcml.__version__`.
 - A test suite that checks kernel values against scikit-learn, kernel
   validity (symmetry, positive semi-definiteness), the simulator against

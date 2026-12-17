@@ -12,23 +12,30 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Quantum kernels must be valid kernels: symmetric, PSD, K(x, x) = 1."""
+"""Quantum kernels: validity, agreement with PennyLane circuits and with the papers."""
 
 from __future__ import annotations
 
+import functools
+
 import jax.numpy as jnp
 import numpy as np
+import pennylane as qml
 import pytest
+from scipy.linalg import expm
 
 from qcml.kernels import quantum_kernels as qk
 from qcml.utils.kernel import compute_gram_matrix
 
 CASES = [
     (qk.separable_kernel, {}),
+    (qk.separable_kernel, {"encoding_layers": 3}),
     (qk.projected_quantum_kernel, {}),
     (qk.projected_quantum_kernel, {"embedding": "IQP"}),
     (qk.iqp_embedding_kernel, {}),
+    (qk.iqp_embedding_kernel, {"repeats": 2}),
     (qk.angle_embedding_kernel, {}),
+    (qk.angle_embedding_kernel, {"rotation": "X"}),
     (qk.amplitude_embedding_kernel, {}),
 ]
 IDS = [
@@ -37,42 +44,214 @@ IDS = [
 
 
 @pytest.fixture(scope="module")
-def gram_matrices():
+def data():
     rng = np.random.default_rng(7)
-    X = jnp.asarray(rng.uniform(-1, 1, size=(4, 3)))
-    return {
-        name: np.asarray(compute_gram_matrix(X, X, fn, **kw))
-        for name, (fn, kw) in zip(IDS, CASES)
-    }
+    return rng.uniform(-1, 1, size=(6, 3)), rng.uniform(-1, 1, size=(4, 3))
 
 
-@pytest.mark.parametrize("name", IDS)
-def test_gram_matrix_is_a_valid_kernel(gram_matrices, name):
-    K = gram_matrices[name]
-    np.testing.assert_allclose(K, K.T, atol=1e-6, err_msg="not symmetric")
-    np.testing.assert_allclose(np.diag(K), 1.0, atol=1e-6, err_msg="K(x, x) != 1")
-    assert K.min() >= -1e-9
-    assert K.max() <= 1 + 1e-9
-    assert np.linalg.eigvalsh(K).min() > -1e-6, "not positive semi-definite"
+@pytest.mark.parametrize(("kernel", "params"), CASES, ids=IDS)
+def test_gram_matrix_is_a_valid_kernel(data, kernel, params):
+    X, _ = data
+    K = np.asarray(compute_gram_matrix(X, X, kernel, **params))
+    np.testing.assert_allclose(K, K.T, atol=1e-12, err_msg="not symmetric")
+    np.testing.assert_allclose(np.diag(K), 1.0, atol=1e-12, err_msg="K(x, x) != 1")
+    assert K.min() >= -1e-12
+    assert K.max() <= 1 + 1e-12
+    assert np.linalg.eigvalsh(K).min() > -1e-10, "not positive semi-definite"
 
 
-def test_fidelity_kernel_matches_analytic_overlap():
+@pytest.mark.parametrize(("kernel", "params"), CASES, ids=IDS)
+def test_pairwise_matches_gram_matrix(data, kernel, params):
+    X, Y = data
+    params = dict(params)
+    if kernel is qk.projected_quantum_kernel:
+        params["gamma"] = 0.7
+    K = np.asarray(kernel.gram_matrix(X, Y, **params))
+    assert K.shape == (6, 4)
+    assert float(kernel(X[2], Y[1], **params)) == pytest.approx(K[2, 1], abs=1e-12)
+
+
+# --------------------------------------------------------------------------- #
+# Fidelity kernels agree with the overlap circuit run in PennyLane
+# --------------------------------------------------------------------------- #
+
+
+def _overlap_circuit_gram(template, n_wires, X, Y, **template_kwargs):
+    """Probability of |0...0> after U(x) U(y)^dagger, as on a quantum computer."""
+    dev = qml.device("default.qubit", wires=n_wires)
+
+    @qml.qnode(dev)
+    def circuit(a, b):
+        template(a, wires=range(n_wires), **template_kwargs)
+        qml.adjoint(template)(b, wires=range(n_wires), **template_kwargs)
+        return qml.probs()
+
+    return np.array([[circuit(a, b)[0] for b in Y] for a in X])
+
+
+@pytest.mark.parametrize(
+    ("kernel", "params", "template", "template_kwargs"),
+    [
+        (qk.iqp_embedding_kernel, {"repeats": 1}, qml.IQPEmbedding, {"n_repeats": 1}),
+        (qk.iqp_embedding_kernel, {"repeats": 3}, qml.IQPEmbedding, {"n_repeats": 3}),
+        (
+            qk.angle_embedding_kernel,
+            {"rotation": "X"},
+            qml.AngleEmbedding,
+            {"rotation": "X"},
+        ),
+        (
+            qk.angle_embedding_kernel,
+            {"rotation": "Y"},
+            qml.AngleEmbedding,
+            {"rotation": "Y"},
+        ),
+    ],
+)
+def test_fidelity_kernel_matches_overlap_circuit(
+    data, kernel, params, template, template_kwargs
+):
+    X, Y = data
+    expected = _overlap_circuit_gram(template, 3, X, Y, **template_kwargs)
+    np.testing.assert_allclose(kernel.gram_matrix(X, Y, **params), expected, atol=1e-12)
+
+
+def test_amplitude_kernel_matches_overlap_circuit(data):
+    X, Y = data  # 3 features -> padded to 4 amplitudes on 2 qubits
+    expected = _overlap_circuit_gram(
+        qml.AmplitudeEmbedding, 2, X, Y, pad_with=0.3, normalize=True
+    )
+    got = qk.amplitude_embedding_kernel.gram_matrix(X, Y, pad_with=0.3)
+    np.testing.assert_allclose(got, expected, atol=1e-12)
+
+
+@pytest.mark.parametrize("layers", [1, 2, 3])
+def test_separable_kernel_matches_circuit(data, layers):
+    """Layers of RX(pi/4) then RY(x_i) on each qubit (Bowles et al., App. C.18)."""
+    X, Y = data
+
+    def embedding(x, wires):
+        for _ in range(layers):
+            for i in wires:
+                qml.RX(np.pi / 4, wires=i)
+                qml.RY(x[i], wires=i)
+
+    expected = _overlap_circuit_gram(embedding, 3, X, Y)
+    got = qk.separable_kernel.gram_matrix(X, Y, encoding_layers=layers)
+    np.testing.assert_allclose(got, expected, atol=1e-12)
+
+
+def test_angle_kernel_closed_form():
     """For RY angle encoding, |<phi(y)|phi(x)>|^2 = prod_i cos^2((x_i - y_i) / 2)."""
-    x = jnp.array([0.3, -1.2])
-    y = jnp.array([1.0, 0.4])
-    expected = float(np.prod(np.cos((np.asarray(x) - np.asarray(y)) / 2) ** 2))
-    assert float(qk.angle_embedding_kernel(x, y, rotation="Y")) == pytest.approx(
-        expected
+    x, y = np.array([0.3, -1.2]), np.array([1.0, 0.4])
+    expected = float(np.prod(np.cos((x - y) / 2) ** 2))
+    assert float(qk.angle_embedding_kernel(x, y)) == pytest.approx(expected)
+    assert float(qk.angle_embedding_kernel(x, y, rotation="Z")) == pytest.approx(1.0)
+
+
+def test_input_validation():
+    with pytest.raises(ValueError, match="Unknown rotation"):
+        qk.angle_embedding_kernel(np.zeros(2), np.zeros(2), rotation="W")
+    with pytest.raises(ValueError, match="norm 1"):
+        qk.amplitude_embedding_kernel(
+            np.array([1.0, 1.0]), np.array([1.0, 0.0]), normalize=False
+        )
+    with pytest.raises(ValueError, match="2D array"):
+        qk.iqp_embedding_kernel.gram_matrix(np.zeros(3), np.zeros((2, 3)))
+
+
+def test_kernels_work_under_jax_vmap(data):
+    import jax
+
+    X, Y = data
+    row = jax.vmap(lambda y: qk.iqp_embedding_kernel(X[0], y))(jnp.asarray(Y))
+    np.testing.assert_allclose(row, qk.iqp_embedding_kernel.gram_matrix(X, Y)[0])
+
+
+# --------------------------------------------------------------------------- #
+# Projected quantum kernel (Huang et al., 2021)
+# --------------------------------------------------------------------------- #
+
+_PAULIS = {
+    "I": np.eye(2),
+    "X": np.array([[0, 1], [1, 0]], dtype=complex),
+    "Y": np.array([[0, -1j], [1j, 0]]),
+    "Z": np.diag([1.0, -1.0]).astype(complex),
+}
+
+
+def _op(pauli_by_qubit: dict[int, str], n_qubits: int) -> np.ndarray:
+    return functools.reduce(
+        np.kron, [_PAULIS[pauli_by_qubit.get(q, "I")] for q in range(n_qubits)]
     )
 
 
+def _huang_hamiltonian_features(x, t, trotter_steps, seed):
+    """Eq. (L4) of Huang et al. with dense matrices, independent of PennyLane."""
+    n = len(x)
+    n_qubits = n + 1
+    angles = qk._haar_random_rotation_angles(n_qubits, seed)
+    state = functools.reduce(
+        np.kron,
+        [qml.matrix(qml.Rot(*angles[q], wires=0))[:, 0] for q in range(n_qubits)],
+    )
+    tau = t * n
+    step = np.eye(2**n_qubits, dtype=complex)
+    for j in range(n):
+        heisenberg = sum(_op({j: p, j + 1: p}, n_qubits) for p in "XYZ")
+        step = expm(-1j * tau / trotter_steps * x[j] * heisenberg) @ step
+    state = np.linalg.matrix_power(step, trotter_steps) @ state
+    return np.array(
+        [
+            np.real(state.conj() @ _op({q: p}, n_qubits) @ state)
+            for p in "XYZ"
+            for q in range(n_qubits)
+        ]
+    )
+
+
+def test_hamiltonian_embedding_matches_paper_formula():
+    x = np.array([0.4, -0.9, 0.25])
+    features = qk.projected_quantum_features(x[None], t=0.6, trotter_steps=3, seed=11)[
+        0
+    ]
+    expected = _huang_hamiltonian_features(x, t=0.6, trotter_steps=3, seed=11)
+    np.testing.assert_allclose(features, expected, atol=1e-10)
+
+
+def test_initial_states_are_haar_random():
+    """Haar-random qubits have <Z> uniform in [-1, 1]: mean 0, mean square 1/3."""
+    angles = qk._haar_random_rotation_angles(20_000, seed=0)
+    z = np.cos(angles[:, 1])
+    assert abs(z.mean()) < 0.02
+    assert (z**2).mean() == pytest.approx(1 / 3, abs=0.01)
+
+
+def test_projected_kernel_default_gamma_uses_reference_set(data):
+    X, Y = data
+    F_X = qk.projected_quantum_features(X)
+    F_Y = qk.projected_quantum_features(Y)
+    gamma0 = 1.0 / (X.shape[1] * np.var(F_Y))
+    sq = ((F_X[:, None, :] - F_Y[None, :, :]) ** 2).sum(-1)
+    expected = np.exp(-2.0 * gamma0 * sq)
+    got = qk.projected_quantum_kernel.gram_matrix(X, Y, gamma_factor=2.0)
+    np.testing.assert_allclose(got, expected, atol=1e-12)
+
+
 def test_projected_kernel_is_deterministic_for_a_seed():
-    x, y = jnp.array([0.1, 0.5]), jnp.array([-0.3, 0.8])
-    first = float(qk.projected_quantum_kernel(x, y, seed=3))
-    assert float(qk.projected_quantum_kernel(x, y, seed=3)) == pytest.approx(first)
-    assert float(qk.projected_quantum_kernel(y, x, seed=3)) == pytest.approx(first)
+    x, y = np.array([0.1, 0.5]), np.array([-0.3, 0.8])
+    first = float(qk.projected_quantum_kernel(x, y, gamma=1.0, seed=3))
+    assert float(qk.projected_quantum_kernel(x, y, gamma=1.0, seed=3)) == first
+    assert float(qk.projected_quantum_kernel(y, x, gamma=1.0, seed=3)) == (
+        pytest.approx(first)
+    )
+    assert float(qk.projected_quantum_kernel(x, y, gamma=1.0, seed=4)) != first
 
 
-def test_projected_kernel_rejects_unknown_embedding():
+def test_projected_kernel_input_validation():
+    with pytest.raises(ValueError, match="explicit gamma"):
+        qk.projected_quantum_kernel(np.zeros(2), np.zeros(2))
     with pytest.raises(ValueError, match="Unknown embedding"):
-        qk.projected_quantum_kernel(jnp.zeros(2), jnp.zeros(2), embedding="QAOA")
+        qk.projected_quantum_kernel(
+            np.zeros(2), np.zeros(2), gamma=1.0, embedding="QAOA"
+        )
