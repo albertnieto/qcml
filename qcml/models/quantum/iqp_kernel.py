@@ -16,13 +16,12 @@
 import time
 
 import jax
-import jax.numpy as jnp
 import numpy as np
-import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
 
-from qcml.utils.model import chunk_vmapped_fn, make_kernel_classifier
+from qcml.kernels.quantum_kernels import iqp_embedding_kernel
+from qcml.utils.model import make_kernel_classifier
 
 jax.config.update("jax_enable_x64", True)
 
@@ -41,7 +40,8 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
         qnode_kwargs={"interface": "jax-jit", "diff_method": None},
     ):
         r"""
-        Kernel version of the classifier from https://arxiv.org/pdf/1804.11326v2.pdf.
+        Kernel version of the IQP classifier (Havlíček et al., 2019, arXiv:1804.11326;
+        Bowles et al., 2024, arXiv:2403.07059, Appendix C.9).
         The kernel function is given by
 
         .. math::
@@ -53,19 +53,20 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
         classifier SVC. This  allows us to benefit from JAX parallelisation when computing the kernel
         matrices.
 
-        The model requires evaluating a number of circuits given by the square of the number of data
-        samples, and is therefore only appropriate for relatively small datasets.
+        Every data point is simulated once and the kernel matrix is built from the
+        overlaps of the resulting state vectors, which gives the same values as running
+        the overlap circuit for every pair.
 
         Args:
             classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
                 estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
             repeats (int): number of times the IQP structure is repeated in the embedding circuit.
             C (float): regularization parameter for SVC. Lower values imply stronger regularization.
-            jit (bool): Whether to use just in time compilation.
-            dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            qnode_kwargs (str): the key word arguments passed to the circuit qnode.
+            jit (bool): Not used. The kernel is always JIT-compiled. Kept so that
+                existing hyperparameter grids keep working.
+            dev_type (str): PennyLane device used to simulate the states.
+            max_vmap (int or None): Not used. Kept for backward compatibility.
+            qnode_kwargs (dict): Not used. Kept for backward compatibility.
             scaling (float): Factor by which to scale the input data.
             random_state (int): seed used for reproducibility.
         """
@@ -91,64 +92,25 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
     def generate_key(self):
         return jax.random.PRNGKey(self.rng.integers(1000000))
 
-    def construct_circuit(self):
-        dev = qml.device(self.dev_type, wires=self.n_qubits_)
-
-        @qml.qnode(dev, **self.qnode_kwargs)
-        def circuit(x):
-            """
-            circuit used to precomute the kernel matrix K(x_1,x_2).
-            Args:
-                x (np.array): vector of length 2*num_feature that is the concatenation of x_1 and x_2
-
-            Returns:
-                (float) the value of the kernel fucntion K(x_1,x_2)
-            """
-            qml.IQPEmbedding(
-                x[: self.n_qubits_], wires=range(self.n_qubits_), n_repeats=self.repeats
-            )
-            qml.adjoint(
-                qml.IQPEmbedding(
-                    x[self.n_qubits_ :],
-                    wires=range(self.n_qubits_),
-                    n_repeats=self.repeats,
-                )
-            )
-            return qml.probs()
-
-        self.circuit = circuit
-
-        if self.jit:
-            circuit = jax.jit(circuit)
-        return circuit
-
     def precompute_kernel(self, X1, X2):
-        """
-        compute the kernel matrix relative to data sets X1 and X2
+        """Compute the kernel matrix ``K[i, j] = k(X1[i], X2[j])``.
+
+        Uses :func:`qcml.kernels.quantum_kernels.iqp_embedding_kernel`, which
+        simulates every data point once and then takes the overlaps of the
+        states.
+
         Args:
-            X1 (np.array): first dataset of input vectors
-            X2 (np.array): second dataset of input vectors
+            X1 (np.ndarray): First data set, shape ``(n1, n_features)``.
+            X2 (np.ndarray): Second data set, shape ``(n2, n_features)``.
+
         Returns:
-            kernel_matrix (np.array): matrix of size (len(X1),len(X2)) with elements K(x_1,x_2)
+            np.ndarray: Kernel matrix of shape ``(n1, n2)``.
         """
-        dim1 = len(X1)
-        dim2 = len(X2)
-
-        # concatenate all pairs of vectors
-        Z = jnp.array(
-            [np.concatenate((X1[i], X2[j])) for i in range(dim1) for j in range(dim2)]
+        return np.asarray(
+            iqp_embedding_kernel.gram_matrix(
+                X1, X2, repeats=self.repeats, dev_type=self.dev_type
+            )
         )
-
-        circuit = self.construct_circuit()
-        self.batched_circuit = chunk_vmapped_fn(
-            jax.vmap(circuit, 0), start=0, max_vmap=self.max_vmap
-        )
-        kernel_values = self.batched_circuit(Z)[:, 0]
-
-        # reshape the values into the kernel matrix
-        kernel_matrix = np.reshape(kernel_values, (dim1, dim2))
-
-        return kernel_matrix
 
     def initialize(self, n_features, classes=None):
         """Initialize attributes that depend on the number of features and the class labels.
@@ -169,8 +131,6 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
             )
 
         self.n_qubits_ = n_features
-
-        self.construct_circuit()
 
     def fit(self, X, y):
         """Fit the model to data X and labels y. Uses sklearn's SVM classifier

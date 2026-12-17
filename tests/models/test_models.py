@@ -105,3 +105,20 @@ def test_quantum_kitchen_sinks_instances_do_not_share_state():
     a = M.QuantumKitchenSinks(n_episodes=2, random_state=0).fit(X, y)
     b = M.QuantumKitchenSinks(n_episodes=2, random_state=1).fit(X, y)
     assert a.linear_model_ is not b.linear_model_
+
+
+@pytest.mark.slow
+def test_projected_quantum_kernel_predictions_do_not_depend_on_the_test_batch():
+    """The bandwidth must come from the training data, not from the points we predict.
+
+    It used to be recomputed from the variance of the test batch, so the prediction
+    for a point changed depending on which other points were passed with it.
+    """
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(30, 3))
+    y = np.where(X[:, 0] + 0.5 * X[:, 1] > 0, 1, -1)
+    model = M.ProjectedQuantumKernel(trotter_steps=2).fit(X, y)
+    X_test = rng.normal(size=(8, 3))
+    batch = model.predict_proba(X_test)
+    one_by_one = np.vstack([model.predict_proba(x[None]) for x in X_test])
+    np.testing.assert_allclose(batch, one_by_one, atol=1e-10)

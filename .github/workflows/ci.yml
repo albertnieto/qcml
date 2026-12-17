@@ -49,7 +49,7 @@ jobs:
       - name: Fast tests
         run: pytest -m "not slow" --cov=qcml --cov-report=term-missing:skip-covered
       - name: Doctests
-        run: pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/simulator/circuit.py qcml/utils/circuits.py
+        run: pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/simulator/circuit.py qcml/utils/circuits.py
 
   torch:
     name: PyTorch backend

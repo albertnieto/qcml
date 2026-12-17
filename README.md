@@ -63,29 +63,39 @@ you ask for `backend="torch"`.
 ### A quantum kernel with scikit-learn
 
 ```python
-import jax.numpy as jnp
 from sklearn.datasets import make_moons
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import MinMaxScaler
 from sklearn.svm import SVC
 
 from qcml.kernels import iqp_embedding_kernel
-from qcml.utils.kernel import compute_gram_matrix
 
 X, y = make_moons(n_samples=60, noise=0.1, random_state=0)
 X = MinMaxScaler((-1, 1)).fit_transform(X)
 X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
 
-K_train = compute_gram_matrix(
-    jnp.array(X_train), jnp.array(X_train), iqp_embedding_kernel
-)
-K_test = compute_gram_matrix(
-    jnp.array(X_test), jnp.array(X_train), iqp_embedding_kernel
-)
+# Simulates every point once, then takes the overlaps of the quantum states.
+K_train = iqp_embedding_kernel.gram_matrix(X_train, X_train)
+K_test = iqp_embedding_kernel.gram_matrix(X_test, X_train)
 
 svc = SVC(kernel="precomputed").fit(K_train, y_train)
 print(f"Test accuracy: {svc.score(K_test, y_test):.2f}")  # Test accuracy: 0.93
 ```
+
+Every quantum kernel can be called on two vectors, `kernel(x1, x2)`, or on two
+data sets, `kernel.gram_matrix(X1, X2)`. `compute_gram_matrix` picks the fast
+form automatically. The values are exact (no measurement noise).
+
+| Kernel | What it computes | Source |
+| --- | --- | --- |
+| `iqp_embedding_kernel` | state overlap, IQP-style embedding (PennyLane `IQPEmbedding`) | Havlíček et al. 2019; Bowles et al. 2024 |
+| `projected_quantum_kernel` | Gaussian kernel on single-qubit X, Y, Z expectation values | Huang et al. 2021 |
+| `separable_kernel` | state overlap, product embedding (no entanglement) | Bowles et al. 2024 |
+| `angle_embedding_kernel` | state overlap, one rotation per feature | |
+| `amplitude_embedding_kernel` | state overlap, features as amplitudes | |
+
+Each docstring writes out the formula and the differences from the paper, if
+any.
 
 ### Compare quantum and classical models
 
@@ -139,6 +149,18 @@ sim.measure_all(num_shots=10)  # only 0 (|00>) and 3 (|11>)
 qcml is **alpha** software used for research. The API can still change
 between minor versions; every change is listed in the
 [changelog](CHANGELOG.md).
+
+## References
+
+Papers behind the quantum kernels:
+
+- V. Havlíček et al., "Supervised learning with quantum-enhanced feature
+  spaces", *Nature* 567, 209 (2019). [arXiv:1804.11326](https://arxiv.org/abs/1804.11326)
+- H.-Y. Huang et al., "Power of data in quantum machine learning",
+  *Nature Communications* 12, 2631 (2021). [arXiv:2011.01938](https://arxiv.org/abs/2011.01938)
+- J. Bowles, S. Ahmed and M. Schuld, "Better than classical? The subtle art of
+  benchmarking quantum machine learning models" (2024).
+  [arXiv:2403.07059](https://arxiv.org/abs/2403.07059)
 
 ## Citing qcml
 

@@ -15,16 +15,15 @@
 
 import time
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
 
-from qcml.utils.model import chunk_vmapped_fn, make_kernel_classifier
-
-jax.config.update("jax_enable_x64", True)
+from qcml.kernels.quantum_kernels import (
+    default_projected_gamma,
+    projected_quantum_features,
+)
+from qcml.utils.model import make_kernel_classifier
 
 
 class ProjectedQuantumKernel(BaseEstimator, ClassifierMixin):
@@ -40,292 +39,194 @@ class ProjectedQuantumKernel(BaseEstimator, ClassifierMixin):
         max_vmap=None,
         scaling=1.0,
         dev_type="default.qubit",
-        qnode_kwargs={"interface": "jax-jit", "diff_method": None},
+        qnode_kwargs=None,
         random_state=42,
     ):
-        r"""
-        Kernel based classifier from https://arxiv.org/pdf/2011.01938v2.pdf.
+        r"""Projected quantum kernel classifier (Huang et al., 2021, arXiv:2011.01938).
 
-        The Kernel function is
-
-        .. math::
-            k(x_i, x_j) = \exp (-\gamma  \sum_k \sum_{P \in \{X, Y, Z\}} ( \text{tr}(P \rho(x_i)_k)
-            - \text{tr}( P \rho(x_j)_k))^2)
-
-        where :math:`\rho_k(x_i)` is the reduced state of the kth qubit of the data embedded density matrix and
-        :math:`\gamma` is a hyperparameter of the model that we scale from the default value given in the plots.
-
-        For embedding='Hamiltonian' a layer or random single qubit rotations are performed, followed by a Hamiltonian
-        time evolution corresponding to a trotterised evolution of a Heisenberg Hamiltonian:
+        The kernel is
 
         .. math::
-            \prod_{j=1}^n \exp(-i \frac{t}{L} x_{j} (X_j X_{j+1} + Y_j Y_{j+1} + Z_j Z_{j+1})).
+            k(x_i, x_j) = \exp\Big(-\gamma \sum_k \sum_{P \in \{X, Y, Z\}}
+            \big(\mathrm{tr}[P \rho_k(x_i)] - \mathrm{tr}[P \rho_k(x_j)]\big)^2\Big),
 
-        where :math:`t` and :math:`L` are the evolution time and the number of trotter steps that are controlled by
-        hyperparameters `t` and `trotter_steps`.
+        where :math:`\rho_k(x)` is the reduced state of qubit ``k`` of the embedded
+        state. The bandwidth is :math:`\gamma = \text{gamma\_factor} \cdot \gamma_0`
+        with :math:`\gamma_0 = 1 / (n_\text{features} \mathrm{Var}[\phi])`, where the
+        variance is taken over all projected features of the **training** data
+        (Huang et al., Appendix L; Bowles et al., 2024, Eq. C24). It is computed once
+        in ``fit`` and stored in ``gamma_``.
 
-        For emedding='IQP' an IQP embedding is used via PennyLanes's IQPEmbedding class.
+        For ``embedding="Hamiltonian"`` every qubit starts in a fixed Haar-random
+        single-qubit state, followed by a Trotterised evolution of a 1D Heisenberg
+        Hamiltonian with couplings given by the data:
 
-        We precompute the kernel matrix from data and pass it to scikit-learn's support vector machine class SVC,
-        which fits a classifier.
+        .. math::
+            \Big[\prod_{j=1}^n \exp\big(-i \tfrac{\tau}{L} x_j (X_j X_{j+1} + Y_j Y_{j+1}
+            + Z_j Z_{j+1})\big)\Big]^L, \qquad \tau = t \cdot n_\text{features}.
+
+        For ``embedding="IQP"`` PennyLane's ``IQPEmbedding`` with two layers is used.
+        See :func:`qcml.kernels.quantum_kernels.projected_quantum_features`.
+
+        The kernel matrix is passed to scikit-learn's SVC (or another classifier that
+        accepts a precomputed kernel).
 
         Args:
-            classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
-                estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
-            gamma_factor (float): the factor that multiplies the default scaling parameter in the kernel.
-            C (float): regularization parameter when fitting the kernel model.
-            embedding (str): The choice of embedding circuit used to construct the kernel.
-                Either 'IQP' or 'Hamiltonian'.
-            t (float): The evolution time used in the 'Hamiltonian' data embedding. The time is
-                given by n_features*t.
-            trotter_steps (int): the number of trotter steps used in the 'Hamiltonian' embedding circuit.
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            jit (bool): Whether to use just in time compilation.
-            dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'
-            qnode_kwargs (str): the key word arguments passed to the circuit qnode.
+            classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a
+                scikit-learn estimator that accepts a precomputed kernel matrix. It is
+                cloned on every ``fit``.
+            gamma_factor (float): Factor that multiplies the default bandwidth.
+            C (float): Regularisation parameter of the classifier.
+            embedding (str): ``"Hamiltonian"`` or ``"IQP"``.
+            t (float): Evolution time per feature of the Hamiltonian embedding (the
+                total time is ``t * n_features``; Huang et al. use ``t = 1/3``).
+            trotter_steps (int): Number of Trotter steps ``L`` of the Hamiltonian
+                embedding.
+            jit (bool): Not used. The circuits are always JIT-compiled. Kept for
+                backward compatibility.
+            max_vmap (int or None): Not used. Kept for backward compatibility.
             scaling (float): Factor by which to scale the input data.
-            random_state (int): Seed used for pseudorandom number generation.
+            dev_type (str): PennyLane device used to simulate the circuits.
+            qnode_kwargs (dict or None): Not used. Kept for backward compatibility.
+            random_state (int): Seed for the Haar-random initial states and for the
+                classifier.
         """
-        # attributes that do not depend on data
-        self.gamma_factor = gamma_factor
         self.classifier = classifier
+        self.gamma_factor = gamma_factor
         self.C = C
         self.embedding = embedding
         self.t = t
         self.trotter_steps = trotter_steps
         self.jit = jit
+        self.max_vmap = max_vmap
+        self.scaling = scaling
         self.dev_type = dev_type
         self.qnode_kwargs = qnode_kwargs
-        self.scaling = scaling
         self.random_state = random_state
-        self.rng = np.random.default_rng(random_state)
 
-        if max_vmap is None:
-            self.max_vmap = 50
-        else:
-            self.max_vmap = max_vmap
-
-        # data-dependant attributes
-        # which will be initialised by calling "fit"
-        self.params_ = None
-        self.n_qubits_ = None
-        self.n_features_ = None
-        self.rotation_angles_ = None  # for hamiltonian embedding
-        self.scaler = None  # data scaler will be fitted on training data
-        self.circuit = None
-
-    def generate_key(self):
-        return jax.random.PRNGKey(self.rng.integers(1000000))
-
-    def construct_circuit(self):
-        """
-        Constructs the circuit to get the expvals of a given qubit and Pauli operator
-        We will use JAX to parallelize over these circuits in precompute kernel.
-        Args:
-            P: a pennylane Pauli X,Y,Z operator on a given qubit
-        """
-        if self.embedding == "IQP":
-
-            def embedding(x):
-                qml.IQPEmbedding(x, wires=range(self.n_qubits_), n_repeats=2)
-
-        elif self.embedding == "Hamiltonian":
-
-            def embedding(x):
-                evol_time = self.t / self.trotter_steps * (self.n_qubits_ - 1)
-                for i in range(self.n_qubits_):
-                    qml.Rot(
-                        self.rotation_angles_[i, 0],
-                        self.rotation_angles_[i, 1],
-                        self.rotation_angles_[i, 2],
-                        wires=i,
-                    )
-                for __ in range(self.trotter_steps):
-                    for j in range(self.n_qubits_ - 1):
-                        qml.IsingXX(x[j] * evol_time, wires=[j, j + 1])
-                        qml.IsingYY(x[j] * evol_time, wires=[j, j + 1])
-                        qml.IsingZZ(x[j] * evol_time, wires=[j, j + 1])
-
-        dev = qml.device(self.dev_type, wires=self.n_qubits_)
-
-        @qml.qnode(dev, **self.qnode_kwargs)
-        def circuit(x):
-            embedding(x)
-            return (
-                [qml.expval(qml.PauliX(wires=i)) for i in range(self.n_qubits_)]
-                + [qml.expval(qml.PauliY(wires=i)) for i in range(self.n_qubits_)]
-                + [qml.expval(qml.PauliZ(wires=i)) for i in range(self.n_qubits_)]
+    def _features(self, X):
+        return np.asarray(
+            projected_quantum_features(
+                X,
+                embedding=self.embedding,
+                t=self.t,
+                trotter_steps=self.trotter_steps,
+                seed=self.seed_,
+                dev_type=self.dev_type,
             )
+        )
 
-        self.circuit = circuit
+    def _rbf(self, F1, F2):
+        """``exp(-gamma_ * ||F1[i] - F2[j]||^2)`` for feature matrices."""
+        sq_dist = (
+            np.sum(F1**2, axis=1)[:, None]
+            + np.sum(F2**2, axis=1)[None, :]
+            - 2.0 * F1 @ F2.T
+        )
+        return np.exp(-self.gamma_ * np.maximum(sq_dist, 0.0))
 
-        def circuit_as_array(x):
-            return jnp.array(circuit(x))
-
-        if self.jit:
-            circuit_as_array = jax.jit(circuit_as_array)
-        circuit_as_array = jax.vmap(circuit_as_array, in_axes=(0))
-        circuit_as_array = chunk_vmapped_fn(circuit_as_array, 0, self.max_vmap)
-
-        return circuit_as_array
+    def _kernel_from_features(self, F):
+        """Gaussian kernel between features ``F`` and the training features."""
+        return self._rbf(F, self.features_train_)
 
     def precompute_kernel(self, X1, X2):
-        """
-        compute the kernel matrix relative to data sets X1 and X2
+        """Kernel matrix between two (already transformed) data sets.
+
+        Uses the bandwidth ``gamma_`` learned in ``fit``.
+
         Args:
-            X1 (np.array): first dataset of input vectors
-            X2 (np.array): second dataset of input vectors
+            X1 (np.ndarray): First data set, shape ``(n1, n_features)``.
+            X2 (np.ndarray): Second data set, shape ``(n2, n_features)``.
+
         Returns:
-            kernel_matrix (np.array): matrix of size (len(X1),len(X2)) with elements K(x_1,x_2)
+            np.ndarray: Kernel matrix of shape ``(n1, n2)``.
         """
-        dim1 = len(X1)
-        dim2 = len(X2)
+        return self._rbf(self._features(X1), self._features(X2))
 
-        # get all of the Pauli expvals needed to constrcut the kernel
-        self.circuit = self.construct_circuit()
-
-        valsX1 = np.array(self.circuit(X1))
-        valsX1 = np.reshape(valsX1, (dim1, 3, -1))
-        valsX2 = np.array(self.circuit(X2))
-        valsX2 = np.reshape(valsX2, (dim2, 3, -1))
-
-        valsX_X1 = valsX1[:, 0]
-        valsX_X2 = valsX2[:, 0]
-        valsY_X1 = valsX1[:, 1]
-        valsY_X2 = valsX2[:, 1]
-        valsZ_X1 = valsX1[:, 2]
-        valsZ_X2 = valsX2[:, 2]
-
-        all_vals_X1 = np.reshape(np.concatenate((valsX_X1, valsY_X1, valsZ_X1)), -1)
-        default_gamma = 1 / np.var(all_vals_X1) / self.n_features_
-
-        # construct kernel following plots
-        kernel_matrix = np.zeros([dim1, dim2])
-
-        for i in range(dim1):
-            for j in range(dim2):
-                sumX = sum(
-                    [
-                        (valsX_X1[i, q] - valsX_X2[j, q]) ** 2
-                        for q in range(self.n_qubits_)
-                    ]
-                )
-                sumY = sum(
-                    [
-                        (valsY_X1[i, q] - valsY_X2[j, q]) ** 2
-                        for q in range(self.n_qubits_)
-                    ]
-                )
-                sumZ = sum(
-                    [
-                        (valsZ_X1[i, q] - valsZ_X2[j, q]) ** 2
-                        for q in range(self.n_qubits_)
-                    ]
-                )
-
-                kernel_matrix[i, j] = np.exp(
-                    -default_gamma * self.gamma_factor * (sumX + sumY + sumZ)
-                )
-        return kernel_matrix
-
-    def initialize(self, n_features, classes=None):
-        """Initialize attributes that depend on the number of features and the class labels.
+    def fit(self, X, y):
+        """Fit the classifier on data ``X`` and labels ``y`` in ``{-1, 1}``.
 
         Args:
-            n_features (int): Number of features that the classifier expects
-            classes (array-like): class labels that the classifier expects
-        """
-        if classes is None:
-            classes = [-1, 1]
+            X (np.ndarray): Data of shape ``(n_samples, n_features)``.
+            y (np.ndarray): Labels of shape ``(n_samples,)``.
 
-        self.classes_ = classes
-        self.n_classes_ = len(self.classes_)
-        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
+        Returns:
+            self
+        """
+        X = np.asarray(X)
+        self.classes_ = np.unique(y)
+        if len(self.classes_) != 2 or set(self.classes_) != {-1, 1}:
             raise ValueError(
                 f"{type(self).__name__} supports binary labels -1 and 1, "
                 f"got {list(self.classes_)}."
             )
-
-        self.n_features_ = n_features
-
-        if self.embedding == "IQP":
-            self.n_qubits_ = self.n_features_
-        elif self.embedding == "Hamiltonian":
-            self.n_qubits_ = self.n_features_ + 1
-            self.rotation_angles_ = jnp.array(
-                self.rng.uniform(size=(self.n_qubits_, 3)) * np.pi * 2
+        if self.embedding not in ("Hamiltonian", "IQP"):
+            raise ValueError(
+                f"Unknown embedding {self.embedding!r}. Expected 'Hamiltonian' or 'IQP'."
             )
-        self.construct_circuit()
 
-    def fit(self, X, y):
-        """Fit the model to data X and labels y. Uses sklearn's SVM classifier
+        rng = np.random.default_rng(self.random_state)
+        self.seed_ = (
+            int(self.random_state)
+            if self.random_state is not None
+            else int(rng.integers(2**31))
+        )
+        self.n_features_ = X.shape[1]
+        self.n_qubits_ = self.n_features_ + (self.embedding == "Hamiltonian")
 
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-            y (np.ndarray): Labels of shape (n_samples,)
-        """
-        self.classifier_ = make_kernel_classifier(
-            self.classifier, C=self.C, random_state=int(self.rng.integers(100000))
+        self.scaler_ = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2)).fit(X)
+        X = self.transform(X)
+
+        self.features_train_ = self._features(X)
+        self.gamma_ = self.gamma_factor * default_projected_gamma(
+            self.features_train_, self.n_features_
         )
 
-        self.initialize(X.shape[1], classes=np.unique(y))
-
-        self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
-        self.scaler.fit(X)
-        X = self.transform(X)
-
-        self.params_ = {"X_train": X}
-        kernel_matrix = self.precompute_kernel(X, X)
-
+        self.classifier_ = make_kernel_classifier(
+            self.classifier, C=self.C, random_state=int(rng.integers(100_000))
+        )
         start = time.time()
-        self.classifier_.fit(kernel_matrix, y)
-        end = time.time()
-        self.training_time_ = end - start
-
+        self.classifier_.fit(self._kernel_from_features(self.features_train_), y)
+        self.training_time_ = time.time() - start
         return self
 
+    def _test_kernel(self, X):
+        if not hasattr(self, "features_train_"):
+            raise ValueError("Model cannot predict without fitting to data first.")
+        return self._kernel_from_features(self._features(self.transform(X)))
+
     def predict(self, X):
-        """Predict labels for data X.
+        """Predict labels for data ``X``.
 
         Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
+            X (np.ndarray): Data of shape ``(n_samples, n_features)``.
 
         Returns:
-            y_pred (np.ndarray): Predicted labels of shape (n_samples,)
+            np.ndarray: Predicted labels of shape ``(n_samples,)``.
         """
-        X = self.transform(X)
-        kernel_matrix = self.precompute_kernel(X, self.params_["X_train"])
-        return self.classifier_.predict(kernel_matrix)
+        return self.classifier_.predict(self._test_kernel(X))
 
     def predict_proba(self, X):
-        """Predict label probabilities for data X.
-        Note that this may be inconsistent with predict; see the sklearn docummentation for details.
+        """Predict label probabilities for data ``X``.
+
+        This may be inconsistent with ``predict``; see the scikit-learn
+        documentation of ``SVC`` for details.
 
         Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
+            X (np.ndarray): Data of shape ``(n_samples, n_features)``.
 
         Returns:
-            y_pred_proba (np.ndarray): Predicted label probabilities of shape
-            (n_samples, n_classes)
+            np.ndarray: Probabilities of shape ``(n_samples, 2)``.
         """
+        return self.classifier_.predict_proba(self._test_kernel(X))
 
-        if "X_train" not in self.params_:
-            raise ValueError("Model cannot predict without fitting to data first.")
+    def transform(self, X):
+        """Scale ``X`` to ``[-pi/2, pi/2]`` with the scaler fitted in ``fit``.
 
-        X = self.transform(X)
-        kernel_matrix = self.precompute_kernel(X, self.params_["X_train"])
-        return self.classifier_.predict_proba(kernel_matrix)
-
-    def transform(self, X, preprocess=True):
-        """
         Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
+            X (np.ndarray): Data of shape ``(n_samples, n_features)``.
+
+        Returns:
+            np.ndarray: The scaled data multiplied by ``scaling``.
         """
-        if preprocess:
-            if self.scaler is None:
-                # if the model is unfitted, initialise the scaler here
-                self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
-                self.scaler.fit(X)
-            X = self.scaler.transform(X)
-        return X * self.scaling
+        return self.scaler_.transform(np.asarray(X)) * self.scaling
