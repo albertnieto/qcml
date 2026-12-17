@@ -80,7 +80,6 @@ class SeparableVariationalClassifier(BaseEstimator, ClassifierMixin):
         self.convergence_interval = convergence_interval
         self.scaling = scaling
         self.random_state = random_state
-        self.rng = np.random.default_rng(random_state)
 
         if max_vmap is None:
             self.max_vmap = self.batch_size
@@ -95,7 +94,7 @@ class SeparableVariationalClassifier(BaseEstimator, ClassifierMixin):
         self.circuit = None
 
     def generate_key(self):
-        return jax.random.PRNGKey(self.rng.integers(1000000))
+        return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_model(self):
 
@@ -181,6 +180,7 @@ class SeparableVariationalClassifier(BaseEstimator, ClassifierMixin):
             X (np.ndarray): Data of shape (n_samples, n_features)
             y (np.ndarray): Labels of shape (n_samples,)
         """
+        self.rng_ = np.random.default_rng(self.random_state)
         self.initialize(X.shape[1], np.unique(y))
 
         self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
@@ -294,7 +294,6 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
         self.C = C
         self.scaling = scaling
         self.random_state = random_state
-        self.rng = np.random.default_rng(random_state)
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
@@ -304,7 +303,7 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
         self.circuit = None
 
     def generate_key(self):
-        return jax.random.PRNGKey(self.rng.integers(1000000))
+        return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def precompute_kernel(self, X1, X2):
         """Compute the kernel matrix ``K[i, j] = k(X1[i], X2[j])``.
@@ -351,9 +350,10 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
             X (np.ndarray): Data of shape (n_samples, n_features)
             y (np.ndarray): Labels of shape (n_samples,)
         """
+        self.rng_ = np.random.default_rng(self.random_state)
 
         self.classifier_ = make_kernel_classifier(
-            self.classifier, C=self.C, random_state=int(self.rng.integers(1_000_000))
+            self.classifier, C=self.C, random_state=int(self.rng_.integers(1_000_000))
         )
 
         self.initialize(X.shape[1], np.unique(y))

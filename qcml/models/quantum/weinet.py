@@ -88,7 +88,6 @@ class WeiNet(BaseEstimator, ClassifierMixin):
         self.batch_size = batch_size
         self.jit = jit
         self.random_state = random_state
-        self.rng = np.random.default_rng(random_state)
         self.unitaries = []
 
         if filter_name == "edge_detect":
@@ -112,7 +111,7 @@ class WeiNet(BaseEstimator, ClassifierMixin):
         self.circuit = None
 
     def generate_key(self):
-        return jax.random.PRNGKey(self.rng.integers(1000000))
+        return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_unitaries(self):
         """
@@ -240,6 +239,7 @@ class WeiNet(BaseEstimator, ClassifierMixin):
             X (np.ndarray): Image data of shape (n_samples, height**2)
             y (np.ndarray): Labels of shape (n_samples,)
         """
+        self.rng_ = np.random.default_rng(self.random_state)
 
         self.initialize(X.shape[1], classes=np.unique(y))
         y = jnp.array(y, dtype=int)

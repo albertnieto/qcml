@@ -75,7 +75,6 @@ class DressedQuantumCircuitClassifier(BaseEstimator, ClassifierMixin):
         self.jit = jit
         self.scaling = scaling
         self.random_state = random_state
-        self.rng = np.random.default_rng(random_state)
 
         if max_vmap is None:
             self.max_vmap = self.batch_size
@@ -90,7 +89,7 @@ class DressedQuantumCircuitClassifier(BaseEstimator, ClassifierMixin):
         self.scaler = None  # data scaler will be fitted on training data
 
     def generate_key(self):
-        return jax.random.PRNGKey(self.rng.integers(1000000))
+        return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def input_transform(self, params, x):
         """
@@ -197,6 +196,7 @@ class DressedQuantumCircuitClassifier(BaseEstimator, ClassifierMixin):
             X (np.ndarray): Data of shape (n_samples, n_features)
             y (np.ndarray): Labels of shape (n_samples,)
         """
+        self.rng_ = np.random.default_rng(self.random_state)
 
         self.scaler = StandardScaler()
         self.scaler.fit(X)

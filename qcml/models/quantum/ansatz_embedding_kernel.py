@@ -82,7 +82,6 @@ class AnsatzEmbeddingKernel(BaseEstimator, ClassifierMixin):
         self.qnode_kwargs = qnode_kwargs
         self.scaling = scaling
         self.random_state = random_state
-        self.rng = np.random.default_rng(random_state)
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
@@ -92,7 +91,7 @@ class AnsatzEmbeddingKernel(BaseEstimator, ClassifierMixin):
         self.circuit = None
 
     def generate_key(self):
-        return jax.random.PRNGKey(self.rng.integers(1000000))
+        return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_circuit(self):
         def layer(x, params, wires, i0=0, inc=1):
@@ -114,7 +113,7 @@ class AnsatzEmbeddingKernel(BaseEstimator, ClassifierMixin):
 
         def random_params(num_wires, num_layers):
             """Generate random variational parameters in the shape for the ansatz."""
-            return self.rng.uniform(0, 2 * np.pi, (num_layers, 2, num_wires))
+            return self.rng_.uniform(0, 2 * np.pi, (num_layers, 2, num_wires))
 
         num_wires = self.n_qubits_
         num_layers = self.repeats
@@ -193,9 +192,10 @@ class AnsatzEmbeddingKernel(BaseEstimator, ClassifierMixin):
             X (np.ndarray): Data of shape (n_samples, n_features)
             y (np.ndarray): Labels of shape (n_samples,)
         """
+        self.rng_ = np.random.default_rng(self.random_state)
 
         self.classifier_ = make_kernel_classifier(
-            self.classifier, C=self.C, random_state=int(self.rng.integers(1_000_000))
+            self.classifier, C=self.C, random_state=int(self.rng_.integers(1_000_000))
         )
 
         self.initialize(X.shape[1], np.unique(y))

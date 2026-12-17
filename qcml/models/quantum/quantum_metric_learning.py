@@ -107,7 +107,6 @@ class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
         self.qnode_kwargs = qnode_kwargs
         self.scaling = scaling
         self.random_state = random_state
-        self.rng = np.random.default_rng(random_state)
 
         if max_vmap is None:
             self.max_vmap = self.batch_size
@@ -123,7 +122,7 @@ class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
         self.circuit = None
 
     def generate_key(self):
-        return jax.random.PRNGKey(self.rng.integers(1000000))
+        return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_model(self):
         dev = qml.device(self.dev_type, wires=self.n_qubits_)
@@ -196,6 +195,7 @@ class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
             X (np.ndarray): Data of shape (n_samples, n_features)
             y (np.ndarray): Labels of shape (n_samples,)
         """
+        self.rng_ = np.random.default_rng(self.random_state)
 
         self.initialize(X.shape[1], classes=np.unique(y))
 

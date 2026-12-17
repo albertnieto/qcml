@@ -97,7 +97,6 @@ class CircuitCentricClassifier(BaseEstimator, ClassifierMixin):
         self.jit = jit
         self.scaling = scaling
         self.random_state = random_state
-        self.rng = np.random.default_rng(random_state)
 
         if max_vmap is None:
             self.max_vmap = self.batch_size
@@ -118,7 +117,7 @@ class CircuitCentricClassifier(BaseEstimator, ClassifierMixin):
         Returns:
             jax.Array: _description_
         """
-        return jax.random.PRNGKey(self.rng.integers(1000000))
+        return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_model(self):
 
@@ -193,6 +192,7 @@ class CircuitCentricClassifier(BaseEstimator, ClassifierMixin):
             X (np.ndarray): Data of shape (n_samples, n_features)
             y (np.ndarray): Labels of shape (n_samples,)
         """
+        self.rng_ = np.random.default_rng(self.random_state)
 
         self.initialize(n_features=X.shape[1], classes=np.unique(y))
 

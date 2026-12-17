@@ -122,3 +122,53 @@ def test_projected_quantum_kernel_predictions_do_not_depend_on_the_test_batch():
     batch = model.predict_proba(X_test)
     one_by_one = np.vstack([model.predict_proba(x[None]) for x in X_test])
     np.testing.assert_allclose(batch, one_by_one, atol=1e-10)
+
+
+SEEDED_MODELS = [
+    n
+    for n in M.__all__
+    if "random_state" in inspect.signature(getattr(M, n).__init__).parameters
+]
+
+
+def _outputs(model, X):
+    if hasattr(model, "predict_proba"):
+        try:
+            return np.asarray(model.predict_proba(X))
+        except (AttributeError, NotImplementedError):
+            pass
+    return np.asarray(model.predict(X))
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", SEEDED_MODELS)
+def test_fitting_twice_gives_the_same_model(name):
+    """With a fixed random_state, every fit must start from the same random numbers.
+
+    The random number generator used to be created in __init__, so a second fit
+    continued its sequence and started from different initial weights.
+    """
+    model = build(name)
+    if model.get_params()["random_state"] is None:
+        model.set_params(random_state=0)  # scikit-learn models default to None
+    X, y = dataset(name)
+    if name in PRECOMPUTED:
+        X = X @ X.T
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        first = _outputs(model.fit(X, y), X)
+        second = _outputs(model.fit(X, y), X)
+    np.testing.assert_allclose(first, second, atol=1e-10)
+
+
+@pytest.mark.parametrize("labels", [(-1, 1), (0, 1), (3, 7)])
+def test_custom_perceptron_learns_separable_data_with_any_labels(labels):
+    """Labels -1/1 used to be mapped to +1/+1, so nothing was learned."""
+    from qcml.models import PerceptronCustom
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(40, 2))
+    y = np.where(X[:, 0] - X[:, 1] > 0, labels[1], labels[0])
+    model = PerceptronCustom(n_iter=50).fit(X, y)
+    assert model.score(X, y) == 1.0
+    assert set(np.unique(model.predict(X))) == set(labels)

@@ -104,7 +104,6 @@ class DataReuploadingClassifier(BaseEstimator, ClassifierMixin):
         self.jit = jit
         self.scaling = scaling
         self.random_state = random_state
-        self.rng = np.random.default_rng(random_state)
 
         if max_vmap is None:
             self.max_vmap = self.batch_size
@@ -119,7 +118,7 @@ class DataReuploadingClassifier(BaseEstimator, ClassifierMixin):
         self.circuit = None
 
     def generate_key(self):
-        return jax.random.PRNGKey(self.rng.integers(100000))
+        return jax.random.PRNGKey(self.rng_.integers(100000))
 
     def construct_model(self):
         """Construct the quantum circuit used in the model."""
@@ -235,6 +234,7 @@ class DataReuploadingClassifier(BaseEstimator, ClassifierMixin):
             X (np.ndarray): Data of shape (n_samples, n_features)
             y (np.ndarray): Labels of shape (n_samples,)
         """
+        self.rng_ = np.random.default_rng(self.random_state)
         self.initialize(X.shape[1], classes=np.unique(y))
 
         self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
@@ -472,6 +472,7 @@ class DataReuploadingClassifierNoCost(DataReuploadingClassifier):
             X (np.ndarray): Data of shape (n_samples, n_features)
             y (np.ndarray): Labels of shape (n_samples,)
         """
+        self.rng_ = np.random.default_rng(self.random_state)
         self.initialize(X.shape[1], classes=np.unique(y))
 
         self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))

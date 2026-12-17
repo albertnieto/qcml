@@ -108,7 +108,6 @@ class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
         self.qnode_kwargs = qnode_kwargs
         self.scaling = scaling
         self.random_state = random_state
-        self.rng = np.random.default_rng(random_state)
 
         if max_vmap is None:
             self.max_vmap = 100000
@@ -124,7 +123,7 @@ class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
         self.circuit = None
 
     def generate_key(self):
-        return jax.random.PRNGKey(self.rng.integers(1000000))
+        return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_model(self):
         """
@@ -212,6 +211,7 @@ class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
             X (np.ndarray): Data of shape (n_samples, n_features)
             y (np.ndarray): Labels 1-, 1 of shape (n_samples,)
         """
+        self.rng_ = np.random.default_rng(self.random_state)
 
         base_model = (
             _unregularised_logistic_regression()
@@ -219,7 +219,7 @@ class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
             else self.linear_model
         )
         self.linear_model_ = clone(base_model)
-        self.linear_model_.random_state = self.rng.integers(100000)
+        self.linear_model_.random_state = self.rng_.integers(100000)
 
         self.initialize(X.shape[1], np.unique(y))
 

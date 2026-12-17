@@ -117,7 +117,6 @@ class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
         self.batch_size = batch_size
         self.scaling = scaling
         self.random_state = random_state
-        self.rng = np.random.default_rng(random_state)
 
         if max_vmap is None:
             self.max_vmap = self.batch_size
@@ -133,7 +132,7 @@ class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
         self.circuit = None
 
     def generate_key(self):
-        return jax.random.PRNGKey(self.rng.integers(1000000))
+        return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_model(self):
         singles = list(itertools.combinations(np.arange(self.n_qubits), 1))
@@ -232,6 +231,7 @@ class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
             X (np.ndarray): Data of shape (n_samples, n_features)
             y (np.ndarray): Labels of shape (n_samples,)
         """
+        self.rng_ = np.random.default_rng(self.random_state)
         self.initialize(X.shape[1], classes=np.unique(y))
 
         self.scaler = StandardScaler()
