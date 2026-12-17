@@ -12,28 +12,34 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .jax.anova_kernel import anova_kernel as anova_kernel_jax
-from .numpy.anova_kernel import anova_kernel as anova_kernel_numpy
-from .torch.anova_kernel import anova_kernel as anova_kernel_torch
+
+from ._backend import get_backend
 
 
 def anova_kernel(x1, x2, backend="numpy", d=2, sigma=1):
-    """
-    Compute the ANOVA kernel between two vectors.
+    """ANOVA kernel.
+
+    ``k(x, y) = (sum_i exp(-sigma * (x_i - y_i)^2)) ** d``
 
     Args:
-        x1: First input vector.
-        x2: Second input vector.
-        backend (str): Backend to use ('jax', 'numpy', 'torch'). Default is 'numpy'.
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        backend (str): Array library to use: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
         d (int): Degree of the kernel.
-        sigma (float): Scaling parameter.
+        sigma (float): Width parameter.
 
     Returns:
-        Kernel result based on the selected backend.
+        The kernel value, as an array of the selected backend.
+
+    Raises:
+        ValueError: If ``backend`` is not supported.
+        ImportError: If the backend library is not installed.
+
+    Example:
+        >>> import numpy as np
+        >>> from qcml.kernels import anova_kernel
+        >>> x, y = np.array([1.0, 2.0]), np.array([2.0, 0.5])
+        >>> round(float(anova_kernel(x, y)), 4)
+        0.224
     """
-    if backend == "jax":
-        return anova_kernel_jax(x1, x2, d, sigma)
-    elif backend == "torch":
-        return anova_kernel_torch(x1, x2, d, sigma)
-    else:
-        return anova_kernel_numpy(x1, x2, d, sigma)
+    return get_backend(backend).anova_kernel(x1, x2, d=d, sigma=sigma)

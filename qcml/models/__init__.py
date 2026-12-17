@@ -15,14 +15,26 @@
 
 """Module containing models to be used in benchmarks."""
 
+from sklearn.linear_model import Perceptron as Perceptron_base
+from sklearn.neural_network import MLPClassifier as MLP
+from sklearn.svm import SVC as SVC_base
+from sklearn.svm import LinearSVC as LinearSVC_base
+
+from qcml.models.classical.kernel_mlp import KernelMLPClassifier
+from qcml.models.classical.kernel_perceptron import (
+    KernelPerceptron as KernelPerceptron_base,
+)
+from qcml.models.classical.perceptron import Perceptron as PerceptronCustom_base
+from qcml.models.classical.svc import SVCCustom as SVCCustom_Base
+from qcml.models.quantum.ansatz_embedding_kernel import AnsatzEmbeddingKernel
 from qcml.models.quantum.circuit_centric import CircuitCentricClassifier
 from qcml.models.quantum.convolutional_neural_network import (
     ConvolutionalNeuralNetwork,
 )
 from qcml.models.quantum.data_reuploading import (
     DataReuploadingClassifier,
-    DataReuploadingClassifierNoScaling,
     DataReuploadingClassifierNoCost,
+    DataReuploadingClassifierNoScaling,
     DataReuploadingClassifierNoTrainableEmbedding,
     DataReuploadingClassifierSeparable,
 )
@@ -31,7 +43,6 @@ from qcml.models.quantum.dressed_quantum_circuit import (
     DressedQuantumCircuitClassifierOnlyNN,
     DressedQuantumCircuitClassifierSeparable,
 )
-
 from qcml.models.quantum.iqp_kernel import IQPKernelClassifier
 from qcml.models.quantum.iqp_variational import IQPVariationalClassifier
 from qcml.models.quantum.projected_quantum_kernel import ProjectedQuantumKernel
@@ -45,26 +56,12 @@ from qcml.models.quantum.quanvolutional_neural_network import (
     QuanvolutionalNeuralNetwork,
 )
 from qcml.models.quantum.separable import (
-    SeparableVariationalClassifier,
     SeparableKernelClassifier,
+    SeparableVariationalClassifier,
 )
 from qcml.models.quantum.tree_tensor import TreeTensorClassifier
 from qcml.models.quantum.vanilla_qnn import VanillaQNN
 from qcml.models.quantum.weinet import WeiNet
-
-from qcml.models.classical.svc import SVCCustom as SVCCustom_Base
-from qcml.models.classical.perceptron import Perceptron as PerceptronCustom_base
-from qcml.models.classical.kernel_perceptron import (
-    KernelPerceptron as KernelPerceptron_base,
-)
-from qcml.models.classical.kernel_mlp import KernelMLPClassifier
-
-from qcml.models.quantum.ansatz_embedding_kernel import AnsatzEmbeddingKernel
-
-from sklearn.svm import SVC as SVC_base
-from sklearn.svm import LinearSVC as LinearSVC_base
-from sklearn.linear_model import Perceptron as Perceptron_base
-from sklearn.neural_network import MLPClassifier as MLP
 
 __all__ = [
     "CircuitCentricClassifier",
@@ -159,64 +156,55 @@ class MLPClassifier(MLP):
 
 
 class MLPClassifierCustom(KernelMLPClassifier):
+    """Flax MLP with an optional kernel layer, using scikit-learn style arguments.
+
+    Args:
+        hidden_layer_sizes: Number of units of each dense hidden layer.
+        kernel_layer: If not ``None``, a kernel layer with random centres
+            (``"ck"`` in :class:`KernelMLPClassifier` notation) is placed before
+            the dense layers.
+        kernel_func: Kernel function used by the kernel layer.
+        kernel_params: Keyword arguments for ``kernel_func``.
+        learning_rate: Adam learning rate.
+        num_classes: Number of output classes.
+        max_iter: Maximum number of training epochs.
+        batch_size: Mini-batch size.
+        one_hot_encode: Whether to one-hot encode the labels.
+    """
+
     def __init__(
         self,
-        hidden_layer_sizes=(
-            100,
-            100,
-        ),  # The ith element represents the number of neurons in the ith hidden layer
-        kernel_layer=None,  # Dictionary for kernel layer parameters (None means no kernel layer)
-        kernel_func=None,  # Kernel function (if using kernel layer)
-        kernel_params=None,  # Parameters for the kernel function (if using kernel layer)
-        learning_rate=0.001,  # Learning rate for the optimizer
-        num_classes=10,  # Number of output classes
-        max_iter=3000,  # Maximum number of iterations
-        batch_size=32,  # Batch size for training
-        one_hot_encode=True,  # Whether to one-hot encode the labels
+        hidden_layer_sizes=(100, 100),
+        kernel_layer=None,
+        kernel_func=None,
+        kernel_params=None,
+        learning_rate=0.001,
+        num_classes=10,
+        max_iter=3000,
+        batch_size=32,
+        one_hot_encode=True,
     ):
-        # Store the parameters as attributes
-        self.hidden_layer_sizes = hidden_layer_sizes
-        self.kernel_layer = kernel_layer
-        self.kernel_func = kernel_func
-        self.kernel_params = kernel_params
-        self.learning_rate = learning_rate
-        self.num_classes = num_classes
-        self.max_iter = max_iter
-        self.batch_size = batch_size
-        self.one_hot_encode = one_hot_encode
-
-        # Construct the layer configuration based on the provided parameters
-        layer_config = []
-
-        if kernel_layer is not None:
-            layer_config.append(
-                (
-                    "kernel",
-                    {
-                        "n_centers": kernel_layer.get("n_centers", 10),
-                        "kernel_func": kernel_func,
-                        "kernel_params": kernel_params,
-                    },
-                )
-            )
-
-        # Add dense layers
-        for size in hidden_layer_sizes:
-            layer_config.append(("dense", {"features": size}))
-
-        # Initialize the base class with the constructed configuration
+        layer_spec = (["ck"] if kernel_layer is not None else []) + list(
+            hidden_layer_sizes
+        )
         super().__init__(
-            layer_config=layer_config,
-            learning_rate=learning_rate,
+            hidden_layer_sizes=layer_spec,
+            learning_rate_init=learning_rate,
             num_classes=num_classes,
-            num_epochs=max_iter,
+            kernel_func=kernel_func,
+            kernel_params=kernel_params,
+            max_iter=max_iter,
             batch_size=batch_size,
             one_hot_encode=one_hot_encode,
         )
+        # Keep the user-facing values so get_params() round-trips.
+        self._user_hidden_layer_sizes = hidden_layer_sizes
+        self.kernel_layer = kernel_layer
+        self.learning_rate = learning_rate
 
     def get_params(self, deep=True):
         return {
-            "hidden_layer_sizes": self.hidden_layer_sizes,
+            "hidden_layer_sizes": self._user_hidden_layer_sizes,
             "kernel_layer": self.kernel_layer,
             "kernel_func": self.kernel_func,
             "kernel_params": self.kernel_params,

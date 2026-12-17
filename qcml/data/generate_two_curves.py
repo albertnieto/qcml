@@ -16,8 +16,10 @@
 """Generate datasets for the TWO CURVES and TWO CURVES DIFF benchmarks."""
 
 import os
+
 import numpy as np
 from sklearn.model_selection import train_test_split
+
 from qcml.data import generate_two_curves
 
 np.random.seed(3)

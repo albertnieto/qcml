@@ -13,11 +13,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import pennylane as qml
+import jax
+import jax.numpy as jnp
 import numpy as np
-from sklearn.preprocessing import StandardScaler
+import optax
+import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
-from qcml.utils.model import *
+from sklearn.preprocessing import StandardScaler
+
+from qcml.utils.circuits import broadcast
+from qcml.utils.model import chunk_vmapped_fn, train
 
 
 class DressedQuantumCircuitClassifier(BaseEstimator, ClassifierMixin):
@@ -30,7 +35,7 @@ class DressedQuantumCircuitClassifier(BaseEstimator, ClassifierMixin):
         jit=True,
         max_steps=100000,
         convergence_interval=200,
-        dev_type="default.qubit.jax",
+        dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
         scaling=1.0,
         random_state=42,
@@ -118,7 +123,7 @@ class DressedQuantumCircuitClassifier(BaseEstimator, ClassifierMixin):
             for layer in range(self.n_layers):
                 for i in range(self.n_qubits_):
                     qml.RY(params["circuit_weights"][layer, i], wires=i)
-                qml.broadcast(qml.CNOT, wires=range(self.n_qubits_), pattern="ring")
+                broadcast(qml.CNOT, wires=range(self.n_qubits_), pattern="ring")
 
             return [qml.expval(qml.PauliZ(wires=i)) for i in range(self.n_qubits_)]
 
@@ -148,8 +153,11 @@ class DressedQuantumCircuitClassifier(BaseEstimator, ClassifierMixin):
 
         self.classes_ = classes
         self.n_classes_ = len(self.classes_)
-        assert self.n_classes_ == 2
-        assert 1 in self.classes_ and -1 in self.classes_
+        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
+            raise ValueError(
+                f"{type(self).__name__} supports binary labels -1 and 1, "
+                f"got {list(self.classes_)}."
+            )
 
         self.n_features_ = n_features
         self.n_qubits_ = self.n_features_
@@ -260,7 +268,6 @@ class DressedQuantumCircuitClassifier(BaseEstimator, ClassifierMixin):
 
 
 class DressedQuantumCircuitClassifierOnlyNN(DressedQuantumCircuitClassifier):
-
     def construct_model(self):
         def dressed_circuit(params, x):
             x = self.input_transform(params, x)

@@ -12,27 +12,33 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .jax.laplacian_kernel import laplacian_kernel as laplacian_kernel_jax
-from .numpy.laplacian_kernel import laplacian_kernel as laplacian_kernel_numpy
-from .torch.laplacian_kernel import laplacian_kernel as laplacian_kernel_torch
+
+from ._backend import get_backend
 
 
 def laplacian_kernel(x1, x2, backend="numpy", gamma=1):
-    """
-    Compute the Laplacian kernel between two vectors.
+    """Laplacian kernel.
+
+    ``k(x, y) = exp(-gamma * ||x - y||_1)``
 
     Args:
-        x1: First input vector.
-        x2: Second input vector.
-        backend (str): Backend to use ('jax', 'numpy', 'torch'). Default is 'numpy'.
-        gamma (float): Scaling parameter.
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        backend (str): Array library to use: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
+        gamma (float): Inverse length scale. Must be positive.
 
     Returns:
-        Kernel result based on the selected backend.
+        The kernel value, as an array of the selected backend.
+
+    Raises:
+        ValueError: If ``backend`` is not supported.
+        ImportError: If the backend library is not installed.
+
+    Example:
+        >>> import numpy as np
+        >>> from qcml.kernels import laplacian_kernel
+        >>> x, y = np.array([1.0, 2.0]), np.array([2.0, 0.5])
+        >>> round(float(laplacian_kernel(x, y)), 4)
+        0.0821
     """
-    if backend == "jax":
-        return laplacian_kernel_jax(x1, x2, gamma)
-    elif backend == "torch":
-        return laplacian_kernel_torch(x1, x2, gamma)
-    else:
-        return laplacian_kernel_numpy(x1, x2, gamma)
+    return get_backend(backend).laplacian_kernel(x1, x2, gamma=gamma)

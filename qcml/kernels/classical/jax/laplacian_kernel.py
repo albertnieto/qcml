@@ -12,8 +12,22 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 import jax.numpy as jnp
 
 
 def laplacian_kernel(x1, x2, gamma=1):
-    return jnp.exp(-gamma * jnp.sum(jnp.abs(x1 - x2)))
+    """Laplacian kernel implemented with JAX.
+
+    ``k(x, y) = exp(-gamma * ||x - y||_1)``
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        gamma (float): Inverse length scale. Must be positive.
+
+    Returns:
+        The kernel value. Leading batch dimensions are broadcast, so passing
+        arrays of shape ``(..., n_features)`` returns shape ``(...)``.
+    """
+    return jnp.exp(-gamma * jnp.sum(jnp.abs(x1 - x2), axis=-1))

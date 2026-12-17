@@ -13,7 +13,7 @@
 # limitations under the License.
 
 from IPython.core.magic import register_line_magic
-from IPython.display import display, HTML
+from IPython.display import HTML, display
 
 
 @register_line_magic

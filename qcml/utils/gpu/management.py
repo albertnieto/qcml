@@ -13,8 +13,9 @@
 # limitations under the License.
 
 import gc
-from numba import cuda
 import logging
+
+from numba import cuda
 
 logger = logging.getLogger(__name__)
 

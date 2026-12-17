@@ -12,13 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
-import pandas as pd
-import numpy as np
 import logging
+import os
 
-# Configure logging
-logging.basicConfig(level=logging.DEBUG)
+import numpy as np
+import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 
 def get_dataset(
@@ -66,7 +66,7 @@ def get_dataset(
         file_path = os.path.join(root_path, dataset_name, file_name)
 
         try:
-            logging.debug(f"Attempting to load file: {file_path}")
+            logger.debug(f"Attempting to load file: {file_path}")
             # Attempt to read the CSV file
             data = pd.read_csv(file_path, header=None)
             X = data.iloc[:, :-1].values
@@ -74,46 +74,46 @@ def get_dataset(
             return X, y
         except Exception as e:
             # Log any other exceptions that may occur
-            logging.error(f"An error occurred while reading the file: {file_path}")
-            logging.error(e)
+            logger.error(f"An error occurred while reading the file: {file_path}")
+            logger.error(e)
             return None, None
 
     if file_type == "join":
-        logging.debug("File type is 'join'. Checking for both train and test files.")
+        logger.debug("File type is 'join'. Checking for both train and test files.")
         # Check if both train and test files exist
         X_train, y_train = load_file("train")
         X_test, y_test = load_file("test")
 
         if X_train is not None and X_test is not None:
-            logging.debug("Both train and test files found. Concatenating data.")
+            logger.debug("Both train and test files found. Concatenating data.")
             # If both train and test files exist, concatenate them
             X = np.vstack((X_train, X_test))
             y = np.hstack((y_train, y_test))
             return X, y
         elif X_train is not None:
-            logging.debug("Only train file found. Returning train data.")
+            logger.debug("Only train file found. Returning train data.")
             return X_train, y_train
         elif X_test is not None:
-            logging.debug("Only test file found. Returning test data.")
+            logger.debug("Only test file found. Returning test data.")
             return X_test, y_test
         else:
-            logging.debug(
+            logger.debug(
                 "Neither train nor test files found. Trying without file_type."
             )
             # If neither train nor test files are found, try loading without file_type
             return load_file(None)
 
     elif file_type == "split":
-        logging.debug("File type is 'split'. Checking for train and test files.")
+        logger.debug("File type is 'split'. Checking for train and test files.")
         # Check if both train and test files exist
         X_train, y_train = load_file("train")
         X_test, y_test = load_file("test")
 
         if X_train is not None and X_test is not None:
-            logging.debug("Both train and test files found. Returning separate data.")
+            logger.debug("Both train and test files found. Returning separate data.")
             return X_train, X_test, y_train, y_test
         else:
-            logging.debug(
+            logger.debug(
                 "Either train or test file is missing. Attempting to split from a single file."
             )
             # If only one file exists, perform the split based on split_ratio
@@ -123,15 +123,15 @@ def get_dataset(
                 train_size = int(len(X) * (train_ratio / (train_ratio + test_ratio)))
                 X_train, X_test = X[:train_size], X[train_size:]
                 y_train, y_test = y[:train_size], y[train_size:]
-                logging.debug(f"Data split with ratio {split_ratio}.")
+                logger.debug(f"Data split with ratio {split_ratio}.")
                 return X_train, X_test, y_train, y_test
             else:
-                logging.error(
+                logger.error(
                     "Failed to load data for splitting or invalid split ratio provided."
                 )
                 return None, None, None, None
 
     else:
-        logging.debug(f"File type is '{file_type}'. Loading specified type.")
+        logger.debug(f"File type is '{file_type}'. Loading specified type.")
         # Load only the specified file type ('train' or 'test')
         return load_file(file_type)

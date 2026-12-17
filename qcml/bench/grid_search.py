@@ -12,17 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 import itertools
 import logging
+import os
 import traceback
-from typing import Optional, List, Callable, Dict, Any, Tuple
+from collections.abc import Callable
+from typing import Any
 
-from qcml.bench.parameter_grid import ParameterGrid
 from qcml.bench.model_evaluator import ModelEvaluator
-from qcml.utils.storage import save_results_to_csv
-from qcml.utils.dataset import validate_input_data
+from qcml.bench.parameter_grid import ParameterGrid
 from qcml.data import get_dataset
+from qcml.utils.dataset import validate_input_data
+from qcml.utils.storage import save_results_to_csv
 
 logger = logging.getLogger(__name__)
 
@@ -30,11 +31,10 @@ logger = logging.getLogger(__name__)
 class GridSearch:
     def __init__(
         self,
-        classifiers: List[Callable],
-        param_grid: Optional[Dict[str, List[Any]]] = None,
-        combinations: Optional[
-            List[Tuple[Dict[str, Any], Callable, Dict[str, Any]]]
-        ] = None,
+        classifiers: list[Callable],
+        param_grid: dict[str, list[Any]] | None = None,
+        combinations: list[tuple[dict[str, Any], Callable, dict[str, Any]]]
+        | None = None,
         results_path: str = "results/grid_search/",
         batch_size: int = 32,
         n_jobs: int = -1,
@@ -42,17 +42,17 @@ class GridSearch:
         error_stop: bool = True,
         use_jax: bool = False,
         log_level: str = "batch",
-        transformations: Optional[List[Callable]] = None,
-        transformation_params: Optional[List[Dict[str, List[Any]]]] = None,
+        transformations: list[Callable] | None = None,
+        transformation_params: list[dict[str, list[Any]]] | None = None,
         experiment_name: str = "default_dataset",
-        split_ratio: Optional[float] = None,
+        split_ratio: float | None = None,
     ):
         self.classifiers = classifiers
         self.param_grid = param_grid
         self.combinations = combinations
         self.results_path = results_path
         self.batch_size = batch_size
-        self.n_jobs = min(os.cpu_count(), batch_size) if n_jobs == -1 else n_jobs
+        self.n_jobs = min(os.cpu_count() or 1, batch_size) if n_jobs == -1 else n_jobs
         self.error_traceback = error_traceback
         self.error_stop = error_stop
         self.use_jax = use_jax
@@ -60,8 +60,10 @@ class GridSearch:
         self.transformations = transformations
         self.transformation_params = transformation_params
         self.experiment_name = experiment_name
+        self._base_experiment_name = experiment_name
         self.split_ratio = split_ratio
         self.results = []
+        self.all_results = []  # results of every classifier and dataset in run()
 
         # Initialize ModelEvaluator
         self.evaluator = ModelEvaluator(use_jax=self.use_jax)
@@ -77,10 +79,9 @@ class GridSearch:
             )
             self.combinations = self.param_grid_obj.combinations
 
-
     def run(
         self,
-        datasets: Optional[List[Dict[str, Any]]] = None,
+        datasets: list[dict[str, Any]] | None = None,
         X=None,
         y=None,
         X_train=None,
@@ -94,6 +95,7 @@ class GridSearch:
             os.environ["XLA_PYTHON_CLIENT_PREALLOCATE"] = "false"
 
         all_results = []
+        self.all_results = []
 
         if datasets:
             for cls, dataset in itertools.product(self.classifiers, datasets):
@@ -113,7 +115,7 @@ class GridSearch:
     def _process_dataset(
         self,
         cls,
-        dataset: Optional[Dict[str, Any]],
+        dataset: dict[str, Any] | None,
         X_train,
         y_train,
         X_val,
@@ -142,13 +144,18 @@ class GridSearch:
                 logger.info(
                     f"Skipping execution for {cls.__name__} on {experiment_full_name}. Results already exist."
                 )
-                return
+                return [] if not return_best else (None, None, None)
 
             # Replace with your own data loading function if necessary
             X, y = get_dataset(dataset_name=dataset_name, parameters=dataset_params)
 
-            if self.experiment_name == "default_dataset":
-                self.experiment_name = experiment_full_name
+            # Name each dataset's results after that dataset unless the user
+            # chose an explicit experiment name.
+            self.experiment_name = (
+                experiment_full_name
+                if self._base_experiment_name == "default_dataset"
+                else self._base_experiment_name
+            )
 
         # Validate and split the data
         X_train, X_val, y_train, y_val = validate_input_data(
@@ -158,7 +165,7 @@ class GridSearch:
             y_train=y_train,
             X_val=X_val,
             y_val=y_val,
-            split_ratio=self.split_ratio,
+            split_ratio=self.split_ratio or "80/20",
         )
 
         classifier_name = getattr(cls, "__name__", cls.__class__.__name__)
@@ -169,6 +176,8 @@ class GridSearch:
         best_score, best_params, best_model = self._evaluate_combinations(
             cls, classifier_name, X_train, y_train, X_val, y_val
         )
+
+        self.all_results.extend(self.results)
 
         # Save results to CSV
         save_results_to_csv(
@@ -255,7 +264,8 @@ class GridSearch:
         return best_score, best_params, best_model
 
     def _select_best_model(self):
-        if not self.results:
+        """Return ``(classifier_name, params, accuracy)`` of the best run overall."""
+        if not self.all_results:
             return None, None, None
-        best_result = max(self.results, key=lambda x: x["accuracy"])
+        best_result = max(self.all_results, key=lambda x: x["accuracy"])
         return best_result["classifier"], best_result["params"], best_result["accuracy"]

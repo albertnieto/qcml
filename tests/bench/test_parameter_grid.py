@@ -14,7 +14,6 @@
 
 # test_parameter_grid.py
 
-import pytest
 from qcml.bench.parameter_grid import ParameterGrid
 
 
@@ -54,7 +53,6 @@ def test_parameter_grid_no_params():
 
 
 def test_run_with_datasets(monkeypatch):
-    from qcml.data import get_dataset
 
     # Mock the get_dataset function
     def mock_get_dataset(dataset_name, parameters):

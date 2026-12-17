@@ -12,11 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import numpy as np
 import matplotlib.pyplot as plt
-from qutip import Bloch
+import numpy as np
 import pennylane as qml
-from pennylane import numpy as pnp
+from qutip import Bloch
 
 # Initialize a PennyLane device
 dev = qml.device("default.qubit", wires=1)

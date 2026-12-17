@@ -13,8 +13,8 @@
 # limitations under the License.
 
 import os
+
 import pandas as pd
-import torch
 from torch.utils.data import Dataset
 
 
@@ -86,7 +86,6 @@ class DeepSAT(Dataset):
     def _label_conv(label_arr):
         labels = []
         for i in range(len(label_arr)):
-
             if (label_arr[i] == [1, 0, 0, 0, 0, 0]).all():
                 labels.append("Building")
 

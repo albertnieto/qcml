@@ -12,30 +12,24 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import numpy as np
-import sys
-import os
-import gc
-import time
-import argparse
 import logging
+import os
+import time
+
+import numpy as np
 
 logging.getLogger().setLevel(logging.INFO)
 from importlib import import_module
-from datetime import datetime
-import pandas as pd
-from pathlib import Path
+
 import matplotlib.pyplot as plt
+import pandas as pd
 from sklearn.model_selection import GridSearchCV
+
+from qcml.bench.qml_benchmarking.hyperparameter_settings import hyper_parameter_settings
 from qcml.utils.hyperparam_search import (
-    read_data,
     construct_hyperparameter_grid,
     csv_to_dict,
 )
-from qcml.bench.qml_benchmarking.hyperparameter_settings import hyper_parameter_settings
-from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.pipeline import Pipeline
-
 
 np.random.seed(42)
 

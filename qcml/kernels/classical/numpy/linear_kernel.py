@@ -12,8 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 import numpy as np
 
 
 def linear_kernel(x1, x2):
-    return np.dot(x1, x2)
+    """Linear kernel implemented with NumPy.
+
+    ``k(x, y) = <x, y>``
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+
+    Returns:
+        The kernel value. Leading batch dimensions are broadcast, so passing
+        arrays of shape ``(..., n_features)`` returns shape ``(...)``.
+    """
+    return np.sum(x1 * x2, axis=-1)

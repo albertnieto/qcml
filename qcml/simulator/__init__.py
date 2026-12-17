@@ -12,8 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .backend import set_backend
+"""A small state-vector simulator with NumPy, JAX and PyTorch backends."""
+
+from .backend import SUPPORTED_BACKENDS, current_backend, get_backend, set_backend
 from .circuit import QuantumCircuit
+from .gates import GATES
 from .simulator import QuantumSimulator
 
-__all__ = ["set_backend", "QuantumCircuit", "QuantumSimulator"]
+__all__ = [
+    "GATES",
+    "SUPPORTED_BACKENDS",
+    "QuantumCircuit",
+    "QuantumSimulator",
+    "current_backend",
+    "get_backend",
+    "set_backend",
+]

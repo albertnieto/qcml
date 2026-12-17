@@ -12,32 +12,34 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .jax.histogram_intersection_kernel import (
-    histogram_intersection_kernel as histogram_intersection_kernel_jax,
-)
-from .numpy.histogram_intersection_kernel import (
-    histogram_intersection_kernel as histogram_intersection_kernel_numpy,
-)
-from .torch.histogram_intersection_kernel import (
-    histogram_intersection_kernel as histogram_intersection_kernel_torch,
-)
+
+from ._backend import get_backend
 
 
 def histogram_intersection_kernel(x1, x2, backend="numpy"):
-    """
-    Compute the Histogram Intersection kernel between two vectors.
+    """Histogram intersection kernel.
+
+    ``k(x, y) = sum_i min(x_i, y_i)``
+
+    This kernel is intended for non-negative features such as histograms.
 
     Args:
-        x1: First input vector.
-        x2: Second input vector.
-        backend (str): Backend to use ('jax', 'numpy', 'torch'). Default is 'numpy'.
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        backend (str): Array library to use: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
 
     Returns:
-        Kernel result based on the selected backend.
+        The kernel value, as an array of the selected backend.
+
+    Raises:
+        ValueError: If ``backend`` is not supported.
+        ImportError: If the backend library is not installed.
+
+    Example:
+        >>> import numpy as np
+        >>> from qcml.kernels import histogram_intersection_kernel
+        >>> x, y = np.array([1.0, 2.0]), np.array([2.0, 0.5])
+        >>> round(float(histogram_intersection_kernel(x, y)), 4)
+        1.5
     """
-    if backend == "jax":
-        return histogram_intersection_kernel_jax(x1, x2)
-    elif backend == "torch":
-        return histogram_intersection_kernel_torch(x1, x2)
-    else:
-        return histogram_intersection_kernel_numpy(x1, x2)
+    return get_backend(backend).histogram_intersection_kernel(x1, x2)

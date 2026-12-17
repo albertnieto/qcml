@@ -13,9 +13,8 @@
 # limitations under the License.
 
 import logging
-import numpy as np
-import matplotlib.pyplot as plt
-import seaborn as sns
+import math
+
 from sklearn.datasets import fetch_openml
 from sklearn.model_selection import train_test_split
 
@@ -37,7 +36,7 @@ def split_data(X, y, split_ratio):
     train_ratio, val_ratio = map(float, split_ratio.split("/"))
     train_ratio /= 100.0
     val_ratio /= 100.0
-    if train_ratio + val_ratio != 1.0:
+    if not math.isclose(train_ratio + val_ratio, 1.0):
         raise ValueError("Split ratio must sum to 100 (e.g., '80/20').")
     X_train, X_val, y_train, y_val = train_test_split(
         X, y, test_size=val_ratio, random_state=42

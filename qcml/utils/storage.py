@@ -12,11 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import pandas as pd
-import os
-import logging
-import re
 import fnmatch
+import logging
+import os
+import re
+
+import pandas as pd
 
 logger = logging.getLogger(__name__)
 

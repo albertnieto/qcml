@@ -12,19 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import numpy as np
 from sklearn.svm import SVC as SVC_base
+
 from qcml.kernels import (
-    sigmoid_kernel,
-    laplacian_kernel,
     anova_kernel,
     chi_squared_kernel,
+    gaussian_kernel,
     histogram_intersection_kernel,
+    laplacian_kernel,
     linear_kernel,
     polynomial_kernel,
-    gaussian_kernel,
     rbf_kernel,
+    sigmoid_kernel,
 )
-import numpy as np
 
 
 class SVCCustom(SVC_base):

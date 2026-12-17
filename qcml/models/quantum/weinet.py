@@ -13,15 +13,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from math import factorial, ceil
-import pennylane as qml
-import numpy as np
+from math import ceil, factorial
+
 import jax
 import jax.numpy as jnp
+import numpy as np
 import optax
+import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
-from qcml.utils.model import train
-from qcml.utils.model import chunk_vmapped_fn
+
+from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
 
@@ -37,7 +38,7 @@ class WeiNet(BaseEstimator, ClassifierMixin):
         max_vmap=None,
         jit=True,
         scaling=1.0,
-        dev_type="default.qubit.jax",
+        dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
         batch_size=32,
     ):
@@ -143,27 +144,29 @@ class WeiNet(BaseEstimator, ClassifierMixin):
 
         wires = range(self.n_qubits_)
         dev = qml.device(self.dev_type, wires=wires)
+
+        def make_circuit(nu, mu):
+            # Build each circuit in its own scope so it keeps its own (nu, mu).
+            # A closure inside the loop would see only the last values (2, 2),
+            # which made all nine filters identical.
+            @qml.qnode(dev, **self.qnode_kwargs)
+            def circuit(x):
+                qml.AmplitudeEmbedding(
+                    jnp.reshape(x, -1), wires=wires, normalize=True, pad_with=0.0
+                )
+                qml.QubitUnitary(
+                    jnp.kron(self.unitaries[nu][nu], jnp.array(self.unitaries[nu][mu])),
+                    wires=wires,
+                )
+                return [qml.expval(op) for op in operators]
+
+            return circuit
+
         circuits = []
         for nu in range(3):
             for mu in range(3):
-
-                @qml.qnode(dev, **self.qnode_kwargs)
-                def circuit(x):
-                    qml.AmplitudeEmbedding(
-                        jnp.reshape(x, -1), wires=wires, normalize=True, pad_with=0.0
-                    )
-                    qml.QubitUnitary(
-                        jnp.kron(
-                            self.unitaries[nu][nu], jnp.array(self.unitaries[nu][mu])
-                        ),
-                        wires=wires,
-                    )
-                    return [qml.expval(op) for op in operators]
-
-                self.circuit = (
-                    circuit  # we use the last one of the circuits here as an example
-                )
-
+                circuit = make_circuit(nu, mu)
+                self.circuit = circuit  # the last circuit is kept as an example
                 if self.jit:
                     circuit = jax.jit(circuit)
                 circuits.append(circuit)
@@ -199,8 +202,11 @@ class WeiNet(BaseEstimator, ClassifierMixin):
 
         self.classes_ = classes
         self.n_classes_ = len(self.classes_)
-        assert self.n_classes_ == 2
-        assert 1 in self.classes_ and -1 in self.classes_
+        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
+            raise ValueError(
+                f"{type(self).__name__} supports binary labels -1 and 1, "
+                f"got {list(self.classes_)}."
+            )
 
         im_height = int(jnp.sqrt(n_features))
         self.n_qubits_ = 2 * ceil(jnp.log2(im_height))

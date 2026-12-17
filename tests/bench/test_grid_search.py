@@ -14,11 +14,12 @@
 
 # test_grid_search.py
 
-import pytest
-import numpy as np
 import logging
-from sklearn.svm import SVC
+
+import pytest
 from sklearn.datasets import make_classification
+from sklearn.svm import SVC
+
 from qcml.bench.grid_search import GridSearch
 
 

@@ -12,15 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
-import matplotlib.pyplot as plt
-import numpy as np
-import jax
-from jax.lib import xla_bridge
-
-from jax import jit, grad
 import jax
 import jax.numpy as jnp
+from jax import jit
 from sklearn.base import BaseEstimator, ClassifierMixin
 
 

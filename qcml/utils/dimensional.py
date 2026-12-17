@@ -13,9 +13,9 @@
 # limitations under the License.
 
 import numpy as np
+import umap
 from sklearn.decomposition import PCA, KernelPCA
 from sklearn.manifold import TSNE
-import umap
 
 
 def cartesian_to_spherical(x, y, z):

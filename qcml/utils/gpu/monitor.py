@@ -14,21 +14,21 @@
 
 import threading
 import time
+
+import jax
+from IPython.display import DisplayHandle, Pretty, display
 from pynvml import (
-    nvmlInit,
+    nvmlDeviceGetComputeRunningProcesses,
+    nvmlDeviceGetCount,
     nvmlDeviceGetHandleByIndex,
     nvmlDeviceGetMemoryInfo,
-    nvmlDeviceGetUtilizationRates,
-    nvmlDeviceGetTemperature,
-    nvmlDeviceGetComputeRunningProcesses,
     nvmlDeviceGetName,
-    nvmlDeviceGetCount,
+    nvmlDeviceGetTemperature,
+    nvmlDeviceGetUtilizationRates,
+    nvmlInit,
     nvmlShutdown,
     nvmlSystemGetProcessName,
 )
-from IPython.display import display, clear_output, DisplayHandle, Pretty
-import jax
-from jax.lib import xla_bridge
 
 
 def monitor_gpu(interval=1, display_handle=None, show_jax=False):
@@ -55,9 +55,9 @@ def monitor_gpu(interval=1, display_handle=None, show_jax=False):
                 processes = nvmlDeviceGetComputeRunningProcesses(handle)
 
                 output.append(f"GPU ID: {i} - {name}")
-                output.append(f"  Total Memory: {mem_info.total / (1024 ** 2):.2f} MB")
-                output.append(f"  Used Memory: {mem_info.used / (1024 ** 2):.2f} MB")
-                output.append(f"  Free Memory: {mem_info.free / (1024 ** 2):.2f} MB")
+                output.append(f"  Total Memory: {mem_info.total / (1024**2):.2f} MB")
+                output.append(f"  Used Memory: {mem_info.used / (1024**2):.2f} MB")
+                output.append(f"  Free Memory: {mem_info.free / (1024**2):.2f} MB")
                 output.append(f"  GPU Utilization: {utilization.gpu}%")
                 output.append(f"  Temperature: {temperature} °C")
                 output.append("  Processes:")
@@ -68,13 +68,13 @@ def monitor_gpu(interval=1, display_handle=None, show_jax=False):
                         process_name = nvmlSystemGetProcessName(process.pid).decode(
                             "utf-8"
                         )
-                    except Exception as e:
+                    except Exception:
                         process_name = "Process name unavailable"
 
                     output.append(f"    PID: {process.pid}")
                     output.append(f"    Process Name: {process_name}")
                     output.append(
-                        f"    Used GPU Memory: {process.usedGpuMemory / (1024 ** 2):.2f} MB"
+                        f"    Used GPU Memory: {process.usedGpuMemory / (1024**2):.2f} MB"
                     )
                     output.append(
                         f"    Process Type: {process.type}"
@@ -90,7 +90,7 @@ def monitor_gpu(interval=1, display_handle=None, show_jax=False):
                 try:
                     jax_device = jax.devices("gpu")[0]
                     output.append(f"JAX Device: {jax_device}")
-                    output.append(f"JAX Backend: {xla_bridge.get_backend().platform}")
+                    output.append(f"JAX Backend: {jax.default_backend()}")
                     output.append(f"JAX Local Device Count: {jax.local_device_count()}")
                     output.append(
                         f"JAX Total Allocated Buffers: {len(jax_device.live_buffers())}"

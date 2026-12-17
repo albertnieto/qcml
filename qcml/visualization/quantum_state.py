@@ -12,14 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import matplotlib.pyplot as plt
-import numpy as np
 import colorsys
-import re
 import math
+import re
+
+import numpy as np
 from qiskit.quantum_info import Statevector
-from circle_notation import CircleNotation
-from ..exceptions import QuantumError
+
+from qcml.utils.exceptions import QuantumError
+
+from .circle_notation import CircleNotation
 
 
 class QuantumState:
@@ -155,7 +157,7 @@ class QuantumState:
         return cls(complex_numbers, num_qubits, dimension)
 
     @classmethod
-    def from_statevector(cls, sv: "StateVector") -> "QuantumState":
+    def from_statevector(cls, sv: "Statevector") -> "QuantumState":
         """
         Create a QuantumState instance from a StateVector instance.
 
@@ -226,7 +228,7 @@ class QuantumState:
             for phase in (self.zero_phase if use_zero_phase else self.phases)
         ]
 
-        len_inner_circle = [prob for prob in self.probabilities]
+        len_inner_circle = list(self.probabilities)
         omit_line = [probability == 0 for probability in self.probabilities]
 
         x_offset = [

@@ -15,7 +15,9 @@
 # model_evaluator.py
 
 import time
-from typing import Optional, Callable, Dict, Any
+from collections.abc import Callable
+from typing import Any
+
 from sklearn.metrics import accuracy_score, f1_score, precision_score
 
 
@@ -26,20 +28,20 @@ class ModelEvaluator:
     def evaluate(
         self,
         classifier,
-        params: Dict[str, Any],
+        params: dict[str, Any],
         X_train,
         y_train,
         X_val,
         y_val,
-        trans_func: Optional[Callable] = None,
-        trans_params: Optional[Dict[str, Any]] = None,
-    ) -> Dict[str, Any]:
+        trans_func: Callable | None = None,
+        trans_params: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         start_time = time.time()
 
         # Apply transformation if provided
         if trans_func:
             X_train, X_val, y_train, y_val = trans_func(
-                X_train, X_val, y_train, y_val, **trans_params
+                X_train, X_val, y_train, y_val, **(trans_params or {})
             )
 
         # Train and evaluate the model

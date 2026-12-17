@@ -12,99 +12,112 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import Dict, Any
-from . import backend as bk
-from . import gates
+"""State-vector simulator.
+
+Gates are applied by contracting their matrix with only the qubits they act
+on (a tensor contraction). Memory therefore grows as ``2**n`` with the number
+of qubits, instead of ``4**n`` for building the full matrix of every gate.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .backend import ArrayBackend, get_backend
+from .circuit import QuantumCircuit
+from .gates import GATES
 
 
 class QuantumSimulator:
-    """
-    Simulates the execution of a quantum circuit.
+    """Simulate a :class:`~qcml.simulator.QuantumCircuit` on a state vector.
+
+    Args:
+        num_qubits: Number of qubits. The state starts in ``|0...0>``.
+        backend: ``"numpy"``, ``"jax"`` or ``"torch"``. Defaults to the
+            backend set with :func:`~qcml.simulator.set_backend`.
+        seed: Seed for :meth:`measure_all`. Use it for reproducible samples.
+
+    Attributes:
+        state: Current state vector with shape ``(2**num_qubits,)``.
     """
 
-    def __init__(self, num_qubits: int):
+    def __init__(
+        self, num_qubits: int, backend: str | None = None, seed: int | None = None
+    ):
+        if num_qubits < 1:
+            raise ValueError("A simulator needs at least one qubit.")
         self.num_qubits = num_qubits
-        self.state = bk.zeros((2**num_qubits,), dtype=bk.complex64)
-        if bk.backend_name == "jax":
-            self.state = self.state.at[0].set(1.0 + 0.0j)  # Initialize to |0...0>
-        else:
-            self.state[0] = 1.0 + 0.0j  # PyTorch equivalent
-        self.global_key = bk.PRNGKey(42) if bk.backend_name == "jax" else None
+        self.backend: ArrayBackend = get_backend(backend)
+        self.seed = seed
+        self._seed_used = False
+        self.reset()
 
-    def _expand_single_qubit_gate(self, gate_matrix, target_qubit):
-        # Create identity operators for other qubits
-        operators = [gates.identity_gate()] * self.num_qubits
-        operators[target_qubit] = gate_matrix
-        # Compute the tensor product
-        full_gate = operators[0]
-        for op in operators[1:]:
-            full_gate = bk.kron(full_gate, op)
-        return full_gate
+    def reset(self) -> None:
+        """Return the state to ``|0...0>``."""
+        initial = [0.0] * (2**self.num_qubits)
+        initial[0] = 1.0
+        self.state = self.backend.asarray(initial)
 
-    def _expand_two_qubit_gate(self, gate_matrix, control_qubit, target_qubit):
-        # Build full gate matrix
-        I = gates.identity_gate()
-        zero_projector = bk.array([[1, 0], [0, 0]], dtype=bk.complex64)
-        one_projector = bk.array([[0, 0], [0, 1]], dtype=bk.complex64)
-
-        # Control on |0>
-        gate_0 = [I] * self.num_qubits
-        gate_0[control_qubit] = zero_projector
-        gate_0_full = gate_0[0]
-        for op in gate_0[1:]:
-            gate_0_full = bk.kron(gate_0_full, op)
-
-        # Control on |1>
-        gate_1 = [I] * self.num_qubits
-        gate_1[control_qubit] = one_projector
-        gate_1[target_qubit] = gate_matrix
-        gate_1_full = gate_1[0]
-        for op in gate_1[1:]:
-            gate_1_full = bk.kron(gate_1_full, op)
-
-        full_gate = gate_0_full + gate_1_full
-        return full_gate
-
-    def _apply_gate(self, gate_info: Dict[str, Any]):
+    def _gate_matrix(self, gate_info: dict[str, Any]):
         name = gate_info["name"]
-        targets = gate_info["targets"]
-        params = gate_info.get("params", {})
+        params = gate_info.get("params") or {}
+        if "matrix" in params:
+            return self.backend.asarray(params["matrix"])
+        if name not in GATES:
+            raise ValueError(f"Unknown gate {name!r}.")
+        _, builder = GATES[name]
+        kwargs = {k: v for k, v in params.items() if k != "matrix"}
+        return builder(backend=self.backend, **kwargs)
 
-        if name in ["RX", "RY", "RZ"]:
-            theta = params.get("theta", 0)
-            gate_matrix = getattr(gates, f"{name}_gate")(theta)
-        else:
-            gate_matrix = getattr(gates, f"{name}_gate")()
+    def apply_gate(self, matrix, targets: list[int]) -> None:
+        """Apply a unitary ``matrix`` to the qubits in ``targets``.
 
-        if len(targets) == 1:
-            # Single-qubit gate
-            full_gate = self._expand_single_qubit_gate(gate_matrix, targets[0])
-        elif len(targets) == 2:
-            # Two-qubit gate
-            full_gate = self._expand_two_qubit_gate(gate_matrix, targets[0], targets[1])
-        else:
-            raise ValueError("Only single and two-qubit gates are supported.")
+        Args:
+            matrix: Array of shape ``(2**k, 2**k)`` where ``k = len(targets)``.
+            targets: Qubits the gate acts on. For controlled gates the first
+                target is the control.
+        """
+        bk = self.backend
+        k = len(targets)
+        n = self.num_qubits
+        expected = (2**k, 2**k)
+        if tuple(matrix.shape) != expected:
+            raise ValueError(
+                f"Gate on {k} qubit(s) must have shape {expected}, got {tuple(matrix.shape)}."
+            )
+        gate = bk.reshape(matrix, (2,) * (2 * k))
+        state = bk.reshape(self.state, (2,) * n)
+        # Contract the gate's input indices with the target axes of the state.
+        state = bk.tensordot(gate, state, axes=(list(range(k, 2 * k)), list(targets)))
+        # tensordot puts the new target axes first; move them back in place.
+        state = bk.moveaxis(state, list(range(k)), list(targets))
+        self.state = bk.reshape(state, (2**n,))
 
-        # Only JIT-compile the dot product operation, which is numerical
-        self.state = bk.jit(bk.dot)(full_gate, self.state)
-
-    def run(self, circuit):
-        # Retrieve the gate sequence from the circuit
-        gate_sequence = circuit.get_gate_sequence()
-        for gate_info in gate_sequence:
-            self._apply_gate(gate_info)
-
-    def measure_all(self, num_shots=1):
-        probabilities = bk.abs(self.state) ** 2
-        outcomes = bk.array(range(2**self.num_qubits))
-        if bk.backend_name == "jax":
-            self.global_key, subkey = bk.split(self.global_key)
-            samples = bk.choice(subkey, outcomes, shape=(num_shots,), p=probabilities)
-        elif bk.backend_name == "torch":
-            samples = bk.choice(probabilities, num_samples=num_shots, replacement=True)
-        else:
-            raise NotImplementedError("Measurement not implemented for this backend.")
-        return samples
+    def run(self, circuit: QuantumCircuit) -> None:
+        """Apply every gate of ``circuit`` to the current state."""
+        if circuit.num_qubits != self.num_qubits:
+            raise ValueError(
+                f"Circuit has {circuit.num_qubits} qubits but the simulator has "
+                f"{self.num_qubits}."
+            )
+        for gate_info in circuit.get_gate_sequence():
+            self.apply_gate(self._gate_matrix(gate_info), gate_info["targets"])
 
     def get_probabilities(self):
-        return bk.abs(self.state) ** 2
+        """Return the probability of every basis state, shape ``(2**n,)``."""
+        return self.backend.probabilities(self.state)
+
+    def measure_all(self, num_shots: int = 1):
+        """Sample basis-state indices from the current state.
+
+        The state itself is not changed.
+
+        Args:
+            num_shots: Number of samples to draw.
+
+        Returns:
+            An integer array with shape ``(num_shots,)``.
+        """
+        seed = None if self._seed_used else self.seed
+        self._seed_used = True
+        return self.backend.sample(self.get_probabilities(), num_shots, seed)

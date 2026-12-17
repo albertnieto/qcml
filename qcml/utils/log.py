@@ -12,18 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import json
 import logging
 import os
-from logging.handlers import RotatingFileHandler
-from datetime import datetime
-import json
-
 import sys
+from datetime import datetime
+from logging.handlers import RotatingFileHandler
 
 try:
+    import dask.config  # noqa: F401  (availability check)
     from slack_sdk import WebClient
     from slack_sdk.errors import SlackApiError
-    import dask.config
 
     dask_available = True
     slack_available = True

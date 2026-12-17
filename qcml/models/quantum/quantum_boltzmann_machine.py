@@ -14,15 +14,16 @@
 # limitations under the License.
 
 
-from sklearn.base import BaseEstimator, ClassifierMixin
+import itertools
+
 import jax
 import jax.numpy as jnp
-import optax
 import numpy as np
+import optax
+from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import StandardScaler
-import itertools
-from qcml.utils.model import chunk_vmapped_fn
-from qcml.utils.model import train
+
+from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
 
@@ -46,7 +47,6 @@ def tensor_ops(ops, idxs, n_qubits):
 
 
 class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
-
     def __init__(
         self,
         visible_qubits="single",
@@ -67,7 +67,7 @@ class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
         The model works as follows
         1. One prepares a gibbs state :math:`e^{-H(\vec{theta},x)/K_b T}/Z`, where :math:`H(\theta,x)` is a parameterised n_qubit
             Hamiltonian and :math:`Z` is the partition function normalisation. Here we take n_qubits equal to the number of features
-        2. A :math:`\pm1` valued observable :math:`O` is measured on a subset of qubits (called 'visible qubits'). The forward
+        2. A :math:`\\pm1` valued observable :math:`O` is measured on a subset of qubits (called 'visible qubits'). The forward
             function of the model is then
 
         .. maths::
@@ -80,7 +80,7 @@ class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
 
         .. maths::
 
-            H(x, \theta) = \sum_i Z_i \theta_i\cdot x + \sum_i X_i \theta_{i+n_qubits}\cdot x + \sum_{ij} Z_iZ_j \theta_{i+2*n_qubits}\cdot x
+            H(x, \theta) = \\sum_i Z_i \theta_i\\cdot x + \\sum_i X_i \theta_{i+n_qubits}\\cdot x + \\sum_{ij} Z_iZ_j \theta_{i+2*n_qubits}\\cdot x
 
         The observable use can be either a sum or tensor product of Z operators on the visible qubits.
 
@@ -152,7 +152,7 @@ class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
             )
         elif self.observable_type == "product":
             obs = 1.0
-            for i in range(self.n_visible):
+            for _ in range(self.n_visible):
                 obs = jnp.kron(obs, sigmaZ)
 
         def gibbs_state(thetas, x):
@@ -200,8 +200,11 @@ class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
 
         self.classes_ = classes
         self.n_classes_ = len(self.classes_)
-        assert self.n_classes_ == 2
-        assert 1 in self.classes_ and -1 in self.classes_
+        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
+            raise ValueError(
+                f"{type(self).__name__} supports binary labels -1 and 1, "
+                f"got {list(self.classes_)}."
+            )
 
         self.n_qubits = n_features
 
@@ -292,7 +295,6 @@ class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
 
 
 class QuantumBoltzmannMachineSeparable(QuantumBoltzmannMachine):
-
     def construct_model(self):
         def qubit_gibbs_state(thetas, x):
             H = sigmaZ * jnp.dot(thetas[0], x) + sigmaX * jnp.dot(thetas[1], x)

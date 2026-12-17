@@ -21,11 +21,12 @@ The return type differs from other data generators since we want to reproduce th
 MNIST train/test split.
 """
 
+from random import choices
+
+import numpy as np
 import torchvision
 import torchvision.transforms as transforms
 from keras.datasets import mnist
-from random import choices
-import numpy as np
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
@@ -34,7 +35,6 @@ def generate_mnist(
     digitA, digitB, preprocessing, n_features=None, n_samples=None, height=None
 ):
     if preprocessing == "cg":
-
         mnist_train = torchvision.datasets.MNIST(
             "mnist_original/", download=True, train=True
         )
@@ -81,7 +81,6 @@ def generate_mnist(
         return X_train_flat, X_test_flat, y_train, y_test
 
     if preprocessing in ["pca", "pca-"]:
-
         (X_train_original, y_train), (X_test_original, y_test) = mnist.load_data()
 
         # subselect a binary classification task

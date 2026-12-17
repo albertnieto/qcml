@@ -14,16 +14,18 @@
 # limitations under the License.
 
 from math import ceil
-import pennylane as qml
-import numpy as np
+
 import jax
-from jax import numpy as jnp
+import numpy as np
 import optax
+import pennylane as qml
+from jax import numpy as jnp
 from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.utils.validation import check_is_fitted
 from sklearn.preprocessing import MinMaxScaler
-from qcml.utils.model import train
-from qcml.utils.model import chunk_vmapped_fn
+from sklearn.utils.validation import check_is_fitted
+
+from qcml.utils.circuits import broadcast
+from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
 
@@ -40,7 +42,7 @@ class DataReuploadingClassifier(BaseEstimator, ClassifierMixin):
         max_vmap=None,
         jit=True,
         scaling=1.0,
-        dev_type="default.qubit.jax",
+        dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
         random_state=42,
     ):
@@ -151,9 +153,9 @@ class DataReuploadingClassifier(BaseEstimator, ClassifierMixin):
 
                     x_idx += 3
                 if layer % 2 == 0:
-                    qml.broadcast(qml.CZ, range(self.n_qubits_), pattern="double")
+                    broadcast(qml.CZ, wires=range(self.n_qubits_), pattern="double")
                 else:
-                    qml.broadcast(qml.CZ, range(self.n_qubits_), pattern="double_odd")
+                    broadcast(qml.CZ, wires=range(self.n_qubits_), pattern="double_odd")
 
             # final reupload without CZs
             x_idx = 0
@@ -192,8 +194,11 @@ class DataReuploadingClassifier(BaseEstimator, ClassifierMixin):
 
         self.classes_ = classes
         self.n_classes_ = len(self.classes_)
-        assert self.n_classes_ == 2
-        assert 1 in self.classes_ and -1 in self.classes_
+        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
+            raise ValueError(
+                f"{type(self).__name__} supports binary labels -1 and 1, "
+                f"got {list(self.classes_)}."
+            )
 
         self.n_features = n_features
         self.n_qubits_ = ceil(self.n_features / 3)
@@ -328,7 +333,6 @@ class DataReuploadingClassifier(BaseEstimator, ClassifierMixin):
 
 
 class DataReuploadingClassifierNoScaling(DataReuploadingClassifier):
-
     def construct_model(self):
         """Construct the quantum circuit used in the model."""
 
@@ -352,9 +356,9 @@ class DataReuploadingClassifierNoScaling(DataReuploadingClassifier):
                     qml.Rot(*angles, wires=i)
                     x_idx += 3
                 if layer % 2 == 0:
-                    qml.broadcast(qml.CZ, range(self.n_qubits_), pattern="double")
+                    broadcast(qml.CZ, wires=range(self.n_qubits_), pattern="double")
                 else:
-                    qml.broadcast(qml.CZ, range(self.n_qubits_), pattern="double_odd")
+                    broadcast(qml.CZ, wires=range(self.n_qubits_), pattern="double_odd")
 
             # final reupload without CZs
             x_idx = 0
@@ -390,7 +394,6 @@ class DataReuploadingClassifierNoScaling(DataReuploadingClassifier):
 
 
 class DataReuploadingClassifierNoTrainableEmbedding(DataReuploadingClassifier):
-
     def construct_model(self):
         """Construct the quantum circuit used in the model."""
 
@@ -434,9 +437,9 @@ class DataReuploadingClassifierNoTrainableEmbedding(DataReuploadingClassifier):
                     qml.Rot(*angles, wires=i)
                     x_idx += 3
                 if layer % 2 == 0:
-                    qml.broadcast(qml.CZ, range(self.n_qubits_), pattern="double")
+                    broadcast(qml.CZ, wires=range(self.n_qubits_), pattern="double")
                 else:
-                    qml.broadcast(qml.CZ, range(self.n_qubits_), pattern="double_odd")
+                    broadcast(qml.CZ, wires=range(self.n_qubits_), pattern="double_odd")
 
                 # final reupload without CZs
             x_idx = 0
@@ -462,7 +465,6 @@ class DataReuploadingClassifierNoTrainableEmbedding(DataReuploadingClassifier):
 
 
 class DataReuploadingClassifierNoCost(DataReuploadingClassifier):
-
     def fit(self, X, y):
         """Fit the model to data X and labels y.
 
@@ -501,7 +503,6 @@ class DataReuploadingClassifierNoCost(DataReuploadingClassifier):
 
 
 class DataReuploadingClassifierSeparable(DataReuploadingClassifier):
-
     def construct_model(self):
         """Construct the quantum circuit used in the model."""
 

@@ -12,8 +12,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 import torch
 
 
 def sigmoid_kernel(x1, x2, alpha=1, c=0):
-    return torch.tanh(alpha * torch.matmul(x1, x2) + c)
+    """Sigmoid (hyperbolic tangent) kernel implemented with PyTorch.
+
+    ``k(x, y) = tanh(alpha * <x, y> + c)``
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        alpha (float): Slope applied to the inner product.
+        c (float): Bias term.
+
+    Returns:
+        The kernel value. Leading batch dimensions are broadcast, so passing
+        arrays of shape ``(..., n_features)`` returns shape ``(...)``.
+    """
+    return torch.tanh(alpha * torch.sum(x1 * x2, dim=-1) + c)

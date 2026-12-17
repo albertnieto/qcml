@@ -164,3 +164,8 @@ cython_debug/
 # QCML output
 results/
 datasets/
+# Local virtual environments and tooling caches
+.venv/
+.ruff_cache/
+checkpoints/
+logs/

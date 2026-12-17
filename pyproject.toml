@@ -1,27 +1,161 @@
 [build-system]
-requires = ["setuptools>=42", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
 
 [project]
 name = "qcml"
-version = "0.1.2.1"
-description = "A benchmarking library for quantum and classical machine learning, with specialized support for evaluating kernel methods."
+version = "0.2.0"
+description = "A benchmarking library for quantum and classical machine learning, with first-class support for kernel methods."
 readme = "README.md"
-authors = [
-    { name = "Albert Nieto", email = "nietom.albert@gmail.com" }
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Albert Nieto", email = "nietom.albert@gmail.com" }]
+maintainers = [{ name = "Albert Nieto", email = "nietom.albert@gmail.com" }]
+requires-python = ">=3.11"
+keywords = [
+    "quantum computing",
+    "quantum machine learning",
+    "kernel methods",
+    "benchmarking",
+    "pennylane",
+    "jax",
 ]
-license = { text = "Apache-2.0" }
-requires-python = ">=3.6"
 classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Education",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: Apache Software License",
-    "Operating System :: OS Independent"
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Typing :: Typed",
 ]
-dependencies = []
+# Core dependencies: everything needed for kernels, models and the benchmark engine.
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "scikit-learn>=1.4",
+    "pandas>=2.1",
+    # PennyLane <=0.45 calls jax.core.is_concrete, which JAX 0.11 removed.
+    "jax>=0.4.30,<0.11",
+    "optax>=0.2.2",
+    "flax>=0.8.5",
+    "pennylane>=0.42",
+]
+
+[project.optional-dependencies]
+# PyTorch backend for classical kernels and the state-vector simulator.
+torch = ["torch>=2.2"]
+# Plotting helpers in qcml.visualization and qcml.utils.visualization.
+viz = ["matplotlib>=3.8", "seaborn>=0.13", "sympy>=1.12", "ipython>=8.0"]
+# Bloch-sphere and state plots that rely on Qiskit / QuTiP.
+bloch = ["qiskit>=1.0", "qutip>=5.0"]
+# Image datasets (MNIST, EuroSAT, DeepSat).
+datasets = ["torch>=2.2", "torchvision>=0.17"]
+# Dimensionality reduction helpers (qcml.utils.dimensional).
+analysis = ["umap-learn>=0.5"]
+# GPU monitoring helpers (qcml.utils.gpu).
+gpu = ["nvidia-ml-py>=12.535", "numba>=0.59"]
+# Optional log sinks used by qcml.utils.log.
+logging = ["slack-sdk>=3.27", "dask>=2024.1"]
+all = ["qcml[torch,viz,bloch,datasets,analysis,gpu,logging]"]
+
+[dependency-groups]
+test = ["pytest>=8.0", "pytest-cov>=5.0"]
+lint = ["ruff>=0.8", "pre-commit>=3.7"]
+dev = [
+    { include-group = "test" },
+    { include-group = "lint" },
+    "build>=1.2",
+    "twine>=5.1",
+]
 
 [project.urls]
 Homepage = "https://github.com/albertnieto/qcml"
+Repository = "https://github.com/albertnieto/qcml"
+Issues = "https://github.com/albertnieto/qcml/issues"
+Changelog = "https://github.com/albertnieto/qcml/blob/main/CHANGELOG.md"
+DOI = "https://doi.org/10.5281/zenodo.13632281"
 
-[tool.setuptools.packages.find]
-where = ["."]
-exclude = ["results", "datasets"]
+# --------------------------------------------------------------------------- #
+# Build
+# --------------------------------------------------------------------------- #
+[tool.hatch.build.targets.wheel]
+packages = ["qcml"]
+
+[tool.hatch.build.targets.sdist]
+include = ["qcml", "tests", "README.md", "LICENSE", "CHANGELOG.md", "CITATION.cff"]
+
+# --------------------------------------------------------------------------- #
+# Ruff (linter + formatter)
+# --------------------------------------------------------------------------- #
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+extend-exclude = ["tools/"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+    "C4",  # flake8-comprehensions
+    "NPY", # numpy-specific rules
+    "PT",  # flake8-pytest-style
+    "RUF100", # unused noqa
+]
+ignore = [
+    "E501",   # line length is handled by the formatter
+    "E741",   # ambiguous names such as `I` are standard in physics code
+    "NPY002", # legacy np.random calls are kept to reproduce published benchmarks
+    "B905",   # zip(strict=...) is noise for internal loops
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B011"]
+# Command-line scripts configure logging before importing heavy modules.
+"qcml/scripts/**" = ["E402"]
+# The quantum models keep scikit-learn style read-only dict defaults
+# (e.g. qnode_kwargs) to stay compatible with the upstream qml-benchmarks API.
+# These dicts are never mutated.
+"qcml/models/quantum/**" = ["B006"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["qcml"]
+
+# --------------------------------------------------------------------------- #
+# Pytest
+# --------------------------------------------------------------------------- #
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+xfail_strict = true
+markers = [
+    "slow: tests that train quantum models or run long simulations",
+    "torch: tests that need the optional PyTorch backend",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning:pennylane.*",
+    "ignore::DeprecationWarning:jax.*",
+]
+
+[tool.coverage.run]
+source = ["qcml"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+]

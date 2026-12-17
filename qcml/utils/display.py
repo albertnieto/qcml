@@ -12,18 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 import matplotlib.pyplot as plt
-import torch
 import numpy as np
 import seaborn as sns
-import os
-import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
-from matplotlib.colors import ListedColormap
-
-import numpy as np
-import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
 
 
@@ -98,7 +90,7 @@ def plot_samples_eurosat(X, y, n_samples=10):
     plt.show()
 
 
-def plot_samples_mnist_pca(X, y, classes, num_samples=4, shape=[1, 1]):
+def plot_samples_mnist_pca(X, y, classes, num_samples=4, shape=(1, 1)):
     """
     Plot a sample of images for each class specified in 'classes'.
 

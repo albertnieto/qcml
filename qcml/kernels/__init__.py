@@ -12,37 +12,58 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Classical and quantum kernel functions.
 
-from .classical.rbf_kernel import rbf_kernel
-from .classical.sigmoid_kernel import sigmoid_kernel
-from .classical.laplacian_kernel import laplacian_kernel
-from .classical.anova_kernel import anova_kernel
-from .classical.chi_squared_kernel import chi_squared_kernel
-from .classical.histogram_intersection_kernel import histogram_intersection_kernel
-from .classical.linear_kernel import linear_kernel
-from .classical.polynomial_kernel import polynomial_kernel
-from .classical.gaussian_kernel import gaussian_kernel
-from .quantum_kernels import (
-    separable_kernel,
-    projected_quantum_kernel,
-    iqp_embedding_kernel,
-    angle_embedding_kernel,
-    amplitude_embedding_kernel,
+Classical kernels accept a ``backend`` argument (``"numpy"``, ``"jax"`` or
+``"torch"``). Quantum kernels are built with PennyLane and are imported lazily,
+so ``import qcml.kernels`` stays fast when only classical kernels are needed.
+"""
+
+from __future__ import annotations
+
+import importlib
+from typing import Any
+
+from .classical import (
+    anova_kernel,
+    chi_squared_kernel,
+    gaussian_kernel,
+    histogram_intersection_kernel,
+    laplacian_kernel,
+    linear_kernel,
+    polynomial_kernel,
+    rbf_kernel,
+    sigmoid_kernel,
 )
 
-__all__ = [
-    "sigmoid_kernel",
-    "laplacian_kernel",
-    "anova_kernel",
-    "chi_squared_kernel",
-    "histogram_intersection_kernel",
-    "linear_kernel",
-    "polynomial_kernel",
-    "gaussian_kernel",
-    "rbf_kernel",
+_QUANTUM_KERNELS = (
     "separable_kernel",
     "projected_quantum_kernel",
     "iqp_embedding_kernel",
     "angle_embedding_kernel",
     "amplitude_embedding_kernel",
+)
+
+__all__ = [
+    "anova_kernel",
+    "chi_squared_kernel",
+    "gaussian_kernel",
+    "histogram_intersection_kernel",
+    "laplacian_kernel",
+    "linear_kernel",
+    "polynomial_kernel",
+    "rbf_kernel",
+    "sigmoid_kernel",
+    *_QUANTUM_KERNELS,
 ]
+
+
+def __getattr__(name: str) -> Any:
+    if name in _QUANTUM_KERNELS:
+        module = importlib.import_module(".quantum_kernels", __name__)
+        return getattr(module, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(__all__)

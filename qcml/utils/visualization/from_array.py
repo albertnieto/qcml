@@ -12,8 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import matplotlib.pyplot as plt
 import numpy as np
-from IPython.display import Math, Latex
+from IPython.display import Latex, Math
+from qiskit.visualization.bloch import Bloch
 
 
 def array_to_dirac_notation(superposition_array):
@@ -185,10 +187,6 @@ def cartesian_to_spherical(coords):
     return coords
 
 
-from qiskit.visualization.bloch import Bloch
-import matplotlib.pyplot as plt
-
-
 def plot_bloch_multiple_vector(bloch_data, title="Bloch Sphere", font_size=16):
     """
     Plots multiple vectors on a Bloch sphere.
@@ -203,7 +201,7 @@ def plot_bloch_multiple_vector(bloch_data, title="Bloch Sphere", font_size=16):
     - fig (matplotlib.figure.Figure): The matplotlib figure object representing the Bloch sphere plot.
     """
 
-    fig, ax = plt.subplots(subplot_kw=dict(projection="3d"))
+    fig, ax = plt.subplots(subplot_kw={"projection": "3d"})
 
     B = Bloch(axes=ax, font_size=font_size)
     B.zlabel = ["z", ""]

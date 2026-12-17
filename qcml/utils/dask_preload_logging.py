@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import json
 import logging
 import os
-import json
 
 
 def dask_setup(worker):
@@ -31,10 +31,6 @@ def dask_setup(worker):
         "QCML_DASK_LOG_FORMAT",
         "%(asctime)s - %(name)s - %(levelname)s - %(message)s (%(filename)s:%(lineno)d)",
     )
-    use_json = os.getenv("QCML_DASK_USE_JSON", "False") == "True"
-    use_color = os.getenv("QCML_DASK_USE_COLOR", "True") == "True"
-    asynchronous = os.getenv("QCML_DASK_ASYNCHRONOUS", "False") == "True"
-    add_context = os.getenv("QCML_DASK_ADD_CONTEXT", "False") == "True"
     slack_notify = os.getenv("QCML_DASK_SLACK_NOTIFY", "False") == "True"
 
     slack_token = os.getenv("QCML_DASK_SLACK_TOKEN")

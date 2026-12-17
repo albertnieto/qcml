@@ -12,14 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import jax.numpy as jnp
-from jax import vmap
-import jax
-import numpy as np
+import concurrent.futures
 import logging
 import time
-import concurrent.futures
-from sklearn.preprocessing import StandardScaler, MinMaxScaler
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+from jax import vmap
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ def kernel_transform(
     kernel_params=None,
     n_centers=10,
     scale_data=None,
+    random_state=None,
 ):
     """
     Apply a kernel transformation to the training and validation data.
@@ -44,6 +46,7 @@ def kernel_transform(
     - kernel_params: Additional parameters for the kernel function.
     - n_centers: Number of centers to choose from X_train.
     - scale_data: 'standardization' or 'minmax' to choose the scaling method, or None for no scaling.
+    - random_state: Seed for choosing the centers. Set it for reproducible benchmarks.
 
     Returns:
     - X_train_transformed: Transformed training data, shape (n_train_samples, n_centers).
@@ -65,7 +68,8 @@ def kernel_transform(
         f"Transforming data with kernel: {kernel_func.__name__}, parameters: {kernel_params}, and scaling with: {scale_data}"
     )
     # Choose random centers from X_train
-    rng = np.random.default_rng()
+    rng = np.random.default_rng(random_state)
+    n_centers = min(n_centers, X_train.shape[0])
     indices = rng.choice(X_train.shape[0], size=n_centers, replace=False)
     centers = X_train[indices]
 
@@ -212,10 +216,11 @@ def batched_gram_matrix(X1, X2, kernel_func, batch_size=100, **kernel_params):
 
             # Vectorizing the kernel function application over batches
             batch_result = vmap(
-                lambda x1: vmap(lambda x2: kernel_func(x1, x2, **kernel_params))(
-                    X2_batch
-                )
-            )(X1_batch)
+                lambda x1, xs2: vmap(lambda x2: kernel_func(x1, x2, **kernel_params))(
+                    xs2
+                ),
+                in_axes=(0, None),
+            )(X1_batch, X2_batch)
 
             Gram_matrix = Gram_matrix.at[i : i + batch_size, j : j + batch_size].set(
                 batch_result
@@ -241,10 +246,6 @@ def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
 
 def gram_matrix(X1, X2, kernel_func, **kernel_params):
     start_time = time.time()
-
-    # Expand the dimensions to perform broadcasting over the entire matrix
-    X1_expanded = X1[:, None, :]  # Shape: (n_samples_X1, 1, features)
-    X2_expanded = X2[None, :, :]  # Shape: (1, n_samples_X2, features)
 
     # Apply the kernel function to the expanded arrays, leveraging broadcasting
     Gram_matrix = jax.vmap(

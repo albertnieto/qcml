@@ -16,8 +16,9 @@
 """Generate datasets for the MNIST benchmarks. Note that these can be large."""
 
 import os
-import torch
+
 import numpy as np
+import torch
 
 # we import explicitly from data.mnist here because some dependencies of
 # mnist generation are large and should not be imported by default
