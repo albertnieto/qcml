@@ -137,7 +137,7 @@ def test_evaluate_with_exception_handling():
     # Introduce an error by providing incorrect parameters
     classifier = SVC
     params = {"C": -1}  # Invalid value for C
-    with pytest.raises(Exception):
+    with pytest.raises(ValueError, match="C"):
         evaluator.evaluate(
             classifier=classifier,
             params=params,

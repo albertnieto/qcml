@@ -15,6 +15,8 @@
 
 """Module containing models to be used in benchmarks."""
 
+import inspect
+
 from sklearn.linear_model import Perceptron as Perceptron_base
 from sklearn.neural_network import MLPClassifier as MLP
 from sklearn.svm import SVC as SVC_base
@@ -96,6 +98,13 @@ __all__ = [
     "KernelMLPClassifier",
     "AnsatzEmbeddingKernel",
 ]
+
+
+# scikit-learn's own default for SVC(probability=...): False on older releases,
+# a "deprecated" sentinel from 1.9 on. Using it avoids a FutureWarning on every fit.
+_PROBABILITY_DEFAULT = (
+    inspect.signature(SVC_base.__init__).parameters["probability"].default
+)
 
 
 class MLPClassifier(MLP):
@@ -256,7 +265,7 @@ class SVC(SVC_base):
         gamma="scale",  # Kernel coefficient for 'rbf', 'poly' and 'sigmoid'
         coef0=0.0,  # Independent term in kernel function. It is only significant in 'poly' and 'sigmoid'
         shrinking=True,  # Whether to use the shrinking heuristic
-        probability=False,  # Whether to enable probability estimates
+        probability=_PROBABILITY_DEFAULT,  # Whether to enable probability estimates
         tol=0.001,  # Tolerance for stopping criterion
         max_iter=2000,  # Hard limit on iterations within solver, or -1 for no limit
         random_state=None,  # Seed for the random number generator
@@ -343,7 +352,7 @@ class SVCCustom(SVCCustom_Base):
         gamma="scale",
         coef0=0.0,
         shrinking=True,
-        probability=False,
+        probability=_PROBABILITY_DEFAULT,
         tol=0.001,
         max_iter=-1,
         random_state=None,

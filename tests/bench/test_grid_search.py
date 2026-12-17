@@ -37,7 +37,7 @@ def data():
     return X_train, y_train, X_val, y_val
 
 
-def test_run_without_datasets(data):
+def test_run_without_datasets(data, tmp_path):
     X_train, y_train, X_val, y_val = data
     classifiers = [SVC]
     param_grid = {"C": [1.0], "kernel": ["linear"]}
@@ -45,6 +45,7 @@ def test_run_without_datasets(data):
         classifiers=classifiers,
         param_grid=param_grid,
         experiment_name="test_experiment",
+        results_path=str(tmp_path),
     )
     results = grid_search.run(
         X_train=X_train, y_train=y_train, X_val=X_val, y_val=y_val
@@ -55,7 +56,7 @@ def test_run_without_datasets(data):
     assert "accuracy" in grid_search.results[0]
 
 
-def test_run_with_transformations(data):
+def test_run_with_transformations(data, tmp_path):
     X_train, y_train, X_val, y_val = data
     classifiers = [SVC]
     param_grid = {"C": [1.0], "kernel": ["linear"]}
@@ -67,6 +68,7 @@ def test_run_with_transformations(data):
         transformations=transformations,
         transformation_params=transformation_params,
         experiment_name="test_experiment",
+        results_path=str(tmp_path),
     )
     results = grid_search.run(
         X_train=X_train, y_train=y_train, X_val=X_val, y_val=y_val
@@ -77,7 +79,7 @@ def test_run_with_transformations(data):
     assert len(grid_search.results) == expected_combinations
 
 
-def test_run_with_return_best(data):
+def test_run_with_return_best(data, tmp_path):
     X_train, y_train, X_val, y_val = data
     classifiers = [SVC]
     param_grid = {"C": [0.1, 1.0], "kernel": ["linear", "rbf"]}
@@ -85,6 +87,7 @@ def test_run_with_return_best(data):
         classifiers=classifiers,
         param_grid=param_grid,
         experiment_name="test_experiment",
+        results_path=str(tmp_path),
     )
     best_model, best_params, best_score = grid_search.run(
         X_train=X_train, y_train=y_train, X_val=X_val, y_val=y_val, return_best=True
@@ -134,3 +137,52 @@ def test_run_with_datasets(monkeypatch):
     results = grid_search_instance.run(datasets=datasets)
     assert isinstance(results, list)
     assert len(results) == 1  # One classifier
+
+
+def test_return_best_considers_every_classifier(data, tmp_path):
+    """The best model must be chosen across all classifiers, not just the last."""
+    from sklearn.dummy import DummyClassifier
+
+    X_train, y_train, X_val, y_val = data
+    grid_search = GridSearch(
+        classifiers=[SVC, DummyClassifier],
+        combinations=[({},)],
+        results_path=str(tmp_path),
+        experiment_name="best_of_two",
+    )
+    name, _, score = grid_search.run(
+        X_train=X_train, y_train=y_train, X_val=X_val, y_val=y_val, return_best=True
+    )
+    assert name == "SVC"
+    assert score > 0.8
+
+
+def test_each_dataset_gets_its_own_result_file(tmp_path, monkeypatch):
+    from sklearn.datasets import make_classification
+
+    import qcml.bench.grid_search as gs_module
+
+    def fake_get_dataset(dataset_name, parameters=None):
+        X, y = make_classification(n_samples=60, n_features=4, random_state=0)
+        return X, y
+
+    monkeypatch.setattr(gs_module, "get_dataset", fake_get_dataset)
+    grid_search = GridSearch(
+        classifiers=[SVC],
+        param_grid={"C": [1.0]},
+        results_path=str(tmp_path),
+    )
+    grid_search.run(datasets=[{"name": "first"}, {"name": "second"}])
+    written = sorted(p.name for p in tmp_path.glob("*.csv"))
+    assert written == ["SVC-first_best-hypa.csv", "SVC-second_best-hypa.csv"]
+
+
+def test_whole_dataset_is_split_by_default(tmp_path):
+    from sklearn.datasets import make_classification
+
+    X, y = make_classification(n_samples=50, n_features=4, random_state=0)
+    grid_search = GridSearch(
+        classifiers=[SVC], param_grid={"C": [1.0]}, results_path=str(tmp_path)
+    )
+    results = grid_search.run(X=X, y=y)
+    assert len(results[0]) == 1

@@ -67,7 +67,6 @@ def test_run_with_datasets(monkeypatch):
     param_grid = {"C": [1]}
     transformations = [dummy_transformation]
     transformation_params = [{"factor": [0.8, 1.0, 1.2]}]
-    datasets = [{"name": "synthetic_dataset", "parameters": {}}]
     pg = ParameterGrid(param_grid, transformations, transformation_params)
     combinations = pg.combinations
     # Expected combinations: 1 (C) * 1 (transformation) * 3 (factor) = 3

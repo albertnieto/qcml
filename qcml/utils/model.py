@@ -308,6 +308,38 @@ def chunk_loss(loss_fn, max_vmap):
     return chunked_loss
 
 
+def svc_supports_probability_argument() -> bool:
+    """Whether ``SVC(probability=...)`` is still a regular (non-deprecated) option.
+
+    scikit-learn 1.9 deprecated it in favour of ``CalibratedClassifierCV``.
+    """
+    import inspect
+
+    from sklearn.svm import SVC
+
+    default = inspect.signature(SVC.__init__).parameters["probability"].default
+    return default is False
+
+
+def _probabilistic_precomputed_svc(C=1.0, random_state=None):
+    """SVC on a precomputed kernel that also provides ``predict_proba``.
+
+    Uses ``SVC(probability=True)`` on older scikit-learn and the equivalent
+    ``CalibratedClassifierCV(SVC(), ensemble=False)`` (Platt scaling with
+    internal cross-validation) on scikit-learn >= 1.9.
+    """
+    from sklearn.svm import SVC
+
+    if svc_supports_probability_argument():
+        return SVC(
+            kernel="precomputed", C=C, probability=True, random_state=random_state
+        )
+    from sklearn.calibration import CalibratedClassifierCV
+
+    svc = SVC(kernel="precomputed", C=C, random_state=random_state)
+    return CalibratedClassifierCV(svc, ensemble=False)
+
+
 def make_kernel_classifier(classifier=None, C=1.0, random_state=None):
     """Build a fresh classifier that works on a precomputed kernel matrix.
 
@@ -316,7 +348,8 @@ def make_kernel_classifier(classifier=None, C=1.0, random_state=None):
     trains its own estimator and never shares state with another model.
 
     Args:
-        classifier: ``None`` or ``"svc"`` for ``SVC(kernel="precomputed")``,
+        classifier: ``None`` or ``"svc"`` for a precomputed-kernel SVC that
+            supports ``predict_proba``,
             ``"perceptron"`` for :class:`qcml.models.KernelPerceptron`, or any
             scikit-learn estimator instance (it is cloned).
         C (float): Regularisation strength, applied when the estimator has a
@@ -328,11 +361,10 @@ def make_kernel_classifier(classifier=None, C=1.0, random_state=None):
         An unfitted scikit-learn compatible estimator.
     """
     from sklearn.base import clone
-    from sklearn.svm import SVC
 
     if classifier is None or classifier == "svc":
-        estimator = SVC(kernel="precomputed", probability=True)
-    elif classifier == "perceptron":
+        return _probabilistic_precomputed_svc(C=C, random_state=random_state)
+    if classifier == "perceptron":
         from qcml.models.classical.kernel_perceptron import KernelPerceptron
 
         estimator = KernelPerceptron(kernel="precomputed")
