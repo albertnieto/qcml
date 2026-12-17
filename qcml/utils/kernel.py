@@ -12,14 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import concurrent.futures
 import logging
-import time
 
 import jax
 import jax.numpy as jnp
 import numpy as np
-from jax import vmap
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
 logger = logging.getLogger(__name__)
@@ -92,141 +89,26 @@ def kernel_transform(
     return X_train_transformed, X_val_transformed, y_train, y_val
 
 
-def jitted_gram_matrix_batched(X1, X2, kernel_func, batch_size=100, **kernel_params):
-    start_time = time.time()
+def _blocked_vmap_gram(X1, X2, kernel_func, block_size=100, **kernel_params):
+    """Evaluate a pairwise kernel on all pairs, ``block_size`` rows at a time."""
 
-    n_samples_X1 = X1.shape[0]
-    n_samples_X2 = X2.shape[0]
-    Gram_matrix = jnp.zeros((n_samples_X1, n_samples_X2))
-
-    def wrapped_kernel_func(x1, x2):
+    def kernel(x1, x2):
         return kernel_func(x1, x2, **kernel_params)
 
-    # Use vmap without JIT
-    kernel_func_vmap = jax.vmap(
-        jax.vmap(wrapped_kernel_func, in_axes=(None, 0)), in_axes=(0, None)
-    )
-
-    device_info = jax.devices()[0]
-
-    logger.debug(
-        f"Vmap applied for Gram matrix computation on device: {device_info.platform.upper()}. "
-        f"X1 shape: {X1.shape}, X2 shape: {X2.shape}. "
-        f"Kernel: {kernel_func.__name__}. "
-        f"Expected output shape: ({X1.shape[0]}, {X2.shape[0]})"
-    )
-
-    # Batched computation without JIT
-    for i in range(0, n_samples_X1, batch_size):
-        for j in range(0, n_samples_X2, batch_size):
-            X1_batch = X1[i : i + batch_size]
-            X2_batch = X2[j : j + batch_size]
-
-            # Compute the kernel in a batched manner
-            batch_result = kernel_func_vmap(X1_batch, X2_batch)
-            jax.block_until_ready(
-                batch_result
-            )  # Ensures computation is done and memory is cleared
-            Gram_matrix = Gram_matrix.at[i : i + batch_size, j : j + batch_size].set(
-                batch_result
+    pairwise = jax.vmap(jax.vmap(kernel, in_axes=(None, 0)), in_axes=(0, None))
+    rows = []
+    for i in range(0, X1.shape[0], block_size):
+        X1_block = X1[i : i + block_size]
+        rows.append(
+            jnp.concatenate(
+                [
+                    pairwise(X1_block, X2[j : j + block_size])
+                    for j in range(0, X2.shape[0], block_size)
+                ],
+                axis=1,
             )
-
-    execution_time = time.time() - start_time
-
-    logger.debug(
-        f"Execution time for batched Gram matrix computation: {execution_time:.4f}s. "
-        f"Real output shape: {Gram_matrix.shape}"
-    )
-
-    return Gram_matrix
-
-
-def jitted_gram_matrix(X1, X2, kernel_func, **kernel_params):
-    start_time = time.time()
-
-    # Create a wrapper to pass kernel_params to kernel_func
-    def wrapped_kernel_func(x1, x2):
-        return kernel_func(x1, x2, **kernel_params)
-
-    # Vectorized and JIT-compiled Gram matrix computation
-    kernel_func_vmap = jax.jit(
-        jax.vmap(jax.vmap(wrapped_kernel_func, in_axes=(None, 0)), in_axes=(0, None))
-    )
-
-    # Trigger JIT compilation by calling the function with dummy data
-    _ = kernel_func_vmap(X1[:1], X2[:1])
-    compilation_time = time.time() - start_time
-
-    device_info = jax.devices()[0]
-
-    logger.debug(
-        f"JIT and vmap applied for Gram matrix computation on device: {device_info.platform.upper()}. "
-        f"Compilation time: {compilation_time:.4f}s. "
-        f"X1 shape: {X1.shape}, X2 shape: {X2.shape}. "
-        f"Kernel: {kernel_func.__name__}, JIT enabled: {jax.config.read('jax_enable_x64')}. "
-        f"Expected output shape: ({X1.shape[0]}, {X2.shape[0]})"
-    )
-
-    # Measure execution time of the actual Gram matrix computation
-    execution_start_time = time.time()
-    gram_matrix = kernel_func_vmap(X1, X2)
-    execution_time = time.time() - execution_start_time
-
-    logger.debug(
-        f"Execution time for Gram matrix computation: {execution_time:.4f}s. "
-        f"Real output shape: {gram_matrix.shape}"
-    )
-
-    return gram_matrix
-
-
-def compute_kernel_parallel(X1, X2, kernel_func, **kernel_params):
-    n_samples_X1 = X1.shape[0]
-    n_samples_X2 = X2.shape[0]
-    Gram_matrix = jnp.zeros((n_samples_X1, n_samples_X2))
-
-    def compute_entry(i, j):
-        return kernel_func(X1[i], X2[j], **kernel_params)
-
-    with concurrent.futures.ThreadPoolExecutor() as executor:
-        futures = {
-            executor.submit(compute_entry, i, j): (i, j)
-            for i in range(n_samples_X1)
-            for j in range(n_samples_X2)
-        }
-        logger.debug(
-            f"Computing Gram matrix for kernel function: {kernel_func.__name__}, kernel_params: {kernel_params}, input sizes: {X1.shape}, {X2.shape}, split in {len(futures)}"
         )
-        for future in concurrent.futures.as_completed(futures):
-            i, j = futures[future]
-            Gram_matrix = Gram_matrix.at[i, j].set(future.result())
-
-    return Gram_matrix
-
-
-def batched_gram_matrix(X1, X2, kernel_func, batch_size=100, **kernel_params):
-    n_samples_X1 = X1.shape[0]
-    n_samples_X2 = X2.shape[0]
-    Gram_matrix = jnp.zeros((n_samples_X1, n_samples_X2))
-
-    for i in range(0, n_samples_X1, batch_size):
-        X1_batch = X1[i : i + batch_size]
-        for j in range(0, n_samples_X2, batch_size):
-            X2_batch = X2[j : j + batch_size]
-
-            # Vectorizing the kernel function application over batches
-            batch_result = vmap(
-                lambda x1, xs2: vmap(lambda x2: kernel_func(x1, x2, **kernel_params))(
-                    xs2
-                ),
-                in_axes=(0, None),
-            )(X1_batch, X2_batch)
-
-            Gram_matrix = Gram_matrix.at[i : i + batch_size, j : j + batch_size].set(
-                batch_result
-            )
-
-    return Gram_matrix
+    return jnp.concatenate(rows, axis=0)
 
 
 def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
@@ -252,8 +134,8 @@ def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
     if fast_gram is not None:
         Gram_matrix = fast_gram(X1, X2, **kernel_params)
     else:
-        Gram_matrix = batched_gram_matrix(
-            X1, X2, kernel_func, batch_size=100, **kernel_params
+        Gram_matrix = _blocked_vmap_gram(
+            jnp.asarray(X1), jnp.asarray(X2), kernel_func, **kernel_params
         )
 
     # Log details about the computation after the matrix has been computed
@@ -262,22 +144,5 @@ def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
         f"kernel_params: {kernel_params}, input sizes: {X1.shape}, {X2.shape}, "
         f"output size: {Gram_matrix.shape}"
     )
-
-    return Gram_matrix
-
-
-def gram_matrix(X1, X2, kernel_func, **kernel_params):
-    start_time = time.time()
-
-    # Apply the kernel function to the expanded arrays, leveraging broadcasting
-    Gram_matrix = jax.vmap(
-        lambda x1: jax.vmap(lambda x2: kernel_func(x1, x2, **kernel_params))(X2)
-    )(X1)
-
-    jax.block_until_ready(
-        Gram_matrix
-    )  # Ensures the computation is done before measuring time
-    execution_time = time.time() - start_time
-    logger.debug(f"Execution time for Gram matrix computation: {execution_time:.4f}s")
 
     return Gram_matrix

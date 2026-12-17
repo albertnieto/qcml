@@ -127,6 +127,10 @@ suite, CI and contributor documentation.
   `ProjectedQuantumKernel`. On 150 training points, fit plus predict went from
   12 s to 1.6 s for `IQPKernelClassifier` and from 440 s to 0.8 s for
   `SeparableKernelClassifier`.
+- `iqp_embedding_kernel(feature_map="havlicek")` and
+  `IQPKernelClassifier(feature_map="havlicek")`: the exact feature map of
+  Havlíček et al. (2019), with `(pi - x_i)(pi - x_j)` two-qubit terms. The
+  default (`"pennylane"`) is unchanged.
 - `qcml.kernels.projected_quantum_features` and
   `qcml.kernels.default_projected_gamma`.
 - `qcml.__version__`.
@@ -147,6 +151,10 @@ suite, CI and contributor documentation.
   `qcml.kernels.classical.jax.classical_kernels` module.
 - Developer scripts moved out of the package into `tools/`.
 - `requirements.txt` and `tox.ini` (replaced by `pyproject.toml`).
+- The unused Gram-matrix helpers in `qcml.utils.kernel`
+  (`jitted_gram_matrix_batched`, `jitted_gram_matrix`,
+  `compute_kernel_parallel`, `batched_gram_matrix` and `gram_matrix`). Use
+  `compute_gram_matrix`.
 
 ## [0.1.2.2] - 2024
 

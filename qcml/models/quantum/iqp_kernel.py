@@ -32,6 +32,7 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
         classifier=None,
         repeats=2,
         C=1.0,
+        feature_map="pennylane",
         jit=False,
         random_state=42,
         scaling=1.0,
@@ -61,6 +62,9 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
             classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
                 estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
             repeats (int): number of times the IQP structure is repeated in the embedding circuit.
+            feature_map (str): ``"pennylane"`` (``qml.IQPEmbedding``, as in Bowles et al.)
+                or ``"havlicek"`` (the exact feature map of Havlíček et al., 2019). See
+                :func:`qcml.kernels.quantum_kernels.iqp_embedding_kernel`.
             C (float): regularization parameter for SVC. Lower values imply stronger regularization.
             jit (bool): Not used. The kernel is always JIT-compiled. Kept so that
                 existing hyperparameter grids keep working.
@@ -72,6 +76,7 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
         """
         # attributes that do not depend on data
         self.repeats = repeats
+        self.feature_map = feature_map
         self.C = C
         self.jit = jit
         self.max_vmap = max_vmap
@@ -108,7 +113,11 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
         """
         return np.asarray(
             iqp_embedding_kernel.gram_matrix(
-                X1, X2, repeats=self.repeats, dev_type=self.dev_type
+                X1,
+                X2,
+                repeats=self.repeats,
+                feature_map=self.feature_map,
+                dev_type=self.dev_type,
             )
         )
 
