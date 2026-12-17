@@ -117,7 +117,6 @@ class ConvolutionalNeuralNetwork(BaseEstimator, ClassifierMixin):
         self.convergence_interval = convergence_interval
         self.batch_size = batch_size
         self.random_state = random_state
-        self.rng = np.random.default_rng(random_state)
 
         if max_vmap is None:
             self.max_vmap = self.batch_size
@@ -130,7 +129,7 @@ class ConvolutionalNeuralNetwork(BaseEstimator, ClassifierMixin):
         self.scaler = None  # data scaler will be fitted on training data
 
     def generate_key(self):
-        return jax.random.PRNGKey(self.rng.integers(1000000))
+        return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def initialize(self, n_features, classes=None):
         """Initialize attributes that depend on the number of features and the class labels.
@@ -168,6 +167,7 @@ class ConvolutionalNeuralNetwork(BaseEstimator, ClassifierMixin):
             X (np.ndarray): Data of shape (n_samples, n_features)
             y (np.ndarray): Labels of shape (n_samples,)
         """
+        self.rng_ = np.random.default_rng(self.random_state)
 
         self.initialize(X.shape[1], classes=np.unique(y))
 

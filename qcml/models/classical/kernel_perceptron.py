@@ -33,16 +33,16 @@ class KernelPerceptron(BaseEstimator, ClassifierMixin):
         Parameters:
         kernel (str or callable): The kernel function to use. If "precomputed", a precomputed kernel matrix is expected.
         n_iter (int): Number of iterations for training. If -1, the algorithm will run until convergence or max_iter.
-        random_state (int): Seed for random number generator.
+        random_state (int): Not used (training is deterministic). Kept for
+            backward compatibility.
         params (dict): Parameters to pass to the kernel function.
         max_iter (int): Maximum number of iterations to run if n_iter is -1.
         """
         self.kernel = kernel
         self.n_iter = n_iter
         self.max_iter = max_iter
-        self.params = params if params is not None else {}
+        self.params = params
         self.random_state = random_state
-        self._rng = jax.random.PRNGKey(random_state)
         self.fitted = False
         self.alpha = None
         self.sv = None
@@ -57,7 +57,7 @@ class KernelPerceptron(BaseEstimator, ClassifierMixin):
         """Compute the kernel matrix for the input data X."""
 
         def kernel_func(x_, y_):
-            return self.kernel(x_, y_, **self.params)
+            return self.kernel(x_, y_, **(self.params or {}))
 
         K = jax.vmap(lambda x: jax.vmap(lambda y: kernel_func(x, y))(X))(X)
         return K
@@ -136,6 +136,7 @@ class KernelPerceptron(BaseEstimator, ClassifierMixin):
         self.sv = X[sv] if self.kernel != "precomputed" else jnp.arange(K.shape[0])[sv]
         self.sv_y = y_transformed[sv]
         self.fitted = True
+        return self
 
     def project(self, X):
         """
@@ -148,13 +149,11 @@ class KernelPerceptron(BaseEstimator, ClassifierMixin):
         array: Projected values.
         """
         if self.kernel == "precomputed":
-            y_predict = jax.vmap(
-                lambda i: jnp.sum(self.alpha * self.sv_y * X[i, self.sv])
-            )(jnp.arange(len(X)))
+            y_predict = jnp.asarray(X)[:, self.sv] @ (self.alpha * self.sv_y)
         elif callable(self.kernel):
 
             def kernel_func(x_, y_):
-                return self.kernel(x_, y_, **self.params)
+                return self.kernel(x_, y_, **(self.params or {}))
 
             y_predict = jax.vmap(
                 lambda x: jnp.sum(

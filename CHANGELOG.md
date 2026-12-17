@@ -62,6 +62,14 @@ suite, CI and contributor documentation.
 - `KernelMLPClassifier`: the `"k"` layer specification never reached
   `KernelMappingLayer`.
 
+- With a fixed `random_state`, fitting a quantum model a second time gave a
+  different model: the random number generator was created in `__init__`, so
+  each `fit` continued its sequence. It is now created at the start of every
+  `fit` (as `rng_`), so `fit` is reproducible. This affected 20 models.
+- `PerceptronCustom` mapped the labels `-1` and `1` both to `+1`, so it learned
+  nothing with the label convention used everywhere else in qcml. It now
+  accepts any two labels and returns them from `predict`.
+
 ### Fixed — crashes and broken features
 
 - All quantum models and quantum kernels crashed on current PennyLane: the
@@ -85,6 +93,9 @@ suite, CI and contributor documentation.
   with a slow Python double loop.
 - Imports that failed on current JAX (`jax.lib.xla_bridge`), broken relative
   imports in `qcml.visualization`, and an import of the old package name `qic`.
+- `KernelPerceptron.fit` and `PerceptronCustom.fit` returned `None` instead
+  of the model, and `KernelPerceptron.predict_proba` failed on NumPy input
+  with a precomputed kernel.
 - Command-line scripts: `--clean False` was read as `True`, and list options
   were split into single characters.
 
