@@ -1,21 +1,171 @@
+# qcml
 
+**Benchmarking de aprendizaje automático cuántico y clásico, con soporte de primera clase para métodos kernel.**
 
-# Utilidades de Computación Cuántica para Python
-
+[![CI](https://github.com/albertnieto/qcml/actions/workflows/ci.yml/badge.svg)](https://github.com/albertnieto/qcml/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/qcml.svg)](https://pypi.org/project/qcml/)
+[![Python](https://img.shields.io/pypi/pyversions/qcml.svg)](https://pypi.org/project/qcml/)
+[![Licencia](https://img.shields.io/badge/licencia-Apache%202.0-blue.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/724659579.svg)](https://zenodo.org/doi/10.5281/zenodo.13632281)
 
-Esta biblioteca está dedicada a la computación cuántica, e incluye implementaciones de puertas, algoritmos y utilidades. Este repositorio sirve como recopilación de las tareas y utilidades desarrolladas para el programa de Máster en Computación Cuántica de la UNIR. Incluye documentos de tareas educativas y un conjunto de cuadernos Jupyter con fines de aprendizaje.
+*Read in [English](README.md).*
 
-## Descripción general
+qcml ayuda a responder una pregunta de forma justa: **¿un modelo cuántico
+supera a uno clásico en este conjunto de datos?** En un solo paquete ofrece:
 
-Esta biblioteca está diseñada para proporcionar a los desarrolladores un conjunto completo de herramientas y funcionalidades para la computación cuántica. Incluye módulos para implementaciones de puertas, manejo de diversas notaciones cuánticas, gestión de estados cuánticos, utilidades para operaciones cuánticas, así como documentos de tareas educativas y cuadernos Jupyter.
+- **Kernels** — 9 kernels clásicos que funcionan con NumPy, JAX o PyTorch, y 5
+  kernels cuánticos construidos con [PennyLane](https://pennylane.ai).
+- **Modelos** — 24 clasificadores cuánticos (incluidas variantes) y modelos
+  clásicos de referencia, todos con la interfaz `fit` / `predict` de
+  scikit-learn.
+- **Un motor de benchmarking** — búsqueda en rejilla sobre modelos,
+  hiperparámetros y transformaciones kernel, con resultados en CSV y puntos de
+  control (checkpoints) para reanudar.
+- **Conjuntos de datos** — generadores de los benchmarks sintéticos usados en
+  la literatura de QML (two curves, hidden manifold, hyperplanes, bars and
+  stripes, …).
+- **Un pequeño simulador de vector de estado** — para docencia y experimentos
+  rápidos.
 
-Los desarrolladores interesados en la computación cuántica pueden utilizarla para explorar algoritmos cuánticos, experimentar con implementaciones de puertas, manipular estados cuánticos y aprovechar utilidades para mejorar su comprensión y desarrollo en el ámbito de la computación cuántica.
+## Instalación
 
-## Contribuciones
+```bash
+pip install qcml
+```
 
-¡Las contribuciones son bienvenidas y están fomentadas! Ya sea que desees añadir nuevas funcionalidades, mejorar módulos existentes, enriquecer la documentación, corregir problemas o contribuir a cuadernos Jupyter educativos, no dudes en contribuir enviando un pull request.
+qcml necesita Python 3.11 o superior. Las funciones opcionales se instalan
+con "extras":
+
+| Extra | Añade | Instalación |
+| --- | --- | --- |
+| `torch` | Backend PyTorch para kernels y simulador | `pip install "qcml[torch]"` |
+| `viz` | Utilidades de gráficos (matplotlib, seaborn) | `pip install "qcml[viz]"` |
+| `datasets` | Conjuntos de imágenes (MNIST, EuroSAT, DeepSat) | `pip install "qcml[datasets]"` |
+| `all` | Todo lo anterior y más | `pip install "qcml[all]"` |
+
+Para trabajar en el propio qcml, consulta [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Primeros pasos
+
+### Kernels clásicos en cualquier backend
+
+```python
+import numpy as np
+from qcml.kernels import rbf_kernel, polynomial_kernel
+
+x = np.array([1.0, 2.0, 3.0])
+y = np.array([2.0, 0.0, 1.0])
+
+rbf_kernel(x, y, gamma=0.5)  # NumPy (por defecto) -> 0.0111
+rbf_kernel(x, y, backend="jax", gamma=0.5)  # mismo valor, como array de JAX
+polynomial_kernel(x, y, degree=2, coef0=1)  # -> 36.0
+```
+
+Cada backend solo se importa cuando se usa, así que PyTorch no es necesario
+salvo que pidas `backend="torch"`.
+
+### Un kernel cuántico con scikit-learn
+
+```python
+import jax.numpy as jnp
+from sklearn.datasets import make_moons
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import MinMaxScaler
+from sklearn.svm import SVC
+
+from qcml.kernels import iqp_embedding_kernel
+from qcml.utils.kernel import compute_gram_matrix
+
+X, y = make_moons(n_samples=60, noise=0.1, random_state=0)
+X = MinMaxScaler((-1, 1)).fit_transform(X)
+X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
+
+K_train = compute_gram_matrix(
+    jnp.array(X_train), jnp.array(X_train), iqp_embedding_kernel
+)
+K_test = compute_gram_matrix(
+    jnp.array(X_test), jnp.array(X_train), iqp_embedding_kernel
+)
+
+svc = SVC(kernel="precomputed").fit(K_train, y_train)
+print(f"Precisión en test: {svc.score(K_test, y_test):.2f}")  # 0.93
+```
+
+### Comparar modelos cuánticos y clásicos
+
+```python
+from sklearn.datasets import make_classification
+from sklearn.svm import SVC
+
+from qcml.bench import GridSearch
+from qcml.models import IQPKernelClassifier
+
+X, y = make_classification(
+    n_samples=40, n_features=3, n_informative=2, n_redundant=0, random_state=0
+)
+y = 2 * y - 1  # los modelos cuánticos esperan etiquetas -1 y 1
+
+search = GridSearch(
+    classifiers=[SVC, IQPKernelClassifier],
+    param_grid={"C": [0.1, 1.0, 10.0]},
+    results_path="results/",  # un CSV por clasificador y conjunto de datos
+)
+name, params, accuracy = search.run(X=X, y=y, return_best=True)
+print(f"Mejor: {name} con {params} -> precisión {accuracy:.2f}")
+```
+
+### Simular un circuito
+
+```python
+from qcml.simulator import QuantumCircuit, QuantumSimulator
+
+bell = QuantumCircuit(2).h(0).cnot(0, 1)
+
+sim = QuantumSimulator(2, seed=7)
+sim.run(bell)
+sim.get_probabilities()  # array([0.5, 0. , 0. , 0.5])
+sim.measure_all(num_shots=10)  # solo 0 (|00>) y 3 (|11>)
+```
+
+## Contenido
+
+| Módulo | Contenido |
+| --- | --- |
+| `qcml.kernels` | Kernels clásicos (lineal, polinómico, sigmoide, RBF, gaussiano, laplaciano, ANOVA, chi-cuadrado, intersección de histogramas) y cuánticos (kernels de fidelidad IQP, de ángulo y de amplitud, kernel cuántico proyectado, kernel separable). |
+| `qcml.models` | Clasificadores cuánticos de la literatura y modelos clásicos de referencia (SVC, SVC lineal, perceptrón, perceptrón kernel, MLP, MLP kernel). |
+| `qcml.bench` | `GridSearch`, `ParameterGrid`, `ModelEvaluator`, rejillas de kernels predefinidas y utilidades de checkpoints. |
+| `qcml.data` | Generadores de datos sintéticos y un cargador de CSV. |
+| `qcml.simulator` | Simulador de vector de estado con backends NumPy, JAX y PyTorch. |
+| `qcml.utils` | Cálculo de matrices de Gram, transformaciones kernel, logging y gráficos. |
+
+## Estado
+
+qcml es software **alfa** usado en investigación. La API aún puede cambiar
+entre versiones menores; todos los cambios se recogen en el
+[changelog](CHANGELOG.md).
+
+## Cómo citar qcml
+
+Si qcml te resulta útil en tu investigación, por favor cítalo. GitHub muestra
+un botón "Cite this repository" generado a partir de
+[CITATION.cff](CITATION.cff).
+
+## Agradecimientos
+
+Muchos de los modelos cuánticos y generadores de datos están adaptados de
+[qml-benchmarks](https://github.com/XanaduAI/qml-benchmarks) de Xanadu
+(Apache 2.0), que acompaña al artículo *"Better than classical? The subtle art
+of benchmarking quantum machine learning models"* de Bowles, Ahmed y Schuld
+(2024). Los ficheros derivados de ese proyecto conservan el aviso de copyright
+de Xanadu.
+
+## Contribuir
+
+Las contribuciones son bienvenidas: informes de errores, nuevos modelos,
+kernels, conjuntos de datos o documentación. Empieza por
+[CONTRIBUTING.md](CONTRIBUTING.md). Se espera que todas las personas
+participantes sigan el [Código de Conducta](CODE_OF_CONDUCT.md).
 
 ## Licencia
 
-Este repositorio está licenciado bajo la [Licencia MIT](LICENSE).
+qcml se publica bajo la [Licencia Apache 2.0](LICENSE).

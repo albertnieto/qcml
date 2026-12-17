@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_COLOR: "1"
+  # Keep JAX on the CPU and stop it from pre-allocating memory on CI runners.
+  JAX_PLATFORMS: cpu
+  XLA_PYTHON_CLIENT_PREALLOCATE: "false"
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Ruff (lint)
+        run: uvx ruff check --output-format=github .
+      - name: Ruff (format)
+        run: uvx ruff format --check .
+
+  test:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+      - name: Install
+        run: uv pip install -e . --group test
+      - name: Fast tests
+        run: pytest -m "not slow" --cov=qcml --cov-report=term-missing:skip-covered
+      - name: Doctests
+        run: pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/simulator/circuit.py qcml/utils/circuits.py
+
+  torch:
+    name: PyTorch backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install (CPU-only PyTorch)
+        run: |
+          uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+          uv pip install -e . --group test
+      - name: Kernel and simulator tests
+        run: pytest tests/kernels tests/simulator -m "not slow"
+
+  models:
+    name: Model smoke tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install
+        run: uv pip install -e . --group test
+      - name: Slow tests (fit and predict every model)
+        run: pytest -m slow --durations=10
+
+  build:
+    name: Build distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Build wheel and sdist
+        run: uv build
+      - name: Check metadata
+        run: uvx twine check --strict dist/*
+      - name: Install the wheel in a clean environment and import it
+        run: |
+          uv venv /tmp/wheel-env
+          uv pip install --python /tmp/wheel-env dist/*.whl
+          /tmp/wheel-env/bin/python -c "import qcml, qcml.kernels, qcml.bench, qcml.models, qcml.simulator; print(qcml.__version__)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/

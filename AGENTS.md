@@ -1,0 +1,167 @@
+# AGENTS.md
+
+Guidance for AI coding agents (and humans) working in this repository.
+Read it fully before changing code. Keep it up to date when you change how
+the project is built, tested or organised.
+
+## Project in one paragraph
+
+`qcml` is a Python library for **benchmarking quantum vs. classical machine
+learning**, focused on kernel methods. It provides classical kernels
+(NumPy / JAX / PyTorch), quantum kernels (PennyLane + JAX), scikit-learn
+compatible quantum and classical classifiers, a grid-search benchmark engine,
+synthetic dataset generators and a small state-vector simulator. It is public,
+published on PyPI as `qcml`, cited through Zenodo, and used for research:
+**numerical correctness matters more than anything else.**
+
+## Setup
+
+Use [uv](https://docs.astral.sh/uv/). Python 3.11+ is required.
+
+```bash
+uv venv --python 3.12
+source .venv/bin/activate
+uv pip install -e . --group dev          # core + test + lint tools
+uv pip install -e ".[torch]" --group dev # also the optional PyTorch backend
+```
+
+Plain pip works too: `pip install -e . && pip install --group dev` (pip ≥ 25.1).
+
+## Commands
+
+| Task | Command |
+| --- | --- |
+| Fast tests (~40 s) | `pytest -m "not slow"` |
+| All tests incl. model smoke tests (~4 min) | `pytest` |
+| One file / one test | `pytest tests/kernels/test_classical_kernels.py -k rbf` |
+| Coverage | `pytest --cov=qcml --cov-report=term-missing` |
+| Lint | `ruff check .` |
+| Format | `ruff format .` (check only: `ruff format --check .`) |
+| Doctests (examples in docstrings) | `pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/simulator/circuit.py qcml/utils/circuits.py` |
+| Build wheel + sdist | `python -m build && twine check dist/*` |
+| All pre-commit hooks | `pre-commit run --all-files` |
+
+The `Makefile` wraps these (`make test`, `make lint`, `make format`, …).
+Before you say a change is done: **`ruff check .`, `ruff format --check .`
+and `pytest -m "not slow"` must pass**. Run the full `pytest` when you touch
+`qcml/models`, `qcml/utils/model.py` or `qcml/utils/circuits.py`.
+
+## Repository map
+
+```
+qcml/
+  kernels/
+    classical/            one file per kernel = dispatcher with `backend=` arg
+      _backend.py         lazy loader: imports numpy/jax/torch sub-package on demand
+      numpy/ jax/ torch/  one implementation per backend, same signature
+    quantum_kernels.py    pairwise quantum kernels (PennyLane, JAX interface)
+  models/
+    quantum/              quantum classifiers (most adapted from XanaduAI/qml-benchmarks)
+    classical/            SVC/perceptron/MLP baselines and kernel variants
+    __init__.py           public model list + thin sklearn wrappers with benchmark defaults
+  bench/                  GridSearch, ParameterGrid, ModelEvaluator, checkpoints, grids/
+  data/                   synthetic dataset generators; generate_*.py are scripts
+  simulator/              backend.py (array backends), gates.py, circuit.py, simulator.py
+  utils/                  kernel.py (Gram matrices), model.py (training loop, helpers),
+                          circuits.py (broadcast helper), logging, plotting, GPU helpers
+  scripts/                command-line scripts (not imported by the library)
+tests/                    mirrors qcml/; conftest.py has shared fixtures
+tools/                    developer scripts, not shipped in the wheel
+```
+
+## Rules that keep the library correct
+
+1. **Kernels are pairwise and reduce over the last axis.** A kernel takes two
+   vectors of shape `(n_features,)` and returns a scalar. Use
+   `sum(..., axis=-1)` (not `np.dot` / plain `sum`) so batched inputs
+   `(..., n_features)` broadcast. `KernelLayer`, `SVCCustom` and the tests rely
+   on this.
+2. **Every classical kernel exists in all three backends with the same
+   signature and the same maths.** Add a test case in
+   `tests/kernels/test_classical_kernels.py::REFERENCE_CASES` that checks the
+   value against scikit-learn or a closed-form formula.
+3. **Quantum kernels must be valid kernels**: symmetric, positive
+   semi-definite, `K(x, x) = 1`, values in `[0, 1]`. Fidelity kernels return
+   `qml.probs(...)[0]`, never an expectation value. Any randomness inside a
+   kernel must be seeded (see `projected_quantum_kernel(seed=...)`), otherwise
+   `K(a, b)` is computed with a different circuit on every call.
+4. **Never import optional libraries at module import time** in code that
+   core modules import. `torch`, `matplotlib`, `seaborn`, `qiskit`, `qutip`,
+   `umap`, `pynvml`, … must stay optional (see the extras in
+   `pyproject.toml`). `tests/kernels/test_classical_kernels.py` checks that
+   `import qcml.kernels` does not load torch, jax or PennyLane.
+5. **Models follow the scikit-learn estimator contract**: `__init__` only
+   stores its arguments unchanged; anything learned goes in attributes ending
+   in `_`; never create shared mutable objects (estimators, dicts you mutate)
+   as default arguments — build them in `fit` (see `make_kernel_classifier`
+   in `qcml/utils/model.py`). `sklearn.base.clone(model)` must work.
+6. **Quantum models use labels `-1` and `1`.** Validate input with
+   `raise ValueError(...)`, not `assert` (asserts vanish under `python -O`).
+7. **Non-convergence is a warning, not an error.** `qcml.utils.model.train`
+   emits `ConvergenceWarning` and returns the parameters, like scikit-learn.
+8. **Reproducibility**: functions that use randomness accept a seed
+   (`random_state`, `seed`) and use `np.random.default_rng(seed)` or JAX keys.
+9. **Libraries don't configure logging.** Use `logger = logging.getLogger(__name__)`.
+   Never call `logging.basicConfig` or `print` in library code (scripts and
+   explicit display helpers are the exception).
+10. **No star imports** (`from x import *`). They hid missing imports here before.
+
+## Dependency facts and traps
+
+- **JAX is pinned `<0.11`**: PennyLane ≤ 0.45 calls `jax.core.is_concrete`,
+  which JAX 0.11 removed. Lift the pin only after checking a PennyLane release
+  that works (run `tests/kernels/test_quantum_kernels.py` and the model tests).
+- **PennyLane device names**: use `"default.qubit"`. `"default.qubit.jax"` was
+  removed. `qml.broadcast` was removed too: use `qcml.utils.circuits.broadcast`.
+  Set shots with `@qml.set_shots(n)` on the QNode, not on the device.
+- **scikit-learn ≥ 1.9 deprecations**: `SVC(probability=...)` and
+  `LogisticRegression(C=...)`. Use `make_kernel_classifier` (it picks
+  `CalibratedClassifierCV` on new versions) and `_PROBABILITY_DEFAULT` in the
+  SVC wrappers. The test suite must stay free of `FutureWarning`s from qcml.
+- Importing quantum kernels or quantum models enables JAX 64-bit mode
+  (`jax_enable_x64`) globally. This matches the upstream benchmarks.
+- Simulator qubit order: qubit 0 is the **most significant** bit (same as
+  PennyLane).
+
+## Code style
+
+- Ruff handles linting and formatting (config in `pyproject.toml`), line
+  length 88, target Python 3.11. Run `ruff format` instead of formatting by
+  hand.
+- Docstrings: Google style (`Args:`, `Returns:`, `Raises:`), and say *what the
+  maths is* for kernels and models.
+- New files start with the Apache 2.0 header used across the package (copy it
+  from any file). Files adapted from XanaduAI/qml-benchmarks keep the
+  `Copyright 2024 Xanadu Quantum Technologies Inc. / Modified by ...` header —
+  do not remove it.
+- Prefer modern typing (`list[int]`, `X | None`) with
+  `from __future__ import annotations` in new modules.
+
+## Tests
+
+- Put tests next to the matching area under `tests/` and keep them fast;
+  mark anything that trains a quantum model or takes more than a few seconds
+  with `@pytest.mark.slow`.
+- Mark PyTorch-only tests with `requires_torch` from `tests/conftest.py`
+  (or use `array_backends()` to parametrise over backends).
+- Write output only to `tmp_path`, never into the repository.
+- A bug fix comes with a test that fails before the fix.
+
+## Commits and pull requests
+
+- Small, focused commits with an imperative subject line
+  ("Fix rbf_kernel default gamma"). Explain *why* in the body.
+- Add a line under `## [Unreleased]` in `CHANGELOG.md` for every user-visible
+  change (Added / Changed / Fixed / Removed).
+- Follow `.github/pull_request_template.md`. CI (lint, tests on 3.11–3.13,
+  PyTorch backend, model tests, build) must be green.
+
+## Things not to do
+
+- Don't change numerical behaviour of a kernel or model silently — call it out
+  in the changelog, it changes published benchmark results.
+- Don't add heavy dependencies to the core `dependencies` list; use an extra.
+- Don't commit datasets, results, checkpoints, logs or notebooks with outputs
+  (see `.gitignore`).
+- Don't bump the version or publish releases unless asked; releases are made
+  by pushing a `vX.Y.Z` tag (see `.github/workflows/release.yml`).
