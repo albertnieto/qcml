@@ -34,6 +34,7 @@ CASES = [
     (qk.projected_quantum_kernel, {"embedding": "IQP"}),
     (qk.iqp_embedding_kernel, {}),
     (qk.iqp_embedding_kernel, {"repeats": 2}),
+    (qk.iqp_embedding_kernel, {"repeats": 2, "feature_map": "havlicek"}),
     (qk.angle_embedding_kernel, {}),
     (qk.angle_embedding_kernel, {"rotation": "X"}),
     (qk.amplitude_embedding_kernel, {}),
@@ -141,6 +142,37 @@ def test_separable_kernel_matches_circuit(data, layers):
     np.testing.assert_allclose(got, expected, atol=1e-12)
 
 
+def _havlicek_state(x, repeats=2):
+    """|Phi(x)> = [U_Phi(x) H^n]^r |0> from Eq. 26 of Havlicek et al. (2019)."""
+    n = len(x)
+    s = 1 - 2 * np.array(list(np.ndindex(*(2,) * n)))  # (-1)^z for every bit string
+    phase = s @ x + sum(
+        (np.pi - x[i]) * (np.pi - x[j]) * s[:, i] * s[:, j]
+        for i in range(n)
+        for j in range(i + 1, n)
+    )
+    hadamard = functools.reduce(np.kron, [np.array([[1, 1], [1, -1]]) / np.sqrt(2)] * n)
+    state = np.zeros(2**n, dtype=complex)
+    state[0] = 1.0
+    for _ in range(repeats):
+        state = np.exp(1j * phase) * (hadamard @ state)
+    return state
+
+
+@pytest.mark.parametrize("repeats", [1, 2])
+def test_havlicek_feature_map_matches_paper(data, repeats):
+    X, Y = data
+    X, Y = X + np.pi, Y + np.pi  # the paper uses data in (0, 2 pi]
+    states_x = np.array([_havlicek_state(x, repeats) for x in X])
+    states_y = np.array([_havlicek_state(y, repeats) for y in Y])
+    expected = np.abs(states_x @ states_y.conj().T) ** 2
+    got = qk.iqp_embedding_kernel.gram_matrix(
+        X, Y, repeats=repeats, feature_map="havlicek"
+    )
+    np.testing.assert_allclose(got, expected, atol=1e-12)
+    assert not np.allclose(got, qk.iqp_embedding_kernel.gram_matrix(X, Y))
+
+
 def test_angle_kernel_closed_form():
     """For RY angle encoding, |<phi(y)|phi(x)>|^2 = prod_i cos^2((x_i - y_i) / 2)."""
     x, y = np.array([0.3, -1.2]), np.array([1.0, 0.4])
@@ -156,6 +188,8 @@ def test_input_validation():
         qk.amplitude_embedding_kernel(
             np.array([1.0, 1.0]), np.array([1.0, 0.0]), normalize=False
         )
+    with pytest.raises(ValueError, match="Unknown feature_map"):
+        qk.iqp_embedding_kernel(np.zeros(2), np.zeros(2), feature_map="qiskit")
     with pytest.raises(ValueError, match="2D array"):
         qk.iqp_embedding_kernel.gram_matrix(np.zeros(3), np.zeros((2, 3)))
 

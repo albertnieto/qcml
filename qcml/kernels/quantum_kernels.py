@@ -350,53 +350,111 @@ def amplitude_embedding_kernel(x1, x2, pad_with: float = 0.0, normalize: bool = 
 # --------------------------------------------------------------------------- #
 
 
+_IQP_FEATURE_MAPS = ("pennylane", "havlicek")
+
+
+def _havlicek_layer(x, wires):
+    r"""One layer :math:`U_\Phi(x) H^{\otimes n}` of Havlíček et al. (2019), Eq. 26.
+
+    :math:`U_\Phi(x) = \exp\big(i[\sum_i x_i Z_i
+    + \sum_{i<j} (\pi - x_i)(\pi - x_j) Z_i Z_j]\big)`. Since
+    ``RZ(a) = exp(-i a Z / 2)`` and ``IsingZZ(a) = exp(-i a ZZ / 2)``, the angles
+    are ``-2`` times the coefficients.
+    """
+    for w in wires:
+        qml.Hadamard(wires=w)
+    for i, w in enumerate(wires):
+        qml.RZ(-2.0 * x[i], wires=w)
+    for i in range(len(wires)):
+        for j in range(i + 1, len(wires)):
+            phi = (jnp.pi - x[i]) * (jnp.pi - x[j])
+            qml.IsingZZ(-2.0 * phi, wires=[wires[i], wires[j]])
+
+
 @functools.lru_cache(maxsize=32)
-def _iqp_states_fn(n_qubits: int, repeats: int, dev_type: str) -> Callable:
-    wires = range(n_qubits)
+def _iqp_states_fn(
+    n_qubits: int, repeats: int, feature_map: str, dev_type: str
+) -> Callable:
+    if feature_map not in _IQP_FEATURE_MAPS:
+        raise ValueError(
+            f"Unknown feature_map {feature_map!r}. Expected one of {_IQP_FEATURE_MAPS}."
+        )
+    wires = list(range(n_qubits))
     dev = qml.device(dev_type, wires=n_qubits)
 
     @qml.qnode(dev, interface="jax")
     def state(x):
-        qml.IQPEmbedding(x, wires=wires, n_repeats=repeats)
+        if feature_map == "pennylane":
+            qml.IQPEmbedding(x, wires=wires, n_repeats=repeats)
+        else:
+            for _ in range(repeats):
+                _havlicek_layer(x, wires)
         return qml.state()
 
     return jax.jit(jax.vmap(state))
 
 
-def _iqp_gram(X1, X2, repeats: int = 1, dev_type: str = DEFAULT_DEVICE):
+def _iqp_gram(
+    X1,
+    X2,
+    repeats: int = 1,
+    feature_map: str = "pennylane",
+    dev_type: str = DEFAULT_DEVICE,
+):
     X1, X2 = _as_matrix(X1), _as_matrix(X2)
-    states_fn = _iqp_states_fn(X1.shape[1], int(repeats), dev_type)
+    states_fn = _iqp_states_fn(X1.shape[1], int(repeats), feature_map, dev_type)
     return _fidelity_gram(_map_in_chunks(states_fn, X1), _map_in_chunks(states_fn, X2))
 
 
 @_with_gram_matrix(_iqp_gram)
-def iqp_embedding_kernel(x1, x2, repeats: int = 1, dev_type: str = DEFAULT_DEVICE):
+def iqp_embedding_kernel(
+    x1,
+    x2,
+    repeats: int = 1,
+    feature_map: str = "pennylane",
+    dev_type: str = DEFAULT_DEVICE,
+):
     r"""Fidelity kernel of an IQP-style embedding.
 
-    Uses PennyLane's ``qml.IQPEmbedding`` on one qubit per feature. One layer
-    is
+    Two feature maps are available. Both put one feature on each qubit and
+    apply ``repeats`` layers of Hadamard gates followed by a diagonal phase
+    :math:`U_Z(x)`, so the state is :math:`[U_Z(x) H^{\otimes n}]^{r}|0\rangle`.
 
-    .. math::
-        U_Z(x) H^{\otimes n}, \qquad
-        U_Z(x) = \exp\!\Big(-\tfrac{i}{2}\Big[\sum_i x_i Z_i
-        + \sum_{i<j} x_i x_j Z_i Z_j\Big]\Big),
+    ``feature_map="pennylane"`` (default)
+        PennyLane's ``qml.IQPEmbedding``, as used by Bowles et al. (2024,
+        Appendix C.9) and by :class:`qcml.models.IQPKernelClassifier`:
 
-    and the layer is applied ``repeats`` times. With ``repeats=2`` the circuit
-    has the structure :math:`U_Z H U_Z H` of the feature map of Havlíček et al.
-    (2019) and of the "E2" embedding of Huang et al. (2021). Note that
-    Havlíček et al. use :math:`(\pi - x_i)(\pi - x_j)` instead of
-    :math:`x_i x_j` for the two-qubit terms and do not have the factor
-    :math:`1/2`. This is the kernel of :class:`qcml.models.IQPKernelClassifier`
-    (Bowles et al., 2024, Appendix C.9).
+        .. math::
+            U_Z(x) = \exp\!\Big(-\tfrac{i}{2}\Big[\sum_i x_i Z_i
+            + \sum_{i<j} x_i x_j Z_i Z_j\Big]\Big).
+
+    ``feature_map="havlicek"``
+        The feature map of Havlíček et al. (2019), Eq. 26 with
+        :math:`\phi_i = x_i` and :math:`\phi_{ij} = (\pi - x_i)(\pi - x_j)`,
+        with interactions between all pairs of qubits:
+
+        .. math::
+            U_Z(x) = \exp\!\Big(i\Big[\sum_i x_i Z_i
+            + \sum_{i<j} (\pi - x_i)(\pi - x_j) Z_i Z_j\Big]\Big).
+
+        The paper uses two layers (``repeats=2``) and data in :math:`(0, 2\pi]`.
+
+    The "E2" embedding of Huang et al. (2021) has the same two-layer structure
+    with :math:`x_i x_j` products, like the PennyLane map up to the scale of
+    the angles.
 
     Args:
         x1: First input vector with shape ``(n_features,)``.
         x2: Second input vector with shape ``(n_features,)``.
-        repeats: Number of IQP layers.
+        repeats: Number of layers ``r``.
+        feature_map: ``"pennylane"`` or ``"havlicek"``.
         dev_type: PennyLane device used to simulate the state.
 
     Returns:
         A scalar in ``[0, 1]``.
+
+    Raises:
+        ValueError: If ``feature_map`` is unknown.
 
     Example:
         >>> import numpy as np
@@ -404,7 +462,14 @@ def iqp_embedding_kernel(x1, x2, repeats: int = 1, dev_type: str = DEFAULT_DEVIC
         >>> round(float(iqp_embedding_kernel(x, x)), 6)
         1.0
     """
-    return _pairwise(_iqp_gram, x1, x2, repeats=repeats, dev_type=dev_type)
+    return _pairwise(
+        _iqp_gram,
+        x1,
+        x2,
+        repeats=repeats,
+        feature_map=feature_map,
+        dev_type=dev_type,
+    )
 
 
 # --------------------------------------------------------------------------- #
