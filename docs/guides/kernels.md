@@ -1,0 +1,183 @@
+# Kernels
+
+A **kernel** is a function `k(x, y)` that returns a number saying how similar
+two data points are. Support vector machines and other kernel methods use
+only these numbers, never the raw features. A **quantum kernel** gets the
+number from quantum states: each point is encoded into a state, and the
+similarity is computed from the two states.
+
+## Two ways to call a kernel
+
+```python
+import numpy as np
+from qcml.kernels import iqp_embedding_kernel
+
+x, y = np.array([0.1, 0.5]), np.array([0.3, -0.2])
+iqp_embedding_kernel(x, y)  # one pair -> one number
+
+X = np.random.default_rng(0).uniform(-1, 1, size=(10, 2))
+iqp_embedding_kernel.gram_matrix(X, X)  # all pairs -> 10 x 10 matrix
+```
+
+`gram_matrix(A, B)` returns `K[i, j] = k(A[i], B[j])`. Prefer it: it
+simulates every data point once (`len(A) + len(B)` simulations) instead of
+once per pair (`len(A) * len(B)`). On 150 training points this is 8 to 500
+times faster, with identical values (tested to 1e-12).
+
+For any kernel, classical or quantum,
+`qcml.utils.kernel.compute_gram_matrix(A, B, kernel, **params)` picks the
+fastest way automatically.
+
+## Quantum kernels
+
+All quantum kernels are *exact*: they use the state vector, so there is no
+measurement noise. Every one has `K(x, x) = 1`, is symmetric, and has values
+in `[0, 1]`.
+
+| Kernel | What it computes | Main settings | Source |
+| --- | --- | --- | --- |
+| `iqp_embedding_kernel` | overlap of IQP-embedded states | `repeats`, `feature_map` | Havlíček et al. 2019 |
+| `projected_quantum_kernel` | Gaussian kernel on single-qubit expectation values | `embedding`, `t`, `trotter_steps`, `gamma_factor`, `seed` | Huang et al. 2021 |
+| `separable_kernel` | overlap of product states (no entanglement) | `encoding_layers` | Bowles et al. 2024 |
+| `angle_embedding_kernel` | overlap, one rotation per feature | `rotation` (`"X"`, `"Y"`, `"Z"`) | |
+| `amplitude_embedding_kernel` | overlap, features as amplitudes | | |
+
+### Fidelity kernels
+
+For a feature map \(x \mapsto |\phi(x)\rangle\), the *fidelity kernel* is
+the squared overlap of the two states:
+
+\[
+k(x, y) = \left|\langle \phi(y) | \phi(x) \rangle\right|^2 .
+\]
+
+It is 1 for equal points and falls towards 0 as the states become
+orthogonal. `iqp_embedding_kernel`, `separable_kernel`,
+`angle_embedding_kernel` and `amplitude_embedding_kernel` are of this type.
+
+**IQP.** `feature_map="pennylane"` (default) uses PennyLane's `IQPEmbedding`.
+`feature_map="havlicek"` uses the exact map of Havlíček et al.: layers of
+Hadamards and \(\exp(i[\sum_i x_i Z_i + \sum_{i<j} (\pi - x_i)(\pi - x_j) Z_i Z_j])\).
+The two give different kernels.
+
+**Amplitude embedding.** The features become the amplitudes of a state, so
+the kernel is the squared cosine similarity of the (zero-padded) vectors, and
+needs only \(\lceil\log_2 n\rceil\) qubits. It ignores the length of the
+vectors.
+
+### Projected quantum kernel
+
+Fidelity kernels can become almost constant in high dimensions (all states
+nearly orthogonal). Huang et al. avoid this by *projecting* each state back to
+classical numbers: the expectation values \(\langle X_q\rangle, \langle Y_q\rangle, \langle Z_q\rangle\) of every
+qubit \(q\). The kernel is then a Gaussian on these numbers:
+
+\[
+k(x, y) = \exp\!\Big(-\gamma \sum_{q}\sum_{P \in \{X,Y,Z\}}
+\big(\langle P_q\rangle_x - \langle P_q\rangle_y\big)^2\Big).
+\]
+
+- The bandwidth is \(\gamma = \texttt{gamma\_factor} \cdot \gamma_0\), with
+  the paper's \(\gamma_0 = 1 / (n_\text{features} \cdot \mathrm{Var}[\phi])\)
+  computed from the second argument of `gram_matrix` (use the training data
+  there). Pass `gamma=` to set it yourself.
+- The initial state of each qubit is Haar-random, fixed by `seed`, as in the
+  paper. Without a fixed seed the kernel would not be a kernel.
+- `embedding="Hamiltonian"` evolves the state under a Heisenberg-type
+  Hamiltonian for time `t` in `trotter_steps` steps (Huang et al., Eq. L4);
+  `embedding="IQP"` uses the IQP embedding.
+- `projected_quantum_features(X)` returns the expectation values themselves.
+
+!!! warning "The pairwise form needs `gamma`"
+    `projected_quantum_kernel(x1, x2)` for a single pair has no data to set
+    the bandwidth from, so it needs an explicit `gamma`. `gram_matrix` sets it
+    from the data.
+
+## Classical kernels
+
+| Kernel | Formula (`x`, `y` are vectors) | Settings |
+| --- | --- | --- |
+| `linear_kernel` | \(x\cdot y\) | |
+| `polynomial_kernel` | \((x\cdot y + c_0)^{d}\) | `degree`, `coef0` |
+| `sigmoid_kernel` | \(\tanh(\alpha\, x\cdot y + c)\) | `alpha`, `c` |
+| `rbf_kernel`, `gaussian_kernel` | \(\exp(-\gamma\lVert x-y\rVert^2)\) | `gamma` (`None` = 1 / n_features) |
+| `laplacian_kernel` | \(\exp(-\gamma\lVert x-y\rVert_1)\) | `gamma` |
+| `anova_kernel` | \(\big(\sum_i e^{-\sigma (x_i-y_i)^2}\big)^{d}\) | `d`, `sigma` |
+| `chi_squared_kernel` | \(\sum_i 2 x_i y_i/(x_i+y_i+\varepsilon)\) | `eps` |
+| `histogram_intersection_kernel` | \(\sum_i \min(x_i, y_i)\) | |
+
+Every classical kernel takes `backend="numpy"` (default), `"jax"` or `"torch"`
+and returns an array of that backend. A backend is only imported when you ask
+for it.
+
+Classical kernels **reduce over the last axis**, so they also work on
+batches: `rbf_kernel(X[:, None, :], Y[None, :, :])` returns the whole matrix.
+Write your own kernels the same way (use `sum(..., axis=-1)`).
+
+## Using a kernel in a model
+
+=== "SVM with a precomputed kernel"
+
+    ```python
+    from sklearn.svm import SVC
+    from qcml.kernels import projected_quantum_kernel
+
+    K_train = projected_quantum_kernel.gram_matrix(X_train, X_train)
+    K_test = projected_quantum_kernel.gram_matrix(X_test, X_train)
+    SVC(kernel="precomputed").fit(K_train, y_train).score(K_test, y_test)
+    ```
+
+=== "A model class"
+
+    ```python
+    from qcml.models import IQPKernelClassifier
+
+    IQPKernelClassifier(repeats=2, C=1.0).fit(X_train, y_train).score(X_test, y_test)
+    ```
+
+=== "A classical kernel in an SVM"
+
+    ```python
+    from qcml.models import SVCCustom
+
+    SVCCustom(kernel="laplacian", gamma=0.5).fit(X_train, y_train)
+    ```
+
+=== "Kernel features for any model"
+
+    ```python
+    from sklearn.linear_model import RidgeClassifier
+    from qcml.utils.kernel import kernel_transform
+
+    # each point becomes its kernel values with 20 training points ("centres")
+    F_train, F_test, _, _ = kernel_transform(
+        X_train,
+        X_test,
+        y_train,
+        y_test,
+        iqp_embedding_kernel,
+        n_centers=20,
+        scale_data="minmax",
+        random_state=0,
+    )
+    RidgeClassifier().fit(F_train, y_train).score(F_test, y_test)
+    ```
+
+## Checking a kernel
+
+A function is a valid kernel when its Gram matrix is symmetric and has no
+negative eigenvalues. Quick check:
+
+```python
+K = my_kernel.gram_matrix(X, X)
+assert np.allclose(K, K.T)
+assert np.linalg.eigvalsh(K).min() > -1e-9
+```
+
+The sigmoid kernel is *not* always valid; the others in the table are.
+
+## References
+
+- V. Havlíček et al., *Nature* 567, 209 (2019), [arXiv:1804.11326](https://arxiv.org/abs/1804.11326)
+- H.-Y. Huang et al., *Nat. Commun.* 12, 2631 (2021), [arXiv:2011.01938](https://arxiv.org/abs/2011.01938)
+- J. Bowles, S. Ahmed, M. Schuld (2024), [arXiv:2403.07059](https://arxiv.org/abs/2403.07059)

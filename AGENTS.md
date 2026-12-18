@@ -37,8 +37,10 @@ Plain pip works too: `pip install -e . && pip install --group dev` (pip ≥ 25.1
 | Coverage | `pytest --cov=qcml --cov-report=term-missing` |
 | Lint | `ruff check .` |
 | Format | `ruff format .` (check only: `ruff format --check .`) |
-| Doctests (examples in docstrings) | `pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/simulator/circuit.py qcml/utils/circuits.py` |
+| Doctests (examples in docstrings) | `pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/simulator/circuit.py qcml/utils/circuits.py qcml/utils/kernel.py qcml/bench/grid_search.py qcml/data/two_curves.py qcml/data/hidden_manifold.py qcml/data/linearly_separable.py qcml/data/bars_and_stripes.py qcml/models/classical/svc.py` |
 | Build wheel + sdist | `python -m build && twine check dist/*` |
+| Build the docs (fails on broken links) | `uv pip install -e . --group docs && mkdocs build --strict` |
+| Run the examples | `pytest tests/test_examples.py` (they are marked slow) |
 | All pre-commit hooks | `pre-commit run --all-files` |
 
 The `Makefile` wraps these (`make test`, `make lint`, `make format`, …).
@@ -65,6 +67,8 @@ qcml/
   utils/                  kernel.py (Gram matrices), model.py (training loop, helpers),
                           circuits.py (broadcast helper), logging, plotting, GPU helpers
   scripts/                command-line scripts (not imported by the library)
+docs/                     MkDocs site: guides, tutorial, API reference (mkdocs.yml)
+examples/                 runnable scripts, run by tests/test_examples.py and shown in the docs
 tests/                    mirrors qcml/; conftest.py has shared fixtures
 tools/                    developer scripts, not shipped in the wheel
 ```
@@ -127,6 +131,18 @@ tools/                    developer scripts, not shipped in the wheel
   (`jax_enable_x64`) globally. This matches the upstream benchmarks.
 - Simulator qubit order: qubit 0 is the **most significant** bit (same as
   PennyLane).
+
+## Documentation
+
+- Every user-visible change needs the docs updated: the guide in `docs/guides/`
+  and the docstring. API pages are generated from docstrings (Google style), so
+  write the docstring first.
+- Code blocks in the guides must run. Numbers quoted in the docs must come from
+  a real run (the scripts in `examples/` produce them).
+- `mkdocs build --strict` must pass (CI checks it). Do not link to files outside
+  `docs/` with relative paths; use the GitHub URL.
+- Explain things in plain language for readers who are new to quantum computing
+  or to machine learning: define a term the first time it is used.
 
 ## Code style
 

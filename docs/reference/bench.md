@@ -1,0 +1,11 @@
+# qcml.bench
+
+::: qcml.bench.GridSearch
+    options:
+      members: [run, summary_frame]
+::: qcml.bench.ModelEvaluator
+::: qcml.bench.ParameterGrid
+::: qcml.bench.save_checkpoint
+::: qcml.bench.load_checkpoint
+::: qcml.bench.delete_checkpoints
+::: qcml.bench.select_kernels

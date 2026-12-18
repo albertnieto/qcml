@@ -155,6 +155,16 @@ for name, values in scores.items():
     print(f"{name}: {np.mean(values):.3f} ± {np.std(values):.3f}")
 ```
 
+```text
+SVC: 0.863 ± 0.118
+IQPKernelClassifier: 0.800 ± 0.121
+```
+
+Over 10 seeds, the two models differ by 0.06 in mean test accuracy, while
+each one varies by about 0.12 from seed to seed. With this little data, the
+data does not show that either model is better. A single run could easily
+have shown the opposite order.
+
 ## Next steps
 
 - [Benchmarking](../guides/benchmarking.md): many datasets at once, kernel

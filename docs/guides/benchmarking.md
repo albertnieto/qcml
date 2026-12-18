@@ -1,0 +1,138 @@
+# Benchmarking
+
+`qcml.bench.GridSearch` compares models. This page explains how it scores
+them, how to run many models and datasets, and how to read and resume
+results. For a first run, follow the [tutorial](../tutorials/first-benchmark.md).
+
+## How scores are computed
+
+There are two modes. Choose with `cv`.
+
+| | `cv=None` (default) | `cv=k` |
+| --- | --- | --- |
+| Each combination is scored by | training on the training part, scoring on the validation part | stratified k-fold cross-validation on the training part |
+| The best combination is chosen by | the validation score | the mean cross-validation score |
+| The reported best score is | **optimistic**: the same data chose and scored the model | in `summary_["test_accuracy"]`: scored once on data never used for choosing |
+| Use it for | quick exploration | results you report |
+
+`cv=k` follows the protocol of Bowles et al. (2024). It costs `k` times more
+training runs per combination, plus one final fit.
+
+With `cv=3`, `search.results` has for every combination `accuracy`,
+`f1_score`, `precision` (means over folds), their `..._std`, and
+`fold_accuracies`.
+
+## Giving the data
+
+=== "One dataset X, y"
+
+    ```python
+    search.run(X=X, y=y)  # split by split_ratio ("80/20" default)
+    ```
+
+=== "Already split"
+
+    ```python
+    search.run(X_train=X_train, y_train=y_train, X_val=X_test, y_val=y_test)
+    ```
+
+=== "Several datasets in memory"
+
+    ```python
+    search.run(
+        datasets=[
+            {"name": "curves_d3", "X": X1, "y": y1},
+            {"name": "curves_d5", "X": X2, "y": y2},
+        ]
+    )
+    ```
+
+=== "Several datasets from CSV files"
+
+    ```python
+    search.run(datasets=[{"name": "two_curves", "parameters": {"d": 10}}])
+    # reads datasets/two_curves/two_curves_10[_train|_test].csv
+    ```
+
+The split is stratified-by-seed: `random_state` fixes it (default 42).
+
+## Grids
+
+```python
+param_grid = {"C": [0.1, 1, 10], "gamma": [0.1, 1]}  # same grid for all models
+```
+
+or one grid per model (keys are the classes or their names):
+
+```python
+param_grid = {
+    SVC: {"C": [0.1, 1, 10], "gamma": [0.1, 1]},
+    IQPKernelClassifier: {"C": [0.1, 1, 10], "repeats": [1, 2, 3]},
+}
+```
+
+All combinations are tried (the Cartesian product). For an explicit list,
+use `combinations=[({"C": 1},), ({"C": 10},)]`.
+
+Grids are best chosen so that the winner is **not at the edge**: if the best
+`C` is the largest value you tried, try larger values.
+
+## Transformations and kernel feature maps
+
+A *transformation* changes the data before each model is trained. It is a
+function `f(X_train, X_val, y_train, y_val, **params)` returning the four
+arrays. It must learn anything (scalers, centres) from the training data
+only. With `cv`, it runs inside each fold.
+
+`qcml.utils.kernel.kernel_transform` replaces each point by its kernel values
+with `n_centers` training points. With `GridSearch` you can search over
+kernels and centres (see
+[`examples/05_kernel_features.py`](https://github.com/albertnieto/qcml/blob/main/examples/05_kernel_features.py)).
+Ready-made grids of kernel settings are in `qcml.bench`
+(`kernel_grid`, `classical_kernel_grid`, `quantum_kernel_grid`,
+`reduced_kernel_grid`, `select_kernels`).
+
+## Results on disk
+
+One CSV is written per model and dataset:
+
+```
+results/two_curves/SVC-default_dataset_best-hypa.csv
+```
+
+sorted from best to worst, with the parameters, scores and times. The file
+name uses the dataset's `name` when you pass `datasets=`, and
+`experiment_name` otherwise. Combine many files with
+`qcml.utils.storage.merge_csv_files`.
+
+```python
+import pandas as pd
+
+df = pd.read_csv("results/two_curves/SVC-default_dataset_best-hypa.csv")
+df.head()
+```
+
+## Resuming and parallel runs
+
+- **Resume.** With `datasets=`, a model and dataset whose CSV already exists is
+  skipped. Delete the file to run it again. For checkpoints inside one long
+  search, see `qcml.bench.save_checkpoint` and `load_checkpoint`.
+- **Parallel.** `n_jobs=4` evaluates 4 combinations at once with joblib;
+  `n_jobs=-1` uses every CPU. Do not combine this with models that already
+  use all cores (JAX does by default); set `XLA_FLAGS` or lower `max_vmap`.
+  The results are the same as with `n_jobs=1`.
+- **Errors.** By default the search stops at the first failing combination.
+  `error_stop=False` logs it and continues; `error_traceback=True` logs the
+  traceback.
+- **Progress.** Use `logging.basicConfig(level=logging.INFO)` in your script
+  to see it. qcml does not configure logging itself.
+
+## Reading results fairly
+
+- One split is one sample. Repeat with several seeds and report mean and
+  spread.
+- Differences smaller than the spread across seeds mean nothing.
+- Give every model a grid of similar effort.
+- Report the classical baseline next to every quantum result.
+- State the number of qubits and the simulator: these are **exact**
+  simulations without noise.
