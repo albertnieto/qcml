@@ -32,14 +32,15 @@ def load_mnist_data():
     return X, y
 
 
-def split_data(X, y, split_ratio):
+def split_data(X, y, split_ratio, random_state=42):
+    """Split ``X, y`` into train and validation parts, e.g. ``split_ratio="80/20"``."""
     train_ratio, val_ratio = map(float, split_ratio.split("/"))
     train_ratio /= 100.0
     val_ratio /= 100.0
     if not math.isclose(train_ratio + val_ratio, 1.0):
         raise ValueError("Split ratio must sum to 100 (e.g., '80/20').")
     X_train, X_val, y_train, y_val = train_test_split(
-        X, y, test_size=val_ratio, random_state=42
+        X, y, test_size=val_ratio, random_state=random_state
     )
     logger.debug(
         f"Data split into training samples: {len(y_train)}, validation samples: {len(y_val)}"
@@ -55,6 +56,7 @@ def validate_input_data(
     X_val=None,
     y_val=None,
     split_ratio="80/20",
+    random_state=42,
 ):
     if (X is not None and y is None) or (X is None and y is not None):
         raise ValueError("Both X and y must be provided if using whole dataset.")
@@ -75,7 +77,7 @@ def validate_input_data(
         raise ValueError("Split ratio must be provided if using whole dataset.")
 
     if X is not None and y is not None:
-        X_train, X_val, y_train, y_val = split_data(X, y, split_ratio)
+        X_train, X_val, y_train, y_val = split_data(X, y, split_ratio, random_state)
         logger.info(
             f"Data split into training and validation sets using split ratio: {split_ratio}"
         )

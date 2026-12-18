@@ -13,31 +13,30 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""The "hyperplanes and parity" dataset of Bowles et al. (2024), Sec. 5.1."""
+
+from __future__ import annotations
+
 import numpy as np
 from sklearn.preprocessing import StandardScaler
+from sklearn.utils import check_random_state
 
 
 def perceptron(x, w, b):
-    """Transforms inputs according to a perceptron.
-    Args:
-        x (ndarray): input of shape (dim_hyperplanes,)
-        w (ndarray): input-to-hidden weight matrix of shape (dim_hyperplanes,)
-        b (float): bias
-    """
+    """Return 1 if ``w . x + b > 0``, else 0."""
     if np.dot(w, x) + b > 0:
         return 1
     return 0
 
 
 def predict(x, weights, biases):
-    """Implements the parity prediction logic.
+    """Label of ``x``: ``1`` if it lies on the positive side of an even number of
+    hyperplanes, ``-1`` otherwise.
 
     Args:
-        x (ndarray): input of shape (dim_hyperplanes,)
-        weights (ndarray): array of weight vectors defining
-            the orientation of the hyperplanes
-        biases (ndarray): array of biases defining
-            the offset of the hyperplanes
+        x (ndarray): Input of shape ``(dim_hyperplanes,)``.
+        weights (ndarray): Normal vectors of the hyperplanes, ``(n_hyperplanes, dim_hyperplanes)``.
+        biases (ndarray): Offsets of the hyperplanes, ``(n_hyperplanes,)``.
     """
     preds = [perceptron(x, w, b) for w, b in zip(weights, biases)]
     n_ones = np.sum(preds)
@@ -47,37 +46,58 @@ def predict(x, weights, biases):
         return -1
 
 
-def generate_hyperplanes_parity(n_samples, n_features, n_hyperplanes, dim_hyperplanes):
-    """Data generation procedure for 'hyperplanes and parity'.
+def generate_hyperplanes_parity(
+    n_samples, n_features, n_hyperplanes, dim_hyperplanes, random_state=None
+):
+    """Generate the "hyperplanes and parity" dataset.
+
+    ``n_hyperplanes`` random hyperplanes are drawn in a space of dimension
+    ``dim_hyperplanes``. A Gaussian point gets label ``1`` if it is on the
+    positive side of an even number of them (a parity function). Equal numbers
+    of points of each class are kept, then the points are mapped linearly to
+    ``n_features`` dimensions and standardised. The difficulty grows with
+    ``n_hyperplanes``.
 
     Args:
-        n_samples (int): number of samples to generate
-        n_features (int): dimension of the data samples
-        n_hyperplanes (int): number of hyperplanes to use for prediction
-        dim_hyperplanes (int): dimension of space in which
-            hyperplanes are defined
+        n_samples (int): Number of samples; half of them in each class.
+        n_features (int): Dimension of the data.
+        n_hyperplanes (int): Number of hyperplanes in the parity function.
+        dim_hyperplanes (int): Dimension of the space of the hyperplanes.
+        random_state (int, RandomState or None): Seed. ``None`` uses NumPy's global
+            random state.
+
+    Returns:
+        tuple[ndarray, ndarray]: ``X`` of shape ``(2 * (n_samples // 2), n_features)``
+        and labels ``y`` in ``{-1, 1}``. The rows are sorted by class
+        (class ``-1`` first); shuffle or split them before use.
+
+    Raises:
+        ValueError: If one class has too few points among the ``4 * n_samples``
+            candidates (try another seed or fewer hyperplanes).
     """
+    rng = check_random_state(random_state)
 
     # define hyperplanes
-    weights = np.random.uniform(size=(n_hyperplanes, dim_hyperplanes))
-    biases = np.random.uniform(size=(n_hyperplanes,))
+    weights = rng.uniform(size=(n_hyperplanes, dim_hyperplanes))
+    biases = rng.uniform(size=(n_hyperplanes,))
 
-    # hack: initially create more data than we need,
-    # and then subselect to get balanced classes
-    X = np.random.normal(size=(4 * n_samples, dim_hyperplanes))
+    # create more data than needed, then keep a balanced subset
+    X = rng.normal(size=(4 * n_samples, dim_hyperplanes))
     y = np.array([predict(x, weights, biases) for x in X])
     A = X[y == 1]
     B = X[y == -1]
-    assert len(A) >= n_samples // 2
-    assert len(B) >= n_samples // 2
+    if min(len(A), len(B)) < n_samples // 2:
+        raise ValueError(
+            f"Only {min(len(A), len(B))} candidate points in one class, "
+            f"{n_samples // 2} needed; try another random_state."
+        )
+    # The first half of the rows (from A, parity +1) is labelled -1, as in the
+    # upstream benchmark. This only swaps the names of the two classes.
     X = np.r_[A[: n_samples // 2], B[: n_samples // 2]]
     y = np.array([-1] * (n_samples // 2) + [1] * (n_samples // 2))
 
     # embed into feature space by a linear transform
-    emb_W = np.random.uniform(size=(dim_hyperplanes, n_features))
+    emb_W = rng.uniform(size=(dim_hyperplanes, n_features))
     X = X @ emb_W
-
-    s = StandardScaler()
-    X = s.fit_transform(X)
-
+    X = StandardScaler().fit_transform(X)
     return X, y

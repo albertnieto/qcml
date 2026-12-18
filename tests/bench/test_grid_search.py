@@ -16,6 +16,7 @@
 
 import logging
 
+import numpy as np
 import pytest
 from sklearn.datasets import make_classification
 from sklearn.svm import SVC
@@ -186,3 +187,124 @@ def test_whole_dataset_is_split_by_default(tmp_path):
     )
     results = grid_search.run(X=X, y=y)
     assert len(results[0]) == 1
+
+
+# --- cross-validation, per-classifier grids, in-memory datasets, resuming -------
+
+
+class _SpyClassifier:
+    """Majority-class classifier that records the size of every predict call."""
+
+    predict_sizes: list[int] = []
+
+    def __init__(self, C=1.0):
+        self.C = C
+
+    def fit(self, X, y):
+        values, counts = np.unique(y, return_counts=True)
+        self.label_ = values[np.argmax(counts)]
+        return self
+
+    def predict(self, X):
+        _SpyClassifier.predict_sizes.append(len(X))
+        return np.full(len(X), self.label_)
+
+
+def test_cv_never_uses_the_held_out_data_for_selection(tmp_path):
+    X, y = make_classification(n_samples=97, n_features=4, random_state=0)
+    X_train, y_train, X_val, y_val = X[:90], y[:90], X[90:], y[90:]
+    _SpyClassifier.predict_sizes = []
+    search = GridSearch(
+        [_SpyClassifier], {"C": [1.0, 2.0]}, cv=3, results_path=str(tmp_path)
+    )
+    search.run(X_train=X_train, y_train=y_train, X_val=X_val, y_val=y_val)
+    # 2 combinations x 3 folds of 30 points, then one final score on the 7 held out
+    assert sorted(_SpyClassifier.predict_sizes) == [7] + [30] * 6
+    assert "test_accuracy" in search.summary_[0]
+
+
+def test_cv_results_have_fold_statistics_and_a_refit_best_model(tmp_path):
+    X, y = make_classification(n_samples=100, n_features=4, random_state=0)
+    search = GridSearch(
+        [SVC], {"C": [0.1, 1.0]}, cv=4, results_path=str(tmp_path), random_state=0
+    )
+    best_model, best_params, best_score = search._process_dataset(
+        SVC, None, None, None, None, None, True, X, y
+    )
+    row = search.results[0]
+    assert {"accuracy", "accuracy_std", "f1_score_std", "fold_accuracies"} <= set(row)
+    assert len(row["fold_accuracies"]) == 4
+    assert best_model.shape_fit_[0] == 80  # refit on the whole training split
+    assert 0 <= search.summary_[-1]["test_accuracy"] <= 1
+    assert best_params in ({"C": 0.1}, {"C": 1.0})
+
+
+def test_one_grid_per_classifier(tmp_path):
+    from sklearn.dummy import DummyClassifier
+
+    X, y = make_classification(n_samples=60, n_features=4, random_state=0)
+    search = GridSearch(
+        [SVC, DummyClassifier],
+        {SVC: {"C": [0.1, 1.0, 10.0]}, "DummyClassifier": {"strategy": ["prior"]}},
+        results_path=str(tmp_path),
+    )
+    results = search.run(X=X, y=y)
+    assert [len(r) for r in results] == [3, 1]
+
+
+def test_datasets_can_be_given_in_memory(tmp_path):
+    X, y = make_classification(n_samples=60, n_features=4, random_state=0)
+    search = GridSearch([SVC], {"C": [1.0]}, results_path=str(tmp_path))
+    search.run(datasets=[{"name": "toy", "X": X, "y": y}])
+    assert (tmp_path / "SVC-toy_best-hypa.csv").exists()
+
+
+def test_existing_results_are_skipped_with_an_explicit_experiment_name(
+    tmp_path, monkeypatch
+):
+    import qcml.bench.grid_search as gs_module
+
+    monkeypatch.setattr(
+        gs_module,
+        "get_dataset",
+        lambda dataset_name, parameters=None: make_classification(
+            n_samples=60, n_features=4, random_state=0
+        ),
+    )
+    datasets = [{"name": "toy"}]
+    search = GridSearch(
+        [SVC], {"C": [1.0]}, results_path=str(tmp_path), experiment_name="exp"
+    )
+    assert len(search.run(datasets=datasets)[0]) == 1
+    assert search.run(datasets=datasets) == [[]]  # resumed: nothing to do
+
+
+def test_dataset_parameters_are_passed_to_get_dataset_as_values(tmp_path, monkeypatch):
+    import qcml.bench.grid_search as gs_module
+
+    seen = {}
+
+    def fake_get_dataset(dataset_name, parameters=None):
+        seen["parameters"] = parameters
+        return make_classification(n_samples=40, n_features=4, random_state=0)
+
+    monkeypatch.setattr(gs_module, "get_dataset", fake_get_dataset)
+    search = GridSearch([SVC], {"C": [1.0]}, results_path=str(tmp_path))
+    search.run(datasets=[{"name": "curves", "parameters": {"d": 2, "offset": 0.1}}])
+    assert seen["parameters"] == ["2", "0.1"]
+    assert (tmp_path / "SVC-curves_2_0.1_best-hypa.csv").exists()
+
+
+def test_parallel_and_sequential_runs_agree(tmp_path):
+    X, y = make_classification(n_samples=60, n_features=4, random_state=0)
+    grid = {"C": [0.1, 1.0, 10.0]}
+    seq = GridSearch([SVC], grid, cv=3, results_path=str(tmp_path / "a")).run(X=X, y=y)
+    par = GridSearch([SVC], grid, cv=3, n_jobs=2, results_path=str(tmp_path / "b")).run(
+        X=X, y=y
+    )
+    assert [r["accuracy"] for r in seq[0]] == [r["accuracy"] for r in par[0]]
+
+
+def test_invalid_cv_is_rejected():
+    with pytest.raises(ValueError, match="cv must be"):
+        GridSearch([SVC], {"C": [1.0]}, cv=1)
