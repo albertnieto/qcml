@@ -74,6 +74,9 @@ dev = [
     "twine>=5.1",
 ]
 
+[project.scripts]
+qcml-benchmark = "qcml.bench.benchmark:main"
+
 [project.urls]
 Homepage = "https://github.com/albertnieto/qcml"
 Repository = "https://github.com/albertnieto/qcml"

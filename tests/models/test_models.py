@@ -40,7 +40,7 @@ FAST_SETTINGS = {
     "convergence_interval": 2,
 }
 IMAGE_MODELS = {"ConvolutionalNeuralNetwork", "QuanvolutionalNeuralNetwork", "WeiNet"}
-PRECOMPUTED = {"SVC", "KernelPerceptron"}
+PRECOMPUTED = {"KernelPerceptron"}
 REQUIRED_ARGS = {
     "KernelMLPClassifier": {
         "hidden_layer_sizes": [8],
@@ -366,3 +366,24 @@ def test_svc_custom_passes_gamma_and_kernel_params_to_the_kernel():
     assert model.get_params()["kernel"] == "anova"
     with pytest.raises(TypeError, match="kernel_params"):
         M.SVCCustom(kernel="anova", d=3)
+
+
+def test_svc_defaults_to_the_rbf_kernel_and_accepts_raw_features():
+    from sklearn.svm import SVC as SkSVC
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(40, 3))
+    y = np.where(X[:, 0] * X[:, 1] > 0, 1, -1)
+    ours = M.SVC().fit(X, y)  # failed before: the default was "precomputed"
+    theirs = SkSVC(kernel="rbf", max_iter=2000).fit(X, y)
+    np.testing.assert_allclose(
+        ours.decision_function(X), theirs.decision_function(X), atol=1e-8
+    )
+
+
+def test_svc_still_accepts_a_precomputed_kernel():
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(40, 3))
+    y = np.where(X[:, 0] > 0, 1, -1)
+    model = M.SVC(kernel="precomputed").fit(X @ X.T, y)
+    assert np.mean(model.predict(X @ X.T) == y) > 0.9

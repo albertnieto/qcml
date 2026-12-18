@@ -60,12 +60,12 @@ class Timer:
 
     def __enter__(self):
         """Record the start time when entering the context."""
-        self.start_time = time.time()
+        self.start_time = time.perf_counter()
         return self
 
     def __exit__(self, *args):
         """Calculate and store the execution time when exiting the context."""
-        end_time = time.time()
+        end_time = time.perf_counter()
         self.execution_time = self._calc_time(end_time)
 
     def _calc_time(self, end_time: float) -> float:

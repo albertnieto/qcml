@@ -15,13 +15,30 @@
 import numpy as np
 
 
+def _as_square(matrix):
+    matrix = np.asarray(matrix)
+    if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
+        raise ValueError(f"Expected a square matrix, got shape {matrix.shape}.")
+    return matrix
+
+
 def is_matrix_normal(matrix):
+    """True if ``M M^dagger = M^dagger M``."""
+    matrix = _as_square(matrix)
     return np.allclose(matrix @ matrix.conj().T, matrix.conj().T @ matrix)
 
 
 def is_matrix_hermitian(matrix):
+    """True if ``M = M^dagger``."""
+    matrix = _as_square(matrix)
     return np.allclose(matrix, matrix.conj().T)
 
 
 def is_matrix_unitary(matrix):
-    return np.allclose(np.linalg.inv(matrix), matrix.conj().T)
+    """True if ``M M^dagger = I``.
+
+    Checked without inverting the matrix, so a singular matrix gives ``False``
+    instead of raising ``LinAlgError``.
+    """
+    matrix = _as_square(matrix)
+    return np.allclose(matrix @ matrix.conj().T, np.eye(matrix.shape[0]))

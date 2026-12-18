@@ -21,14 +21,9 @@ import logging
 import os
 import sys
 import time
-
-import numpy as np
-
-logging.getLogger().setLevel(logging.INFO)
 from importlib import import_module
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import pandas as pd
 from sklearn.model_selection import GridSearchCV
 
@@ -37,10 +32,6 @@ from qcml.utils.hyperparam_search import (
     construct_hyperparameter_grid,
     read_data,
 )
-
-np.random.seed(42)
-
-logging.info("cpu count:" + str(os.cpu_count()))
 
 
 def _str2bool(value: str) -> bool:
@@ -113,7 +104,7 @@ if __name__ == "__main__":
 
     if any(arg is None for arg in [args.classifier_name, args.dataset_path]):
         msg = "\n================================================================================"
-        msg += "\nA classifier from qml.benchmarks.model and dataset path are required. E.g., \n \n"
+        msg += "\nA classifier from qcml.models and a dataset path are required. E.g., \n \n"
         msg += "python run_hyperparameter_search \\ \n--classifier DataReuploadingClassifier \\ \n--dataset-path train.csv\n"
         msg += "\nCheck all arguments for the script with \n"
         msg += "python run_hyperparameter_search --help\n"
@@ -166,7 +157,7 @@ if __name__ == "__main__":
     ###################################################################
     # Get the classifier, dataset and search methods from the arguments
     ###################################################################
-    Classifier = getattr(import_module("qml_benchmarks.models"), args.classifier_name)
+    Classifier = getattr(import_module("qcml.models"), args.classifier_name)
     classifier_name = Classifier.__name__
 
     # Run the experiments save the results
@@ -191,7 +182,7 @@ if __name__ == "__main__":
             sys.exit(msg)
         else:
             logging.warning(
-                "Cleaning existing results for ",
+                "Cleaning existing results for %s",
                 os.path.join(results_path, results_filename_stem + ".csv"),
             )
 
@@ -218,6 +209,8 @@ if __name__ == "__main__":
     )
     if hasattr(classifier, "loss_history_"):
         if args.plot_loss:
+            import matplotlib.pyplot as plt
+
             plt.plot(classifier.loss_history_)
             plt.xlabel("Iterations")
             plt.ylabel("Loss")
@@ -235,7 +228,7 @@ if __name__ == "__main__":
         scoring=args.hyperparameter_scoring,
         refit=args.hyperparameter_refit,
         verbose=3,
-        n_jobs=-1,
+        n_jobs=args.n_jobs,
     ).fit(X, y)
     logging.info("Best hyperparams")
     logging.info(gs.best_params_)

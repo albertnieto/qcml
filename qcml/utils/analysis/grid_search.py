@@ -12,39 +12,62 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import json
-import re
+import ast
+import logging
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
 
+logger = logging.getLogger(__name__)
+
+
+def _parse_literal(text):
+    """Parse a dict written by ``GridSearch`` (``{'a': 1}``); ``{}`` if missing."""
+    if not isinstance(text, str):
+        return {}
+    try:
+        value = ast.literal_eval(text)
+    except (ValueError, SyntaxError):
+        logger.warning("Could not parse %r; treating it as empty.", text)
+        return {}
+    return value if isinstance(value, dict) else {}
+
 
 class GridSearchAnalysis:
+    """Plots of the result files written by :class:`qcml.bench.GridSearch`.
+
+    Args:
+        path: A results CSV (one file per classifier and dataset; combine
+            several with :func:`qcml.utils.storage.merge_csv_files` first).
+
+    After loading, ``df`` has the extra columns ``kernel_func`` (name of the
+    kernel used in a kernel transformation, from ``transf_params``) and
+    ``kernel_params``.
+    """
+
     def __init__(self, path):
         self.path = path
         self.df = None
         self._load_csv()
 
-    def _clean_json(self, json_str):
-        json_str = json_str.replace("'", '"')
-        json_str = re.sub(r"(\w+):", r'"\1":', json_str)
-        try:
-            return json.loads(json_str)
-        except json.JSONDecodeError:
-            print(f"Failed to parse JSON: {json_str}")
-            return {}
-
     def _load_csv(self):
-        self.df = pd.read_csv(self.path)
-        self.df["kernel_params"] = self.df["kernel_params"].apply(
-            lambda x: self._clean_json(x) if pd.notnull(x) else {}
-        )
-        self.df["transf_params"] = self.df["transf_params"].apply(
-            lambda x: self._clean_json(x) if pd.notnull(x) else {}
-        )
-        print(f"CSV file loaded from {self.path}")
+        df = pd.read_csv(self.path)
+        for column in ("params", "transf_params", "kernel_params"):
+            if column in df:
+                df[column] = df[column].apply(_parse_literal)
+        # GridSearch stores the kernel inside the transformation parameters.
+        if "kernel_func" not in df and "transf_params" in df:
+            df["kernel_func"] = df["transf_params"].apply(
+                lambda p: p.get("kernel_func", "none")
+            )
+        if "kernel_params" not in df and "transf_params" in df:
+            df["kernel_params"] = df["transf_params"].apply(
+                lambda p: p.get("kernel_params", {})
+            )
+        self.df = df
+        logger.info("Loaded %d rows from %s", len(df), self.path)
 
     def plot_kernel_accuracy_range(
         self,
@@ -58,8 +81,7 @@ class GridSearchAnalysis:
         palette="husl",
     ):
         if self.df is None:
-            print("Dataframe is empty. Please load the CSV file first.")
-            return
+            raise ValueError("No data loaded.")
 
         df_filtered = self.df.loc[
             (self.df["experiment_name"] == experiment_name)
@@ -95,7 +117,7 @@ class GridSearchAnalysis:
             group_label = (
                 group_names[i]
                 if group_names and i < len(group_names)
-                else f"Grupo {i + 1}"
+                else f"Group {i + 1}"
             )
             sns.scatterplot(
                 data=accuracy_range,
@@ -129,8 +151,8 @@ class GridSearchAnalysis:
         if title:
             plt.title(title)
 
-        plt.xlabel("Función de kernel")
-        plt.ylabel("Precisión")
+        plt.xlabel("Kernel function")
+        plt.ylabel("Accuracy")
 
         plt.grid(True, which="both", linestyle="--", linewidth=0.5)
 
@@ -153,8 +175,7 @@ class GridSearchAnalysis:
         x_labels=None,
     ):
         if self.df is None:
-            print("Dataframe is empty. Please load the CSV file first.")
-            return
+            raise ValueError("No data loaded.")
 
         df_filtered = self.df[
             self.df["experiment_name"].isin(datasets)

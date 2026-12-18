@@ -118,6 +118,28 @@ suite, CI and contributor documentation.
 
 ### Fixed — crashes and broken features
 
+- `qcml.utils.states`: the product-state helpers (`ket_0n`, `ket_1n`, `ket_plus_n`, ...)
+  only worked for 2 qubits because of `np.kron(*list)`. They now work for any n.
+- `is_matrix_unitary` no longer inverts the matrix; it checks `M M† = I`.
+- `qcml.utils.dimensional`: `umap` is imported only when used, and rows of zeros no
+  longer produce NaN on the sphere.
+- `min_max_scale` no longer divides by zero for constant columns.
+- `Timer` uses `time.perf_counter`.
+- `csv_to_dict` reads values with `ast.literal_eval` (so `1e-05`, `True` and tuples
+  work). `save_results_to_csv` now writes callables as their names and NumPy values as
+  plain Python numbers, so saved CSV files can be read back.
+- `GridSearchAnalysis` reads these files again, logs instead of printing, and its
+  labels are in English.
+
+- `qcml.models.SVC()` defaulted to `kernel="precomputed"`, so fitting it on
+  ordinary data raised "Precomputed matrix must be a square matrix". It now
+  defaults to `"rbf"` like scikit-learn (and the code comment already said).
+  `kernel="precomputed"` still works when passed explicitly.
+- The command-line scripts in `qcml.scripts.qml_benchmarking` imported
+  `qml_benchmarks.models` or `qic.models`, packages that do not exist here, so
+  they could not find any model. They use `qcml.models` now, honour
+  `--n-jobs`, no longer change the root logger or seed NumPy when imported, and
+  only import matplotlib when plotting.
 - `compute_gram_matrix` (and so `kernel_transform` and the kernel feature-map
   grids) crashed with the classical kernels of `qcml.kernels` on their default
   NumPy backend, because it always used `jax.vmap`. It now calls the kernel on
@@ -203,6 +225,10 @@ suite, CI and contributor documentation.
 
 ### Added
 
+- `qcml.bench.run_benchmark` and `summarize`, and a command line `python -m qcml.bench`
+  (also `qcml-benchmark`): compare many models on many datasets and seeds, with
+  cross-validation on the training part only, and a mean ± std table. New guide:
+  "Compare models in one command".
 - **Documentation site** (MkDocs Material, built in CI and published to GitHub
   Pages on release tags): getting started, a step-by-step tutorial on a fair
   quantum-vs-classical benchmark, guides to kernels, models, benchmarking,

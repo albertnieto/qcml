@@ -15,13 +15,8 @@
 import logging
 import os
 import time
-
-import numpy as np
-
-logging.getLogger().setLevel(logging.INFO)
 from importlib import import_module
 
-import matplotlib.pyplot as plt
 import pandas as pd
 from sklearn.model_selection import GridSearchCV
 
@@ -30,10 +25,6 @@ from qcml.utils.hyperparam_search import (
     construct_hyperparameter_grid,
     csv_to_dict,
 )
-
-np.random.seed(42)
-
-logging.info("cpu count:" + str(os.cpu_count()))
 
 
 class ModelScoring:
@@ -118,6 +109,8 @@ class ModelScoring:
 
         if hasattr(classifier, "loss_history_"):
             if self.plot_loss:
+                import matplotlib.pyplot as plt
+
                 plt.plot(classifier.loss_history_)
                 plt.xlabel("Iterations")
                 plt.ylabel("Loss")
@@ -132,6 +125,7 @@ class ModelScoring:
             scoring=self.hyperparameter_scoring,
             refit=self.hyperparameter_refit,
             verbose=3,
+            n_jobs=self.n_jobs,
         ).fit(X, y)
 
         logging.info("Best hyperparams")
@@ -156,16 +150,22 @@ class ModelScoring:
         classifier = Classifier()
         classifier_name = Classifier.__name__
 
-        if experiment_name != "default_exp":
+        if experiment_name is not None:
             self.experiment_name = experiment_name
 
-        results_filename_stem = f"{classifier_name}_{experiment_name}_GridSearchCV"
+        results_filename_stem = f"{classifier_name}_{self.experiment_name}_GridSearchCV"
+        results_path = self._prepare_results_directory()
         self.best_hp_path = os.path.join(
-            self.results_path, results_filename_stem + "-best-hyperparameters.csv"
+            results_path, results_filename_stem + "-best-hyperparameters.csv"
         )
+        if not os.path.isfile(self.best_hp_path):
+            raise FileNotFoundError(
+                f"No best hyperparameters found at {self.best_hp_path}. "
+                "Run find_optimal_hyperparameters first, with the same experiment_name."
+            )
         if self.best_hp_path:
             path_out = os.path.join(
-                self.results_path,
+                results_path,
                 results_filename_stem + "-best-hyperparams-results.csv",
             )
 
@@ -189,7 +189,7 @@ class ModelScoring:
 
     def _validate_arguments(self):
         if self.classifier_name is None:
-            msg = "A classifier from qic.model and dataset path are required"
+            msg = "A classifier from qcml.models and a dataset path are required"
             raise ValueError(msg)
 
     def _prepare_results_directory(self):
@@ -216,6 +216,6 @@ class ModelScoring:
         )
 
     def _get_classifier(self):
-        module = import_module("qic.models")
+        module = import_module("qcml.models")
         Classifier = getattr(module, self.classifier_name)
         return Classifier

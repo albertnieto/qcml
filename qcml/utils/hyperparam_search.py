@@ -65,25 +65,24 @@ def construct_hyperparameter_grid(hyperparameter_settings, classifier_name):
 
 
 def csv_to_dict(file_path):
-    """Read a csv file and interpret the content as a dictionary.
+    """Read a csv file of ``hyperparameter,value`` rows into a dictionary.
+
+    Values are converted with :func:`ast.literal_eval`, so ``3`` becomes an
+    int, ``1e-05`` a float, ``True`` a bool and ``(8, 8)`` a tuple. Anything
+    that is not a Python literal (for example ``rbf``) stays a string.
 
     Args:
         file_path (str): path to csv file
     """
-    dict = {}
+    result = {}
     with open(file_path) as csvfile:
         csvreader = csv.reader(csvfile)
-        # Skip the first line
-        next(csvreader)
+        next(csvreader)  # skip the header
         for row in csvreader:
             hyperparameter, value = row
-            # Check if the value is numeric and convert it to int or float accordingly
             try:
-                if "." in value:
-                    value = float(value)
-                else:
-                    value = int(value)
-            except ValueError:
-                pass  # If conversion is not possible, keep the value as a string
-            dict[hyperparameter] = value
-    return dict
+                value = ast.literal_eval(value)
+            except (ValueError, SyntaxError):
+                pass  # not a literal: keep the string
+            result[hyperparameter] = value
+    return result

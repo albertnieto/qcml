@@ -1,0 +1,80 @@
+# Compare models in one command
+
+`qcml.bench.run_benchmark` answers a simple question: **which model works best on which
+dataset, and how much does the answer change from run to run?**
+
+For every dataset and every seed it does the following:
+
+1. Generates the data with that seed and splits it into a training part and a test part.
+2. Lets each model choose its settings (for example `C`) by cross-validation on the
+   **training part only**. Cross-validation means: split the training part into `cv`
+   folds, train on all but one fold, check on the left-out fold, and repeat.
+3. Refits the best settings on the whole training part and scores the model **once**
+   on the test part.
+
+The test part never influences any choice, so the scores are fair. The seed changes the
+data, the split and the model's `random_state`, so the whole run is reproducible.
+
+## From the command line
+
+```bash
+python -m qcml.bench --models SVC IQPKernelClassifier \
+    --datasets linearly_separable two_curves --seeds 3
+```
+
+After installing `qcml` you can also call it `qcml-benchmark`. A real run of the command
+above (about 12 seconds) printed:
+
+```text
+           dataset               model test accuracy  n_runs  n_failed
+linearly_separable                 SVC 1.000 ± 0.000       3         0
+linearly_separable IQPKernelClassifier 0.987 ± 0.023       3         0
+        two_curves                 SVC 0.667 ± 0.189       3         0
+        two_curves IQPKernelClassifier 0.613 ± 0.220       3         0
+```
+
+"mean ± std" is the average test accuracy over the seeds and the sample standard
+deviation. With only 3 seeds the std is large and itself uncertain: use 10 or more seeds
+before you claim that one model beats another.
+
+Useful options: `--n-samples` (points per dataset, default 100), `--cv` (folds, default
+3), `--n-jobs` (parallel jobs), `--output runs.csv` (save one row per run) and `-v`
+(print progress). Datasets: `linearly_separable`, `two_curves`, `hidden_manifold`,
+`hyperplanes`. Models: any name in `qcml.models`.
+
+## From Python
+
+```python
+from qcml.bench import run_benchmark, summarize
+
+results = run_benchmark(
+    models={
+        "SVC": ("SVC", {"C": [1, 10, 100]}),  # name + grid to search
+        "IQP": ("IQPKernelClassifier", {"C": [10, 100]}),
+    },
+    datasets={"lines": ("linearly_separable", {"n_features": 2, "margin": 0.1})},
+    seeds=range(5),
+    n_samples=80,
+    cv=3,
+)
+print(summarize(results))  # one row per dataset and model: mean, std, n_runs, ...
+print(results.head())  # one row per run, with best_params and fit_seconds
+```
+
+A model can be a name from `qcml.models`, a scikit-learn estimator, or a pair
+`(name_or_estimator, param_grid)`. If you give only a name, a small default grid is used
+when one exists (`SVC`, `IQPKernelClassifier`, `LinearSVC`, `MLPClassifier`); otherwise
+the model runs with its defaults.
+
+## What happens when a model fails
+
+A run that raises an error does not stop the benchmark. It is logged, kept in the table
+with `NaN` scores and the error text in the `error` column, and counted in `n_failed`.
+Check `n_failed` before you read the means.
+
+## Choosing grids
+
+Quantum kernel models can score much lower than an RBF SVM with default settings,
+mainly because `C` is too small for them. Give them a grid with larger `C` (see
+[Troubleshooting](troubleshooting.md)). For large studies with many kernels, resuming
+and saved checkpoints, use [`GridSearch`](benchmarking.md) instead.
