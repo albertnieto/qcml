@@ -51,6 +51,44 @@ def _filter_mask(filter_name):
 
 
 class WeiNet(BaseEstimator, ClassifierMixin):
+    """
+    Quantum convolutional neural network from https://arxiv.org/abs/2104.06918v3  (see fig 2 of plots)
+
+    The model has two registers: the ancilliary register and the work register. The ancilliary register is used to
+    parameterise a 4 qubit state which in turn controls a number of unitaries that act on the work register, where
+    the data is encoded via amplitude encoding.
+
+    The qubits with index -1 and height-1 are then traced out, which is equivalent to a type of pooling. All single
+    and double correlators <Z> and <ZZ> are measured, and a linear model on these values is used for classification.
+
+    The plots does not specify the loss: we use the binary cross entropy.
+
+    The input data X should have shape (dataset_size,height*width) and will be reshaped to
+    (dataset_size,1, height, width) in the model. We assume height=width.
+
+    Note that in figure 2 of the plots, the Hadamards on the ancilla register have no effect since we trace this
+    register out. The effect of this register is then to simply perform  a classical mixture of the unitaries
+    Q_i on the work register. For simplicity (and to save qubit numbers), we parameterise this distribution
+    via params_['s'] rather than model the ancilla qubits themselves.
+
+    Args:
+        filter_name (str): The classical filter of the paper (Eq. 19): 'edge_detect', 'smooth' or
+            'sharpen'. It is checked and stored as ``filter_``, but it does not change the model: the
+            operators Q_k do not depend on the filter values, and the mixture weights params_['s'] are
+            learned from a random start.
+        learning_rate (float): Initial learning rate for gradient descent.
+        convergence_interval (int): The number of loss values to consider to decide convergence.
+        max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
+        batch_size (int): Size of batches used for computing parameter updates.
+        max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
+            must divide batch_size.
+        jit (bool): Whether to use just in time compilation.
+        dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
+        qnode_kwargs (str): the key word arguments passed to the circuit qnode.
+        random_state (int): Seed used for pseudorandom number generation.
+        scaling (float): Factor by which to scale the input data.
+    """
+
     def __init__(
         self,
         filter_name="edge_detect",
@@ -65,43 +103,6 @@ class WeiNet(BaseEstimator, ClassifierMixin):
         qnode_kwargs={"interface": "jax-jit"},
         batch_size=32,
     ):
-        """
-        Quantum convolutional neural network from https://arxiv.org/abs/2104.06918v3  (see fig 2 of plots)
-
-        The model has two registers: the ancilliary register and the work register. The ancilliary register is used to
-        parameterise a 4 qubit state which in turn controls a number of unitaries that act on the work register, where
-        the data is encoded via amplitude encoding.
-
-        The qubits with index -1 and height-1 are then traced out, which is equivalent to a type of pooling. All single
-        and double correlators <Z> and <ZZ> are measured, and a linear model on these values is used for classification.
-
-        The plots does not specify the loss: we use the binary cross entropy.
-
-        The input data X should have shape (dataset_size,height*width) and will be reshaped to
-        (dataset_size,1, height, width) in the model. We assume height=width.
-
-        Note that in figure 2 of the plots, the Hadamards on the ancilla register have no effect since we trace this
-        register out. The effect of this register is then to simply perform  a classical mixture of the unitaries
-        Q_i on the work register. For simplicity (and to save qubit numbers), we parameterise this distribution
-        via params_['s'] rather than model the ancilla qubits themselves.
-
-        Args:
-            filter_name (str): The classical filter of the paper (Eq. 19): 'edge_detect', 'smooth' or
-                'sharpen'. It is checked and stored as ``filter_``, but it does not change the model: the
-                operators Q_k do not depend on the filter values, and the mixture weights params_['s'] are
-                learned from a random start.
-            learning_rate (float): Initial learning rate for gradient descent.
-            convergence_interval (int): The number of loss values to consider to decide convergence.
-            max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
-            batch_size (int): Size of batches used for computing parameter updates.
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            jit (bool): Whether to use just in time compilation.
-            dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
-            qnode_kwargs (str): the key word arguments passed to the circuit qnode.
-            random_state (int): Seed used for pseudorandom number generation.
-            scaling (float): Factor by which to scale the input data.
-        """
         # attributes that do not depend on data
         self.learning_rate = learning_rate
         self.max_steps = max_steps

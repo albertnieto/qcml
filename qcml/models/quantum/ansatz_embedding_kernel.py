@@ -29,6 +29,36 @@ jax.config.update("jax_enable_x64", True)
 
 
 class AnsatzEmbeddingKernel(BaseEstimator, ClassifierMixin):
+    r"""
+    Kernel version of the classifier from https://arxiv.org/pdf/1804.11326v2.pdf.
+    The kernel function is given by
+
+    .. math::
+        k(x,x')=\vert\langle 0 \vert U^\dagger(x')U(x)\vert 0 \rangle\vert^2
+
+    where :math:`U(x)` is an IQP circuit implemented via Pennylane's `IQPEmbedding`.
+
+    We precompute the kernel matrix from the data directly, and pass it to scikit-learn's support vector
+    classifier SVC. This  allows us to benefit from JAX parallelisation when computing the kernel
+    matrices.
+
+    The model requires evaluating a number of circuits given by the square of the number of data
+    samples, and is therefore only appropriate for relatively small datasets.
+
+    Args:
+        classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
+            estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
+        repeats (int): number of times the IQP structure is repeated in the embedding circuit.
+        C (float): regularization parameter for SVC. Lower values imply stronger regularization.
+        jit (bool): Whether to use just in time compilation.
+        dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
+        max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
+            must divide batch_size.
+        qnode_kwargs (str): the key word arguments passed to the circuit qnode.
+        scaling (float): Factor by which to scale the input data.
+        random_state (int): seed used for reproducibility.
+    """
+
     def __init__(
         self,
         classifier=None,
@@ -41,35 +71,6 @@ class AnsatzEmbeddingKernel(BaseEstimator, ClassifierMixin):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit", "diff_method": None},
     ):
-        r"""
-        Kernel version of the classifier from https://arxiv.org/pdf/1804.11326v2.pdf.
-        The kernel function is given by
-
-        .. math::
-            k(x,x')=\vert\langle 0 \vert U^\dagger(x')U(x)\vert 0 \rangle\vert^2
-
-        where :math:`U(x)` is an IQP circuit implemented via Pennylane's `IQPEmbedding`.
-
-        We precompute the kernel matrix from the data directly, and pass it to scikit-learn's support vector
-        classifier SVC. This  allows us to benefit from JAX parallelisation when computing the kernel
-        matrices.
-
-        The model requires evaluating a number of circuits given by the square of the number of data
-        samples, and is therefore only appropriate for relatively small datasets.
-
-        Args:
-            classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
-                estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
-            repeats (int): number of times the IQP structure is repeated in the embedding circuit.
-            C (float): regularization parameter for SVC. Lower values imply stronger regularization.
-            jit (bool): Whether to use just in time compilation.
-            dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            qnode_kwargs (str): the key word arguments passed to the circuit qnode.
-            scaling (float): Factor by which to scale the input data.
-            random_state (int): seed used for reproducibility.
-        """
         # attributes that do not depend on data
         self.repeats = repeats
         self.C = C

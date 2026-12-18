@@ -27,6 +27,56 @@ from qcml.utils.model import make_kernel_classifier
 
 
 class ProjectedQuantumKernel(BaseEstimator, ClassifierMixin):
+    r"""Projected quantum kernel classifier (Huang et al., 2021, arXiv:2011.01938).
+
+    The kernel is
+
+    .. math::
+        k(x_i, x_j) = \exp\Big(-\gamma \sum_k \sum_{P \in \{X, Y, Z\}}
+        \big(\mathrm{tr}[P \rho_k(x_i)] - \mathrm{tr}[P \rho_k(x_j)]\big)^2\Big),
+
+    where :math:`\rho_k(x)` is the reduced state of qubit ``k`` of the embedded
+    state. The bandwidth is :math:`\gamma = \text{gamma\_factor} \cdot \gamma_0`
+    with :math:`\gamma_0 = 1 / (n_\text{features} \mathrm{Var}[\phi])`, where the
+    variance is taken over all projected features of the **training** data
+    (Huang et al., Appendix L; Bowles et al., 2024, Eq. C24). It is computed once
+    in ``fit`` and stored in ``gamma_``.
+
+    For ``embedding="Hamiltonian"`` every qubit starts in a fixed Haar-random
+    single-qubit state, followed by a Trotterised evolution of a 1D Heisenberg
+    Hamiltonian with couplings given by the data:
+
+    .. math::
+        \Big[\prod_{j=1}^n \exp\big(-i \tfrac{\tau}{L} x_j (X_j X_{j+1} + Y_j Y_{j+1}
+        + Z_j Z_{j+1})\big)\Big]^L, \qquad \tau = t \cdot n_\text{features}.
+
+    For ``embedding="IQP"`` PennyLane's ``IQPEmbedding`` with two layers is used.
+    See :func:`qcml.kernels.quantum_kernels.projected_quantum_features`.
+
+    The kernel matrix is passed to scikit-learn's SVC (or another classifier that
+    accepts a precomputed kernel).
+
+    Args:
+        classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a
+            scikit-learn estimator that accepts a precomputed kernel matrix. It is
+            cloned on every ``fit``.
+        gamma_factor (float): Factor that multiplies the default bandwidth.
+        C (float): Regularisation parameter of the classifier.
+        embedding (str): ``"Hamiltonian"`` or ``"IQP"``.
+        t (float): Evolution time per feature of the Hamiltonian embedding (the
+            total time is ``t * n_features``; Huang et al. use ``t = 1/3``).
+        trotter_steps (int): Number of Trotter steps ``L`` of the Hamiltonian
+            embedding.
+        jit (bool): Not used. The circuits are always JIT-compiled. Kept for
+            backward compatibility.
+        max_vmap (int or None): Not used. Kept for backward compatibility.
+        scaling (float): Factor by which to scale the input data.
+        dev_type (str): PennyLane device used to simulate the circuits.
+        qnode_kwargs (dict or None): Not used. Kept for backward compatibility.
+        random_state (int): Seed for the Haar-random initial states and for the
+            classifier.
+    """
+
     def __init__(
         self,
         classifier=None,
@@ -42,55 +92,6 @@ class ProjectedQuantumKernel(BaseEstimator, ClassifierMixin):
         qnode_kwargs=None,
         random_state=42,
     ):
-        r"""Projected quantum kernel classifier (Huang et al., 2021, arXiv:2011.01938).
-
-        The kernel is
-
-        .. math::
-            k(x_i, x_j) = \exp\Big(-\gamma \sum_k \sum_{P \in \{X, Y, Z\}}
-            \big(\mathrm{tr}[P \rho_k(x_i)] - \mathrm{tr}[P \rho_k(x_j)]\big)^2\Big),
-
-        where :math:`\rho_k(x)` is the reduced state of qubit ``k`` of the embedded
-        state. The bandwidth is :math:`\gamma = \text{gamma\_factor} \cdot \gamma_0`
-        with :math:`\gamma_0 = 1 / (n_\text{features} \mathrm{Var}[\phi])`, where the
-        variance is taken over all projected features of the **training** data
-        (Huang et al., Appendix L; Bowles et al., 2024, Eq. C24). It is computed once
-        in ``fit`` and stored in ``gamma_``.
-
-        For ``embedding="Hamiltonian"`` every qubit starts in a fixed Haar-random
-        single-qubit state, followed by a Trotterised evolution of a 1D Heisenberg
-        Hamiltonian with couplings given by the data:
-
-        .. math::
-            \Big[\prod_{j=1}^n \exp\big(-i \tfrac{\tau}{L} x_j (X_j X_{j+1} + Y_j Y_{j+1}
-            + Z_j Z_{j+1})\big)\Big]^L, \qquad \tau = t \cdot n_\text{features}.
-
-        For ``embedding="IQP"`` PennyLane's ``IQPEmbedding`` with two layers is used.
-        See :func:`qcml.kernels.quantum_kernels.projected_quantum_features`.
-
-        The kernel matrix is passed to scikit-learn's SVC (or another classifier that
-        accepts a precomputed kernel).
-
-        Args:
-            classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a
-                scikit-learn estimator that accepts a precomputed kernel matrix. It is
-                cloned on every ``fit``.
-            gamma_factor (float): Factor that multiplies the default bandwidth.
-            C (float): Regularisation parameter of the classifier.
-            embedding (str): ``"Hamiltonian"`` or ``"IQP"``.
-            t (float): Evolution time per feature of the Hamiltonian embedding (the
-                total time is ``t * n_features``; Huang et al. use ``t = 1/3``).
-            trotter_steps (int): Number of Trotter steps ``L`` of the Hamiltonian
-                embedding.
-            jit (bool): Not used. The circuits are always JIT-compiled. Kept for
-                backward compatibility.
-            max_vmap (int or None): Not used. Kept for backward compatibility.
-            scaling (float): Factor by which to scale the input data.
-            dev_type (str): PennyLane device used to simulate the circuits.
-            qnode_kwargs (dict or None): Not used. Kept for backward compatibility.
-            random_state (int): Seed for the Haar-random initial states and for the
-                classifier.
-        """
         self.classifier = classifier
         self.gamma_factor = gamma_factor
         self.C = C

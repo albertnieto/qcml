@@ -19,6 +19,7 @@ from collections.abc import Callable
 import flax.linen as nn
 import jax
 import jax.numpy as jnp
+import numpy as np
 import optax
 from flax.training import train_state
 from sklearn.model_selection import train_test_split
@@ -117,6 +118,38 @@ class KernelMLPClassifierModule(nn.Module):
 
 
 class KernelMLPClassifier:
+    """Multi-layer perceptron (Flax) whose layers can include kernel layers.
+
+    ``hidden_layer_sizes`` lists the layers in order. Each entry is:
+
+    - an ``int`` ``n``: a dense layer with ``n`` units and ReLU activation;
+    - ``"k"``: a kernel layer that maps each input ``x`` to ``k(x, w)``, with a
+      trainable vector ``w`` and ``k = kernel_func(..., **kernel_params)``;
+    - a string ending in ``"k"`` (e.g. ``"ck"``): a kernel layer that compares
+      each input with a randomly chosen input of the same batch.
+
+    The output is a dense layer with ``num_classes`` logits, trained with Adam
+    on the softmax cross entropy. 10 % of the training data
+    (``validation_fraction``) is held out for early stopping.
+
+    Labels can be any values (for example ``-1`` and ``1``); they are stored in
+    ``classes_`` and :meth:`predict` returns them.
+
+    Args:
+        hidden_layer_sizes: Layer specification, see above.
+        learning_rate_init: Adam learning rate.
+        num_classes: Number of output logits; at least the number of classes.
+        kernel_func: Kernel used by kernel layers, from :mod:`qcml.kernels`.
+        kernel_params: Keyword arguments for ``kernel_func``.
+        max_iter: Maximum number of epochs.
+        batch_size: Mini-batch size.
+        one_hot_encode: Train on one-hot targets (keep ``True``).
+        early_stopping_rounds: Stop after this many epochs without a lower
+            validation loss.
+        validation_fraction: Fraction of the training data used for early
+            stopping.
+    """
+
     def __init__(
         self,
         hidden_layer_sizes: list[int | str],
@@ -134,7 +167,7 @@ class KernelMLPClassifier:
         self.learning_rate_init = learning_rate_init
         self.num_classes = num_classes
         self.kernel_func = kernel_func
-        self.kernel_params = kernel_params if kernel_params is not None else {}
+        self.kernel_params = kernel_params
         self.max_iter = max_iter
         self.batch_size = batch_size
         self.one_hot_encode = one_hot_encode
@@ -146,7 +179,7 @@ class KernelMLPClassifier:
             hidden_layer_sizes=self.hidden_layer_sizes,
             num_classes=self.num_classes,
             kernel_func=self.kernel_func,
-            kernel_params=self.kernel_params,
+            kernel_params=self.kernel_params or {},
         )
         params = model.init(rng, jnp.ones(input_shape))["params"]
         tx = optax.adam(self.learning_rate_init)
@@ -177,6 +210,13 @@ class KernelMLPClassifier:
         return loss
 
     def fit(self, X_train, y_train):
+        # Train on class indices 0..k-1, whatever the labels are (e.g. -1 and 1).
+        self.classes_ = np.unique(y_train)
+        if len(self.classes_) > self.num_classes:
+            raise ValueError(
+                f"Found {len(self.classes_)} classes but num_classes={self.num_classes}."
+            )
+        y_train = np.searchsorted(self.classes_, y_train)
         if self.one_hot_encode:
             y_train = jax.nn.one_hot(y_train, num_classes=self.num_classes)
 
@@ -317,4 +357,4 @@ class KernelMLPClassifier:
                 f"Expected {num_samples} predictions, but got {logits.shape[0]}"
             )
 
-        return jnp.argmax(logits, axis=1)
+        return self.classes_[np.asarray(jnp.argmax(logits, axis=1))]

@@ -111,13 +111,40 @@ def _blocked_vmap_gram(X1, X2, kernel_func, block_size=100, **kernel_params):
     return jnp.concatenate(rows, axis=0)
 
 
+def _blocked_broadcast_gram(X1, X2, kernel_func, block_size=100, **kernel_params):
+    """Evaluate a broadcasting kernel on all pairs, ``block_size`` rows at a time.
+
+    qcml kernels reduce over the last axis, so ``k(X1[:, None, :], X2[None])``
+    returns the whole ``(n1, n2)`` block in one call, on any backend.
+    """
+    rows = [
+        kernel_func(X1[i : i + block_size, None, :], X2[None, :, :], **kernel_params)
+        for i in range(0, X1.shape[0], block_size)
+    ]
+    if all(isinstance(r, np.ndarray) for r in rows):
+        return np.concatenate(rows, axis=0)
+    if type(rows[0]).__module__.startswith("torch"):
+        import torch
+
+        return torch.cat(rows, dim=0)
+    return jnp.concatenate(rows, axis=0)
+
+
 def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
     """Return the matrix ``K[i, j] = kernel_func(X1[i], X2[j], **kernel_params)``.
 
-    If ``kernel_func`` has a ``gram_matrix`` attribute (all quantum kernels in
-    :mod:`qcml.kernels.quantum_kernels` do), that function is used: it simulates
-    every data point once instead of once per pair. Otherwise the pairwise
-    kernel is vectorised with :func:`jax.vmap` in blocks of 100 x 100.
+    Three ways are tried, fastest first:
+
+    1. If ``kernel_func`` has a ``gram_matrix`` attribute (all quantum kernels in
+       :mod:`qcml.kernels` do), it is used: it simulates every data point once
+       instead of once per pair.
+    2. Otherwise the kernel is called on blocks of pairs by broadcasting
+       (``k(X1[:, None, :], X2[None, :, :])``). This works for every classical
+       kernel in :mod:`qcml.kernels`, on the NumPy, JAX and PyTorch backends,
+       and keeps the input's array type.
+    3. If broadcasting fails or gives the wrong shape (a custom kernel written
+       for single vectors), the kernel is vectorised with :func:`jax.vmap` in
+       blocks of 100 x 100. The kernel must then be written with JAX.
 
     Args:
         X1: Array of shape ``(n1, n_features)``.
@@ -129,14 +156,37 @@ def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
 
     Returns:
         Array of shape ``(n1, n2)``.
+
+    Example:
+        >>> import numpy as np
+        >>> from qcml.kernels import rbf_kernel
+        >>> X = np.array([[0.0, 0.0], [1.0, 0.0]])
+        >>> compute_gram_matrix(X, X, rbf_kernel, gamma=1.0).round(3)
+        array([[1.   , 0.368],
+               [0.368, 1.   ]])
     """
     fast_gram = getattr(kernel_func, "gram_matrix", None)
+    Gram_matrix = None
     if fast_gram is not None:
         Gram_matrix = fast_gram(X1, X2, **kernel_params)
     else:
-        Gram_matrix = _blocked_vmap_gram(
-            jnp.asarray(X1), jnp.asarray(X2), kernel_func, **kernel_params
-        )
+        is_array = hasattr(X1, "shape") and hasattr(X2, "shape")
+        A = X1 if is_array else np.asarray(X1)
+        B = X2 if is_array else np.asarray(X2)
+        if kernel_params.get("backend") == "torch":
+            import torch
+
+            A, B = torch.as_tensor(np.asarray(A)), torch.as_tensor(np.asarray(B))
+        try:
+            Gram_matrix = _blocked_broadcast_gram(A, B, kernel_func, **kernel_params)
+            if tuple(Gram_matrix.shape) != (A.shape[0], B.shape[0]):
+                Gram_matrix = None
+        except Exception:  # not a broadcasting kernel: fall back to vmap
+            Gram_matrix = None
+        if Gram_matrix is None:
+            Gram_matrix = _blocked_vmap_gram(
+                jnp.asarray(X1), jnp.asarray(X2), kernel_func, **kernel_params
+            )
 
     # Log details about the computation after the matrix has been computed
     logger.debug(

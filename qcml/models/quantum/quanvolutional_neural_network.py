@@ -65,6 +65,53 @@ def construct_cnn(output_channels, kernel_shape):
 
 
 class QuanvolutionalNeuralNetwork(BaseEstimator, ClassifierMixin):
+    r"""
+    Quanvolutional Neural network described in https://arxiv.org/pdf/1904.04767v1.pdf.
+
+    The model is an adaptation of the ConvolutionalNeuralNetwork model. The only difference is that the data is
+    preprocessed by a quantum convolutional layer before being fed to the classical CNN. This quantum preprocessing
+    is a fixed, non-trainiable feature map.
+
+    The feature map consists of the following:
+
+        1. A step function that converts the input to 0,1 valued. If the value is below `threshold` it is 0,
+        otherwise it is 1.
+
+        2. A 2d convolution layer is a applied to the binarised data. The filter is given by a random quantum
+        circuit acting on `qkernel_shape*qkernel_shape` qubits (a square grid), and there are `n_qchannels` output
+        channels. The scalar output of the filter is given by the number of ones appearing in the output bitstring
+        of the circuit with the highest probability to be sampled. We implement the random quantum circuit
+        via PennyLane's `RandomLayers`.
+
+        3. The transformed data is fed into a classical CNN of the same form as ConvolutionalNeuralNetwork and
+        the model is equivalent from that point onwards.
+
+    The input data X should have shape (dataset_size,height*width) and will be reshaped to
+    (dataset_size, height, width, 1) in the model. We assume height=width.
+
+    Args:
+        qkernel_shape (int): The size of the quantum filter: a circuit with `qkernel_shape*qkernel_shape`
+            qubits will be used.
+        n_qchannels (int): The number of output channels in the quanvolutional layer.
+        rand_depth (int): The depth of the random circuit in pennylane.RandomLayers
+        rand_rot (int): The number of random rotations in pennylane.RandomLayers
+        threshold (float): The threshold that determines the binarisation of the input data. Since we use a
+            StadardScaler this is set to 0.0 as default.
+        kernel_shape (int): the size of the kernel used in the CNN. e.g. kernel_shape=3 uses a 3x3 filter
+        output_channels (list[int]): a list of integers specifying the output size of the convolutional layers
+            in the CNN.
+        max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
+            must divide batch_size.
+        jit (bool): Whether to use just in time compilation.
+        convergence_interval (int): The number of loss values to consider to decide convergence.
+        learning_rate (float): Initial learning rate for training.
+        max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
+        batch_size (int): Size of batches used for computing parameter updates.
+        dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'
+        qnode_kwargs (str): the key word arguments passed to the circuit qnode.
+        random_state (int): Seed used for pseudorandom number generation.
+    """
+
     def __init__(
         self,
         qkernel_shape=2,
@@ -85,52 +132,6 @@ class QuanvolutionalNeuralNetwork(BaseEstimator, ClassifierMixin):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
     ):
-        r"""
-        Quanvolutional Neural network described in https://arxiv.org/pdf/1904.04767v1.pdf.
-
-        The model is an adaptation of the ConvolutionalNeuralNetwork model. The only difference is that the data is
-        preprocessed by a quantum convolutional layer before being fed to the classical CNN. This quantum preprocessing
-        is a fixed, non-trainiable feature map.
-
-        The feature map consists of the following:
-
-            1. A step function that converts the input to 0,1 valued. If the value is below `threshold` it is 0,
-            otherwise it is 1.
-
-            2. A 2d convolution layer is a applied to the binarised data. The filter is given by a random quantum
-            circuit acting on `qkernel_shape*qkernel_shape` qubits (a square grid), and there are `n_qchannels` output
-            channels. The scalar output of the filter is given by the number of ones appearing in the output bitstring
-            of the circuit with the highest probability to be sampled. We implement the random quantum circuit
-            via PennyLane's `RandomLayers`.
-
-            3. The transformed data is fed into a classical CNN of the same form as ConvolutionalNeuralNetwork and
-            the model is equivalent from that point onwards.
-
-        The input data X should have shape (dataset_size,height*width) and will be reshaped to
-        (dataset_size, height, width, 1) in the model. We assume height=width.
-
-        Args:
-            qkernel_shape (int): The size of the quantum filter: a circuit with `qkernel_shape*qkernel_shape`
-                qubits will be used.
-            n_qchannels (int): The number of output channels in the quanvolutional layer.
-            rand_depth (int): The depth of the random circuit in pennylane.RandomLayers
-            rand_rot (int): The number of random rotations in pennylane.RandomLayers
-            threshold (float): The threshold that determines the binarisation of the input data. Since we use a
-                StadardScaler this is set to 0.0 as default.
-            kernel_shape (int): the size of the kernel used in the CNN. e.g. kernel_shape=3 uses a 3x3 filter
-            output_channels (list[int]): a list of integers specifying the output size of the convolutional layers
-                in the CNN.
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            jit (bool): Whether to use just in time compilation.
-            convergence_interval (int): The number of loss values to consider to decide convergence.
-            learning_rate (float): Initial learning rate for training.
-            max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
-            batch_size (int): Size of batches used for computing parameter updates.
-            dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'
-            qnode_kwargs (str): the key word arguments passed to the circuit qnode.
-            random_state (int): Seed used for pseudorandom number generation.
-        """
         # attributes that do not depend on data
         self.learning_rate = learning_rate
         self.max_steps = max_steps

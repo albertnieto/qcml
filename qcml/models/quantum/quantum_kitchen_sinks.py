@@ -41,6 +41,50 @@ def _unregularised_logistic_regression():
 
 
 class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
+    r"""
+    Quantum kitchen sinks model classical data classification.
+
+    Based on: https://arxiv.org/pdf/1806.08321.pdf
+
+    The quantum computer is used to generate random feature vectors which are
+    fed to a linear classifier that we implement using scikit-learn's LogisticRegression (note logistic
+    regression is a standard method to perform linear classification despite the name)
+
+    The feature map procedure works as follows:
+
+    1. Linearly transform an input feature vector :math:`x` of length :math:`n`
+    via :math:`x' = \omega x + \beta` using random :math:`\omega, \beta`.
+    The output is of shape `(n_episodes, n_qfeatures)`.
+
+    2. Feed each row vector of the matrix :math:`x'` into a quantum circuit that
+    returns `n_qfeatures` samples. The samples are concatenated in a feature vector :math:`x`
+    of length `n_episodes*n_qfeatures`, which is the input to the linear model.
+
+    .. note::
+
+        It is not stated in the plots how to generalise the circuits to higher qubit numbers;
+        this implementation is a simple generalisation of the circuit in Fig 2(c), which consists
+        of encoding the features into single qubits via X rotaiton gates, and perfoming a sequence
+        of CNOT gates on nearest neighbour and next-nearest neighbour qubits.
+
+    Args:
+        linear_model (sklearn Estimator): linear model to use with the transformed features.
+            It is cloned on every call to ``fit``. Defaults to an unregularised
+            ``LogisticRegression`` (no regularisation, ``solver="lbfgs"``).
+        n_episodes (int): Number of features fed into the linear model after data transformation.
+        n_qfeatures (str, int): Determines the number of features fed into the quantum circuit to transform the
+            data. This is the number of qubits used by the model. If 'full', the number of qubits is equal
+            to the number of input features, if 'half' it is half the number of input features.
+        var (float): detemined the variance of the matrix `\omega` used to lienarly transform the input
+            features.
+        max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
+            must divide batch_size.
+        jit (bool): Whether to use just in time compilation.
+        dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'
+        qnode_kwargs (str): the key word arguments passed to the circuit qnode.
+        random_state (int): Seed used for pseudorandom number generation.
+    """
+
     def __init__(
         self,
         linear_model=None,
@@ -54,50 +98,6 @@ class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
         scaling=1.0,
         random_state=42,
     ):
-        r"""
-        Quantum kitchen sinks model classical data classification.
-
-        Based on: https://arxiv.org/pdf/1806.08321.pdf
-
-        The quantum computer is used to generate random feature vectors which are
-        fed to a linear classifier that we implement using scikit-learn's LogisticRegression (note logistic
-        regression is a standard method to perform linear classification despite the name)
-
-        The feature map procedure works as follows:
-
-        1. Linearly transform an input feature vector :math:`x` of length :math:`n`
-        via :math:`x' = \omega x + \beta` using random :math:`\omega, \beta`.
-        The output is of shape `(n_episodes, n_qfeatures)`.
-
-        2. Feed each row vector of the matrix :math:`x'` into a quantum circuit that
-        returns `n_qfeatures` samples. The samples are concatenated in a feature vector :math:`x`
-        of length `n_episodes*n_qfeatures`, which is the input to the linear model.
-
-        .. note::
-
-            It is not stated in the plots how to generalise the circuits to higher qubit numbers;
-            this implementation is a simple generalisation of the circuit in Fig 2(c), which consists
-            of encoding the features into single qubits via X rotaiton gates, and perfoming a sequence
-            of CNOT gates on nearest neighbour and next-nearest neighbour qubits.
-
-        Args:
-            linear_model (sklearn Estimator): linear model to use with the transformed features.
-                It is cloned on every call to ``fit``. Defaults to an unregularised
-                ``LogisticRegression`` (no regularisation, ``solver="lbfgs"``).
-            n_episodes (int): Number of features fed into the linear model after data transformation.
-            n_qfeatures (str, int): Determines the number of features fed into the quantum circuit to transform the
-                data. This is the number of qubits used by the model. If 'full', the number of qubits is equal
-                to the number of input features, if 'half' it is half the number of input features.
-            var (float): detemined the variance of the matrix `\omega` used to lienarly transform the input
-                features.
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            jit (bool): Whether to use just in time compilation.
-            dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'
-            qnode_kwargs (str): the key word arguments passed to the circuit qnode.
-            random_state (int): Seed used for pseudorandom number generation.
-        """
-
         # attributes that do not depend on data
         self.linear_model = linear_model
         self.n_episodes = n_episodes

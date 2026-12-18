@@ -19,6 +19,18 @@ from sklearn.base import BaseEstimator, ClassifierMixin
 
 
 class KernelPerceptron(BaseEstimator, ClassifierMixin):
+    """
+    Kernel Perceptron classifier.
+
+    Parameters:
+    kernel (str or callable): The kernel function to use. If "precomputed", a precomputed kernel matrix is expected.
+    n_iter (int): Number of iterations for training. If -1, the algorithm will run until convergence or max_iter.
+    random_state (int): Not used (training is deterministic). Kept for
+        backward compatibility.
+    params (dict): Parameters to pass to the kernel function.
+    max_iter (int): Maximum number of iterations to run if n_iter is -1.
+    """
+
     def __init__(
         self,
         kernel="precomputed",
@@ -27,17 +39,6 @@ class KernelPerceptron(BaseEstimator, ClassifierMixin):
         params=None,
         max_iter=1000,
     ):
-        """
-        Kernel Perceptron classifier.
-
-        Parameters:
-        kernel (str or callable): The kernel function to use. If "precomputed", a precomputed kernel matrix is expected.
-        n_iter (int): Number of iterations for training. If -1, the algorithm will run until convergence or max_iter.
-        random_state (int): Not used (training is deterministic). Kept for
-            backward compatibility.
-        params (dict): Parameters to pass to the kernel function.
-        max_iter (int): Maximum number of iterations to run if n_iter is -1.
-        """
         self.kernel = kernel
         self.n_iter = n_iter
         self.max_iter = max_iter

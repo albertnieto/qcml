@@ -47,6 +47,49 @@ def tensor_ops(ops, idxs, n_qubits):
 
 
 class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
+    """
+    Variational Quantum Boltzmann Machine from https://arxiv.org/abs/2006.06004
+
+    The model works as follows
+    1. One prepares a gibbs state :math:`e^{-H(\vec{theta},x)/K_b T}/Z`, where :math:`H(\theta,x)` is a parameterised n_qubit
+        Hamiltonian and :math:`Z` is the partition function normalisation. Here we take n_qubits equal to the number of features
+    2. A :math:`\\pm1` valued observable :math:`O` is measured on a subset of qubits (called 'visible qubits'). The forward
+        function of the model is then
+
+    .. maths::
+
+        f(x, \theta) = Tr[O e^{-H(\vec{theta},x)/k_b T}/Z]
+
+    from this expectation value, the class probabilities are computed and used in a binary cross entropy loss.
+
+    The specific Hamiltonian we use is a generalisation of the one used in the plots:
+
+    .. maths::
+
+        H(x, \theta) = \\sum_i Z_i \theta_i\\cdot x + \\sum_i X_i \theta_{i+n_qubits}\\cdot x + \\sum_{ij} Z_iZ_j \theta_{i+2*n_qubits}\\cdot x
+
+    The observable use can be either a sum or tensor product of Z operators on the visible qubits.
+
+    In practice, the full algorithm involves parameterising a trial state for the gibbs state and performing variational imaginary
+    time evolution to approximate the true gibbs state in each optimisation step. Since this is quite computationally involved, we
+    here assume (as they do in the plots numerics) that we have access to the perfect Gibbs state. It is thus unclear whether the full
+    algorithm can be expected to perform as well as this implementation.
+
+    Args:
+        visible_qubits (str): The subset of qubits used for prediction. if 'single' a single qubit is used
+            if 'half' half are used and if 'all' all are used.
+        observable_type (str): If 'sum' a sum of Z operators is used, if 'product' a tensor product is used.
+        temperature (int): The temperature of the Gibbs state in units of K_bT. e.g. temperature = 2 is equivalent to K_bT=2.
+        learning_rate (float): learning rate for gradient descent.
+        batch_size (int): Number of data points to subsample in each training step.
+        max_vmap (int): The largest size of vmap used (to control memory).
+        jit (bool): Whether to use just in time compilation.
+        convergence_threshold (float): If loss changes less than this threshold for 10 consecutive steps we stop training.
+        max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
+        random_state (int): Seed used for pseudorandom number generation
+        scaling (float): The data is scaled by this factor after standardisation
+    """
+
     def __init__(
         self,
         visible_qubits="single",
@@ -61,49 +104,6 @@ class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
         random_state=42,
         scaling=1.0,
     ):
-        """
-        Variational Quantum Boltzmann Machine from https://arxiv.org/abs/2006.06004
-
-        The model works as follows
-        1. One prepares a gibbs state :math:`e^{-H(\vec{theta},x)/K_b T}/Z`, where :math:`H(\theta,x)` is a parameterised n_qubit
-            Hamiltonian and :math:`Z` is the partition function normalisation. Here we take n_qubits equal to the number of features
-        2. A :math:`\\pm1` valued observable :math:`O` is measured on a subset of qubits (called 'visible qubits'). The forward
-            function of the model is then
-
-        .. maths::
-
-            f(x, \theta) = Tr[O e^{-H(\vec{theta},x)/k_b T}/Z]
-
-        from this expectation value, the class probabilities are computed and used in a binary cross entropy loss.
-
-        The specific Hamiltonian we use is a generalisation of the one used in the plots:
-
-        .. maths::
-
-            H(x, \theta) = \\sum_i Z_i \theta_i\\cdot x + \\sum_i X_i \theta_{i+n_qubits}\\cdot x + \\sum_{ij} Z_iZ_j \theta_{i+2*n_qubits}\\cdot x
-
-        The observable use can be either a sum or tensor product of Z operators on the visible qubits.
-
-        In practice, the full algorithm involves parameterising a trial state for the gibbs state and performing variational imaginary
-        time evolution to approximate the true gibbs state in each optimisation step. Since this is quite computationally involved, we
-        here assume (as they do in the plots numerics) that we have access to the perfect Gibbs state. It is thus unclear whether the full
-        algorithm can be expected to perform as well as this implementation.
-
-        Args:
-            visible_qubits (str): The subset of qubits used for prediction. if 'single' a single qubit is used
-                if 'half' half are used and if 'all' all are used.
-            observable_type (str): If 'sum' a sum of Z operators is used, if 'product' a tensor product is used.
-            temperature (int): The temperature of the Gibbs state in units of K_bT. e.g. temperature = 2 is equivalent to K_bT=2.
-            learning_rate (float): learning rate for gradient descent.
-            batch_size (int): Number of data points to subsample in each training step.
-            max_vmap (int): The largest size of vmap used (to control memory).
-            jit (bool): Whether to use just in time compilation.
-            convergence_threshold (float): If loss changes less than this threshold for 10 consecutive steps we stop training.
-            max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
-            random_state (int): Seed used for pseudorandom number generation
-            scaling (float): The data is scaled by this factor after standardisation
-        """
-
         # attributes that do not depend on data
         self.visible_qubits = visible_qubits
         self.observable_type = observable_type
@@ -296,6 +296,13 @@ class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
 
 
 class QuantumBoltzmannMachineSeparable(QuantumBoltzmannMachine):
+    """:class:`QuantumBoltzmannMachine` without two-qubit terms.
+
+    Ablation from Bowles et al. (2024): the Hamiltonian has only the
+    single-qubit ``Z`` and ``X`` terms, so the Gibbs state is a product of
+    single-qubit states and each visible qubit is computed on its own.
+    """
+
     def construct_model(self):
         def qubit_gibbs_state(thetas, x):
             H = sigmaZ * jnp.dot(thetas[0], x) + sigmaX * jnp.dot(thetas[1], x)

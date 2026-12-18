@@ -81,6 +81,47 @@ def test_compute_gram_matrix_matches_sklearn(rng):
     np.testing.assert_allclose(K, sk_rbf(X1, X2, gamma=0.5), rtol=1e-5)
 
 
+@pytest.mark.parametrize("backend", ["numpy", "jax", "torch"])
+def test_compute_gram_matrix_works_with_every_backend(rng, backend):
+    from qcml import kernels
+
+    if backend == "torch":
+        pytest.importorskip("torch")
+    X1 = rng.normal(size=(7, 3))
+    X2 = rng.normal(size=(5, 3))
+    for name, sk_kernel, params in [
+        ("rbf_kernel", sk_rbf, {"gamma": 0.5}),
+    ]:
+        K = compute_gram_matrix(
+            X1, X2, getattr(kernels, name), backend=backend, **params
+        )
+        assert tuple(K.shape) == (7, 5)
+        np.testing.assert_allclose(
+            np.asarray(K), sk_kernel(X1, X2, **params), rtol=1e-5
+        )
+
+
+def test_compute_gram_matrix_falls_back_to_vmap_for_single_vector_kernels(rng):
+    def dot_kernel(x1, x2):  # works only for single vectors
+        return jnp.dot(x1, x2)
+
+    X1, X2 = rng.normal(size=(4, 3)), rng.normal(size=(6, 3))
+    np.testing.assert_allclose(
+        compute_gram_matrix(X1, X2, dot_kernel), X1 @ X2.T, rtol=1e-6
+    )
+
+
+def test_kernel_transform_with_a_numpy_kernel(rng):
+    from qcml.kernels import polynomial_kernel
+
+    X_train, X_val = rng.normal(size=(20, 3)), rng.normal(size=(6, 3))
+    out = kernel_transform(
+        X_train, X_val, None, None, polynomial_kernel, {"degree": 2}, n_centers=4
+    )
+    assert out[0].shape == (20, 4)
+    assert out[1].shape == (6, 4)
+
+
 def test_kernel_transform_is_reproducible_with_random_state(rng):
     X_train, X_val = rng.normal(size=(20, 3)), rng.normal(size=(6, 3))
     y_train, y_val = rng.integers(2, size=20), rng.integers(2, size=6)

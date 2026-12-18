@@ -205,8 +205,12 @@ class GridSearch:
     def _is_per_classifier_grid(self, param_grid) -> bool:
         if not param_grid:
             return False
-        targets = set(self.classifiers) | {_name(c) for c in self.classifiers}
-        return all(key in targets for key in param_grid)
+        # Hyperparameter names are strings; a class as a key means one grid per
+        # classifier. String keys count as classifier names only if they all are.
+        if any(not isinstance(key, str) for key in param_grid):
+            return True
+        names = {_name(c) for c in self.classifiers}
+        return all(key in names for key in param_grid)
 
     def _combinations_for(self, classifier) -> list[tuple]:
         if not self._grid_per_classifier:

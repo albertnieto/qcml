@@ -252,6 +252,18 @@ def test_one_grid_per_classifier(tmp_path):
     assert [len(r) for r in results] == [3, 1]
 
 
+def test_per_classifier_grid_may_name_more_classifiers_than_used(tmp_path):
+    from sklearn.dummy import DummyClassifier
+
+    X, y = make_classification(n_samples=60, n_features=4, random_state=0)
+    search = GridSearch(
+        [SVC],
+        {SVC: {"C": [0.1, 1.0]}, DummyClassifier: {"strategy": ["prior"]}},
+        results_path=str(tmp_path),
+    )
+    assert [len(r) for r in search.run(X=X, y=y)] == [2]
+
+
 def test_datasets_can_be_given_in_memory(tmp_path):
     X, y = make_classification(n_samples=60, n_features=4, random_state=0)
     search = GridSearch([SVC], {"C": [1.0]}, results_path=str(tmp_path))

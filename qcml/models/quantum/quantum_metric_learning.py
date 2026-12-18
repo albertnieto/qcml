@@ -59,6 +59,41 @@ def _random_pairs(A, B, key, batch_size):
 
 
 class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
+    """
+    Following https://arxiv.org/abs/2001.03622.
+
+    This classifier uses a trainable embedding to encode inputs into quantum states. Training and prediction
+    relies on comparing these states with each other using the fidelity/state overlap:
+
+        * During training, the embedding is optimised to place data from the same class close together and data
+          from different classes far apart from each other.
+        * Prediction compares a new embedded input with memorised training samples from each class and predicts
+          the class whose samples are closest.
+
+    Since pairwise comparison between data points are expensive, training and classification only
+    uses samples from the data.
+
+    The trainable embedding uses PennyLane's `QAOAEmbedding`.
+
+    The classifier uses `batch_size*3` circuits for an evaluation of the loss function, and `n_examples_predict*2`
+    circuits for prediction.
+
+    Args:
+        n_examples_predict (int): Number of examples from each class of the training set used for prediction.
+        n_layers (int): Number of layers used in the trainable embedding.
+        convergence_interval (int): The number of loss values to consider to decide convergence.
+        max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
+        batch_size (int): Size of batches used for computing parameter updates.
+        learning_rate (float): Initial learning rate for training.
+        max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
+            must divide batch_size.
+        jit (bool): Whether to use just in time compilation.
+        dev_type (str): Wtring specifying the pennylane device type; e.g. 'default.qubit'
+        qnode_kwargs (str): The keyword arguments passed to the circuit qnode
+        scaling (float): Factor by which to scale the input data.
+
+    """
+
     def __init__(
         self,
         n_layers=3,
@@ -74,41 +109,6 @@ class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
     ):
-        """
-        Following https://arxiv.org/abs/2001.03622.
-
-        This classifier uses a trainable embedding to encode inputs into quantum states. Training and prediction
-        relies on comparing these states with each other using the fidelity/state overlap:
-
-            * During training, the embedding is optimised to place data from the same class close together and data
-              from different classes far apart from each other.
-            * Prediction compares a new embedded input with memorised training samples from each class and predicts
-              the class whose samples are closest.
-
-        Since pairwise comparison between data points are expensive, training and classification only
-        uses samples from the data.
-
-        The trainable embedding uses PennyLane's `QAOAEmbedding`.
-
-        The classifier uses `batch_size*3` circuits for an evaluation of the loss function, and `n_examples_predict*2`
-        circuits for prediction.
-
-        Args:
-            n_examples_predict (int): Number of examples from each class of the training set used for prediction.
-            n_layers (int): Number of layers used in the trainable embedding.
-            convergence_interval (int): The number of loss values to consider to decide convergence.
-            max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
-            batch_size (int): Size of batches used for computing parameter updates.
-            learning_rate (float): Initial learning rate for training.
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            jit (bool): Whether to use just in time compilation.
-            dev_type (str): Wtring specifying the pennylane device type; e.g. 'default.qubit'
-            qnode_kwargs (str): The keyword arguments passed to the circuit qnode
-            scaling (float): Factor by which to scale the input data.
-
-        """
-
         # attributes that do not depend on data
         self.n_examples_predict = n_examples_predict
         self.n_layers = n_layers

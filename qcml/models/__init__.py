@@ -342,35 +342,7 @@ class KernelPerceptron(KernelPerceptron_base):
         )
 
 
-# Extend SVCCustom
-class SVCCustom(SVCCustom_Base):
-    def __init__(
-        self,
-        C=1.0,
-        kernel="rbf",
-        degree=3,
-        gamma="scale",
-        coef0=0.0,
-        shrinking=True,
-        probability=_PROBABILITY_DEFAULT,
-        tol=0.001,
-        max_iter=-1,
-        random_state=None,
-        **kernel_params,
-    ):
-        super().__init__(
-            C=C,
-            kernel=kernel,
-            degree=degree,
-            gamma=gamma,
-            coef0=coef0,
-            shrinking=shrinking,
-            probability=probability,
-            tol=tol,
-            max_iter=max_iter,
-            random_state=random_state,
-            **kernel_params,
-        )
+SVCCustom = SVCCustom_Base
 
 
 class PerceptronCustom(PerceptronCustom_base):
