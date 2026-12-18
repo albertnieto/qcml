@@ -13,57 +13,90 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""The "hidden manifold" dataset of Bowles et al. (2024), Sec. 5.1.
+
+Adapted from Goldt et al., "Modelling the influence of data structure on
+learning in neural networks", Phys. Rev. X 10, 041044 (2020).
+"""
+
+from __future__ import annotations
+
 import numpy as np
+from sklearn.utils import check_random_state
 
 
 def neural_net(x, W, v):
-    """Transforms inputs via a single-layer neural network.
+    """Output of a one-hidden-layer network, ``v . tanh(W x) / sqrt(d)``.
+
     Args:
-        x (ndarray): input of shape (manifold_dimension,)
-        W (ndarray): input-to-hidden weight matrix of shape (manifold_dimension, manifold_dimension)
-        v (ndarray): hidden-to-output weight matrix of shape (manifold_dimension,)
+        x (ndarray): Input of shape ``(manifold_dimension,)``.
+        W (ndarray): Hidden weights of shape ``(manifold_dimension, manifold_dimension)``.
+        v (ndarray): Output weights of shape ``(manifold_dimension,)``.
     """
     return np.dot(v, np.tanh(W @ x) / np.sqrt(W.shape[0]))
 
 
 def nonlinearity(X, biases):
-    """Element-wise nonlinearity.
+    """Element-wise ``tanh(X - biases)``.
 
     Args:
-        X (ndarray): inputs of shape (n_samples, n_features)
-        biases (ndarray): biases of shape (n_features,)
+        X (ndarray): Inputs of shape ``(n_samples, n_features)``.
+        biases (ndarray): Biases of shape ``(n_features,)``.
     """
     return np.tanh(X - biases)
 
 
-def generate_hidden_manifold_model(n_samples, n_features, manifold_dimension):
-    """Data generation procedure for the 'hidden manifold model'.
+def generate_hidden_manifold_model(
+    n_samples, n_features, manifold_dimension, random_state=None
+):
+    """Generate the "hidden manifold" dataset.
+
+    Points ``c`` are drawn from a standard normal distribution in
+    ``manifold_dimension`` dimensions and embedded in ``n_features``
+    dimensions by ``x = tanh(c F / sqrt(manifold_dimension) - b)`` with a random
+    matrix ``F`` and random biases ``b``. The label is the sign of a random
+    neural network applied to ``c`` (not to ``x``), shifted by its median so that
+    the classes are balanced. The difficulty grows with ``manifold_dimension``.
 
     Args:
-        n_samples (int): number of samples to generate
-        n_features (int): dimension of the data samples
-        manifold_dimension (int): dimension of hidden maniforls
+        n_samples (int): Number of samples. Must be even (half in each class).
+        n_features (int): Dimension of the data.
+        manifold_dimension (int): Dimension of the hidden manifold.
+        random_state (int, RandomState or None): Seed. ``None`` uses NumPy's global
+            random state.
+
+    Returns:
+        tuple[ndarray, ndarray]: ``X`` of shape ``(n_samples, n_features)`` with
+        values in ``(-1, 1)`` and labels ``y`` in ``{-1, 1}``.
+
+    Raises:
+        ValueError: If ``n_samples`` is odd.
+
+    Example:
+        >>> X, y = generate_hidden_manifold_model(10, 4, 2, random_state=0)
+        >>> X.shape, int((y == 1).sum())
+        ((10, 4), 5)
     """
+    if n_samples % 2:
+        raise ValueError(
+            f"n_samples must be even to balance the classes, got {n_samples}."
+        )
+    rng = check_random_state(random_state)
 
     # feature matrix F controls the embedding of the manifold
-    F = np.random.normal(size=(manifold_dimension, n_features))
-
-    # Gaussian matrix samples original inputs from the lower-dimensional manifold
-    C = np.random.normal(size=(n_samples, manifold_dimension), loc=0, scale=1)
-
+    F = rng.normal(size=(manifold_dimension, n_features))
+    # coordinates on the hidden manifold
+    C = rng.normal(size=(n_samples, manifold_dimension), loc=0, scale=1)
     # embed data, adding an element-wise nonlinearity
-    biases = 2 * np.random.uniform(size=(n_features,)) - 1
+    biases = 2 * rng.uniform(size=(n_features,)) - 1
     X = nonlinearity(C @ F / np.sqrt(manifold_dimension), biases)
 
-    # define labels via a neural network
-    W = np.random.normal(size=(manifold_dimension, manifold_dimension))
-    v = np.random.normal(size=(manifold_dimension,))
+    # labels from a random neural network on the manifold coordinates
+    W = rng.normal(size=(manifold_dimension, manifold_dimension))
+    v = rng.normal(size=(manifold_dimension,))
     y = np.array([neural_net(c, W, v) for c in C])
 
-    # post-process the labels to get balanced classes
+    # shift by the median to get balanced classes
     y = y - np.median(y)
-    y = np.array([-1 if y_ < 0 else 1 for y_ in y])
-    assert len(X[y == 1]) == n_samples // 2
-    assert len(X[y == -1]) == n_samples // 2
-
+    y = np.where(y < 0, -1, 1)
     return X, y

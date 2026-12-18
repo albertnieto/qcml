@@ -103,6 +103,19 @@ suite, CI and contributor documentation.
 
 ### Fixed — crashes and broken features
 
+- `GridSearch` did not skip finished work when `experiment_name` was set: it
+  looked for a result file with the dataset's name but wrote it with the
+  experiment's name, so an interrupted run started again from the beginning.
+- `GridSearch` passed a dataset's `parameters` dict to `get_dataset`, which
+  joined the dict's *keys* into the file name instead of its values, so
+  datasets with parameters were not found.
+- `n_jobs` was accepted by `GridSearch` but ignored. It now runs combinations
+  in parallel with joblib. The default is now `1` (sequential), which is what
+  every run did before.
+- The dataset generators raise `ValueError` with an explanation instead of
+  failing an `assert` (odd `n_samples` for the hidden manifold, too few points
+  for hyperplanes or for a large margin). `generate_linearly_separable` returns
+  NumPy arrays instead of Python lists.
 - All quantum models and quantum kernels crashed on current PennyLane: the
   `default.qubit.jax` device and `qml.broadcast` were removed. They now use
   `default.qubit` and `qcml.utils.circuits.broadcast`.
@@ -165,6 +178,21 @@ suite, CI and contributor documentation.
 
 ### Added
 
+- **Fair model selection in `GridSearch`**: with `cv=k`, every combination is
+  scored by stratified k-fold cross-validation on the training data only; the
+  best combination of each classifier is then refit and scored once on the
+  held-out data. The held-out scores are in `GridSearch.summary_` and
+  `summary_frame()`. Without `cv`, the reported best score is the validation
+  score that was used for selection, which is optimistic; the docs now say so.
+- `ModelEvaluator.cross_validate`, with mean and standard deviation of each
+  metric and the per-fold accuracies.
+- `GridSearch` accepts one hyperparameter grid per classifier
+  (`param_grid={SVC: {...}, IQPKernelClassifier: {...}}`), datasets in memory
+  (`datasets=[{"name": "moons", "X": X, "y": y}]`) and `random_state` for the
+  train/validation split and the folds (default `42`, as before).
+- Every dataset generator takes `random_state`. Without it, NumPy's global
+  random state is used, so `np.random.seed(...)` gives the same data as in
+  qcml 0.1.
 - Every quantum kernel has a `gram_matrix(X1, X2, **params)` attribute that
   simulates each data point once (`n1 + n2` simulations instead of `n1 * n2`
   overlap circuits) and builds the matrix from the states. It gives the same

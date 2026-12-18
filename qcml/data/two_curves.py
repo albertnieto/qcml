@@ -13,63 +13,89 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""The "two curves" dataset of Bowles et al. (2024), Sec. 5.1."""
+
+from __future__ import annotations
+
 import numpy as np
 from sklearn.preprocessing import StandardScaler
+from sklearn.utils import check_random_state
 
 
-def fourier_series(t, coeffs, degree=5, noise=0.00):
-    """Fourier series of input t.
+def fourier_series(t, coeffs, degree=5, noise=0.00, random_state=None):
+    """Evaluate a truncated Fourier series at ``t`` and add Gaussian noise.
+
+    ``f(t) = c_00 + c_01 + sum_{k=1}^{degree} c_k0 cos(pi k t) + c_k1 sin(pi k t)``
 
     Args:
-        t (float): scalar input
-        coeffs (ndarray): coefficient tensor of dimension ()
-        degree (int): maximum degree of Fourier series
-        noise (flaot): standard deviation of Gaussian noise added to output
+        t (float): Point on the curve, in ``[0, 1]``.
+        coeffs (ndarray): Coefficients of shape ``(degree + 1, 2)``.
+        degree (int): Highest frequency of the series.
+        noise (float): Standard deviation of the Gaussian noise added to the output.
+        random_state (int, RandomState or None): Source of the noise. ``None`` uses
+            NumPy's global random state.
+
+    Returns:
+        float: The noisy value of the series.
     """
+    rng = check_random_state(random_state)
     scaling = 0.5 * 2 * np.pi
     res = coeffs[0, 0] + coeffs[0, 1]
     for frequency in range(1, degree + 1):
         res += coeffs[frequency, 0] * np.cos(frequency * scaling * t) + coeffs[
             frequency, 1
         ] * np.sin(frequency * scaling * t)
-    return res + np.random.normal(loc=0, scale=noise)
+    return res + rng.normal(loc=0, scale=noise)
 
 
-def generate_two_curves(n_samples, n_features, degree, offset, noise):
-    """Data generation procedure for 'two curves'.
+def generate_two_curves(
+    n_samples, n_features, degree, offset, noise, random_state=None
+):
+    """Generate the "two curves" dataset.
+
+    Each class lies on a one-dimensional curve embedded in ``n_features``
+    dimensions. Every coordinate of the curve is a random Fourier series of
+    degree ``degree`` (higher degree: more wiggly curves). The second curve is
+    the first one shifted by ``offset`` in every direction. Gaussian noise is
+    added, and the features are standardised.
 
     Args:
-        n_samples (int): number of samples to generate
-        n_features (int): dimension of the data samples
-        degree (int): maximum degree of Fourier series
-        offset (float): distance between two curves
-        noise (float): standard deviation of Gaussian noise added to curves
+        n_samples (int): Number of samples; half of them in each class.
+        n_features (int): Dimension of the data.
+        degree (int): Highest frequency of the Fourier series.
+        offset (float): Distance between the two curves in each coordinate.
+        noise (float): Standard deviation of the Gaussian noise.
+        random_state (int, RandomState or None): Seed. ``None`` uses NumPy's global
+            random state (so ``np.random.seed`` still works as in qcml 0.1).
+
+    Returns:
+        tuple[ndarray, ndarray]: ``X`` of shape ``(2 * (n_samples // 2), n_features)``
+        and labels ``y`` in ``{-1, 1}``.
+
+    Example:
+        >>> X, y = generate_two_curves(10, 3, degree=2, offset=0.1, noise=0.01,
+        ...                            random_state=0)
+        >>> X.shape, sorted(set(y.tolist()))
+        ((10, 3), [-1, 1])
     """
-    fourier_coeffs = np.random.uniform(size=(n_features, degree + 1, 2))
+    rng = check_random_state(random_state)
+    fourier_coeffs = rng.uniform(size=(n_features, degree + 1, 2))
     fourier_coeffs = fourier_coeffs / np.linalg.norm(fourier_coeffs)
 
-    # first manifold
-    A = np.zeros(shape=(n_samples // 2, n_features))
-    for s in range(n_samples // 2):
-        # sample a point on the curve
-        t = np.random.rand()
-        # embed this point
-        # every component is computed by another Fourier series
-        for i in range(n_features):
-            A[s, i] = fourier_series(t, fourier_coeffs[i], degree=degree, noise=noise)
+    def sample_curve():
+        points = np.zeros(shape=(n_samples // 2, n_features))
+        for s in range(n_samples // 2):
+            t = rng.rand()  # a point on the curve
+            for i in range(n_features):  # each coordinate is its own series
+                points[s, i] = fourier_series(
+                    t, fourier_coeffs[i], degree=degree, noise=noise, random_state=rng
+                )
+        return points
 
-    # second manifold: use same fourier series, plus offset
-    B = np.zeros(shape=(n_samples // 2, n_features))
-    for s in range(n_samples // 2):
-        t = np.random.rand()
-        for i in range(n_features):
-            B[s, i] = fourier_series(t, fourier_coeffs[i], degree=degree, noise=noise)
-    B = np.add(B, offset)
+    A = sample_curve()
+    B = sample_curve() + offset  # same curve, shifted
 
     X = np.r_[A, B]
     y = np.array([-1] * (n_samples // 2) + [1] * (n_samples // 2))
-
-    s = StandardScaler()
-    X = s.fit_transform(X)
-
+    X = StandardScaler().fit_transform(X)
     return X, y

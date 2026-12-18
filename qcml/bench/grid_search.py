@@ -12,6 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Grid search over classifiers, hyperparameters, data transformations and datasets."""
+
+from __future__ import annotations
+
 import itertools
 import logging
 import os
@@ -28,16 +32,128 @@ from qcml.utils.storage import save_results_to_csv
 logger = logging.getLogger(__name__)
 
 
+def _name(classifier) -> str:
+    return getattr(classifier, "__name__", type(classifier).__name__)
+
+
+def _evaluate_one(
+    evaluator, classifier, params, trans_func, trans_params, data, cv, random_state
+):
+    """Score one combination. Returns ``(result, None)`` or ``(None, error)``.
+
+    Module-level so that joblib can send it to worker processes.
+    """
+    X_train, y_train, X_val, y_val = data
+    try:
+        if cv:
+            result = evaluator.cross_validate(
+                classifier,
+                params,
+                X_train,
+                y_train,
+                cv=cv,
+                random_state=random_state,
+                trans_func=trans_func,
+                trans_params=trans_params,
+            )
+        else:
+            result = evaluator.evaluate(
+                classifier,
+                params,
+                X_train,
+                y_train,
+                X_val,
+                y_val,
+                trans_func,
+                trans_params,
+            )
+        return result, None
+    except Exception as error:  # reported by the caller
+        return None, (error, traceback.format_exc())
+
+
 class GridSearch:
+    """Try every combination of hyperparameters for one or more classifiers.
+
+    For each classifier (and each dataset), every combination in the grid is
+    trained and scored. The scores of all combinations are written to
+    ``results_path/<classifier>-<experiment>_best-hypa.csv``, sorted from best
+    to worst.
+
+    **How combinations are scored.**
+
+    - ``cv=None`` (default): train on the training data, score on the
+      validation data. The best score is then *optimistic*, because the same
+      data was used to choose the hyperparameters and to report the score.
+      Use it for quick exploration.
+    - ``cv=k``: score each combination by stratified k-fold cross-validation on
+      the training data only. The best combination of each classifier is then
+      trained on all the training data and scored once on the held-out data
+      (``X_val``, or the 20 % split off ``X``). This held-out score is unbiased
+      and is the number to report; it is in :attr:`summary_`. This is the
+      protocol of Bowles et al. (2024).
+
+    Args:
+        classifiers: Classes (or other callables) that build an estimator with
+            ``fit`` and ``predict`` from keyword arguments.
+        param_grid: Values to try for each hyperparameter, e.g.
+            ``{"C": [0.1, 1, 10]}``. Every classifier gets the same grid, or give
+            one grid per classifier: ``{SVC: {...}, IQPKernelClassifier: {...}}``
+            (keys may also be the class names as strings).
+        combinations: Explicit list of combinations instead of ``param_grid``:
+            ``(params,)`` or ``(params, transformation, transformation_params)``.
+        results_path: Directory for the CSV files. Created if needed.
+        batch_size: With ``log_level="batch"``, log progress every
+            ``batch_size`` combinations.
+        n_jobs: Number of combinations evaluated in parallel (with joblib).
+            ``1`` (default) runs them one after the other; ``-1`` uses every CPU.
+            Progress logs are only written in sequential mode.
+        error_traceback: Log the full traceback when a combination fails.
+        error_stop: Stop at the first failing combination (default) instead of
+            logging the error and continuing.
+        use_jax: If False (default), ask JAX to run on the CPU. This only has an
+            effect if JAX was not imported yet.
+        log_level: ``"batch"`` (progress every ``batch_size`` combinations) or
+            ``"single"`` (one line per combination).
+        transformations: Functions applied to the data before training, each
+            ``f(X_train, X_val, y_train, y_val, **params)`` returning the four
+            arrays (see :func:`qcml.utils.kernel.kernel_transform`).
+        transformation_params: One grid per transformation.
+        experiment_name: Name used in the result files. By default, the
+            dataset's name.
+        split_ratio: Train/validation split used when the whole dataset ``X, y``
+            is given, e.g. ``"80/20"`` (default).
+        cv: Number of cross-validation folds, or None (see above).
+        random_state: Seed for the train/validation split and the folds.
+
+    Attributes:
+        results: Scores of every combination of the last classifier and dataset.
+        all_results: Scores of every combination in the last :meth:`run`.
+        summary_: One row per classifier and dataset with the best
+            combination, its selection score and, with ``cv``, its held-out
+            ``test_accuracy``, ``test_f1_score`` and ``test_precision``.
+
+    Example:
+        >>> import tempfile
+        >>> from sklearn.datasets import make_classification
+        >>> from sklearn.svm import SVC
+        >>> X, y = make_classification(n_samples=60, n_features=4, random_state=0)
+        >>> search = GridSearch([SVC], {"C": [0.1, 1.0]}, cv=3,
+        ...                     results_path=tempfile.mkdtemp())
+        >>> _ = search.run(X=X, y=y)
+        >>> row = search.summary_[0]
+        >>> row["classifier"], row["best_params"], row["test_accuracy"] > 0.5
+        ('SVC', {'C': 1.0}, True)
+    """
+
     def __init__(
         self,
         classifiers: list[Callable],
-        param_grid: dict[str, list[Any]] | None = None,
-        combinations: list[tuple[dict[str, Any], Callable, dict[str, Any]]]
-        | None = None,
+        param_grid: dict[Any, Any] | None = None,
+        combinations: list[tuple] | None = None,
         results_path: str = "results/grid_search/",
         batch_size: int = 32,
-        n_jobs: int = -1,
+        n_jobs: int = 1,
         error_traceback: bool = False,
         error_stop: bool = True,
         use_jax: bool = False,
@@ -45,14 +161,20 @@ class GridSearch:
         transformations: list[Callable] | None = None,
         transformation_params: list[dict[str, list[Any]]] | None = None,
         experiment_name: str = "default_dataset",
-        split_ratio: float | None = None,
+        split_ratio: str | None = None,
+        cv: int | None = None,
+        random_state: int | None = 42,
     ):
+        if combinations is None and param_grid is None:
+            raise ValueError("Either 'param_grid' or 'combinations' must be provided.")
+        if cv is not None and (not isinstance(cv, int) or cv < 2):
+            raise ValueError(f"cv must be an integer >= 2 or None, got {cv!r}.")
+
         self.classifiers = classifiers
         self.param_grid = param_grid
-        self.combinations = combinations
         self.results_path = results_path
         self.batch_size = batch_size
-        self.n_jobs = min(os.cpu_count() or 1, batch_size) if n_jobs == -1 else n_jobs
+        self.n_jobs = n_jobs
         self.error_traceback = error_traceback
         self.error_stop = error_stop
         self.use_jax = use_jax
@@ -62,22 +184,39 @@ class GridSearch:
         self.experiment_name = experiment_name
         self._base_experiment_name = experiment_name
         self.split_ratio = split_ratio
+        self.cv = cv
+        self.random_state = random_state
         self.results = []
-        self.all_results = []  # results of every classifier and dataset in run()
-
-        # Initialize ModelEvaluator
+        self.all_results = []
+        self.summary_ = []
         self.evaluator = ModelEvaluator(use_jax=self.use_jax)
 
-        # Validate input parameters
-        if self.combinations is None and self.param_grid is None:
-            raise ValueError("Either 'param_grid' or 'combinations' must be provided.")
-
-        # Initialize ParameterGrid if combinations are not provided
-        if self.combinations is None:
+        self._grid_per_classifier = self._is_per_classifier_grid(param_grid)
+        if combinations is not None:
+            self.combinations = combinations
+        elif not self._grid_per_classifier:
             self.param_grid_obj = ParameterGrid(
-                self.param_grid, self.transformations, self.transformation_params
+                param_grid, transformations, transformation_params
             )
             self.combinations = self.param_grid_obj.combinations
+        else:
+            self.combinations = None  # built per classifier
+
+    def _is_per_classifier_grid(self, param_grid) -> bool:
+        if not param_grid:
+            return False
+        targets = set(self.classifiers) | {_name(c) for c in self.classifiers}
+        return all(key in targets for key in param_grid)
+
+    def _combinations_for(self, classifier) -> list[tuple]:
+        if not self._grid_per_classifier:
+            return self.combinations
+        grid = self.param_grid.get(classifier, self.param_grid.get(_name(classifier)))
+        if grid is None:
+            raise ValueError(f"param_grid has no entry for {_name(classifier)}.")
+        return ParameterGrid(
+            grid, self.transformations, self.transformation_params
+        ).combinations
 
     def run(
         self,
@@ -90,27 +229,56 @@ class GridSearch:
         y_val=None,
         return_best: bool = False,
     ):
+        """Run the search.
+
+        Give the data in one of three ways:
+
+        - ``X, y``: split into training and validation data (``split_ratio``).
+        - ``X_train, y_train, X_val, y_val``: already split.
+        - ``datasets``: a list of dicts, each one of
+          ``{"name": ..., "X": ..., "y": ...}`` (data in memory),
+          ``{"name": ..., "X_train": ..., "y_train": ..., "X_val": ..., "y_val": ...}``,
+          or ``{"name": ..., "parameters": {...}}`` (read from CSV with
+          :func:`qcml.data.get_dataset`). A classifier and dataset whose result
+          file already exists is skipped, so an interrupted run can resume.
+
+        Returns:
+            With ``return_best=False``: a list with the results of every
+            classifier and dataset. With ``return_best=True``: the
+            ``(classifier_name, params, score)`` of the best combination
+            overall, ranked by the selection score (validation accuracy, or the
+            mean cross-validation accuracy with ``cv``).
+        """
         if not self.use_jax:
-            os.environ["JAX_PLATFORM_NAME"] = "cpu"
-            os.environ["XLA_PYTHON_CLIENT_PREALLOCATE"] = "false"
+            os.environ.setdefault("JAX_PLATFORM_NAME", "cpu")
+            os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
 
         all_results = []
         self.all_results = []
+        self.summary_ = []
 
         if datasets:
             for cls, dataset in itertools.product(self.classifiers, datasets):
-                result = self._process_dataset(
-                    cls, dataset, X_train, y_train, X_val, y_val, return_best
+                all_results.append(
+                    self._process_dataset(
+                        cls, dataset, X_train, y_train, X_val, y_val, return_best
+                    )
                 )
-                all_results.append(result)
         else:
             for cls in self.classifiers:
-                result = self._process_dataset(
-                    cls, None, X_train, y_train, X_val, y_val, return_best, X, y
+                all_results.append(
+                    self._process_dataset(
+                        cls, None, X_train, y_train, X_val, y_val, return_best, X, y
+                    )
                 )
-                all_results.append(result)
 
         return self._select_best_model() if return_best else all_results
+
+    def summary_frame(self):
+        """Return :attr:`summary_` as a pandas DataFrame."""
+        import pandas as pd
+
+        return pd.DataFrame(self.summary_)
 
     def _process_dataset(
         self,
@@ -124,40 +292,48 @@ class GridSearch:
         X=None,
         y=None,
     ):
+        classifier_name = _name(cls)
         if dataset:
             dataset_name = dataset["name"]
-            dataset_params = dataset.get("parameters", {})
-            experiment_suffix = (
-                "_" + "_".join(str(v) for v in dataset_params.values())
-                if dataset_params
-                else ""
+            dataset_params = dataset.get("parameters") or {}
+            values = (
+                list(dataset_params.values())
+                if isinstance(dataset_params, dict)
+                else list(dataset_params)
             )
-            experiment_full_name = f"{dataset_name}{experiment_suffix}"
-            logger.info(
-                f"Starting execution for {cls.__name__} on dataset {experiment_full_name}."
-            )
+            suffix = "_" + "_".join(str(v) for v in values) if values else ""
+            full_name = f"{dataset_name}{suffix}"
 
-            result_filename = f"{cls.__name__}-{experiment_full_name}_best-hypa.csv"
-            result_filepath = os.path.join(self.results_path, result_filename)
-
-            if os.path.exists(result_filepath):
-                logger.info(
-                    f"Skipping execution for {cls.__name__} on {experiment_full_name}. Results already exist."
-                )
-                return [] if not return_best else (None, None, None)
-
-            # Replace with your own data loading function if necessary
-            X, y = get_dataset(dataset_name=dataset_name, parameters=dataset_params)
-
-            # Name each dataset's results after that dataset unless the user
-            # chose an explicit experiment name.
+            # Name the results after the dataset unless the user chose a name.
             self.experiment_name = (
-                experiment_full_name
+                full_name
                 if self._base_experiment_name == "default_dataset"
                 else self._base_experiment_name
             )
+            result_filepath = os.path.join(
+                self.results_path,
+                f"{classifier_name}-{self.experiment_name}_best-hypa.csv",
+            )
+            if os.path.exists(result_filepath):
+                logger.info(
+                    "Skipping %s on %s: %s already exists.",
+                    classifier_name,
+                    full_name,
+                    result_filepath,
+                )
+                return (None, None, None) if return_best else []
 
-        # Validate and split the data
+            logger.info("Starting %s on dataset %s.", classifier_name, full_name)
+            if "X" in dataset:
+                X, y = dataset["X"], dataset["y"]
+            elif "X_train" in dataset:
+                X_train, y_train = dataset["X_train"], dataset["y_train"]
+                X_val, y_val = dataset["X_val"], dataset["y_val"]
+            else:
+                X, y = get_dataset(
+                    dataset_name=dataset_name, parameters=[str(v) for v in values]
+                )
+
         X_train, X_val, y_train, y_val = validate_input_data(
             X=X,
             y=y,
@@ -166,102 +342,118 @@ class GridSearch:
             X_val=X_val,
             y_val=y_val,
             split_ratio=self.split_ratio or "80/20",
+            random_state=self.random_state,
         )
 
-        classifier_name = getattr(cls, "__name__", cls.__class__.__name__)
+        combinations = self._combinations_for(cls)
         logger.info(
-            f"Starting grid search with {classifier_name}, {len(self.combinations)} combinations, {self.n_jobs} parallel jobs"
+            "Grid search with %s: %d combinations, cv=%s, n_jobs=%s",
+            classifier_name,
+            len(combinations),
+            self.cv,
+            self.n_jobs,
+        )
+        best_score, best_params, best_model, best_combination = (
+            self._evaluate_combinations(
+                cls, classifier_name, combinations, X_train, y_train, X_val, y_val
+            )
         )
 
-        best_score, best_params, best_model = self._evaluate_combinations(
-            cls, classifier_name, X_train, y_train, X_val, y_val
-        )
-
+        summary = {
+            "experiment_name": self.experiment_name,
+            "classifier": classifier_name,
+            "best_params": best_params,
+            "selection": f"{self.cv}-fold cv" if self.cv else "validation",
+            "score": best_score if best_combination is not None else None,
+        }
+        if self.cv and best_combination is not None:
+            # Refit the best combination on all training data; score it once on
+            # the held-out data, which played no part in the selection.
+            params, trans_func, trans_params = best_combination
+            test = self.evaluator.evaluate(
+                cls, params, X_train, y_train, X_val, y_val, trans_func, trans_params
+            )
+            best_model = test["model"]
+            summary.update(
+                {
+                    "test_accuracy": test["accuracy"],
+                    "test_f1_score": test["f1_score"],
+                    "test_precision": test["precision"],
+                }
+            )
+        self.summary_.append(summary)
         self.all_results.extend(self.results)
 
-        # Save results to CSV
         save_results_to_csv(
-            self.results,
-            classifier_name,
-            self.experiment_name,
-            self.results_path,
+            self.results, classifier_name, self.experiment_name, self.results_path
         )
-
         return (best_model, best_params, best_score) if return_best else self.results
 
     def _evaluate_combinations(
-        self,
-        classifier,
-        classifier_name: str,
-        X_train,
-        y_train,
-        X_val,
-        y_val,
+        self, classifier, classifier_name, combinations, X_train, y_train, X_val, y_val
     ):
-        best_score = -float("inf")
-        best_params = None
-        best_model = None
-        self.results = []
-        total_combinations = len(self.combinations)
-
-        for idx, combination in enumerate(self.combinations):
+        parsed = []
+        for combination in combinations:
             if len(combination) == 1:
-                params = combination[0]
-                trans_func = None
-                trans_params = None
+                parsed.append((combination[0], None, None))
             elif len(combination) == 3:
-                params, trans_func, trans_params = combination
+                parsed.append(tuple(combination))
             else:
-                logger.error(f"Invalid combination format: {combination}")
-                continue  # Skip invalid combinations
+                logger.error("Invalid combination format: %s", combination)
 
-            try:
-                evaluation_result = self.evaluator.evaluate(
-                    classifier,
-                    params,
-                    X_train,
-                    y_train,
-                    X_val,
-                    y_val,
-                    trans_func,
-                    trans_params,
-                )
+        data = (X_train, y_train, X_val, y_val)
+        args = [
+            (self.evaluator, classifier, p, f, fp, data, self.cv, self.random_state)
+            for p, f, fp in parsed
+        ]
+        if self.n_jobs == 1:
+            outcomes = (_evaluate_one(*a) for a in args)
+        else:
+            from joblib import Parallel, delayed
 
-                self.results.append(
-                    {
-                        "experiment_name": self.experiment_name,
-                        "classifier": classifier_name,
-                        "params": params,
-                        "accuracy": evaluation_result["accuracy"],
-                        "f1_score": evaluation_result["f1_score"],
-                        "precision": evaluation_result["precision"],
-                        "execution_time": evaluation_result["execution_time"],
-                        "transf_func": trans_func.__name__ if trans_func else None,
-                        "transf_params": trans_params if trans_func else None,
-                    }
-                )
+            outcomes = Parallel(n_jobs=self.n_jobs)(
+                delayed(_evaluate_one)(*a) for a in args
+            )
 
-                if evaluation_result["accuracy"] > best_score:
-                    best_score = evaluation_result["accuracy"]
+        best_score = -float("inf")
+        best_params = best_model = best_combination = None
+        self.results = []
+        total = len(parsed)
+        for idx, ((params, trans_func, trans_params), (result, error)) in enumerate(
+            zip(parsed, outcomes)
+        ):
+            if error is not None:
+                exception, trace = error
+                logger.error("Error with parameters %s: %s", params, exception)
+                if self.error_traceback:
+                    logger.error(trace)
+                if self.error_stop:
+                    raise exception
+            else:
+                row = {
+                    "experiment_name": self.experiment_name,
+                    "classifier": classifier_name,
+                    "params": params,
+                    **{k: v for k, v in result.items() if k != "model"},
+                    "transf_func": trans_func.__name__ if trans_func else None,
+                    "transf_params": trans_params if trans_func else None,
+                }
+                self.results.append(row)
+                if result["accuracy"] > best_score:
+                    best_score = result["accuracy"]
                     best_params = params
-                    best_model = evaluation_result["model"]
-
+                    best_model = result.get("model")
+                    best_combination = (params, trans_func, trans_params)
                 if self.log_level == "single":
                     logger.info(
-                        f"Evaluated params: {params}, accuracy: {evaluation_result['accuracy']:.4f}"
+                        "Evaluated params: %s, accuracy: %.4f",
+                        params,
+                        result["accuracy"],
                     )
-
-            except Exception as e:
-                logger.error(f"Error with parameters {params}: {e}")
-                if self.error_traceback:
-                    logger.error(traceback.format_exc())
-                if self.error_stop:
-                    raise e
-
             if self.log_level == "batch" and (idx + 1) % self.batch_size == 0:
-                logger.info(f"Processed {idx + 1}/{total_combinations} combinations.")
+                logger.info("Processed %d/%d combinations.", idx + 1, total)
 
-        return best_score, best_params, best_model
+        return best_score, best_params, best_model, best_combination
 
     def _select_best_model(self):
         """Return ``(classifier_name, params, accuracy)`` of the best run overall."""
