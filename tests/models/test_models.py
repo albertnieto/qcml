@@ -172,3 +172,140 @@ def test_custom_perceptron_learns_separable_data_with_any_labels(labels):
     model = PerceptronCustom(n_iter=50).fit(X, y)
     assert model.score(X, y) == 1.0
     assert set(np.unique(model.predict(X))) == set(labels)
+
+
+# --- Checks of individual models against the papers they implement -------------
+
+
+def test_weinet_uses_all_nine_shift_operators():
+    """Wei et al. (2021), Eqs. 9-10: Q_k = S(a) (x) S(b) for all 9 pairs (a, b)."""
+    from qcml.models.quantum.weinet import WeiNet
+
+    model = WeiNet(jit=False)
+    model.rng_ = np.random.default_rng(0)
+    model.initialize(16)  # 4x4 images, 4 qubits
+    x = np.random.default_rng(1).uniform(size=16)
+    outputs = np.array([np.array(circuit(x)) for circuit in model.circuits])
+    assert len(outputs) == 9
+    for i in range(9):
+        for j in range(i):
+            assert not np.allclose(outputs[i], outputs[j]), (i, j)
+
+
+def test_weinet_rejects_an_unknown_filter():
+    with pytest.raises(ValueError, match="Unknown filter_name"):
+        M.WeiNet(filter_name="blur").fit(np.zeros((4, 16)), np.array([-1, 1, -1, 1]))
+
+
+def _qbm_reference(thetas, x, n_qubits, n_visible, observable_type, temperature):
+    """Dense Gibbs-state expectation of Bowles et al. (2024), Eq. C8."""
+    from functools import reduce
+    from itertools import combinations
+
+    from scipy.linalg import expm
+
+    Z = np.diag([1.0, -1.0])
+    X = np.array([[0.0, 1.0], [1.0, 0.0]])
+
+    def on(ops):
+        return reduce(np.kron, [ops.get(q, np.eye(2)) for q in range(n_qubits)])
+
+    H = np.zeros((2**n_qubits, 2**n_qubits))
+    count = 0
+    for i in range(n_qubits):
+        H += thetas[count] @ x * on({i: Z})
+        H += thetas[count + 1] @ x * on({i: X})
+        count += 2
+    for i, j in combinations(range(n_qubits), 2):
+        H += thetas[count] @ x * on({i: Z, j: Z})
+        count += 1
+    rho = expm(-H / temperature)
+    rho /= np.trace(rho)
+    if observable_type == "sum":
+        obs = sum(on({i: Z}) for i in range(n_visible)) / n_visible
+    else:
+        obs = on(dict.fromkeys(range(n_visible), Z))
+    return np.trace(rho @ obs).real
+
+
+@pytest.mark.parametrize(
+    ("visible_qubits", "observable_type"),
+    [("full", "sum"), ("half", "sum"), ("half", "product"), ("single", "product")],
+)
+def test_quantum_boltzmann_machine_matches_the_paper(visible_qubits, observable_type):
+    from qcml.models.quantum.quantum_boltzmann_machine import QuantumBoltzmannMachine
+
+    model = QuantumBoltzmannMachine(
+        visible_qubits=visible_qubits, observable_type=observable_type, jit=False
+    )
+    model.rng_ = np.random.default_rng(0)
+    model.initialize(4)
+    thetas = np.asarray(model.params_["thetas"]) * 0.3
+    X = np.random.default_rng(1).normal(size=(3, 4))
+    got = np.asarray(model.forward(thetas, X))
+    want = [
+        _qbm_reference(thetas, x, 4, model.n_visible, observable_type, 1.0) for x in X
+    ]
+    np.testing.assert_allclose(got, want, atol=1e-8)
+
+
+def test_metric_learning_pairs_are_drawn_independently():
+    import jax
+
+    from qcml.models.quantum.quantum_metric_learning import _random_pairs
+
+    A = np.arange(50.0)[:, None]
+    B = 100 + np.arange(3.0)[:, None]
+    A_pairs, B_pairs = _random_pairs(A, B, jax.random.PRNGKey(0), 64)
+    assert A_pairs.shape == (64, 2, 1)
+    assert B_pairs.shape == (64, 2, 1)
+    # within-class pairs are not just a point with itself (that overlap is always 1)
+    assert np.mean(A_pairs[:, 0] != A_pairs[:, 1]) > 0.5
+    # every point of the small class is used, whatever the size of the other class
+    assert set(np.asarray(B_pairs).ravel()) == {100.0, 101.0, 102.0}
+
+
+def test_data_reuploading_uses_one_rotation_per_qubit_and_layer():
+    """Perez-Salinas et al. (2020), Eq. 5: L(i) = U(theta_i + w_i * x)."""
+    import pennylane as qml
+
+    from qcml.models.quantum.data_reuploading import DataReuploadingClassifier
+
+    model = DataReuploadingClassifier(n_layers=2, jit=False)
+    model.rng_ = np.random.default_rng(0)
+    model.initialize(3)
+    x = np.array([0.1, 0.2, 0.3])
+    tape = qml.workflow.construct_tape(model.circuit)(model.params_, x)
+    n_rot = sum(op.name == "Rot" for op in tape.operations)
+    assert n_rot == (model.n_layers + 1) * model.n_qubits_
+
+
+@pytest.mark.slow
+@pytest.mark.filterwarnings("ignore::sklearn.exceptions.ConvergenceWarning")
+@pytest.mark.parametrize("name", ["CircuitCentricClassifier", "TreeTensorClassifier"])
+def test_predict_proba_returns_probabilities(name):
+    model = build(name)
+    X, y = dataset(name)
+    model.fit(X, y)
+    bias = "b" if "b" in model.params_ else "bias"
+    model.params_[bias] = model.params_[bias] + 5.0  # push the output outside [-1, 1]
+    proba = model.predict_proba(X)
+    assert np.all(proba >= 0)
+    assert np.all(proba <= 1)
+    np.testing.assert_allclose(proba.sum(axis=1), 1.0)
+
+
+def test_quanvolutional_filters_have_different_layouts():
+    import pennylane as qml
+
+    model = M.QuanvolutionalNeuralNetwork(jit=False)
+    model.rng_ = np.random.default_rng(0)
+    layouts = []
+    for _ in range(3):
+        model.construct_random_circuit()
+        x = np.zeros(model.qkernel_shape**2)
+        tape = qml.workflow.construct_tape(model.circuit)(x)
+        (layers,) = [op for op in tape.operations if op.name == "RandomLayers"]
+        gates = layers.decomposition()
+        layouts.append(tuple((op.name, tuple(op.wires)) for op in gates))
+    assert len(set(layouts)) == 3

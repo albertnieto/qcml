@@ -26,6 +26,29 @@ from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
 
+_FILTER_MASKS = {
+    "edge_detect": [[-1, -1, -1], [-1, 8, -1], [-1, -1, -1]],
+    "smooth": [
+        [1 / 13, 1 / 13, 1 / 13],
+        [1 / 13, 5 / 13, 1 / 13],
+        [1 / 13, 1 / 13, 1 / 13],
+    ],
+    "sharpen": [
+        [-2 / 16, -2 / 16, -2 / 16],
+        [-2 / 16, 2, -2 / 16],
+        [-2 / 16, -2 / 16, -2 / 16],
+    ],
+}
+
+
+def _filter_mask(filter_name):
+    """Return the 3x3 filter mask of Wei et al. Eq. 19 for ``filter_name``."""
+    if filter_name not in _FILTER_MASKS:
+        raise ValueError(
+            f"Unknown filter_name {filter_name!r}; use one of {sorted(_FILTER_MASKS)}."
+        )
+    return np.array(_FILTER_MASKS[filter_name])
+
 
 class WeiNet(BaseEstimator, ClassifierMixin):
     def __init__(
@@ -63,8 +86,10 @@ class WeiNet(BaseEstimator, ClassifierMixin):
         via params_['s'] rather than model the ancilla qubits themselves.
 
         Args:
-            filter_name (str): The classical filter that defines the unitaries Q_i. either 'edge_detect', 'smooth', or
-                'sharpen'.
+            filter_name (str): The classical filter of the paper (Eq. 19): 'edge_detect', 'smooth' or
+                'sharpen'. It is checked and stored as ``filter_``, but it does not change the model: the
+                operators Q_k do not depend on the filter values, and the mixture weights params_['s'] are
+                learned from a random start.
             learning_rate (float): Initial learning rate for gradient descent.
             convergence_interval (int): The number of loss values to consider to decide convergence.
             max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
@@ -90,13 +115,6 @@ class WeiNet(BaseEstimator, ClassifierMixin):
         self.random_state = random_state
         self.unitaries = []
 
-        if filter_name == "edge_detect":
-            self.filter = jnp.array([[-1, -1, -1], [-1, 8, -1], [-1, -1, -1]])
-        elif filter_name == "smooth":
-            self.filter = jnp.array([[1, 1, 1], [1, 5, 1], [1, 1, 1]]) / 13
-        elif filter_name == "sharpen":
-            self.filter = jnp.array([[-2, -2, -2], [-2, 32, -2], [-2, -2, -2]]) / 16
-
         if max_vmap is None:
             self.max_vmap = self.batch_size
         else:
@@ -114,16 +132,22 @@ class WeiNet(BaseEstimator, ClassifierMixin):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_unitaries(self):
+        """Build the cyclic shift matrices that make up the operators Q_k.
+
+        In Wei et al. (Eqs. 6-10) the filter operator is ``U' = sum_k beta_k Q_k``
+        with ``Q_k = S(a) (x) S(b)``: a cyclic shift of the image rows by
+        ``a`` and of the columns by ``b``, for ``a, b`` in ``{-1, 0, 1}``. The
+        filter value ``w_ab`` is divided out of ``Q_k``, so the nine operators
+        are the same for every filter; ``self.unitaries[i]`` is the shift by
+        ``(-1, 0, 1)[i]``.
         """
-        Construct the unitaries V' defined in the plots
-        """
-        self.unitaries = [[None for __ in range(3)] for __ in range(3)]
-        for mu in range(3):
-            for nu, k in enumerate([-1, 0, 1]):
-                V = np.zeros([self.height_, self.width_])
-                for i in range(self.height_):
-                    V[i, (i + k) % self.height_] = self.filter[nu, mu]
-                self.unitaries[nu][mu] = V / self.filter[nu, mu]
+        self.filter_ = _filter_mask(self.filter_name)
+        self.unitaries = []
+        for k in (-1, 0, 1):
+            shift = np.zeros([self.height_, self.width_])
+            for i in range(self.height_):
+                shift[i, (i + k) % self.height_] = 1.0
+            self.unitaries.append(shift)
 
     def construct_models(self):
         """
@@ -154,7 +178,7 @@ class WeiNet(BaseEstimator, ClassifierMixin):
                     jnp.reshape(x, -1), wires=wires, normalize=True, pad_with=0.0
                 )
                 qml.QubitUnitary(
-                    jnp.kron(self.unitaries[nu][nu], jnp.array(self.unitaries[nu][mu])),
+                    jnp.kron(self.unitaries[nu], self.unitaries[mu]),
                     wires=wires,
                 )
                 return [qml.expval(op) for op in operators]

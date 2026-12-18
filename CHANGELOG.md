@@ -16,8 +16,10 @@ suite, CI and contributor documentation.
 
 > **Results change.** Some fixes below change the values returned by kernels
 > and models. Benchmark numbers produced with 0.1.x for the RBF kernel, the
-> quantum fidelity kernels, the projected quantum kernel and WeiNet are not
-> comparable with 0.2.0.
+> quantum fidelity kernels, the projected quantum kernel and the models
+> `WeiNet`, `QuantumBoltzmannMachine`, `QuantumMetricLearner`,
+> `DataReuploadingClassifier` (and its variants), `QuanvolutionalNeuralNetwork`
+> and `PerceptronCustom` are not comparable with 0.2.0.
 
 ### Fixed — wrong results
 
@@ -53,9 +55,38 @@ suite, CI and contributor documentation.
     the reference set `X2`. Before, it was recomputed for every pair of points,
     which does not give a valid kernel. The pairwise form
     `projected_quantum_kernel(x1, x2, ...)` now needs an explicit `gamma`.
-- `WeiNet`: all nine filter circuits used the same `(nu, mu)` because of a
-  late-binding closure in a loop (also present upstream). Each filter now uses
-  its own unitary.
+- `WeiNet` used only three of the nine operators `Q_k` of Wei et al. (2021),
+  Eqs. 9-10. First, all nine circuits used the same `(nu, mu)` because of a
+  late-binding closure in a loop. Second, each `Q_k` was built as
+  `S(a) (x) S(a)` (the same shift of rows and columns) instead of
+  `S(a) (x) S(b)` for all nine pairs `(a, b)`. Both bugs are also present
+  upstream. An unknown `filter_name` now raises `ValueError`, and the docstring
+  says that the filter does not change the model (its values cancel out of
+  `Q_k`).
+- `QuantumBoltzmannMachine`: every `Z_j Z_k` term of the Hamiltonian
+  (Bowles et al. 2024, Eq. C8) used the same parameters, because a counter was
+  not increased; each pair now has its own. The `"product"` observable crashed
+  when not all qubits were visible; it now acts on the visible qubits only.
+- `QuantumMetricLearner`: the cost `1 - D_hs` of Lloyd et al. (2020) needs the
+  overlaps between *different* points of the same class. The code paired each
+  point with itself, so those terms were always 1 and only the between-class
+  term was trained. Pairs are now drawn independently and at random. Also,
+  `fit` no longer changes `batch_size` and `predict_proba` no longer changes
+  `n_examples_predict` (scikit-learn rule: only `fit` sets attributes ending
+  in `_`).
+- `DataReuploadingClassifier` (and variants): each layer applied two
+  rotations, `Rot(w * x)` then `Rot(theta)`, instead of the single rotation
+  `Rot(theta + w * x)` of Pérez-Salinas et al. (2020), Eq. 5, and Bowles et al.
+  (2024), Eq. C1. The final layer already used the single rotation.
+- `DataReuploadingClassifierNoCost` minimised the mean of a sum of
+  expectation values, which did not match its prediction. It now minimises the
+  binary cross entropy of the probability that `predict_proba` returns.
+- `QuanvolutionalNeuralNetwork`: all random filters used the same gate layout
+  (PennyLane's `RandomLayers` defaults to `seed=42`), so they only differed in
+  their angles. Each filter now gets its own layout, drawn from `random_state`.
+- `CircuitCentricClassifier` and `TreeTensorClassifier`: `predict_proba` could
+  return values below 0 or above 1 (the circuit output plus a bias can leave
+  `[-1, 1]`). It is now clipped; predicted labels do not change.
 - Classical kernels now reduce over the last axis, so batched inputs
   broadcast correctly. This fixes the kernel layers of `KernelMLPClassifier`,
   which collapsed a whole batch into one number.
@@ -126,6 +157,11 @@ suite, CI and contributor documentation.
   Their docstrings now state the maths and the paper each kernel comes from.
 - The `jit`, `max_vmap` and `qnode_kwargs` arguments of the three kernel
   models are accepted but no longer used.
+- `qcml.utils.model.train` accepts `batch_size` and `batch_fn`, so a model can
+  draw its own batches. It no longer requires a model to change its own
+  `batch_size`.
+- `VanillaQNN`: the docstring now describes the circuit it builds (angle
+  embedding with `RX` and a ring of `CNOT`s), not an IQP embedding.
 
 ### Added
 

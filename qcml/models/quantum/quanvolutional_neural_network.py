@@ -180,6 +180,10 @@ class QuanvolutionalNeuralNetwork(BaseEstimator, ClassifierMixin):
             )
         )
 
+        # Each filter gets its own random gate layout (RandomLayers draws the gate
+        # types and wires from `seed`, which would otherwise be 42 for every filter).
+        layout_seed = int(self.rng_.integers(2**31 - 1))
+
         @qml.qnode(dev, **self.qnode_kwargs)
         def circuit(x):
             """
@@ -189,7 +193,7 @@ class QuanvolutionalNeuralNetwork(BaseEstimator, ClassifierMixin):
             """
             for i in wires:
                 qml.RY(x[i] * jnp.pi, wires=i)
-            qml.RandomLayers(weights, wires=wires)
+            qml.RandomLayers(weights, wires=wires, seed=layout_seed)
             return qml.probs(wires=wires)
 
         self.circuit = circuit

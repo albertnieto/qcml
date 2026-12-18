@@ -44,6 +44,20 @@ def get_batch(batch_size, A, B, keys):
     return A[select_A], B[select_B]
 
 
+def _random_pairs(A, B, key, batch_size):
+    """Draw ``batch_size`` random pairs from class ``A`` and from class ``B``.
+
+    Returns arrays of shape ``(batch_size, 2, n_features)``. All indices are
+    drawn independently and uniformly (with replacement), so the mean overlap of
+    the pairs is an unbiased estimate of ``tr(rho_A^2)``, ``tr(rho_B^2)`` and,
+    pairing ``A[:, 0]`` with ``B[:, 0]``, of ``tr(rho_A rho_B)``.
+    """
+    key_a, key_b = jax.random.split(key)
+    idx_a = jax.random.randint(key_a, (batch_size, 2), 0, len(A))
+    idx_b = jax.random.randint(key_b, (batch_size, 2), 0, len(B))
+    return A[idx_a], B[idx_b]
+
+
 class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
     def __init__(
         self,
@@ -207,18 +221,16 @@ class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
         A = jnp.array(X[y == -1])
         B = jnp.array(X[y == 1])
 
-        if self.batch_size > min(len(A), len(B)):
-            warnings.warn(
-                "batch size too large, setting to " + str(min(len(A), len(B))),
-                stacklevel=2,
-            )
-            self.batch_size = min(len(A), len(B))
+        def loss_fn(params, A_pairs, B_pairs):
+            """Cost 1 - D_hs of Lloyd et al. (2020), estimated from random pairs.
 
-        def loss_fn(params, A=None, B=None):
-            aa = self.forward(params, X1=A, X2=A)
-            bb = self.forward(params, X1=B, X2=B)
-            ab = self.forward(params, X1=A, X2=B)
-
+            D_hs = 1/2 tr[(rho_A - rho_B)^2] = 1/2 (tr rho_A^2 + tr rho_B^2) - tr rho_A rho_B,
+            where rho_A is the average embedded state of class A. Each overlap is
+            estimated from pairs of independently sampled points.
+            """
+            aa = self.forward(params, X1=A_pairs[:, 0], X2=A_pairs[:, 1])
+            bb = self.forward(params, X1=B_pairs[:, 0], X2=B_pairs[:, 1])
+            ab = self.forward(params, X1=A_pairs[:, 0], X2=B_pairs[:, 0])
             d_hs = -ab + 0.5 * (aa + bb)
             return 1 - d_hs
 
@@ -234,6 +246,7 @@ class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
             B,
             self.generate_key,
             convergence_interval=self.convergence_interval,
+            batch_fn=_random_pairs,
         )
 
         self.params_["examples_-1"] = A
@@ -270,15 +283,17 @@ class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
         max_examples = min(
             len(self.params_["examples_-1"]), len(self.params_["examples_+1"])
         )
-        if self.n_examples_predict > max_examples:
+        n_examples = self.n_examples_predict
+        if n_examples > max_examples:
             warnings.warn(
-                "n_examples_predict too large, setting to " + str(max_examples),
+                f"n_examples_predict={n_examples} is larger than the smallest class; "
+                f"using {max_examples}.",
                 stacklevel=2,
             )
-            self.n_examples_predict = max_examples
+            n_examples = max_examples
 
         A_examples, B_examples = get_batch(
-            self.n_examples_predict,
+            n_examples,
             self.params_["examples_-1"],
             self.params_["examples_+1"],
             [self.generate_key(), self.generate_key()],
@@ -287,7 +302,7 @@ class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
         predictions = []
         for x in X:
             # create list [x, x, x, ...] to get overlaps with A_examples = [a1, a2, a3...] and B_examples
-            x_tiled = jnp.tile(x, (self.n_examples_predict, 1))
+            x_tiled = jnp.tile(x, (n_examples, 1))
 
             pred_a = jnp.mean(self.chunked_forward(self.params_, A_examples, x_tiled))
             pred_b = jnp.mean(self.chunked_forward(self.params_, B_examples, x_tiled))

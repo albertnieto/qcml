@@ -139,15 +139,13 @@ class DataReuploadingClassifier(BaseEstimator, ClassifierMixin):
             for layer in range(self.n_layers):
                 x_idx = 0  # to keep track of the data index
                 for i in range(self.n_qubits_):
-                    # scaled inputs
+                    # one rotation U(theta + w * x) per qubit (Perez-Salinas et
+                    # al. 2020, Eq. 5; Bowles et al. 2024, Eq. C1)
                     angles = (
                         x[x_idx : x_idx + 3]
                         * params["omegas"][layer, x_idx : x_idx + 3]
+                        + params["thetas"][i, layer, :]
                     )
-                    qml.Rot(*angles, wires=i)
-
-                    # variational
-                    angles = params["thetas"][i, layer, :]
                     qml.Rot(*angles, wires=i)
 
                     x_idx += 3
@@ -253,8 +251,10 @@ class DataReuploadingClassifier(BaseEstimator, ClassifierMixin):
             alpha_mat1 = jnp.vstack([params["alphas"][1, :] for __ in range(len(x))])
 
             expvals = self.forward(params, x)
-            probs0 = (1 - expvals[:, : self.observable_weight]) / 2  # fidelity with |0>
-            probs1 = (1 + expvals[:, : self.observable_weight]) / 2  # fidelity with |1>
+            # Class -1 is trained towards |1> and class +1 towards |0>; predict_proba
+            # uses the same assignment.
+            probs0 = (1 - expvals[:, : self.observable_weight]) / 2  # fidelity with |1>
+            probs1 = (1 + expvals[:, : self.observable_weight]) / 2  # fidelity with |0>
             loss = (
                 1
                 / 2
@@ -465,6 +465,13 @@ class DataReuploadingClassifierNoTrainableEmbedding(DataReuploadingClassifier):
 
 
 class DataReuploadingClassifierNoCost(DataReuploadingClassifier):
+    """:class:`DataReuploadingClassifier` trained with binary cross entropy.
+
+    Ablation from Bowles et al. (2024): the weighted fidelity cost (and its
+    trainable class weights ``alphas``) is replaced by a standard cross entropy
+    on the predicted class probabilities.
+    """
+
     def fit(self, X, y):
         """Fit the model to data X and labels y.
 
@@ -480,9 +487,15 @@ class DataReuploadingClassifierNoCost(DataReuploadingClassifier):
         X = self.transform(X)
 
         def loss_fn(params, X, y):
-            expvals = jnp.sum(self.forward(params, X), axis=1)
-            probs = (1 - expvals * y) / 2  # the probs of incorrect classification
-            return jnp.mean(probs)
+            # Binary cross entropy (Bowles et al. 2024, Sec. VI, Fig. 15) on the
+            # same class probability that predict_proba returns:
+            # P(+1) = (1 + mean_j <Z_j>) / 2 over the first observable_weight qubits.
+            expvals = jnp.mean(
+                self.forward(params, X)[:, : self.observable_weight], axis=1
+            )
+            p_plus = jnp.clip((1 + expvals) / 2, 1e-12, 1 - 1e-12)
+            y01 = (1 + y) / 2
+            return -jnp.mean(y01 * jnp.log(p_plus) + (1 - y01) * jnp.log(1 - p_plus))
 
         if self.jit:
             loss_fn = jax.jit(loss_fn)

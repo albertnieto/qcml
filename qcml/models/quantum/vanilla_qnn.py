@@ -94,15 +94,15 @@ class VanillaQNN(BaseEstimator, ClassifierMixin):
 
         @qml.qnode(dev, **self.qnode_kwargs)
         def circuit(params, x):
-            """
-            The variational circuit from the plots. Uses an IQP data embedding.
-            We use the same observable as in the plots.
-            """
-            for i in range(self.embedding_layers):
+            """Angle embedding (RX per feature, then a ring of CNOTs) repeated
+            embedding_layers times, followed by StronglyEntanglingLayers and a Z
+            measurement on the first qubit."""
+            for _ in range(self.embedding_layers):
                 for j in range(self.n_qubits_):
                     qml.RX(x[j], wires=j)
-                for i in range(self.n_qubits_):
-                    qml.CNOT(wires=[i, (i + 1) % self.n_qubits_])
+                if self.n_qubits_ > 1:
+                    for j in range(self.n_qubits_):
+                        qml.CNOT(wires=[j, (j + 1) % self.n_qubits_])
 
             qml.StronglyEntanglingLayers(
                 params["weights"], wires=range(self.n_qubits_), imprimitive=qml.CZ
