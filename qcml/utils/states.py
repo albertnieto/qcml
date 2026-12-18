@@ -12,7 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from functools import reduce
+
 import numpy as np
+
+
+def _tensor_power(single_qubit_state, n):
+    """Tensor product of ``n`` copies of a single-qubit state vector."""
+    if n < 1:
+        raise ValueError(f"n must be at least 1, got {n}.")
+    return reduce(np.kron, [single_qubit_state] * n)
 
 
 def zero_state_array(n):
@@ -25,7 +34,7 @@ def zero_state_array(n):
     Returns:
     - np.ndarray: Zero state for n qubits.
     """
-    return np.kron(*[np.array([1, 0]) for _ in range(n)])
+    return _tensor_power(np.array([1, 0]), n)
 
 
 def one_state_array(n):
@@ -38,7 +47,7 @@ def one_state_array(n):
     Returns:
     - np.ndarray: One state for n qubits.
     """
-    return np.kron(*[np.array([0, 1]) for _ in range(n)])
+    return _tensor_power(np.array([0, 1]), n)
 
 
 def plus_state_array(n):
@@ -51,7 +60,7 @@ def plus_state_array(n):
     Returns:
     - np.ndarray: Plus state for n qubits.
     """
-    return np.kron(*[np.array([1, 1]) / np.sqrt(2) for _ in range(n)])
+    return _tensor_power(np.array([1, 1]) / np.sqrt(2), n)
 
 
 def minus_state_array(n):
@@ -64,7 +73,7 @@ def minus_state_array(n):
     Returns:
     - np.ndarray: Minus state for n qubits.
     """
-    return np.kron(*[np.array([1, -1]) / np.sqrt(2) for _ in range(n)])
+    return _tensor_power(np.array([1, -1]) / np.sqrt(2), n)
 
 
 def i_plus_state_array(n):
@@ -77,9 +86,7 @@ def i_plus_state_array(n):
     Returns:
     - np.ndarray: |i+⟩ state for n qubits.
     """
-    return np.kron(
-        *[(np.array([1, 0]) + 1j * np.array([0, 1])) / np.sqrt(2) for _ in range(n)]
-    )
+    return _tensor_power((np.array([1, 0]) + 1j * np.array([0, 1])) / np.sqrt(2), n)
 
 
 def i_minus_state_array(n):
@@ -92,9 +99,7 @@ def i_minus_state_array(n):
     Returns:
     - np.ndarray: |i-⟩ state for n qubits.
     """
-    return np.kron(
-        *[(np.array([1, 0]) - 1j * np.array([0, 1])) / np.sqrt(2) for _ in range(n)]
-    )
+    return _tensor_power((np.array([1, 0]) - 1j * np.array([0, 1])) / np.sqrt(2), n)
 
 
 def bell_state_1_array():

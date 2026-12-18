@@ -20,19 +20,12 @@ import argparse
 import logging
 import os
 import sys
-
-import numpy as np
-import pandas as pd
-
-logging.getLogger().setLevel(logging.INFO)
 from importlib import import_module
 from pathlib import Path
 
+import pandas as pd
+
 from qcml.utils.hyperparam_search import csv_to_dict, read_data
-
-np.random.seed(42)
-
-logging.info("cpu count:" + str(os.cpu_count()))
 
 
 def _str2bool(value: str) -> bool:
@@ -96,7 +89,7 @@ if __name__ == "__main__":
         for arg in [args.classifier_name, args.trainset_path, args.testset_path]
     ):
         msg = "\n================================================================================"
-        msg += "\nA classifier from qml.benchmarks.model and dataset path are required. E.g., \n \n"
+        msg += "\nA classifier from qcml.models and a dataset path are required. E.g., \n \n"
         msg += (
             "python score_with_best_hyperparameters \\ \n"
             "--classifier DataReuploadingClassifier \\ \n"
@@ -117,7 +110,7 @@ if __name__ == "__main__":
     ###################################################################
     # Get the classifier, dataset and best hyperparameters
     ###################################################################
-    Classifier = getattr(import_module("qml_benchmarks.models"), args.classifier_name)
+    Classifier = getattr(import_module("qcml.models"), args.classifier_name)
     classifier_name = Classifier.__name__
 
     # Load the data
@@ -146,7 +139,7 @@ if __name__ == "__main__":
             logging.warning(msg)
             sys.exit(msg)
         else:
-            logging.warning("Cleaning existing results for ", path_out)
+            logging.warning("Cleaning existing results for %s", path_out)
 
     # Load best hyperparameters
     best_hyperparams = csv_to_dict(args.hyperparams_path)

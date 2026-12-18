@@ -257,10 +257,18 @@ class LinearSVC(LinearSVC_base):
 
 
 class SVC(SVC_base):
+    """scikit-learn ``SVC`` with the benchmark defaults of qcml.
+
+    Same as :class:`sklearn.svm.SVC` (``kernel="rbf"`` by default). Use
+    ``kernel="precomputed"`` to pass a kernel matrix, for example from a quantum
+    kernel; then ``fit`` takes ``K[i, j] = k(x_i, x_j)`` and ``predict`` takes
+    the matrix between the new points and the training points.
+    """
+
     def __init__(
         self,
         C=1.0,  # Regularization parameter. The strength of the regularization is inversely proportional to C
-        kernel="precomputed",
+        kernel="rbf",
         degree=3,  # Degree of the polynomial kernel function ('poly'). Ignored by all other kernels
         gamma="scale",  # Kernel coefficient for 'rbf', 'poly' and 'sigmoid'
         coef0=0.0,  # Independent term in kernel function. It is only significant in 'poly' and 'sigmoid'

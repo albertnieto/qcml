@@ -40,6 +40,7 @@ nav:
       - Kernels: guides/kernels.md
       - Models: guides/models.md
       - Benchmarking: guides/benchmarking.md
+      - Compare models: guides/compare-models.md
       - Datasets: guides/datasets.md
       - Simulator: guides/simulator.md
       - Reproducibility: guides/reproducibility.md

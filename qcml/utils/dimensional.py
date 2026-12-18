@@ -13,9 +13,18 @@
 # limitations under the License.
 
 import numpy as np
-import umap
 from sklearn.decomposition import PCA, KernelPCA
 from sklearn.manifold import TSNE
+
+
+def _unit_rows(points):
+    """Scale every row to length 1. A row of zeros is mapped to the north pole."""
+    points = np.asarray(points, dtype=float).copy()
+    norms = np.linalg.norm(points, axis=1, keepdims=True)
+    zero = norms[:, 0] == 0
+    points[zero] = [0.0, 0.0, 1.0]
+    norms[zero] = 1.0
+    return points / norms
 
 
 def cartesian_to_spherical(x, y, z):
@@ -72,8 +81,7 @@ def pca_transform_to_bloch_sphere(data):
     data_transformed = pca.fit_transform(data)
 
     # Normalize to fit within the Bloch sphere
-    norms = np.linalg.norm(data_transformed, axis=1, keepdims=True)
-    data_normalized = data_transformed / norms
+    data_normalized = _unit_rows(data_transformed)
 
     # Convert to spherical coordinates and normalize to the Bloch sphere's angular ranges
     return normalize_to_bloch_sphere(data_normalized)
@@ -99,8 +107,7 @@ def tsne_transform_to_bloch_sphere(data):
     data_transformed = tsne.fit_transform(data)
 
     # Normalize to fit within the Bloch sphere
-    norms = np.linalg.norm(data_transformed, axis=1, keepdims=True)
-    data_normalized = data_transformed / norms
+    data_normalized = _unit_rows(data_transformed)
 
     # Convert to spherical coordinates and normalize to the Bloch sphere's angular ranges
     return normalize_to_bloch_sphere(data_normalized)
@@ -122,12 +129,19 @@ def umap_transform_to_bloch_sphere(data):
     elif data.shape[1] == 2:
         data = np.hstack((data, np.zeros((data.shape[0], 1))))
 
+    try:
+        import umap
+    except ImportError as error:  # umap-learn is an optional dependency
+        raise ImportError(
+            "umap_transform_to_bloch_sphere needs umap-learn: "
+            'pip install "qcml[analysis]"'
+        ) from error
+
     reducer = umap.UMAP(n_components=3)
     data_transformed = reducer.fit_transform(data)
 
     # Normalize to fit within the Bloch sphere
-    norms = np.linalg.norm(data_transformed, axis=1, keepdims=True)
-    data_normalized = data_transformed / norms
+    data_normalized = _unit_rows(data_transformed)
 
     # Convert to spherical coordinates and normalize to the Bloch sphere's angular ranges
     return normalize_to_bloch_sphere(data_normalized)
@@ -155,8 +169,7 @@ def kernel_pca_transform_to_bloch_sphere(data, kernel="rbf", gamma=None):
     data_transformed = kpca.fit_transform(data)
 
     # Normalize to fit within the Bloch sphere
-    norms = np.linalg.norm(data_transformed, axis=1, keepdims=True)
-    data_normalized = data_transformed / norms
+    data_normalized = _unit_rows(data_transformed)
 
     # Convert to spherical coordinates and normalize to the Bloch sphere's angular ranges
     return normalize_to_bloch_sphere(data_normalized)

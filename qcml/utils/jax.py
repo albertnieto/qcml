@@ -100,9 +100,16 @@ def jax_setup(
 
 # Custom MinMax scaling using JAX
 def min_max_scale(X, feature_range=(-jnp.pi / 2, jnp.pi / 2)):
+    """Scale every column of ``X`` linearly to ``feature_range``.
+
+    Like :class:`sklearn.preprocessing.MinMaxScaler`, a constant column is
+    mapped to the lower end of the range instead of dividing by zero.
+    """
     min_val = jnp.min(X, axis=0, keepdims=True)
     max_val = jnp.max(X, axis=0, keepdims=True)
-    scale = (feature_range[1] - feature_range[0]) / (max_val - min_val)
+    data_range = max_val - min_val
+    data_range = jnp.where(data_range == 0, 1.0, data_range)
+    scale = (feature_range[1] - feature_range[0]) / data_range
     X_scaled = scale * (X - min_val) + feature_range[0]
     return X_scaled
 

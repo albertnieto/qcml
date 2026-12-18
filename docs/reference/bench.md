@@ -1,5 +1,7 @@
 # qcml.bench
 
+::: qcml.bench.run_benchmark
+::: qcml.bench.summarize
 ::: qcml.bench.GridSearch
     options:
       members: [run, summary_frame]

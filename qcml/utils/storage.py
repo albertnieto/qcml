@@ -17,9 +17,32 @@ import logging
 import os
 import re
 
+import numpy as np
 import pandas as pd
 
 logger = logging.getLogger(__name__)
+
+
+def to_plain(value):
+    """Convert ``value`` to plain Python types that print as valid literals.
+
+    Functions and classes become their names, NumPy numbers and arrays become
+    Python numbers and lists, and dicts, lists and tuples are converted
+    recursively. The result can be read back with :func:`ast.literal_eval`.
+    """
+    if isinstance(value, dict):
+        return {str(k): to_plain(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [to_plain(v) for v in value]
+    if isinstance(value, tuple):
+        return tuple(to_plain(v) for v in value)
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if callable(value):
+        return getattr(value, "__name__", type(value).__name__)
+    return value
 
 
 def save_results_to_csv(
@@ -35,7 +58,16 @@ def save_results_to_csv(
     csv_file_name = f"{classifier_name}-{experiment_name}_best-hypa.csv"
     csv_file_path = os.path.join(results_path, csv_file_name)
 
-    df_results = pd.DataFrame(results)
+    # dicts are written as plain literals, so the file can be parsed again
+    df_results = pd.DataFrame(
+        [
+            {
+                k: to_plain(v) if isinstance(v, (dict, list, tuple)) else v
+                for k, v in row.items()
+            }
+            for row in results
+        ]
+    )
 
     # Determine the sorting order
     ascending = True if order == "asc" else False
