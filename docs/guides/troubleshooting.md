@@ -38,6 +38,24 @@ They are optional. Install the extra: `pip install "qcml[torch]"`,
 - Check the scale: features of size 100 as rotation angles wrap around many
   times. Use `MinMaxScaler((-1, 1))`.
 
+## A quantum kernel model scores much worse than RBF
+
+This is usually tuning, not a bug. Example: on 60 points from `make_moons`,
+`IQPKernelClassifier(repeats=2)` with the default `C=1` scored 0.67 on the
+test points, and 0.93 with `C=10`; the RBF SVM scored 1.0. Two settings
+matter a lot for quantum kernels:
+
+- **`C`.** The default `C=1` can be too small. Search over `C` from 0.1 up to
+  at least 100 (see [Benchmarking](benchmarking.md)).
+- **The range of the features.** Quantum embeddings use features as angles, so
+  their range changes the kernel. The models scale to `[-pi/2, pi/2]`; for the
+  kernel functions you scale the data yourself. The same data with other
+  ranges and `C` gave scores between 0.60 and 0.93, so treat the range as a
+  setting to try.
+
+With so few test points one point is several percent, so compare models over
+several seeds before you conclude anything.
+
 ## `K_test` has the wrong shape in an SVM
 
 With `SVC(kernel="precomputed")` the prediction matrix must be
