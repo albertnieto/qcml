@@ -33,7 +33,7 @@ class QuantumCircuit:
         >>> bell = QuantumCircuit(2).h(0).cnot(0, 1)
         >>> sim = QuantumSimulator(2)
         >>> sim.run(bell)
-        >>> [round(float(p), 3) for p in sim.get_probabilities()]
+        >>> sim.get_probabilities().round(3).tolist()
         [0.5, 0.0, 0.0, 0.5]
     """
 

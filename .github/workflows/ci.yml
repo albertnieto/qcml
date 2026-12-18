@@ -31,6 +31,19 @@ jobs:
       - name: Ruff (format)
         run: uvx ruff format --check .
 
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install
+        run: |
+          uv venv --python 3.12
+          uv pip install -e . --group docs
+      - name: Build (fails on broken links and missing pages)
+        run: uv run --no-sync mkdocs build --strict
+
   test:
     name: Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
@@ -49,7 +62,7 @@ jobs:
       - name: Fast tests
         run: pytest -m "not slow" --cov=qcml --cov-report=term-missing:skip-covered
       - name: Doctests
-        run: pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/simulator/circuit.py qcml/utils/circuits.py
+        run: pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/simulator/circuit.py qcml/utils/circuits.py qcml/utils/kernel.py qcml/bench/grid_search.py qcml/data/two_curves.py qcml/data/hidden_manifold.py qcml/data/linearly_separable.py qcml/data/bars_and_stripes.py qcml/models/classical/svc.py
 
   torch:
     name: PyTorch backend

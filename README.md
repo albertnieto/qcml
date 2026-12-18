@@ -10,6 +10,9 @@
 
 *Leer en [español](README.es-ES.md).*
 
+**Documentation:** [guides, tutorial and API reference](https://albertnieto.github.io/qcml/) ·
+[examples](examples/) · [changelog](CHANGELOG.md)
+
 qcml helps you answer one question fairly: **does a quantum model beat a
 classical one on this dataset?** It gives you, in one package:
 
@@ -100,25 +103,36 @@ any.
 ### Compare quantum and classical models
 
 ```python
-from sklearn.datasets import make_classification
 from sklearn.svm import SVC
 
 from qcml.bench import GridSearch
+from qcml.data import generate_two_curves
 from qcml.models import IQPKernelClassifier
 
-X, y = make_classification(
-    n_samples=40, n_features=3, n_informative=2, n_redundant=0, random_state=0
-)
-y = 2 * y - 1  # quantum models expect labels -1 and 1
+X, y = generate_two_curves(
+    n_samples=80, n_features=3, degree=3, offset=0.1, noise=0.01, random_state=1
+)  # labels are -1 and 1
 
 search = GridSearch(
     classifiers=[SVC, IQPKernelClassifier],
-    param_grid={"C": [0.1, 1.0, 10.0]},
-    results_path="results/",  # one CSV per classifier and dataset
+    param_grid={  # one grid per model
+        SVC: {"C": [0.1, 1, 10], "gamma": [0.1, 1, 10]},
+        IQPKernelClassifier: {"C": [0.1, 1, 10], "repeats": [1, 2]},
+    },
+    cv=3,  # choose settings by 3-fold cross-validation...
+    split_ratio="75/25",  # ...and score the winner on 25 % held-out data
+    random_state=0,
+    results_path="results/",  # one CSV per model with every combination
 )
-name, params, accuracy = search.run(X=X, y=y, return_best=True)
-print(f"Best: {name} with {params} -> accuracy {accuracy:.2f}")
+search.run(X=X, y=y)
+print(search.summary_frame()[["classifier", "best_params", "test_accuracy"]])
 ```
+
+With `cv=k`, the reported `test_accuracy` is measured on data that played no
+part in choosing the settings. Without `cv`, the best score is optimistic.
+The [tutorial](https://albertnieto.github.io/qcml/tutorials/first-benchmark/)
+shows how to read the result, and why one run is not enough to say that a
+model is better.
 
 ### Simulate a circuit
 

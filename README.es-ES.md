@@ -10,6 +10,9 @@
 
 *Read in [English](README.md).*
 
+**Documentación (en inglés):** [guías, tutorial y referencia de la API](https://albertnieto.github.io/qcml/) ·
+[ejemplos](examples/) · [changelog](CHANGELOG.md)
+
 qcml ayuda a responder una pregunta de forma justa: **¿un modelo cuántico
 supera a uno clásico en este conjunto de datos?** En un solo paquete ofrece:
 
@@ -118,11 +121,16 @@ y = 2 * y - 1  # los modelos cuánticos esperan etiquetas -1 y 1
 
 search = GridSearch(
     classifiers=[SVC, IQPKernelClassifier],
-    param_grid={"C": [0.1, 1.0, 10.0]},
+    param_grid={  # una rejilla por modelo
+        SVC: {"C": [0.1, 1.0, 10.0]},
+        IQPKernelClassifier: {"C": [0.1, 1.0, 10.0], "repeats": [1, 2]},
+    },
+    cv=3,  # elige los hiperparámetros con validación cruzada de 3 pliegues...
     results_path="results/",  # un CSV por clasificador y conjunto de datos
 )
-name, params, accuracy = search.run(X=X, y=y, return_best=True)
-print(f"Mejor: {name} con {params} -> precisión {accuracy:.2f}")
+search.run(X=X, y=y)
+# ...y evalúa el ganador una sola vez con datos que no usó para elegir
+print(search.summary_frame()[["classifier", "best_params", "test_accuracy"]])
 ```
 
 ### Simular un circuito

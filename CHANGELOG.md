@@ -203,6 +203,14 @@ suite, CI and contributor documentation.
 
 ### Added
 
+- **Documentation site** (MkDocs Material, built in CI and published to GitHub
+  Pages on release tags): getting started, a step-by-step tutorial on a fair
+  quantum-vs-classical benchmark, guides to kernels, models, benchmarking,
+  datasets, the simulator, reproducibility and troubleshooting, and an API
+  reference generated from the docstrings.
+- `examples/`: five runnable scripts (quantum kernels with an SVM, a
+  cross-validated comparison, a variational model, the simulator, kernel
+  feature maps). The test suite runs them.
 - **Fair model selection in `GridSearch`**: with `cv=k`, every combination is
   scored by stratified k-fold cross-validation on the training data only; the
   best combination of each classifier is then refit and scored once on the

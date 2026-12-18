@@ -1,0 +1,136 @@
+# Models
+
+All models follow the scikit-learn interface: `fit(X, y)`, `predict(X)`,
+`predict_proba(X)` (where available) and `score(X, y)`. They work with
+`GridSearch`, `cross_val_score`, `Pipeline` and `clone`.
+
+```python
+from qcml.models import DataReuploadingClassifier
+
+model = DataReuploadingClassifier(n_layers=2, random_state=0)
+model.fit(X_train, y_train)  # y_train must hold -1 and 1
+model.score(X_test, y_test)
+```
+
+!!! info "Before you fit a quantum model"
+    - Labels must be `-1` and `1` (`y = 2 * y - 1` for 0/1 labels).
+    - Most models use **one qubit per feature**. Memory and time grow as
+      `2**n_features`. Keep to about 10–15 features.
+    - Variational models train with Adam for up to `max_steps` steps. If the
+      loss has not settled by then you get a `ConvergenceWarning` and the
+      current parameters are kept. Raise `max_steps` or `learning_rate`, or
+      silence the warning if a short run is intended.
+    - After `fit`, `loss_history_` (divided by its largest absolute value)
+      and `training_time_` are available.
+    - The same `random_state` gives the same model, also when you call `fit`
+      again.
+
+## Two families
+
+**Kernel models** compute a kernel matrix with a quantum circuit and give it
+to a classical support vector machine (SVM). They have no quantum parameters
+to train, so they are fast to fit and easy to compare. Their cost is the
+kernel matrix: `n_train²` entries (computed from `n_train` simulations).
+
+**Variational models** put trainable gates in a circuit and train their
+parameters by gradient descent on a loss. They are slower, can have flat
+loss landscapes, and have many settings.
+
+## Quantum kernel models
+
+| Model | Idea | Main settings |
+| --- | --- | --- |
+| `IQPKernelClassifier` | SVM with the IQP fidelity kernel | `repeats`, `C`, `feature_map` |
+| `ProjectedQuantumKernel` | SVM with the projected quantum kernel | `embedding`, `t`, `trotter_steps`, `gamma_factor`, `C` |
+| `SeparableKernelClassifier` | SVM with a kernel without entanglement | `encoding_layers`, `C` |
+| `AnsatzEmbeddingKernel` | SVM with a trainable-ansatz embedding used as a fixed kernel | `repeats`, `C` |
+| `QuantumKitchenSinks` | Random circuit features, then a linear model | `n_episodes`, `n_qfeatures`, `var` |
+
+`classifier="svm"` (default) uses an SVM; `classifier="perceptron"` uses a
+kernel perceptron where the model offers the choice. `C` is the SVM's
+regularisation: larger means a closer fit to the training data.
+
+## Quantum variational models
+
+| Model | Idea | Source |
+| --- | --- | --- |
+| `DataReuploadingClassifier` | Encodes the data several times between trainable layers | Pérez-Salinas et al. 2020, [arXiv:1907.02085](https://arxiv.org/abs/1907.02085) |
+| `CircuitCentricClassifier` | Amplitude-encoded copies and a trainable circuit | [arXiv:1804.03680](https://arxiv.org/abs/1804.03680) |
+| `DressedQuantumCircuitClassifier` | Classical layer, quantum circuit, classical layer | [arXiv:1912.08278](https://arxiv.org/abs/1912.08278) |
+| `IQPVariationalClassifier` | IQP embedding and trainable gates | Havlíček et al. 2019, [arXiv:1804.11326](https://arxiv.org/abs/1804.11326) |
+| `SeparableVariationalClassifier` | Trainable gates without entanglement | Bowles et al. 2024 |
+| `TreeTensorClassifier` | Amplitude encoding and a tree of gates | [arXiv:2011.06258](https://arxiv.org/abs/2011.06258) |
+| `VanillaQNN` | Angle embedding layers and trainable layers | |
+| `QuantumBoltzmannMachine` | Expectation value in a trained Gibbs state | [arXiv:2006.06004](https://arxiv.org/abs/2006.06004) |
+| `QuantumMetricLearner` | Trains the embedding to separate the classes | Lloyd et al. 2020, [arXiv:2001.03622](https://arxiv.org/abs/2001.03622) |
+
+## Image models
+
+These take flattened square images, shape `(n_samples, height * width)`. A
+`(n, 1, h, w)` array from `generate_bars_and_stripes` must be reshaped first:
+`X.reshape(len(X), -1)`.
+
+| Model | Idea | Source |
+| --- | --- | --- |
+| `QuanvolutionalNeuralNetwork` | Fixed random quantum filters, then a classical network | [arXiv:1904.04767](https://arxiv.org/abs/1904.04767) |
+| `WeiNet` | Quantum convolution as a sum of 9 shift operators, then a linear readout | Wei et al. 2021, [arXiv:2104.06918](https://arxiv.org/abs/2104.06918) |
+| `ConvolutionalNeuralNetwork` | Classical baseline | |
+
+## Ablation variants
+
+Bowles et al. (2024) remove one ingredient at a time to see whether the
+quantum part matters. qcml has these variants; each class docstring says
+what it changes.
+
+| Variant | What is removed |
+| --- | --- |
+| `DataReuploadingClassifierNoScaling` | trainable input weights |
+| `DataReuploadingClassifierNoTrainableEmbedding` | data re-uploading between layers |
+| `DataReuploadingClassifierNoCost` | the weighted fidelity cost (uses cross entropy) |
+| `DataReuploadingClassifierSeparable` | entangling gates |
+| `DressedQuantumCircuitClassifierOnlyNN` | the quantum circuit (a classical layer instead) |
+| `DressedQuantumCircuitClassifierSeparable` | entangling gates |
+| `QuantumBoltzmannMachineSeparable` | two-qubit terms |
+
+If a variant without the quantum ingredient does as well as the full model,
+the quantum part was not what made the model work.
+
+## Classical baselines
+
+| Model | Notes |
+| --- | --- |
+| `SVC` | scikit-learn SVC; `kernel="precomputed"` by default in qcml so you can pass your own kernel matrix |
+| `SVCCustom` | SVM with a kernel from `qcml.kernels`: `SVCCustom(kernel="laplacian", gamma=0.5)` |
+| `LinearSVC`, `Perceptron`, `MLPClassifier` | scikit-learn models with qcml's benchmark defaults |
+| `PerceptronCustom`, `KernelPerceptron` | Perceptrons that accept any two labels |
+| `KernelMLPClassifier` | Neural network with kernel layers (`"k"`, `"ck"`) |
+
+!!! tip "Always include a classical baseline"
+    A quantum result only means something next to a well-tuned classical
+    model on the same data. Give both a fair grid, as in the
+    [tutorial](../tutorials/first-benchmark.md).
+
+## Common settings of variational models
+
+| Setting | Meaning |
+| --- | --- |
+| `learning_rate` | Step size of Adam. Too large: the loss jumps; too small: slow. |
+| `max_steps` | Maximum training steps (default 10 000). |
+| `batch_size` | Training points per step (default 32). |
+| `convergence_interval` | Training stops when the average loss of the last `convergence_interval` steps no longer differs from the interval before, relative to the noise. |
+| `max_vmap` | Largest chunk of the batch simulated at once. Lower it if you run out of memory. Must divide `batch_size`. |
+| `jit` | Compile the model with JAX (faster after the first step). |
+| `scaling` | Factor applied to the standardised features. |
+| `random_state` | Seed for the initial parameters and the batches. |
+
+## Writing your own model
+
+A model that follows these rules works with everything in qcml:
+
+1. `__init__` only stores its arguments, unchanged.
+2. Anything learned goes in attributes that end with `_`.
+3. `fit` returns `self`; `predict` returns labels from `classes_`.
+4. Randomness comes from `random_state`, creating the generator inside `fit`.
+
+`sklearn.base.clone(model)` must work. The tests in
+`tests/models/test_models.py` check these rules for every model.

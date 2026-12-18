@@ -29,6 +29,9 @@ theme:
         icon: material/weather-sunny
         name: Light mode
 
+hooks:
+  - docs/hooks/quiet_griffe.py
+
 nav:
   - Home: index.md
   - Getting started: getting-started.md
@@ -83,6 +86,10 @@ plugins:
           paths: ["."]
           options:
             docstring_style: google
+            docstring_options:
+              returns_named_value: false
+              returns_multiple_items: false
+              warn_unknown_params: false
             merge_init_into_class: true
             show_source: false
             show_root_heading: true
