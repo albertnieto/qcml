@@ -27,6 +27,41 @@ jax.config.update("jax_enable_x64", True)
 
 
 class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
+    r"""
+    Kernel version of the IQP classifier (Havlíček et al., 2019, arXiv:1804.11326;
+    Bowles et al., 2024, arXiv:2403.07059, Appendix C.9).
+    The kernel function is given by
+
+    .. math::
+        k(x,x')=\vert\langle 0 \vert U^\dagger(x')U(x)\vert 0 \rangle\vert^2
+
+    where :math:`U(x)` is an IQP circuit implemented via Pennylane's `IQPEmbedding`.
+
+    We precompute the kernel matrix from the data directly, and pass it to scikit-learn's support vector
+    classifier SVC. This  allows us to benefit from JAX parallelisation when computing the kernel
+    matrices.
+
+    Every data point is simulated once and the kernel matrix is built from the
+    overlaps of the resulting state vectors, which gives the same values as running
+    the overlap circuit for every pair.
+
+    Args:
+        classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
+            estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
+        repeats (int): number of times the IQP structure is repeated in the embedding circuit.
+        feature_map (str): ``"pennylane"`` (``qml.IQPEmbedding``, as in Bowles et al.)
+            or ``"havlicek"`` (the exact feature map of Havlíček et al., 2019). See
+            :func:`qcml.kernels.quantum_kernels.iqp_embedding_kernel`.
+        C (float): regularization parameter for SVC. Lower values imply stronger regularization.
+        jit (bool): Not used. The kernel is always JIT-compiled. Kept so that
+            existing hyperparameter grids keep working.
+        dev_type (str): PennyLane device used to simulate the states.
+        max_vmap (int or None): Not used. Kept for backward compatibility.
+        qnode_kwargs (dict): Not used. Kept for backward compatibility.
+        scaling (float): Factor by which to scale the input data.
+        random_state (int): seed used for reproducibility.
+    """
+
     def __init__(
         self,
         classifier=None,
@@ -40,40 +75,6 @@ class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit", "diff_method": None},
     ):
-        r"""
-        Kernel version of the IQP classifier (Havlíček et al., 2019, arXiv:1804.11326;
-        Bowles et al., 2024, arXiv:2403.07059, Appendix C.9).
-        The kernel function is given by
-
-        .. math::
-            k(x,x')=\vert\langle 0 \vert U^\dagger(x')U(x)\vert 0 \rangle\vert^2
-
-        where :math:`U(x)` is an IQP circuit implemented via Pennylane's `IQPEmbedding`.
-
-        We precompute the kernel matrix from the data directly, and pass it to scikit-learn's support vector
-        classifier SVC. This  allows us to benefit from JAX parallelisation when computing the kernel
-        matrices.
-
-        Every data point is simulated once and the kernel matrix is built from the
-        overlaps of the resulting state vectors, which gives the same values as running
-        the overlap circuit for every pair.
-
-        Args:
-            classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
-                estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
-            repeats (int): number of times the IQP structure is repeated in the embedding circuit.
-            feature_map (str): ``"pennylane"`` (``qml.IQPEmbedding``, as in Bowles et al.)
-                or ``"havlicek"`` (the exact feature map of Havlíček et al., 2019). See
-                :func:`qcml.kernels.quantum_kernels.iqp_embedding_kernel`.
-            C (float): regularization parameter for SVC. Lower values imply stronger regularization.
-            jit (bool): Not used. The kernel is always JIT-compiled. Kept so that
-                existing hyperparameter grids keep working.
-            dev_type (str): PennyLane device used to simulate the states.
-            max_vmap (int or None): Not used. Kept for backward compatibility.
-            qnode_kwargs (dict): Not used. Kept for backward compatibility.
-            scaling (float): Factor by which to scale the input data.
-            random_state (int): seed used for reproducibility.
-        """
         # attributes that do not depend on data
         self.repeats = repeats
         self.feature_map = feature_map

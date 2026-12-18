@@ -26,6 +26,50 @@ jax.config.update("jax_enable_x64", True)
 
 
 class CircuitCentricClassifier(BaseEstimator, ClassifierMixin):
+    r"""
+    A variational quantum model based on https://arxiv.org/pdf/1804.03680v2.pdf.
+
+    Uses amplitude encoding as the data embedding, but implements several
+    copies of the initial state. The data vector :math:`x` of size :math:`N`
+    gets padded to the next power of 2 by values :math:`1/len(\tilde{x})`
+    (so that the new data vector :math:`\tilde{x}` has length :math:`2^n > N`).
+    The padded vector gets normalised to :math:`\bar{\tilde{x}}`, and
+    embedded into the amplitudes of several copies of :math:`n`-qubit
+    quantum states. Altogether, the variational circuit acts on a quantum
+    state of amplitudes :math:`\bar{\tilde{x}} \otimes \bar{\tilde{x}} \otimes ...`.
+
+    The total number of qubits :math:`d\lceil \log(n_features) \rceil` of
+    this model depends on the number of features :math:`N` and the number
+    of copies :math:`d`.
+
+    The variational part of the circuit uses general single qubit rotations
+    as trainable gates. Each layer in the ansatz first applies a rotation
+    to each qubit, and then controlled rotations connecting each qubit
+    :math:`i` to qubit :math:`i+r \text{mod } n`, where :math:`r` repeatedly runs
+    through the range :math:`[0,...,n-1]`. The number of layers in the
+    ansatz is a hyperparameter of the model.
+
+    The result of the model is the sigma-z expectation of the first qubit,
+    plus a trainable scalar bias. Training is via the square loss.
+
+    Args:
+        n_input_copies (int): Number of copies of the amplitude embedded
+            state to produce.
+        n_layers (int): Number of layers in the variational ansatz.
+        convergence_interval (int): The number of loss values to consider to decide convergence.
+        max_steps (int): Maximum number of training steps. A warning will
+            be raised if training did not converge.
+        learning_rate (float): Initial learning rate for gradient descent.
+        batch_size (int): Size of batches used for computing parameter updates.
+        max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
+            must divide batch_size.
+        jit (bool): Whether to use just in time compilation.
+        dev_type (str): Pennylane device type; e.g. 'default.qubit'.
+        qnode_kwargs (str): Keyword arguments for the circuit qnode.
+        scaling (float): Factor by which to scale the input data.
+        random_state (int): Seed used for pseudorandom number generation.
+    """
+
     def __init__(
         self,
         n_input_copies=2,
@@ -41,50 +85,6 @@ class CircuitCentricClassifier(BaseEstimator, ClassifierMixin):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
     ):
-        r"""
-        A variational quantum model based on https://arxiv.org/pdf/1804.03680v2.pdf.
-
-        Uses amplitude encoding as the data embedding, but implements several
-        copies of the initial state. The data vector :math:`x` of size :math:`N`
-        gets padded to the next power of 2 by values :math:`1/len(\tilde{x})`
-        (so that the new data vector :math:`\tilde{x}` has length :math:`2^n > N`).
-        The padded vector gets normalised to :math:`\bar{\tilde{x}}`, and
-        embedded into the amplitudes of several copies of :math:`n`-qubit
-        quantum states. Altogether, the variational circuit acts on a quantum
-        state of amplitudes :math:`\bar{\tilde{x}} \otimes \bar{\tilde{x}} \otimes ...`.
-
-        The total number of qubits :math:`d\lceil \log(n_features) \rceil` of
-        this model depends on the number of features :math:`N` and the number
-        of copies :math:`d`.
-
-        The variational part of the circuit uses general single qubit rotations
-        as trainable gates. Each layer in the ansatz first applies a rotation
-        to each qubit, and then controlled rotations connecting each qubit
-        :math:`i` to qubit :math:`i+r \text{mod } n`, where :math:`r` repeatedly runs
-        through the range :math:`[0,...,n-1]`. The number of layers in the
-        ansatz is a hyperparameter of the model.
-
-        The result of the model is the sigma-z expectation of the first qubit,
-        plus a trainable scalar bias. Training is via the square loss.
-
-        Args:
-            n_input_copies (int): Number of copies of the amplitude embedded
-                state to produce.
-            n_layers (int): Number of layers in the variational ansatz.
-            convergence_interval (int): The number of loss values to consider to decide convergence.
-            max_steps (int): Maximum number of training steps. A warning will
-                be raised if training did not converge.
-            learning_rate (float): Initial learning rate for gradient descent.
-            batch_size (int): Size of batches used for computing parameter updates.
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            jit (bool): Whether to use just in time compilation.
-            dev_type (str): Pennylane device type; e.g. 'default.qubit'.
-            qnode_kwargs (str): Keyword arguments for the circuit qnode.
-            scaling (float): Factor by which to scale the input data.
-            random_state (int): Seed used for pseudorandom number generation.
-        """
-
         # attributes that do not depend on data
         self.n_input_copies = n_input_copies
         self.n_layers = n_layers

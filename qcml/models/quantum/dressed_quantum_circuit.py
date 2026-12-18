@@ -26,6 +26,31 @@ from qcml.utils.model import chunk_vmapped_fn, train
 
 
 class DressedQuantumCircuitClassifier(BaseEstimator, ClassifierMixin):
+    r"""
+    Dressed quantum circuit from https://arxiv.org/abs/1912.08278. The model consists of the following sequence
+        * a single layer fully connected trainable neural network with tanh activation function
+        * a parameterised quantum circuit taking the above outputs as input
+        * a single layer fully connected trainable neural network taking local expectation values of the above
+          circuit as input
+
+    The last neural network maps to two neurons that we take the softmax of to get class probabilities.
+    The model is trained via binary cross entropy loss.
+
+    Args:
+        n_layers (int): number of layers in the variational part of the circuit.
+        learning_rate (float): initial learning rate for gradient descent.
+        max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
+        max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
+            must divide batch_size.
+        batch_size (int): Size of batches used for computing parameter updates.
+        convergence_interval (int): The number of loss values to consider to decide convergence.
+        jit (bool): Whether to use just in time compilation.
+        dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
+        qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
+        scaling (float): Factor by which to scale the input data.
+        random_state (int): Seed used for pseudorandom number generation.
+    """
+
     def __init__(
         self,
         n_layers=3,
@@ -40,30 +65,6 @@ class DressedQuantumCircuitClassifier(BaseEstimator, ClassifierMixin):
         scaling=1.0,
         random_state=42,
     ):
-        r"""
-        Dressed quantum circuit from https://arxiv.org/abs/1912.08278. The model consists of the following sequence
-            * a single layer fully connected trainable neural network with tanh activation function
-            * a parameterised quantum circuit taking the above outputs as input
-            * a single layer fully connected trainable neural network taking local expectation values of the above
-              circuit as input
-
-        The last neural network maps to two neurons that we take the softmax of to get class probabilities.
-        The model is trained via binary cross entropy loss.
-
-        Args:
-            n_layers (int): number of layers in the variational part of the circuit.
-            learning_rate (float): initial learning rate for gradient descent.
-            max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            batch_size (int): Size of batches used for computing parameter updates.
-            convergence_interval (int): The number of loss values to consider to decide convergence.
-            jit (bool): Whether to use just in time compilation.
-            dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
-            qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
-            scaling (float): Factor by which to scale the input data.
-            random_state (int): Seed used for pseudorandom number generation.
-        """
         # attributes that do not depend on data
         self.n_layers = n_layers
         self.learning_rate = learning_rate
@@ -268,6 +269,14 @@ class DressedQuantumCircuitClassifier(BaseEstimator, ClassifierMixin):
 
 
 class DressedQuantumCircuitClassifierOnlyNN(DressedQuantumCircuitClassifier):
+    """:class:`DressedQuantumCircuitClassifier` with the quantum circuit replaced
+    by a classical layer.
+
+    Ablation from Bowles et al. (2024): the middle quantum layer becomes
+    ``tanh(W x) * pi / 2`` with a trainable square matrix ``W``, so the whole
+    model is a classical neural network of the same shape.
+    """
+
     def construct_model(self):
         def dressed_circuit(params, x):
             x = self.input_transform(params, x)
@@ -313,6 +322,12 @@ class DressedQuantumCircuitClassifierOnlyNN(DressedQuantumCircuitClassifier):
 
 
 class DressedQuantumCircuitClassifierSeparable(DressedQuantumCircuitClassifier):
+    """:class:`DressedQuantumCircuitClassifier` with a circuit without entanglement.
+
+    Ablation from Bowles et al. (2024): the circuit only has single-qubit
+    gates (Hadamard and ``RY`` encoding, trainable ``RY`` layers).
+    """
+
     def construct_model(self):
         dev = qml.device(self.dev_type, wires=self.n_qubits_)
 

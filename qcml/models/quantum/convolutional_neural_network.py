@@ -57,6 +57,43 @@ def construct_cnn(output_channels, kernel_shape):
 
 
 class ConvolutionalNeuralNetwork(BaseEstimator, ClassifierMixin):
+    r"""
+    This implements a vanilla convolutional neural network (CNN) two-class classifier with JAX and flax
+    (https://github.com/google/flax).
+
+    The structure of the neural network is as follows:
+
+    - a 2D convolutional layer with self.output_channels[0] output channels
+    - a max pool layer
+    - a 2D convolutional layer with self.output_channels[1] output channels
+    - a max pool layer
+    - a two layer fully connected feedforward neural network with 2*self.output_channels[1] hidden neurons
+        and one output neuron
+
+
+    The probability of class 1 is given by :math:`P(+1\vert \vec{w},\vec{x}) = \sigma(f(\vec{w}),\vec{x})`
+    where :math:`\vec{w}` are the weights of the network and :math:`\sigma` is the logistic function and
+    :math:`f` gives the value of the neuron in the final later. These probabilities are fed to binary cross entropy
+    loss for training.
+
+    The 2d input data should be flattened to have shape (n_samples, height*width), where height and width are the
+    dimensions of the 2d data. The model works for square data only, i.e. height=width.
+
+    Args:
+        kernel_shape (int): the shape of the kernel used in the CNN. e.g. kernel_shape=3 uses a 3x3 filter
+        output_channels (list[int]): Two integers specifying the output sizes of the convolutional layers
+            in the CNN. Defaults to [32, 62].
+        learning_rate (float): Initial learning rate for training.
+        max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
+        convergence_interval (int): The number of loss values to consider to decide convergence.
+        batch_size (int): Size of batches used for computing parameter updates.
+        max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
+            must divide batch_size.
+        jit (bool): Whether to use just in time compilation.
+        random_state (int): Seed used for pseudorandom number generation.
+        scaling (float): Factor by which to scale the input data.
+    """
+
     def __init__(
         self,
         kernel_shape=3,
@@ -70,43 +107,6 @@ class ConvolutionalNeuralNetwork(BaseEstimator, ClassifierMixin):
         random_state=42,
         scaling=1.0,
     ):
-        r"""
-        This implements a vanilla convolutional neural network (CNN) two-class classifier with JAX and flax
-        (https://github.com/google/flax).
-
-        The structure of the neural network is as follows:
-
-        - a 2D convolutional layer with self.output_channels[0] output channels
-        - a max pool layer
-        - a 2D convolutional layer with self.output_channels[1] output channels
-        - a max pool layer
-        - a two layer fully connected feedforward neural network with 2*self.output_channels[1] hidden neurons
-            and one output neuron
-
-
-        The probability of class 1 is given by :math:`P(+1\vert \vec{w},\vec{x}) = \sigma(f(\vec{w}),\vec{x})`
-        where :math:`\vec{w}` are the weights of the network and :math:`\sigma` is the logistic function and
-        :math:`f` gives the value of the neuron in the final later. These probabilities are fed to binary cross entropy
-        loss for training.
-
-        The 2d input data should be flattened to have shape (n_samples, height*width), where height and width are the
-        dimensions of the 2d data. The model works for square data only, i.e. height=width.
-
-        Args:
-            kernel_shape (int): the shape of the kernel used in the CNN. e.g. kernel_shape=3 uses a 3x3 filter
-            output_channels (list[int]): Two integers specifying the output sizes of the convolutional layers
-                in the CNN. Defaults to [32, 62].
-            learning_rate (float): Initial learning rate for training.
-            max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
-            convergence_interval (int): The number of loss values to consider to decide convergence.
-            batch_size (int): Size of batches used for computing parameter updates.
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            jit (bool): Whether to use just in time compilation.
-            random_state (int): Seed used for pseudorandom number generation.
-            scaling (float): Factor by which to scale the input data.
-        """
-
         # attributes that do not depend on data
         self.learning_rate = learning_rate
         self.max_steps = max_steps

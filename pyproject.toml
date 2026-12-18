@@ -87,7 +87,7 @@ DOI = "https://doi.org/10.5281/zenodo.13632281"
 packages = ["qcml"]
 
 [tool.hatch.build.targets.sdist]
-include = ["qcml", "tests", "README.md", "LICENSE", "CHANGELOG.md", "CITATION.cff"]
+include = ["qcml", "tests", "examples", "README.md", "LICENSE", "CHANGELOG.md", "CITATION.cff"]
 
 # --------------------------------------------------------------------------- #
 # Ruff (linter + formatter)

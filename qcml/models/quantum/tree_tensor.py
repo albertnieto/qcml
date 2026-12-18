@@ -27,6 +27,34 @@ jax.config.update("jax_enable_x64", True)
 
 
 class TreeTensorClassifier(BaseEstimator, ClassifierMixin):
+    r"""
+    Tree tensor network classifier from https://arxiv.org/abs/2011.06258v2 (see figure 1)
+
+    This is a variational model where data is amplitude embedded and a trainiable circuit with a tree like
+    structure is used for prediction. Due to the tree structure, the number of qubits must be a power of 2.
+
+    In the plots, the data encoding state for a given input x is approximated  using a variational circuit.
+    In practice, this means one has to train an encoding circuit for every training and test
+    input. Since this is very expensive, we just use the exact amplitude encoded state. If the input data
+    dimension is smaller than the state vector dimension, we pad with a value :math:`1/2^{n_qubits}`.
+
+    The classification is performed via a Z measurement on the first qubit plus a trainable bias. Training
+    is via the square loss.
+
+    Args:
+        learning_rate (float): Initial learning rate for gradient descent.
+        batch_size (int): Size of batches used for computing parameter updates.
+        convergence_interval (int): The number of loss values to consider to decide convergence.
+        max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
+        random_state (int): Seed used for pseudorandom number generation
+        max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
+            must divide batch_size.
+        jit (bool): Whether to use just in time compilation.
+        scaling (float): Factor by which to scale the input data.
+        dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'
+        qnode_kwargs (str): the key word arguments passed to the circuit qnode
+    """
+
     def __init__(
         self,
         learning_rate=0.01,
@@ -40,34 +68,6 @@ class TreeTensorClassifier(BaseEstimator, ClassifierMixin):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
     ):
-        r"""
-        Tree tensor network classifier from https://arxiv.org/abs/2011.06258v2 (see figure 1)
-
-        This is a variational model where data is amplitude embedded and a trainiable circuit with a tree like
-        structure is used for prediction. Due to the tree structure, the number of qubits must be a power of 2.
-
-        In the plots, the data encoding state for a given input x is approximated  using a variational circuit.
-        In practice, this means one has to train an encoding circuit for every training and test
-        input. Since this is very expensive, we just use the exact amplitude encoded state. If the input data
-        dimension is smaller than the state vector dimension, we pad with a value :math:`1/2^{n_qubits}`.
-
-        The classification is performed via a Z measurement on the first qubit plus a trainable bias. Training
-        is via the square loss.
-
-        Args:
-            learning_rate (float): Initial learning rate for gradient descent.
-            batch_size (int): Size of batches used for computing parameter updates.
-            convergence_interval (int): The number of loss values to consider to decide convergence.
-            max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
-            random_state (int): Seed used for pseudorandom number generation
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            jit (bool): Whether to use just in time compilation.
-            scaling (float): Factor by which to scale the input data.
-            dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'
-            qnode_kwargs (str): the key word arguments passed to the circuit qnode
-        """
-
         # attributes that do not depend on data
         self.learning_rate = learning_rate
         self.max_steps = max_steps

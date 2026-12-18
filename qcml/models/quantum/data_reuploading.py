@@ -31,6 +31,52 @@ jax.config.update("jax_enable_x64", True)
 
 
 class DataReuploadingClassifier(BaseEstimator, ClassifierMixin):
+    r"""
+    Data reuploading classifier from https://arxiv.org/abs/1907.02085. Here we code the 'multi-qubit classifier'.
+    The model consists of layers of trainable data encoding unitaries. Each subsequent sequence of 3 elements of
+    an input vector x are encoded into a SU(2) rotation via pennylane.Rot. The model therefore uses ceil(d/3)
+    qubits.
+
+    The cost function is given by eqn (23) in the plots, and includes trainable parameters for scaling input data
+    (omegas), the class weights (alphas), and the circuit parameters (thetas). The cost
+    function is a weighted sum of the squared differences between the ideal fidelity to the corresponding class state
+    (here, either |0> or |1>) and the output state of the circuit, for a number of qubits specified by
+    observable_weight. More specifically
+
+    .. math::
+
+        \ell(\vec{\theta},\vec{\omega},\vec{\alpha},\vec{x}_i) =
+        \sum_{j=1}^{n_{\text{max}}}(\alpha_j^0F^0_j-(1-y_i))^2 + (\alpha_j^1F^1_j-y_i)^2
+
+    where :math:`n_max` is given by observable_weight and :math:`F^0_j` is the fidelity of the jth output
+    quibt to the state |0>.
+
+    When observable_weight !=1 it is not clear from the plots how to predict labels. Here we look at the average
+    fidelities to |0> and |1> of the qubits up to index self.observable_weight and take the label with the largest
+    average fidelity. For self.observable_weight=1 this reverts to their strategy in the plots.
+
+    Where possible, we have followed the numerical examples found in the repo which accompanies the plots:
+
+    https://github.com/AdrianPerezSalinas/universal_qlassifier/tree/354d70f940ea737192de4063ff72f859c77e5760
+
+    Args:
+        n_layers (int): Number of blocks used in the trainable embedding. The data is uploaded n_layers+1 times.
+        observable_type (str): Defines the number of qubits used to evaluate the weighed cost fucntion,
+            either 'single', 'half' or 'full'.
+             max_steps (int): Maximum number of training steps. A warning will be raised if training did not
+                converge.
+        learning_rate (float): Initial learning rate for training.
+        convergence_interval (int): The number of loss values to consider to decide convergence.
+        batch_size (int): Size of batches used for computing paraeeter updates.
+        max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
+            must divide batch_size.
+        jit (bool): Whether to use just in time compilation.
+        dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
+        qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
+        scaling (float): Factor by which to scale the input data.
+        random_state (int): Seed used for pseudorandom number generation.
+    """
+
     def __init__(
         self,
         n_layers=4,
@@ -46,52 +92,6 @@ class DataReuploadingClassifier(BaseEstimator, ClassifierMixin):
         qnode_kwargs={"interface": "jax-jit"},
         random_state=42,
     ):
-        r"""
-        Data reuploading classifier from https://arxiv.org/abs/1907.02085. Here we code the 'multi-qubit classifier'.
-        The model consists of layers of trainable data encoding unitaries. Each subsequent sequence of 3 elements of
-        an input vector x are encoded into a SU(2) rotation via pennylane.Rot. The model therefore uses ceil(d/3)
-        qubits.
-
-        The cost function is given by eqn (23) in the plots, and includes trainable parameters for scaling input data
-        (omegas), the class weights (alphas), and the circuit parameters (thetas). The cost
-        function is a weighted sum of the squared differences between the ideal fidelity to the corresponding class state
-        (here, either |0> or |1>) and the output state of the circuit, for a number of qubits specified by
-        observable_weight. More specifically
-
-        .. math::
-
-            \ell(\vec{\theta},\vec{\omega},\vec{\alpha},\vec{x}_i) =
-            \sum_{j=1}^{n_{\text{max}}}(\alpha_j^0F^0_j-(1-y_i))^2 + (\alpha_j^1F^1_j-y_i)^2
-
-        where :math:`n_max` is given by observable_weight and :math:`F^0_j` is the fidelity of the jth output
-        quibt to the state |0>.
-
-        When observable_weight !=1 it is not clear from the plots how to predict labels. Here we look at the average
-        fidelities to |0> and |1> of the qubits up to index self.observable_weight and take the label with the largest
-        average fidelity. For self.observable_weight=1 this reverts to their strategy in the plots.
-
-        Where possible, we have followed the numerical examples found in the repo which accompanies the plots:
-
-        https://github.com/AdrianPerezSalinas/universal_qlassifier/tree/354d70f940ea737192de4063ff72f859c77e5760
-
-        Args:
-            n_layers (int): Number of blocks used in the trainable embedding. The data is uploaded n_layers+1 times.
-            observable_type (str): Defines the number of qubits used to evaluate the weighed cost fucntion,
-                either 'single', 'half' or 'full'.
-                 max_steps (int): Maximum number of training steps. A warning will be raised if training did not
-                    converge.
-            learning_rate (float): Initial learning rate for training.
-            convergence_interval (int): The number of loss values to consider to decide convergence.
-            batch_size (int): Size of batches used for computing paraeeter updates.
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            jit (bool): Whether to use just in time compilation.
-            dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
-            qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
-            scaling (float): Factor by which to scale the input data.
-            random_state (int): Seed used for pseudorandom number generation.
-        """
-
         # attributes that do not depend on data
         self.n_layers = n_layers
         self.observable_type = observable_type
@@ -333,6 +333,13 @@ class DataReuploadingClassifier(BaseEstimator, ClassifierMixin):
 
 
 class DataReuploadingClassifierNoScaling(DataReuploadingClassifier):
+    """:class:`DataReuploadingClassifier` without trainable input weights.
+
+    Ablation from Bowles et al. (2024): each rotation is ``Rot(theta + x)``
+    instead of ``Rot(theta + w * x)``, so the data is not rescaled by trainable
+    weights ``w``.
+    """
+
     def construct_model(self):
         """Construct the quantum circuit used in the model."""
 
@@ -394,6 +401,14 @@ class DataReuploadingClassifierNoScaling(DataReuploadingClassifier):
 
 
 class DataReuploadingClassifierNoTrainableEmbedding(DataReuploadingClassifier):
+    """:class:`DataReuploadingClassifier` that encodes the data first, then trains.
+
+    Ablation from Bowles et al. (2024): all data-encoding rotations
+    ``Rot(w * x)`` come first (without entangling gates), followed by the
+    trainable layers ``Rot(theta)`` with ``CZ`` gates. The data is therefore
+    not re-uploaded between trainable layers.
+    """
+
     def construct_model(self):
         """Construct the quantum circuit used in the model."""
 
@@ -517,6 +532,13 @@ class DataReuploadingClassifierNoCost(DataReuploadingClassifier):
 
 
 class DataReuploadingClassifierSeparable(DataReuploadingClassifier):
+    """:class:`DataReuploadingClassifier` without entangling gates.
+
+    Ablation from Bowles et al. (2024): the ``CZ`` layers are removed, so every
+    qubit evolves on its own and the circuit can be simulated classically one
+    qubit at a time.
+    """
+
     def construct_model(self):
         """Construct the quantum circuit used in the model."""
 

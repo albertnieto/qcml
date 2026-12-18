@@ -18,8 +18,9 @@ suite, CI and contributor documentation.
 > and models. Benchmark numbers produced with 0.1.x for the RBF kernel, the
 > quantum fidelity kernels, the projected quantum kernel and the models
 > `WeiNet`, `QuantumBoltzmannMachine`, `QuantumMetricLearner`,
-> `DataReuploadingClassifier` (and its variants), `QuanvolutionalNeuralNetwork`
-> and `PerceptronCustom` are not comparable with 0.2.0.
+> `DataReuploadingClassifier` (and its variants), `QuanvolutionalNeuralNetwork`,
+> `PerceptronCustom`, `KernelMLPClassifier` and `SVCCustom` are not comparable
+> with 0.2.0.
 
 ### Fixed — wrong results
 
@@ -92,6 +93,20 @@ suite, CI and contributor documentation.
   which collapsed a whole batch into one number.
 - `KernelMLPClassifier`: the `"k"` layer specification never reached
   `KernelMappingLayer`.
+- `KernelMLPClassifier` one-hot encoded the labels as they were, so with the
+  labels `-1` and `1` used across qcml, class `-1` got an all-zero target and
+  was never learned; `predict` also returned class positions (`0`, `1`)
+  instead of the labels, so `GridSearch` scored it against the wrong values.
+  It now accepts any labels, stores them in `classes_` and returns them.
+- `SVCCustom` ignored `gamma`, `degree` and `coef0`: they went to
+  scikit-learn's `SVC`, which did not use them with a custom kernel, so the
+  qcml kernel always ran with its defaults. The `SVCCustom` grid in
+  `qcml.bench.qml_benchmarking.hyperparameter_settings` searched over `gamma`
+  with no effect. These settings now reach the kernel (with scikit-learn's
+  meaning of `gamma="scale"` and `"auto"`), so `SVCCustom(kernel="rbf")`
+  matches `sklearn.svm.SVC(kernel="rbf")` exactly (tested). **Breaking:** other
+  kernel parameters now go in `kernel_params={...}` instead of extra keyword
+  arguments, so that `clone` and `get_params` work.
 
 - With a fixed `random_state`, fitting a quantum model a second time gave a
   different model: the random number generator was created in `__init__`, so
@@ -103,6 +118,11 @@ suite, CI and contributor documentation.
 
 ### Fixed — crashes and broken features
 
+- `compute_gram_matrix` (and so `kernel_transform` and the kernel feature-map
+  grids) crashed with the classical kernels of `qcml.kernels` on their default
+  NumPy backend, because it always used `jax.vmap`. It now calls the kernel on
+  blocks of pairs by broadcasting, which works on NumPy, JAX and PyTorch, and
+  only falls back to `jax.vmap` for kernels written for single vectors.
 - `GridSearch` did not skip finished work when `experiment_name` was set: it
   looked for a result file with the dataset's name but wrote it with the
   experiment's name, so an interrupted run started again from the beginning.
@@ -173,6 +193,11 @@ suite, CI and contributor documentation.
 - `qcml.utils.model.train` accepts `batch_size` and `batch_fn`, so a model can
   draw its own batches. It no longer requires a model to change its own
   `batch_size`.
+- `help()` and the API docs of the quantum models showed scikit-learn's
+  "Base class for all estimators" text: the description was in `__init__`.
+  It is now the class docstring, and the ablation variants
+  (`...Separable`, `...OnlyNN`, `...NoScaling`, `...NoTrainableEmbedding`)
+  describe what they change.
 - `VanillaQNN`: the docstring now describes the circuit it builds (angle
   embedding with `RX` and a ring of `CNOT`s), not an IQP embedding.
 

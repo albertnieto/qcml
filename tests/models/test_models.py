@@ -62,8 +62,6 @@ def dataset(name):
     rng = np.random.default_rng(0)
     X = rng.uniform(-1, 1, size=(16, 16 if name in IMAGE_MODELS else 4))
     y = np.where(X[:, 0] + X[:, 1] > 0, 1, -1)
-    if name == "KernelMLPClassifier":
-        y = (y > 0).astype(int)
     return X, y
 
 
@@ -309,3 +307,62 @@ def test_quanvolutional_filters_have_different_layouts():
         gates = layers.decomposition()
         layouts.append(tuple((op.name, tuple(op.wires)) for op in gates))
     assert len(set(layouts)) == 3
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("labels", [(-1, 1), (3, 7)])
+def test_kernel_mlp_learns_and_returns_the_original_labels(labels):
+    rng = np.random.default_rng(0)
+    X = rng.uniform(-1, 1, size=(200, 2))
+    y = np.where(X[:, 0] + X[:, 1] > 0, labels[1], labels[0])
+    model = M.KernelMLPClassifier(
+        hidden_layer_sizes=[16], learning_rate_init=0.05, num_classes=2, max_iter=200
+    )
+    predictions = np.asarray(model.fit(X, y).predict(X))
+    assert set(np.unique(predictions)) <= set(labels)
+    assert np.mean(predictions == y) > 0.9
+
+
+@pytest.mark.parametrize(
+    ("qcml_kernel", "sk_kernel", "params"),
+    [
+        ("rbf", "rbf", {"gamma": "scale"}),
+        ("rbf", "rbf", {"gamma": 0.3}),
+        ("sigmoid", "sigmoid", {"gamma": 0.2, "coef0": 0.5}),
+        ("polynomial", "poly", {"degree": 2, "coef0": 1.0}),
+    ],
+)
+def test_svc_custom_matches_scikit_learn(qcml_kernel, sk_kernel, params):
+    from sklearn.svm import SVC as SkSVC
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(60, 3))
+    y = np.where(X[:, 0] * X[:, 1] > 0, 1, -1)
+    sk_params = {"gamma": 1.0, **params} if sk_kernel == "poly" else params
+    ours = M.SVCCustom(kernel=qcml_kernel, **params).fit(X, y)
+    theirs = SkSVC(kernel=sk_kernel, **sk_params).fit(X, y)
+    np.testing.assert_allclose(
+        ours.decision_function(X), theirs.decision_function(X), atol=1e-6
+    )
+
+
+def test_svc_custom_passes_gamma_and_kernel_params_to_the_kernel():
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(40, 3))
+    y = np.where(X[:, 0] > 0, 1, -1)
+
+    def decision(**kwargs):
+        return M.SVCCustom(**kwargs).fit(X, y).decision_function(X)
+
+    assert not np.allclose(
+        decision(kernel="laplacian", gamma=0.01),
+        decision(kernel="laplacian", gamma=100),
+    )
+    assert not np.allclose(
+        decision(kernel="anova", kernel_params={"d": 1}),
+        decision(kernel="anova", kernel_params={"d": 3}),
+    )
+    model = clone(M.SVCCustom(kernel="anova", kernel_params={"d": 3}))
+    assert model.get_params()["kernel"] == "anova"
+    with pytest.raises(TypeError, match="kernel_params"):
+        M.SVCCustom(kernel="anova", d=3)

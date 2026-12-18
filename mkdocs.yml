@@ -1,0 +1,94 @@
+site_name: qcml
+site_description: Benchmarking quantum and classical machine learning, with kernel methods.
+site_url: https://albertnieto.github.io/qcml/
+repo_url: https://github.com/albertnieto/qcml
+repo_name: albertnieto/qcml
+edit_uri: edit/main/docs/
+copyright: Copyright 2024 Albert Nieto. Apache License 2.0.
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Tutorial: tutorials/first-benchmark.md
+  - Guides:
+      - Kernels: guides/kernels.md
+      - Models: guides/models.md
+      - Benchmarking: guides/benchmarking.md
+      - Datasets: guides/datasets.md
+      - Simulator: guides/simulator.md
+      - Reproducibility: guides/reproducibility.md
+      - Troubleshooting: guides/troubleshooting.md
+  - Examples: examples.md
+  - API reference:
+      - qcml.kernels: reference/kernels.md
+      - qcml.models: reference/models.md
+      - qcml.bench: reference/bench.md
+      - qcml.data: reference/data.md
+      - qcml.simulator: reference/simulator.md
+      - qcml.utils: reference/utils.md
+  - Changelog: changelog.md
+  - Contributing: contributing.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: ["."]
+          options:
+            docstring_style: google
+            merge_init_into_class: true
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: false
+            show_signature_annotations: true
+            separate_signature: true
+            members_order: source
+            filters: ["!^_"]
+            heading_level: 2

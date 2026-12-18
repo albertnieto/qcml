@@ -25,6 +25,35 @@ from qcml.utils.model import chunk_vmapped_fn, train
 
 
 class IQPVariationalClassifier(BaseEstimator, ClassifierMixin):
+    r"""
+    Variational verison of the classifier from https://arxiv.org/pdf/1804.11326v2.pdf.
+    The model is a standard variational quantum classifier
+
+    .. math::
+
+        f(x)=\langle 0 \vert U^\dagger(x)V^\dagger(\theta) H V(\theta)U(x)\vert 0 \rangle
+
+    where the data embedding unitary :math:`U(x)` is based on an IQP circuit stucture and implemented via
+    pennylane.IQPEmbedding, and the trainable unitay :math:`V(\theta)` is implemented via
+    pennylane.StronglyEntanglingLayers.
+
+    The model is trained using a linear loss function equivalent to the probability of incorrect classification.
+
+    Args:
+        repeats (int): Number of times to repeat the IQP embedding circuit structure.
+        n_layers (int): Number of layers in the variational part of the circuit.
+        learning_rate (float): Learning rate for gradient descent.
+        batch_size (int): Size of batches used for computing paraemeter updates.
+        max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
+            must divide batch_size.
+        jit (bool): Whether to use just in time compilation.
+        convergence_threshold (float): If loss changes less than this threshold for 10 consecutive steps we stop training.
+        max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
+        dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
+        qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
+        random_state (int): Seed used for pseudorandom number generation.
+    """
+
     def __init__(
         self,
         repeats=1,
@@ -40,35 +69,6 @@ class IQPVariationalClassifier(BaseEstimator, ClassifierMixin):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax"},
     ):
-        r"""
-        Variational verison of the classifier from https://arxiv.org/pdf/1804.11326v2.pdf.
-        The model is a standard variational quantum classifier
-
-        .. math::
-
-            f(x)=\langle 0 \vert U^\dagger(x)V^\dagger(\theta) H V(\theta)U(x)\vert 0 \rangle
-
-        where the data embedding unitary :math:`U(x)` is based on an IQP circuit stucture and implemented via
-        pennylane.IQPEmbedding, and the trainable unitay :math:`V(\theta)` is implemented via
-        pennylane.StronglyEntanglingLayers.
-
-        The model is trained using a linear loss function equivalent to the probability of incorrect classification.
-
-        Args:
-            repeats (int): Number of times to repeat the IQP embedding circuit structure.
-            n_layers (int): Number of layers in the variational part of the circuit.
-            learning_rate (float): Learning rate for gradient descent.
-            batch_size (int): Size of batches used for computing paraemeter updates.
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            jit (bool): Whether to use just in time compilation.
-            convergence_threshold (float): If loss changes less than this threshold for 10 consecutive steps we stop training.
-            max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
-            dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
-            qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
-            random_state (int): Seed used for pseudorandom number generation.
-        """
-
         # attributes that do not depend on data
         self.repeats = repeats
         self.n_layers = n_layers

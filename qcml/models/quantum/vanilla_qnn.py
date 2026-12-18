@@ -27,6 +27,24 @@ jax.config.update("jax_enable_x64", True)
 
 
 class VanillaQNN(BaseEstimator, ClassifierMixin):
+    """
+    A vanilla implementation of a quantum neural network with layer-wise angle embedding and a layered
+    variational circuit.
+
+    Args:
+        embedding_layers (int): number of times to repeat the embedding circuit structure.
+        variational_layers (int): number of layers in the variational part of the circuit.
+        learning_rate (float): learning rate for gradient descent.
+        batch_size (int): Number of data points to subsample.
+        max_vmap (int): The largest size of vmap used (to control memory)
+        jit (bool): Whether to use just in time compilation.
+        convergence_threshold (float): If loss changes less than this threshold for 10 consecutive steps we stop training.
+        max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
+        dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
+        qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
+        random_state (int): Seed used for pseudorandom number generation.
+    """
+
     def __init__(
         self,
         embedding_layers=2,
@@ -42,24 +60,6 @@ class VanillaQNN(BaseEstimator, ClassifierMixin):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax"},
     ):
-        """
-        A vanilla implementation of a quantum neural network with layer-wise angle embedding and a layered
-        variational circuit.
-
-        Args:
-            embedding_layers (int): number of times to repeat the embedding circuit structure.
-            variational_layers (int): number of layers in the variational part of the circuit.
-            learning_rate (float): learning rate for gradient descent.
-            batch_size (int): Number of data points to subsample.
-            max_vmap (int): The largest size of vmap used (to control memory)
-            jit (bool): Whether to use just in time compilation.
-            convergence_threshold (float): If loss changes less than this threshold for 10 consecutive steps we stop training.
-            max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
-            dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
-            qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
-            random_state (int): Seed used for pseudorandom number generation.
-        """
-
         # attributes that do not depend on data
         self.embedding_layers = embedding_layers
         self.variational_layers = variational_layers

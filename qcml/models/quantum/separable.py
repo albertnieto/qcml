@@ -30,6 +30,32 @@ jax.config.update("jax_enable_x64", True)
 
 
 class SeparableVariationalClassifier(BaseEstimator, ClassifierMixin):
+    r"""
+    Variational model that uses only separable operations (i.e. there is no entanglement in the model). The circuit
+    consists of layers of encoding gates and parameterised unitaries followed by measurement of an observable.
+
+    Each encoding layer consists of a trainiable arbitrary qubit rotation on each qubit followed by
+    a product angle embedding of the input data, using RY gates. A final layer of trainable qubit rotations is
+    applied at the end of the circuit.
+
+    The obserable O is the mean value of Pauli Z observables on each of the output qubits. The value of this
+    observable is used to predict the probability for class 1 as :math:`P(+1)=\sigma(6\langle O \rangle)`
+    where :math`\sigma` is the logistic funciton. The model is then fit using the cross entropy loss.
+
+    Args:
+        encoding_layers (int): number of layers in the data encoding circuit.
+        learning_rate (float): learning rate for gradient descent.
+        batch_size (int): Size of batches used for computing parameter updates.
+        max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
+            must divide batch_size.
+        jit (bool): Whether to use just in time compilation.
+        convergence_interval (int): The number of loss values to consider to decide convergence.
+        max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
+        dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
+        qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
+        random_state (int): Seed used for pseudorandom number generation
+    """
+
     def __init__(
         self,
         encoding_layers=1,
@@ -44,31 +70,6 @@ class SeparableVariationalClassifier(BaseEstimator, ClassifierMixin):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax"},
     ):
-        r"""
-        Variational model that uses only separable operations (i.e. there is no entanglement in the model). The circuit
-        consists of layers of encoding gates and parameterised unitaries followed by measurement of an observable.
-
-        Each encoding layer consists of a trainiable arbitrary qubit rotation on each qubit followed by
-        a product angle embedding of the input data, using RY gates. A final layer of trainable qubit rotations is
-        applied at the end of the circuit.
-
-        The obserable O is the mean value of Pauli Z observables on each of the output qubits. The value of this
-        observable is used to predict the probability for class 1 as :math:`P(+1)=\sigma(6\langle O \rangle)`
-        where :math`\sigma` is the logistic funciton. The model is then fit using the cross entropy loss.
-
-        Args:
-            encoding_layers (int): number of layers in the data encoding circuit.
-            learning_rate (float): learning rate for gradient descent.
-            batch_size (int): Size of batches used for computing parameter updates.
-            max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-                must divide batch_size.
-            jit (bool): Whether to use just in time compilation.
-            convergence_interval (int): The number of loss values to consider to decide convergence.
-            max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
-            dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
-            qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
-            random_state (int): Seed used for pseudorandom number generation
-        """
         # attributes that do not depend on data
         self.encoding_layers = encoding_layers
         self.learning_rate = learning_rate
@@ -251,6 +252,30 @@ class SeparableVariationalClassifier(BaseEstimator, ClassifierMixin):
 
 
 class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
+    r"""
+    A kernel model that uses a separable embedding. The embedding consists of layers of fixed single qubit X
+    rotations by an angle :math:`pi/4` on the Bloch sphere and single qubit Y rotation data encoding gates.
+
+    The kernel is given by
+
+    .. math::
+        k(x,x')=\vert\langle 0 \vert U^\dagger(x')U(x)\vert 0 \rangle\vert^2
+
+
+    Args:
+        encoding_layers (int): number of layers in the data encoding circuit.
+        classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
+            estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
+        C (float): regularization parameter for the SVC. Lower values imply stronger regularization.
+        jit (bool): Not used. The kernel is always JIT-compiled. Kept for
+            backward compatibility.
+        random_state (int): Seed used for pseudorandom number generation.
+        dev_type (str): Not used: the kernel of a product state is computed
+            directly. Kept for backward compatibility.
+        qnode_kwargs (dict): Not used. Kept for backward compatibility.
+        scaling (float): Factor by which to scale the input data.
+    """
+
     def __init__(
         self,
         encoding_layers=1,
@@ -262,29 +287,6 @@ class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax", "diff_method": None},
     ):
-        r"""
-        A kernel model that uses a separable embedding. The embedding consists of layers of fixed single qubit X
-        rotations by an angle :math:`pi/4` on the Bloch sphere and single qubit Y rotation data encoding gates.
-
-        The kernel is given by
-
-        .. math::
-            k(x,x')=\vert\langle 0 \vert U^\dagger(x')U(x)\vert 0 \rangle\vert^2
-
-
-        Args:
-            encoding_layers (int): number of layers in the data encoding circuit.
-            classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
-                estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
-            C (float): regularization parameter for the SVC. Lower values imply stronger regularization.
-            jit (bool): Not used. The kernel is always JIT-compiled. Kept for
-                backward compatibility.
-            random_state (int): Seed used for pseudorandom number generation.
-            dev_type (str): Not used: the kernel of a product state is computed
-                directly. Kept for backward compatibility.
-            qnode_kwargs (dict): Not used. Kept for backward compatibility.
-            scaling (float): Factor by which to scale the input data.
-        """
         # attributes that do not depend on data
         self.encoding_layers = encoding_layers
         self.dev_type = dev_type
