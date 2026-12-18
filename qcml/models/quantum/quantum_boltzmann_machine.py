@@ -150,9 +150,9 @@ class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
                 / self.n_visible
             )
         elif self.observable_type == "product":
-            obs = 1.0
-            for _ in range(self.n_visible):
-                obs = jnp.kron(obs, sigmaZ)
+            obs = tensor_ops(
+                [sigmaZ] * self.n_visible, tuple(range(self.n_visible)), self.n_qubits
+            )
 
         def gibbs_state(thetas, x):
 
@@ -172,6 +172,7 @@ class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
                 H = H + tensor_ops([sigmaZ, sigmaZ], idxs, self.n_qubits) * jnp.dot(
                     thetas[count], x
                 )
+                count = count + 1
 
             state = jax.scipy.linalg.expm(-H / self.temperature, max_squarings=32)
             return state / jnp.trace(state)

@@ -242,6 +242,9 @@ class CircuitCentricClassifier(BaseEstimator, ClassifierMixin):
         """
         X = self.transform(X)
         predictions = self.chunked_forward(self.params_, X)
+        # The circuit value plus the trainable bias can leave [-1, 1]; clip it so the
+        # returned values are probabilities. This does not change the predicted label.
+        predictions = np.clip(np.asarray(predictions), -1.0, 1.0)
         predictions_2d = np.c_[(1 - predictions) / 2, (1 + predictions) / 2]
         return predictions_2d
 

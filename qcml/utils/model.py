@@ -32,7 +32,15 @@ logger = logging.getLogger(__name__)
 
 
 def train(
-    model, loss_fn, optimizer, X, y, random_key_generator, convergence_interval=200
+    model,
+    loss_fn,
+    optimizer,
+    X,
+    y,
+    random_key_generator,
+    convergence_interval=200,
+    batch_size=None,
+    batch_fn=None,
 ):
     """
     Trains a model using an optimizer and a loss function via gradient descent. We assume that the loss function
@@ -55,6 +63,11 @@ def train(
         random_key_generator (jax.random.PRNGKey): JAX key generator object for pseudo-randomness generation.
         convergence_interval (int, optional): Number of optimization steps over which to decide convergence. Larger
             values give a higher confidence that the model has converged but may increase training time.
+        batch_size (int, optional): Batch size. Defaults to ``model.batch_size``.
+        batch_fn (Callable, optional): ``batch_fn(X, y, key, batch_size)`` returning
+            ``(X_batch, y_batch)``. Defaults to :func:`get_batch`, which draws the
+            same random rows from ``X`` and ``y``. Models whose ``X`` and ``y`` are
+            not row-aligned (such as two classes of data) pass their own.
 
     Returns:
         params (dict): The new parameters after training has completed.
@@ -65,8 +78,13 @@ def train(
             behaviour as scikit-learn estimators.
     """
 
-    if not model.batch_size / model.max_vmap % 1 == 0:
-        raise ValueError("Batch size must be a multiple of max_vmap.")
+    batch_size = model.batch_size if batch_size is None else batch_size
+    batch_fn = get_batch if batch_fn is None else batch_fn
+    if batch_size % model.max_vmap != 0:
+        raise ValueError(
+            f"Batch size ({batch_size}) must be a multiple of max_vmap "
+            f"({model.max_vmap})."
+        )
 
     params = model.params_
     opt = optimizer(learning_rate=model.learning_rate)
@@ -95,7 +113,7 @@ def train(
     start = time.time()
     for step in range(model.max_steps):
         key = random_key_generator()
-        X_batch, y_batch = get_batch(X, y, key, batch_size=model.batch_size)
+        X_batch, y_batch = batch_fn(X, y, key, batch_size=batch_size)
         params, opt_state, loss_val = update(params, opt_state, X_batch, y_batch)
         loss_history.append(loss_val)
         logger.debug("%s - loss: %s", step, loss_val)
