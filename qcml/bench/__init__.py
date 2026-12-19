@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .benchmark import run_benchmark, summarize
+from .benchmark import compare, run_benchmark, summarize, to_markdown
 from .checkpoint import (
     delete_checkpoints,
     get_highest_batch_checkpoint,
@@ -37,6 +37,8 @@ from .parameter_grid import ParameterGrid
 __all__ = [
     "run_benchmark",
     "summarize",
+    "compare",
+    "to_markdown",
     "GridSearch",
     "ModelEvaluator",
     "ParameterGrid",

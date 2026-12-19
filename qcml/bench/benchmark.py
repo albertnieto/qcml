@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 import time
 import warnings
@@ -50,7 +51,7 @@ from sklearn.model_selection import GridSearchCV, train_test_split
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["DATASETS", "run_benchmark", "summarize", "main"]
+__all__ = ["DATASETS", "run_benchmark", "summarize", "compare", "to_markdown", "main"]
 
 
 def _generators() -> dict[str, Any]:
@@ -82,6 +83,18 @@ DEFAULT_GRIDS: dict[str, dict[str, list]] = {
 }
 
 
+_COLUMNS = [
+    "model",
+    "dataset",
+    "seed",
+    "test_score",
+    "cv_score",
+    "best_params",
+    "error",
+    "fit_seconds",
+]
+
+
 def _resolve_model(spec) -> tuple[Any, dict[str, list]]:
     """Turn ``"SVC"``, ``("SVC", grid)`` or ``(estimator, grid)`` into a pair."""
     import qcml.models as qm
@@ -102,17 +115,34 @@ def _resolve_model(spec) -> tuple[Any, dict[str, list]]:
     return estimator, dict(grid)
 
 
-def _make_data(name: str, params: Mapping[str, Any], n_samples: int, seed: int):
-    generators = _generators()
-    if name not in generators:
-        raise ValueError(f"Unknown dataset {name!r}. Choose from {sorted(generators)}.")
-    X, y = generators[name](n_samples=n_samples, random_state=seed, **params)
-    y = np.asarray(y)
+def _two_classes(X, y, name: str):
+    X, y = np.asarray(X), np.asarray(y)
     classes = np.unique(y)
     if len(classes) != 2:
         raise ValueError(f"Dataset {name!r} must have two classes, got {classes}.")
     # Quantum models need the labels -1 and 1; every model accepts them.
-    return np.asarray(X), np.where(y == classes[0], -1, 1)
+    return X, np.where(y == classes[0], -1, 1)
+
+
+def _make_data(label: str, spec, n_samples: int, seed: int):
+    """Build ``(X, y)`` from a dataset spec.
+
+    A spec is a generator name, ``(name, kwargs)``, a function
+    ``f(n_samples, random_state) -> (X, y)``, or fixed arrays ``(X, y)``.
+    Fixed arrays are used as they are: the seed only changes the split.
+    """
+    if isinstance(spec, tuple) and len(spec) == 2 and not isinstance(spec[0], str):
+        if not callable(spec[0]):
+            return _two_classes(spec[0], spec[1], label)
+    if callable(spec):
+        X, y = spec(n_samples=n_samples, random_state=seed)
+        return _two_classes(X, y, label)
+    name, params = spec if isinstance(spec, tuple) else (spec, DATASETS.get(spec, {}))
+    generators = _generators()
+    if name not in generators:
+        raise ValueError(f"Unknown dataset {name!r}. Choose from {sorted(generators)}.")
+    X, y = generators[name](n_samples=n_samples, random_state=seed, **params)
+    return _two_classes(X, y, name)
 
 
 def run_benchmark(
@@ -125,6 +155,7 @@ def run_benchmark(
     test_size: float = 0.25,
     n_jobs: int | None = None,
     scoring: str = "accuracy",
+    results_path: str | os.PathLike | None = None,
 ) -> pd.DataFrame:
     """Benchmark models on datasets, one row per (model, dataset, seed).
 
@@ -133,8 +164,11 @@ def run_benchmark(
             or a dict ``{label: spec}``. A spec is a name, an estimator, or a
             ``(name_or_estimator, param_grid)`` pair. Without a grid, a small default
             grid is used if there is one; otherwise the model runs with its defaults.
-        datasets: Dataset names (see :data:`DATASETS`) or a dict
-            ``{label: (name, generator_kwargs)}``.
+        datasets: Dataset names (see :data:`DATASETS`) or a dict ``{label: spec}``.
+            A spec is a name, ``(name, generator_kwargs)``, your own function
+            ``f(n_samples, random_state) -> (X, y)``, or fixed arrays ``(X, y)``
+            (then the seed changes only the train/test split). There must be two
+            classes.
         seeds: One run per seed. The seed sets the data, the split and the
             model's ``random_state`` (when the model has one).
         n_samples: Number of points generated per dataset.
@@ -143,6 +177,10 @@ def run_benchmark(
         test_size: Fraction of the data held out for the final score.
         n_jobs: Parallel jobs for the cross-validation (``None``: one).
         scoring: Any scikit-learn scoring name used for the choice and the final score.
+        results_path: Optional CSV file. The table is saved there after every run, and
+            runs already in the file (without an error) are not repeated, so a
+            stopped benchmark continues where it stopped. Use the same settings
+            when you continue.
 
     Returns:
         A table with the columns ``model``, ``dataset``, ``seed``, ``test_score``,
@@ -155,18 +193,29 @@ def run_benchmark(
     if not isinstance(models, Mapping):
         models = {m: m for m in models}
     if not isinstance(datasets, Mapping):
-        datasets = {d: (d, DATASETS.get(d, {})) for d in datasets}
+        datasets = {d: d for d in datasets}
     resolved = {label: _resolve_model(spec) for label, spec in models.items()}
 
     rows = []
+    done: set[tuple] = set()
+    if results_path is not None and os.path.exists(results_path):
+        previous = pd.read_csv(results_path)
+        previous["error"] = (
+            previous["error"].astype(object).where(previous["error"].notna(), "")
+        )
+        previous = previous[previous["error"] == ""]
+        rows = previous.to_dict("records")
+        done = {(r["model"], r["dataset"], int(r["seed"])) for r in rows}
+        logger.info("Resuming: %d runs already done", len(done))
     for ds_label, ds_spec in datasets.items():
-        ds_name, ds_params = ds_spec if isinstance(ds_spec, tuple) else (ds_spec, {})
         for seed in seeds:
-            X, y = _make_data(ds_name, ds_params, n_samples, seed)
+            X, y = _make_data(ds_label, ds_spec, n_samples, seed)
             X_train, X_test, y_train, y_test = train_test_split(
                 X, y, test_size=test_size, random_state=seed, stratify=y
             )
             for label, (estimator, grid) in resolved.items():
+                if (label, ds_label, int(seed)) in done:
+                    continue
                 row = {"model": label, "dataset": ds_label, "seed": seed}
                 start = time.perf_counter()
                 try:
@@ -202,10 +251,12 @@ def run_benchmark(
                     )
                 row["fit_seconds"] = time.perf_counter() - start
                 rows.append(row)
+                if results_path is not None:
+                    pd.DataFrame(rows).to_csv(results_path, index=False)
                 logger.info(
                     "%s / %s / seed %s: %s", label, ds_label, seed, row["test_score"]
                 )
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=_COLUMNS)
 
 
 def summarize(results: pd.DataFrame) -> pd.DataFrame:
@@ -225,6 +276,98 @@ def summarize(results: pd.DataFrame) -> pd.DataFrame:
     return summary.reset_index()
 
 
+def compare(results: pd.DataFrame, model_a: str, model_b: str) -> pd.DataFrame:
+    """Paired comparison of two models: one row per dataset.
+
+    The runs of both models on the same dataset and seed see the same data and
+    the same split, so their scores are paired. The columns are ``mean_diff``
+    (mean of ``score_a - score_b``), ``wins_a``, ``wins_b``, ``ties``, ``n_pairs``
+    and ``p_value`` of the two-sided Wilcoxon signed-rank test (``NaN`` when all
+    differences are zero or there are fewer than 2 pairs). With ``n`` pairs the
+    smallest possible p-value is ``2 / 2**n``, so you need at least 6 seeds to
+    reach 0.05.
+
+    Args:
+        results: The table returned by :func:`run_benchmark`.
+        model_a: Label of the first model.
+        model_b: Label of the second model.
+
+    Returns:
+        One row per dataset.
+
+    Raises:
+        ValueError: If a label is not in ``results``.
+    """
+    from scipy.stats import wilcoxon
+
+    for name in (model_a, model_b):
+        if name not in set(results["model"]):
+            raise ValueError(f"Model {name!r} is not in the results.")
+    ok = results[results["error"] == ""]
+    wide = ok.pivot_table(
+        index=["dataset", "seed"], columns="model", values="test_score"
+    ).dropna(subset=[model_a, model_b])
+    rows = []
+    for dataset, block in wide.groupby(level="dataset", sort=False):
+        diff = (block[model_a] - block[model_b]).to_numpy()
+        p_value = np.nan
+        if len(diff) >= 2 and np.any(diff != 0):
+            p_value = float(wilcoxon(diff).pvalue)
+        rows.append(
+            {
+                "dataset": dataset,
+                "mean_diff": float(diff.mean()),
+                "wins_a": int((diff > 0).sum()),
+                "wins_b": int((diff < 0).sum()),
+                "ties": int((diff == 0).sum()),
+                "n_pairs": len(diff),
+                "p_value": p_value,
+            }
+        )
+    return pd.DataFrame(
+        rows,
+        columns=[
+            "dataset",
+            "mean_diff",
+            "wins_a",
+            "wins_b",
+            "ties",
+            "n_pairs",
+            "p_value",
+        ],
+    )
+
+
+def to_markdown(summary: pd.DataFrame, digits: int = 3) -> str:
+    """Format :func:`summarize` output as a markdown table: datasets in rows,
+    models in columns, each cell ``mean ± std``. The best mean in each row is bold.
+    """
+    models = list(dict.fromkeys(summary["model"]))
+    lines = [
+        "| dataset | " + " | ".join(models) + " |",
+        "|---|" + "---|" * len(models),
+    ]
+    for dataset, block in summary.groupby("dataset", sort=False):
+        block = block.set_index("model")
+        best = block["mean"].max()
+        cells = []
+        for m in models:
+            if m not in block.index or block.loc[m, "n_runs"] == 0:
+                cells.append("–")
+                continue
+            text = (
+                f"{block.loc[m, 'mean']:.{digits}f} ± {block.loc[m, 'std']:.{digits}f}"
+            )
+            cells.append(f"**{text}**" if block.loc[m, "mean"] == best else text)
+        lines.append(f"| {dataset} | " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def _load_csv_dataset(path: str):
+    arr = np.loadtxt(path, delimiter=",", ndmin=2)
+    return arr[:, :-1], arr[:, -1]
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Command-line entry point: ``python -m qcml.bench``."""
     parser = argparse.ArgumentParser(
@@ -237,27 +380,54 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--n-samples", type=int, default=100)
     parser.add_argument("--cv", type=int, default=3)
     parser.add_argument("--n-jobs", type=int, default=None)
-    parser.add_argument("--output", help="write the per-run table to this CSV file")
+    parser.add_argument(
+        "--output",
+        help="save the per-run table to this CSV file after every run; "
+        "if the file exists, finished runs are skipped (resume)",
+    )
+    parser.add_argument(
+        "--csv-data",
+        nargs="+",
+        default=[],
+        metavar="FILE",
+        help="your own datasets: comma-separated numbers, no header, last column = label",
+    )
+    parser.add_argument(
+        "--markdown", action="store_true", help="print a markdown table instead"
+    )
+    parser.add_argument(
+        "--compare",
+        nargs=2,
+        metavar=("A", "B"),
+        help="also print a paired comparison of two models",
+    )
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING)
+    datasets: dict[str, Any] = {} if args.csv_data else {d: d for d in args.datasets}
+    for path in args.csv_data:
+        datasets[os.path.basename(path)] = _load_csv_dataset(path)
     results = run_benchmark(
         args.models,
-        args.datasets,
+        datasets,
         seeds=range(args.seeds),
         n_samples=args.n_samples,
         cv=args.cv,
         n_jobs=args.n_jobs,
+        results_path=args.output,
     )
-    if args.output:
-        results.to_csv(args.output, index=False)
     table = summarize(results)
+    if args.markdown:
+        sys.stdout.write(to_markdown(table) + "\n")
+        return 1 if table["n_runs"].eq(0).any() else 0
     table["test accuracy"] = [
         f"{m:.3f} ± {s:.3f}" for m, s in zip(table["mean"], table["std"], strict=True)
     ]
     cols = ["dataset", "model", "test accuracy", "n_runs", "n_failed"]
     sys.stdout.write(table[cols].to_string(index=False) + "\n")
+    if args.compare:
+        sys.stdout.write(compare(results, *args.compare).to_string(index=False) + "\n")
     return 1 if table["n_runs"].eq(0).any() else 0
 
 

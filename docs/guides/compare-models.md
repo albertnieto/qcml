@@ -66,6 +66,63 @@ A model can be a name from `qcml.models`, a scikit-learn estimator, or a pair
 when one exists (`SVC`, `IQPKernelClassifier`, `LinearSVC`, `MLPClassifier`); otherwise
 the model runs with its defaults.
 
+## Is the difference real? A paired comparison
+
+Both models see the same data and the same split for each seed, so their scores come in
+pairs. `compare` looks at the difference inside each pair and runs a Wilcoxon
+signed-rank test (a test on the signs and sizes of those differences; a small
+p-value means the difference is unlikely to be luck):
+
+```bash
+python -m qcml.bench --models SVC IQPKernelClassifier --datasets two_curves \
+    --seeds 8 --compare SVC IQPKernelClassifier
+```
+
+```text
+   dataset  mean_diff  wins_a  wins_b  ties  n_pairs  p_value
+two_curves      0.075       7       1     0        8   0.0625
+```
+
+SVC won 7 of 8 pairs, and the p-value is still above 0.05, so 8 seeds are not enough to
+call it. With `n` pairs the smallest possible p-value is `2 / 2**n`: you need at least 6
+seeds to be able to reach 0.05 at all, and more when the gap is small.
+In Python: `compare(results, "SVC", "IQP")`.
+
+## A table for your paper
+
+`--markdown` (or `to_markdown(summarize(results))`) prints datasets in rows and models in
+columns, with the best mean in each row in bold:
+
+```text
+| dataset | SVC | IQPKernelClassifier |
+|---|---|---|
+| two_curves | **0.765 ± 0.139** | 0.690 ± 0.148 |
+| linearly_separable | **0.995 ± 0.014** | 0.975 ± 0.037 |
+```
+
+## Stop and continue
+
+Give `--output runs.csv` (or `results_path="runs.csv"`). The table is saved after every
+run. If you start the same command again, runs that already finished are skipped, so a
+crash or a closed laptop costs only the run in progress. Use the same settings when you
+continue, because the file is matched by model, dataset and seed only.
+
+## Your own data
+
+```python
+results = run_benchmark(
+    ["SVC"],
+    {
+        "my data": (X, y),                       # fixed arrays: the seed changes the split
+        "my generator": my_function,             # f(n_samples, random_state) -> (X, y)
+    },
+    seeds=range(5),
+)
+```
+
+From the command line: `--csv-data data.csv` (comma-separated numbers, no header, label
+in the last column). There must be exactly two classes; they are renamed to -1 and 1.
+
 ## What happens when a model fails
 
 A run that raises an error does not stop the benchmark. It is logged, kept in the table

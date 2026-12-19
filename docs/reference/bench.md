@@ -2,6 +2,8 @@
 
 ::: qcml.bench.run_benchmark
 ::: qcml.bench.summarize
+::: qcml.bench.compare
+::: qcml.bench.to_markdown
 ::: qcml.bench.GridSearch
     options:
       members: [run, summary_frame]
