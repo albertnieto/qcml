@@ -50,7 +50,7 @@ def plot_2d_dataset(
     saturation_factor=1.5,
 ):
     df_train = pd.read_csv(train_csv, header=None)
-    df_test = pd.read_csv(train_csv, header=None)
+    df_test = pd.read_csv(test_csv, header=None)
 
     df_combined = pd.concat([df_train, df_test], ignore_index=True)
 

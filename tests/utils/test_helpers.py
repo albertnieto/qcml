@@ -202,3 +202,83 @@ def test_model_scoring_finds_and_scores_the_best_hyperparameters(tmp_path):
     ]
     with pytest.raises(FileNotFoundError, match="find_optimal_hyperparameters"):
         scoring.score(X[:45], X[45:], y[:45], y[45:], experiment_name="other")
+
+
+def test_bloch_vector_has_the_right_signs():
+    from qcml.utils.visualization.bloch import (
+        angle_embedding_vectors,
+        compute_bloch_vector,
+    )
+
+    s = 1 / np.sqrt(2)
+    np.testing.assert_allclose(compute_bloch_vector([s, s]), [1, 0, 0], atol=1e-12)
+    np.testing.assert_allclose(compute_bloch_vector([s, 1j * s]), [0, 1, 0], atol=1e-12)
+    np.testing.assert_allclose(compute_bloch_vector([1, 0]), [0, 0, 1], atol=1e-12)
+    np.testing.assert_allclose(compute_bloch_vector([0, 1]), [0, 0, -1], atol=1e-12)
+    # Ry(pi/2)|0> = |+>
+    np.testing.assert_allclose(
+        angle_embedding_vectors([np.pi / 2]), [[1, 0, 0]], atol=1e-9
+    )
+
+
+def test_importing_the_bloch_module_draws_nothing():
+    import matplotlib.pyplot as plt
+
+    import qcml.utils.visualization.bloch  # noqa: F401
+
+    assert plt.get_fignums() == []
+
+
+def test_plot_2d_dataset_uses_both_csv_files(tmp_path, monkeypatch):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from qcml.utils.visualization.dataset import plot_2d_dataset
+
+    train = tmp_path / "train.csv"
+    test = tmp_path / "test.csv"
+    np.savetxt(train, [[0.0, 0.0, 0], [1.0, 1.0, 1]], delimiter=",")
+    np.savetxt(test, [[5.0, 5.0, 0], [6.0, 6.0, 1]], delimiter=",")
+    monkeypatch.setattr(plt, "show", lambda *a, **k: None)
+    plot_2d_dataset(train, test)
+    offsets = plt.gcf().axes[0].collections[0].get_offsets()
+    assert len(offsets) == 4
+    assert offsets[:, 0].max() == 6.0
+    plt.close("all")
+
+
+def test_circle_notation_default_omit_line_works(monkeypatch):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from qcml.visualization.circle_notation import CircleNotation
+
+    monkeypatch.setattr(plt, "show", lambda *a, **k: None)
+    CircleNotation(
+        label=["0", "1"],
+        inner_color=["b", "b"],
+        outer_color=["k", "k"],
+        angle=[0.0, 1.0],
+        x_offset=[0, 3],
+        y_offset=[0, 0],
+        len_outer_circle=[1, 1],
+        len_inner_circle=[0.5, 0.3],
+    ).draw_all()
+    plt.close("all")
+
+
+def test_hyperparameter_settings_only_name_real_models_and_parameters():
+    import qcml.models as qm
+    from qcml.bench.qml_benchmarking.hyperparameter_settings import (
+        hyper_parameter_settings,
+    )
+
+    for name, grid in hyper_parameter_settings.items():
+        assert hasattr(qm, name), f"{name} is not in qcml.models"
+        params = set(getattr(qm, name)().get_params())
+        unknown = set(grid) - params
+        assert not unknown, f"{name} has no parameters {sorted(unknown)}"

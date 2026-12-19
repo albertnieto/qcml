@@ -23,13 +23,6 @@ hyper_parameter_settings = {
         "n_input_copies": {"type": "list", "dtype": "int", "val": [1, 2, 3]},
         "n_layers": {"type": "list", "dtype": "int", "val": [1, 5, 10]},
     },
-    "ClassicalFourierMPS": {
-        "batch_size": {"type": "list", "dtype": "int", "val": [32]},
-        "learning_rate": {"type": "list", "dtype": "float", "val": [0.01]},
-        "regularisation": {"type": "list", "dtype": "float", "val": [0.1, 0.01]},
-        "degree": {"type": "list", "dtype": "int", "val": [1, 5, 10]},
-        "bond_dimension": {"type": "list", "dtype": "int", "val": [2, 5, 10]},
-    },
     "DataReuploadingClassifier": {
         "max_vmap": {"type": "list", "dtype": "int", "val": [1]},
         "batch_size": {"type": "list", "dtype": "int", "val": [32]},
@@ -123,13 +116,6 @@ hyper_parameter_settings = {
         "batch_size": {"type": "list", "dtype": "int", "val": [32]},
         "learning_rate": {"type": "list", "dtype": "float", "val": [0.001, 0.01, 0.1]},
     },
-    "ParallelGradients": {
-        "max_vmap": {"type": "list", "dtype": "int", "val": [1]},
-        "batch_size": {"type": "list", "dtype": "int", "val": [32]},
-        "learning_rate": {"type": "list", "dtype": "float", "val": [0.001, 0.01, 0.1]},
-        "encoding_layers": {"type": "list", "dtype": "int", "val": [1, 3, 5]},
-        "degree": {"type": "list", "dtype": "int", "val": [2, 3, 4]},
-    },
     "QuanvolutionalNeuralNetwork": {
         "max_vmap": {"type": "list", "dtype": "int", "val": [32]},
         "batch_size": {"type": "list", "dtype": "int", "val": [32]},
@@ -179,7 +165,7 @@ hyper_parameter_settings = {
         "gamma": {"type": "list", "dtype": "float", "val": [0.001, 0.01, 0.1, 1]},
         "C": {"type": "list", "dtype": "float", "val": [0.1, 1, 10, 100]},
     },
-    "SVClinear": {"C": {"type": "list", "dtype": "float", "val": [0.1, 1, 10, 100]}},
+    "LinearSVC": {"C": {"type": "list", "dtype": "float", "val": [0.1, 1, 10, 100]}},
     "MLPClassifier": {
         "batch_size": {"type": "list", "dtype": "int", "val": [32]},
         "learning_rate_init": {
@@ -205,7 +191,7 @@ hyper_parameter_settings = {
     },
     "AnsatzEmbeddingKernel": {
         "C": {"type": "list", "dtype": "float", "val": [0.1, 1, 10, 100]},
-        "encoding_layers": {"type": "list", "dtype": "int", "val": [1, 3, 5, 10]},
+        "repeats": {"type": "list", "dtype": "int", "val": [1, 3, 5, 10]},
         "classifier": {"type": "list", "dtype": "str", "val": ["svm", "perceptron"]},
     },
 }
