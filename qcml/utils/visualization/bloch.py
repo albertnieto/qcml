@@ -12,104 +12,116 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from __future__ import annotations
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pennylane as qml
-from qutip import Bloch
-
-# Initialize a PennyLane device
-dev = qml.device("default.qubit", wires=1)
 
 
-# Function to plot a state on the Bloch sphere
+def compute_bloch_vector(state) -> list[float]:
+    """Return the Bloch vector ``[<X>, <Y>, <Z>]`` of a one-qubit state.
+
+    For ``|psi> = alpha|0> + beta|1>`` the coordinates are
+    ``x = 2 Re(conj(alpha) beta)``, ``y = 2 Im(conj(alpha) beta)`` and
+    ``z = |alpha|^2 - |beta|^2``.
+
+    Args:
+        state: Complex vector with two entries (the amplitudes of ``|0>`` and
+            ``|1>``).
+
+    Returns:
+        The three real coordinates.
+    """
+    alpha, beta = state[0], state[1]
+    overlap = np.conj(alpha) * beta
+    return [
+        float(2 * np.real(overlap)),
+        float(2 * np.imag(overlap)),
+        float(np.abs(alpha) ** 2 - np.abs(beta) ** 2),
+    ]
+
+
 def plot_bloch_vector(vectors, title="", color="b"):
+    """Draw Bloch vectors on a Bloch sphere (needs the optional ``qutip``)."""
+    try:
+        from qutip import Bloch
+    except ImportError as exc:  # pragma: no cover - optional dependency
+        raise ImportError(
+            "plot_bloch_vector needs qutip. Install it with: pip install qutip"
+        ) from exc
     bloch = Bloch()
     for vec in vectors:
         bloch.add_vectors(vec)
-    bloch.vector_color = [color] * len(vectors)  # Set color for all vectors
+    bloch.vector_color = [color] * len(vectors)
     bloch.show()
     plt.title(title)
     plt.show()
 
 
-# Function to compute the Bloch vector from a quantum state
-def compute_bloch_vector(state):
-    alpha, beta = state[0], state[1]
-    X = 2 * np.real(alpha * np.conj(beta))
-    Y = 2 * np.imag(alpha * np.conj(beta))
-    Z = np.abs(alpha) ** 2 - np.abs(beta) ** 2
-    return [X, Y, Z]
+def _one_qubit_device():
+    return qml.device("default.qubit", wires=1)
 
 
-# Function to plot angle embedding using PennyLane
-def plot_angle_embedding(thetas):
-    vectors = []
+def angle_embedding_vectors(thetas) -> list[list[float]]:
+    """Bloch vectors of ``AngleEmbedding(theta, rotation="Y")`` for each theta."""
 
-    @qml.qnode(dev)
+    @qml.qnode(_one_qubit_device())
     def circuit(theta):
         qml.AngleEmbedding(features=[theta], wires=[0], rotation="Y")
         return qml.state()
 
-    for theta in thetas:
-        state = circuit(theta)
-        bloch_vector = compute_bloch_vector(state)
-        vectors.append(bloch_vector)
-
-    plot_bloch_vector(
-        vectors, title="Bloch Sphere: Angle Embedding (R_y(θ))", color="b"
-    )
+    return [compute_bloch_vector(circuit(theta)) for theta in thetas]
 
 
-# Angle embedding example values from 1 to 10
-theta_angle = [x * np.pi / 10 for x in range(1, 11)]
+def amplitude_embedding_vectors(pairs) -> list[list[float]]:
+    """Bloch vectors of ``AmplitudeEmbedding`` (normalised) for each pair."""
 
-# Plot the Bloch sphere for the angle embedding
-plot_angle_embedding(theta_angle)
-
-
-# Function to plot amplitude embedding using PennyLane
-def plot_amplitude_embedding(pairs):
-    vectors = []
-
-    @qml.qnode(dev)
+    @qml.qnode(_one_qubit_device())
     def circuit(x0, x1):
         qml.AmplitudeEmbedding(features=[x0, x1], wires=[0], normalize=True)
         return qml.state()
 
-    for x0, x1 in pairs:
-        state = circuit(x0, x1)
-        bloch_vector = compute_bloch_vector(state)
-        vectors.append(bloch_vector)
-
-    plot_bloch_vector(vectors, title="Bloch Sphere: Amplitude Embedding", color="r")
+    return [compute_bloch_vector(circuit(x0, x1)) for x0, x1 in pairs]
 
 
-# Amplitude embedding example pairs from (1, 2) to (9, 10)
-amplitude_pairs = [(x, x + 1) for x in range(1, 10)]
+def iqp_embedding_vectors(data) -> list[list[float]]:
+    """Bloch vectors of a one-qubit ``IQPEmbedding`` for each value."""
 
-# Plot the Bloch sphere for the amplitude embedding
-plot_amplitude_embedding(amplitude_pairs)
-
-
-# Function to plot IQP embedding using PennyLane
-def plot_iqp_embedding(data):
-    vectors = []
-
-    @qml.qnode(dev)
+    @qml.qnode(_one_qubit_device())
     def circuit(x):
-        qml.templates.IQPEmbedding(x, wires=[0])
+        qml.IQPEmbedding(x, wires=[0])
         return qml.state()
 
-    for x in data:
-        state = circuit([x])
-        bloch_vector = compute_bloch_vector(state)
-        vectors.append(bloch_vector)
-
-    plot_bloch_vector(vectors, title="Bloch Sphere: IQP Embedding", color="r")
+    return [compute_bloch_vector(circuit([x])) for x in data]
 
 
-# Example data for IQP embedding
-iqp_data = np.linspace(0, np.pi, 10)  # 10 evenly spaced values between 0 and pi
+def plot_angle_embedding(thetas):
+    """Plot angle embeddings on the Bloch sphere."""
+    plot_bloch_vector(
+        angle_embedding_vectors(thetas),
+        title="Bloch Sphere: Angle Embedding (R_y(θ))",
+        color="b",
+    )
 
-# Plot the Bloch sphere for the IQP embedding
-plot_iqp_embedding(iqp_data)
+
+def plot_amplitude_embedding(pairs):
+    """Plot amplitude embeddings on the Bloch sphere."""
+    plot_bloch_vector(
+        amplitude_embedding_vectors(pairs),
+        title="Bloch Sphere: Amplitude Embedding",
+        color="r",
+    )
+
+
+def plot_iqp_embedding(data):
+    """Plot IQP embeddings on the Bloch sphere."""
+    plot_bloch_vector(
+        iqp_embedding_vectors(data), title="Bloch Sphere: IQP Embedding", color="r"
+    )
+
+
+if __name__ == "__main__":
+    plot_angle_embedding([x * np.pi / 10 for x in range(1, 11)])
+    plot_amplitude_embedding([(x, x + 1) for x in range(1, 10)])
+    plot_iqp_embedding(np.linspace(0, np.pi, 10))

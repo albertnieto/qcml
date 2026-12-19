@@ -111,6 +111,8 @@ class CircleNotation:
         self.len_inner_circle = len_inner_circle
         self.line_length = line_length
         self.angle = angle
+        if isinstance(omit_line, bool):
+            omit_line = [omit_line] * len(angle)
         self.omit_line = omit_line
 
     def draw_circle(

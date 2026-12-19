@@ -24,6 +24,14 @@ suite, CI and contributor documentation.
 
 ### Fixed — wrong results
 
+- `qcml.utils.visualization.bloch.compute_bloch_vector` returned the wrong sign for
+  the Y coordinate (`|+i>` came out as `-Y`). Importing the module also drew plots
+  at once; the plots now run only from `__main__` or when you call the functions.
+- `plot_2d_dataset` read the training CSV twice and never used the test CSV.
+- `CircleNotation` crashed with its own default `omit_line=False`.
+- `hyperparameter_settings` named models that do not exist in qcml
+  (`ClassicalFourierMPS`, `ParallelGradients`, `SVClinear`) and a wrong parameter
+  (`encoding_layers` of `AnsatzEmbeddingKernel`, now `repeats`). Removed or renamed.
 - `rbf_kernel` returned a vector instead of a scalar for two input vectors
   (on every backend), so Gram matrices built from it, including the RBF
   entries of the default benchmark grids, were wrong. It now matches
