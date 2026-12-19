@@ -113,8 +113,8 @@ continue, because the file is matched by model, dataset and seed only.
 results = run_benchmark(
     ["SVC"],
     {
-        "my data": (X, y),                       # fixed arrays: the seed changes the split
-        "my generator": my_function,             # f(n_samples, random_state) -> (X, y)
+        "my data": (X, y),  # fixed arrays: the seed changes the split
+        "my generator": my_function,  # f(n_samples, random_state) -> (X, y)
     },
     seeds=range(5),
 )
