@@ -74,3 +74,98 @@ def test_command_line_writes_the_table(tmp_path, capsys):
     assert code == 0
     assert out.exists()
     assert "±" in capsys.readouterr().out
+
+
+def _small(**extra):
+    kwargs = {
+        "models": {"SVC": ("SVC", {"C": [1, 10]}), "Ridge": (RidgeClassifier(), {})},
+        "datasets": ["linearly_separable"],
+        "seeds": [0, 1, 2, 3],
+        "n_samples": 50,
+        "cv": 2,
+    }
+    kwargs.update(extra)
+    return run_benchmark(**kwargs)
+
+
+def test_resume_skips_finished_runs_and_gives_the_same_table(tmp_path):
+    path = tmp_path / "runs.csv"
+    partial = _small(seeds=[0, 1], results_path=path)
+    assert len(partial) == 4
+    full = _small(results_path=path)
+    assert len(full) == 8
+    fresh = _small()
+    key = ["model", "dataset", "seed"]
+    a = full.sort_values(key).reset_index(drop=True)
+    b = fresh.sort_values(key).reset_index(drop=True)
+    np.testing.assert_allclose(a["test_score"], b["test_score"])
+
+
+def test_resume_does_not_rerun(tmp_path, monkeypatch):
+    path = tmp_path / "runs.csv"
+    _small(results_path=path)
+
+    def boom(*args, **kwargs):
+        raise AssertionError("a finished run was repeated")
+
+    monkeypatch.setattr("qcml.bench.benchmark.GridSearchCV", boom)
+    assert len(_small(results_path=path)) == 8
+
+
+def test_own_arrays_and_own_generator_work():
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(60, 2))
+    y = (X[:, 0] > 0).astype(int)  # labels 0/1 are converted to -1/1
+
+    def make(n_samples, random_state):
+        r = np.random.default_rng(random_state)
+        Z = r.normal(size=(n_samples, 2))
+        return Z, (Z[:, 1] > 0).astype(int)
+
+    results = run_benchmark(
+        ["SVC"], {"arrays": (X, y), "func": make}, seeds=[0, 1], n_samples=50, cv=2
+    )
+    assert len(results) == 4
+    assert (results["error"] == "").all()
+    assert results["test_score"].min() > 0.7
+
+
+def test_compare_pairs_runs_and_counts_wins():
+    from qcml.bench.benchmark import compare
+
+    results = _small(seeds=range(8))
+    table = compare(results, "SVC", "Ridge")
+    row = table.iloc[0]
+    assert row["n_pairs"] == 8
+    assert row["wins_a"] + row["wins_b"] + row["ties"] == 8
+    wide = results.pivot(index="seed", columns="model", values="test_score")
+    assert row["mean_diff"] == pytest.approx((wide["SVC"] - wide["Ridge"]).mean())
+    with pytest.raises(ValueError, match="not in the results"):
+        compare(results, "SVC", "nope")
+
+
+def test_compare_p_value_for_a_clear_difference():
+    import pandas as pd
+
+    from qcml.bench.benchmark import compare
+
+    rows = []
+    for seed in range(8):
+        rows.append(("A", "d", seed, 0.9 + 0.001 * seed, ""))
+        rows.append(("B", "d", seed, 0.5, ""))
+    frame = pd.DataFrame(
+        rows, columns=["model", "dataset", "seed", "test_score", "error"]
+    )
+    out = compare(frame, "A", "B").iloc[0]
+    assert out["wins_a"] == 8
+    assert out["p_value"] == pytest.approx(2 / 2**8)  # exact smallest p for n = 8
+
+
+def test_markdown_table_marks_the_best_model():
+    from qcml.bench.benchmark import to_markdown
+
+    text = to_markdown(summarize(_small()))
+    lines = text.splitlines()
+    assert lines[0].startswith("| dataset | SVC | Ridge |")
+    assert "**" in lines[2]
+    assert "±" in lines[2]

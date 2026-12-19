@@ -289,3 +289,44 @@ def test_projected_kernel_input_validation():
         qk.projected_quantum_kernel(
             np.zeros(2), np.zeros(2), gamma=1.0, embedding="QAOA"
         )
+
+
+def test_amplitude_kernel_closed_form():
+    """Amplitude encoding gives |<x|y>|^2 / (|x|^2 |y|^2) = cos^2 of the angle."""
+    a, b = np.array([1.0, 2.0, 3.0]), np.array([0.5, -1.0, 2.0])
+    expected = float((a @ b) ** 2 / ((a @ a) * (b @ b)))
+    assert float(qk.amplitude_embedding_kernel(a, b)) == pytest.approx(expected)
+
+
+def test_projected_kernel_matches_one_qubit_closed_form():
+    """One-qubit IQP embedding (H RZ(x) H RZ(x)|0>) has the Bloch vector
+    (sin^2 x, -sin x cos x, cos x); the projected kernel is the Gaussian of the
+    squared distance between Bloch vectors (Huang et al., 2021, Eq. 9)."""
+
+    def bloch(x):
+        return np.array([np.sin(x) ** 2, -np.sin(x) * np.cos(x), np.cos(x)])
+
+    x, y, gamma = 0.7, -0.4, 0.5
+    expected = np.exp(-gamma * np.sum((bloch(x) - bloch(y)) ** 2))
+    got = qk.projected_quantum_kernel(
+        np.array([x]), np.array([y]), embedding="IQP", gamma=gamma
+    )
+    assert float(got) == pytest.approx(float(expected))
+
+
+def test_projected_kernel_on_equal_points_is_one():
+    x = np.array([0.3, -0.8])
+    got = qk.projected_quantum_kernel(x, x, embedding="Hamiltonian", gamma=2.0)
+    assert float(got) == pytest.approx(1.0)
+
+
+def test_iqp_kernel_one_qubit_matches_state_overlap():
+    """Two IQP layers on one qubit: K = (1 + r(x) . r(y)) / 2 for Bloch vectors r."""
+
+    def bloch(x):
+        return np.array([np.sin(x) ** 2, -np.sin(x) * np.cos(x), np.cos(x)])
+
+    x, y = 0.7, -0.4
+    expected = (1 + bloch(x) @ bloch(y)) / 2
+    got = qk.iqp_embedding_kernel(np.array([x]), np.array([y]), repeats=2)
+    assert float(got) == pytest.approx(float(expected))

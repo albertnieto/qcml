@@ -236,7 +236,9 @@ suite, CI and contributor documentation.
 - `qcml.bench.run_benchmark` and `summarize`, and a command line `python -m qcml.bench`
   (also `qcml-benchmark`): compare many models on many datasets and seeds, with
   cross-validation on the training part only, and a mean ± std table. New guide:
-  "Compare models in one command".
+  "Compare models in one command". It can resume from a CSV file, use your own data
+  (arrays, a function or `--csv-data`), compare two models with a paired Wilcoxon test
+  (`compare`) and print a markdown table (`to_markdown`).
 - **Documentation site** (MkDocs Material, built in CI and published to GitHub
   Pages on release tags): getting started, a step-by-step tutorial on a fair
   quantum-vs-classical benchmark, guides to kernels, models, benchmarking,
