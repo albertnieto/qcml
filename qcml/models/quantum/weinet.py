@@ -50,7 +50,7 @@ def _filter_mask(filter_name):
     return np.array(_FILTER_MASKS[filter_name])
 
 
-class WeiNet(BaseEstimator, ClassifierMixin):
+class WeiNet(ClassifierMixin, BaseEstimator):
     """
     Quantum convolutional neural network from https://arxiv.org/abs/2104.06918v3  (see fig 2 of plots)
 

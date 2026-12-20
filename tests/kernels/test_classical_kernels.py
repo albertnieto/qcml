@@ -88,6 +88,12 @@ REFERENCE_CASES = [
         float(pairwise.laplacian_kernel([X], [Y], gamma=0.3)[0, 0]),
     ),
     (
+        "cosine_kernel",
+        {},
+        (X, Y),
+        float(pairwise.cosine_similarity([X], [Y])[0, 0]),
+    ),
+    (
         "chi_squared_kernel",
         {"eps": 0.0},
         (POS_X, POS_Y),
@@ -177,3 +183,14 @@ def test_quantum_kernels_are_exposed_lazily():
     assert callable(kernels.iqp_embedding_kernel)
     with pytest.raises(AttributeError):
         _ = kernels.not_a_kernel
+
+
+def test_cosine_kernel_zero_vector_and_batches_match_scikit_learn():
+    from qcml.kernels import cosine_kernel
+
+    A = np.array([[1.0, 2.0], [0.0, 0.0], [-3.0, 1.0]])
+    B = np.array([[2.0, 0.5], [0.0, 0.0]])
+    expected = pairwise.cosine_similarity(A, B)
+    got = np.asarray(cosine_kernel(A[:, None, :], B[None, :, :]))
+    np.testing.assert_allclose(got, expected, atol=1e-12)
+    assert not np.isnan(got).any()

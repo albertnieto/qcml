@@ -387,3 +387,20 @@ def test_svc_still_accepts_a_precomputed_kernel():
     y = np.where(X[:, 0] > 0, 1, -1)
     model = M.SVC(kernel="precomputed").fit(X @ X.T, y)
     assert np.mean(model.predict(X @ X.T) == y) > 0.9
+
+
+def test_every_sklearn_model_is_recognised_as_a_classifier():
+    """``ClassifierMixin`` must come before ``BaseEstimator``: otherwise scikit-learn
+    (>= 1.6) does not see a classifier, uses unstratified folds in
+    ``GridSearchCV(cv=k)`` and refuses scorers such as ``roc_auc``."""
+    from sklearn.base import is_classifier
+
+    import qcml.models as qm
+
+    not_estimators = {
+        "KernelMLPClassifier"
+    }  # a plain PyTorch wrapper, not an estimator
+    for name in qm.__all__:
+        if name in not_estimators:
+            continue
+        assert is_classifier(getattr(qm, name)()), f"{name} is not seen as a classifier"

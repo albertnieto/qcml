@@ -107,14 +107,13 @@ class ModelScoring:
             )
         )
 
-        if hasattr(classifier, "loss_history_"):
-            if self.plot_loss:
-                import matplotlib.pyplot as plt
+        if hasattr(classifier, "loss_history_") and self.plot_loss:
+            import matplotlib.pyplot as plt
 
-                plt.plot(classifier.loss_history_)
-                plt.xlabel("Iterations")
-                plt.ylabel("Loss")
-                plt.show()
+            plt.plot(classifier.loss_history_)
+            plt.xlabel("Iterations")
+            plt.ylabel("Loss")
+            plt.show()
 
         if hasattr(classifier, "n_qubits_"):
             logging.info(" ".join(["Num qubits", f"{classifier.n_qubits_}"]))
@@ -208,10 +207,7 @@ class ModelScoring:
         logging.info(
             "Hyperparam grid: "
             + " ".join(
-                [
-                    f"{key}: {self.hyperparam_grid[key]}"
-                    for key in self.hyperparam_grid.keys()
-                ]
+                [f"{key}: {self.hyperparam_grid[key]}" for key in self.hyperparam_grid]
             )
         )
 

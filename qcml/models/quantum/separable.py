@@ -29,7 +29,7 @@ from qcml.utils.model import chunk_vmapped_fn, make_kernel_classifier, train
 jax.config.update("jax_enable_x64", True)
 
 
-class SeparableVariationalClassifier(BaseEstimator, ClassifierMixin):
+class SeparableVariationalClassifier(ClassifierMixin, BaseEstimator):
     r"""
     Variational model that uses only separable operations (i.e. there is no entanglement in the model). The circuit
     consists of layers of encoding gates and parameterised unitaries followed by measurement of an observable.
@@ -251,7 +251,7 @@ class SeparableVariationalClassifier(BaseEstimator, ClassifierMixin):
         return X * self.scaling
 
 
-class SeparableKernelClassifier(BaseEstimator, ClassifierMixin):
+class SeparableKernelClassifier(ClassifierMixin, BaseEstimator):
     r"""
     A kernel model that uses a separable embedding. The embedding consists of layers of fixed single qubit X
     rotations by an angle :math:`pi/4` on the Bloch sphere and single qubit Y rotation data encoding gates.

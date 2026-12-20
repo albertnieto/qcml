@@ -46,7 +46,7 @@ def tensor_ops(ops, idxs, n_qubits):
     return tensor_op
 
 
-class QuantumBoltzmannMachine(BaseEstimator, ClassifierMixin):
+class QuantumBoltzmannMachine(ClassifierMixin, BaseEstimator):
     """
     Variational Quantum Boltzmann Machine from https://arxiv.org/abs/2006.06004
 

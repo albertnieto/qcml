@@ -26,7 +26,7 @@ from qcml.utils.model import chunk_vmapped_fn, train
 jax.config.update("jax_enable_x64", True)
 
 
-class TreeTensorClassifier(BaseEstimator, ClassifierMixin):
+class TreeTensorClassifier(ClassifierMixin, BaseEstimator):
     r"""
     Tree tensor network classifier from https://arxiv.org/abs/2011.06258v2 (see figure 1)
 

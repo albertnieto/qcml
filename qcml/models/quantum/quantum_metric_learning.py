@@ -58,7 +58,7 @@ def _random_pairs(A, B, key, batch_size):
     return A[idx_a], B[idx_b]
 
 
-class QuantumMetricLearner(BaseEstimator, ClassifierMixin):
+class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
     """
     Following https://arxiv.org/abs/2001.03622.
 

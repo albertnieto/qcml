@@ -25,7 +25,7 @@ from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn, train
 
 
-class DressedQuantumCircuitClassifier(BaseEstimator, ClassifierMixin):
+class DressedQuantumCircuitClassifier(ClassifierMixin, BaseEstimator):
     r"""
     Dressed quantum circuit from https://arxiv.org/abs/1912.08278. The model consists of the following sequence
         * a single layer fully connected trainable neural network with tanh activation function

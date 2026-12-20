@@ -70,7 +70,7 @@ def save_results_to_csv(
     )
 
     # Determine the sorting order
-    ascending = True if order == "asc" else False
+    ascending = order == "asc"
 
     # Sort the DataFrame
     df_results = df_results.sort_values(by=by, ascending=ascending)

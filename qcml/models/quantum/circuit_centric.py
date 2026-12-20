@@ -25,7 +25,7 @@ from qcml.utils.model import chunk_vmapped_fn, train
 jax.config.update("jax_enable_x64", True)
 
 
-class CircuitCentricClassifier(BaseEstimator, ClassifierMixin):
+class CircuitCentricClassifier(ClassifierMixin, BaseEstimator):
     r"""
     A variational quantum model based on https://arxiv.org/pdf/1804.03680v2.pdf.
 

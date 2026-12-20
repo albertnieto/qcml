@@ -64,7 +64,7 @@ def construct_cnn(output_channels, kernel_shape):
     return CNN()
 
 
-class QuanvolutionalNeuralNetwork(BaseEstimator, ClassifierMixin):
+class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
     r"""
     Quanvolutional Neural network described in https://arxiv.org/pdf/1904.04767v1.pdf.
 

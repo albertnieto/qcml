@@ -28,7 +28,7 @@ from qcml.utils.model import chunk_vmapped_fn, make_kernel_classifier
 jax.config.update("jax_enable_x64", True)
 
 
-class AnsatzEmbeddingKernel(BaseEstimator, ClassifierMixin):
+class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
     r"""
     Kernel version of the classifier from https://arxiv.org/pdf/1804.11326v2.pdf.
     The kernel function is given by

@@ -26,7 +26,7 @@ from qcml.utils.model import chunk_vmapped_fn, train
 jax.config.update("jax_enable_x64", True)
 
 
-class VanillaQNN(BaseEstimator, ClassifierMixin):
+class VanillaQNN(ClassifierMixin, BaseEstimator):
     """
     A vanilla implementation of a quantum neural network with layer-wise angle embedding and a layered
     variational circuit.

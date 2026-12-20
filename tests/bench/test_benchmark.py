@@ -188,3 +188,54 @@ def test_a_seed_whose_data_cannot_be_generated_is_reported_not_raised():
     table = summarize(results)
     assert table["n_runs"].iloc[0] == 2
     assert table["n_failed"].iloc[0] == 1
+
+
+def test_extra_metrics_are_reported_and_summarised():
+    results = _small(metrics=("balanced_accuracy", "f1", "roc_auc"), seeds=[0, 1])
+    for name in ("balanced_accuracy", "f1", "roc_auc"):
+        column = f"test_{name}"
+        assert column in results.columns
+        assert results[column].between(0, 1).all()
+    table = summarize(results, metric="test_roc_auc")
+    assert (table["n_runs"] == 2).all()
+    assert table["mean"].gt(0.8).all()
+
+
+def test_a_metric_the_model_cannot_give_is_nan_not_an_error():
+    from sklearn.base import BaseEstimator, ClassifierMixin
+
+    class SignOfFirstFeature(ClassifierMixin, BaseEstimator):
+        """Has ``predict`` only: no scores or probabilities for roc_auc."""
+
+        def fit(self, X, y):
+            self.classes_ = np.unique(y)
+            return self
+
+        def predict(self, X):
+            return np.where(np.asarray(X)[:, 0] > 0, 1, -1)
+
+    results = run_benchmark(
+        {"sign": (SignOfFirstFeature(), {})},
+        ["linearly_separable"],
+        seeds=[0],
+        n_samples=40,
+        cv=2,
+        metrics=("roc_auc",),
+    )
+    assert results["error"].iloc[0] == ""
+    assert np.isnan(results["test_roc_auc"].iloc[0])
+
+
+def test_command_line_prints_extra_metrics(capsys):
+    code = main(
+        [
+            "--models", "SVC",
+            "--datasets", "linearly_separable",
+            "--seeds", "2",
+            "--n-samples", "50",
+            "--cv", "2",
+            "--metrics", "f1",
+        ]
+    )  # fmt: skip
+    assert code == 0
+    assert "f1" in capsys.readouterr().out

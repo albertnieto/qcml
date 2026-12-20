@@ -141,10 +141,7 @@ if __name__ == "__main__":
     logging.info(
         "Hyperparam grid:"
         + " ".join(
-            [
-                (str(key) + ":" + str(hyperparam_grid[key]))
-                for key in hyperparam_grid.keys()
-            ]
+            [(str(key) + ":" + str(hyperparam_grid[key])) for key in hyperparam_grid]
         )
     )
 
@@ -207,14 +204,13 @@ if __name__ == "__main__":
             ]
         )
     )
-    if hasattr(classifier, "loss_history_"):
-        if args.plot_loss:
-            import matplotlib.pyplot as plt
+    if hasattr(classifier, "loss_history_") and args.plot_loss:
+        import matplotlib.pyplot as plt
 
-            plt.plot(classifier.loss_history_)
-            plt.xlabel("Iterations")
-            plt.ylabel("Loss")
-            plt.show()
+        plt.plot(classifier.loss_history_)
+        plt.xlabel("Iterations")
+        plt.ylabel("Loss")
+        plt.show()
 
     if hasattr(classifier, "n_qubits_"):
         logging.info(" ".join(["Num qubits", f"{classifier.n_qubits_}"]))

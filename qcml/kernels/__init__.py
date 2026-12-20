@@ -34,6 +34,7 @@ from .analysis import (
 from .classical import (
     anova_kernel,
     chi_squared_kernel,
+    cosine_kernel,
     gaussian_kernel,
     histogram_intersection_kernel,
     laplacian_kernel,
@@ -61,6 +62,7 @@ __all__ = [
     "normalize_trace",
     "anova_kernel",
     "chi_squared_kernel",
+    "cosine_kernel",
     "gaussian_kernel",
     "histogram_intersection_kernel",
     "laplacian_kernel",

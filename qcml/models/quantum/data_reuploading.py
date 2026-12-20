@@ -30,7 +30,7 @@ from qcml.utils.model import chunk_vmapped_fn, train
 jax.config.update("jax_enable_x64", True)
 
 
-class DataReuploadingClassifier(BaseEstimator, ClassifierMixin):
+class DataReuploadingClassifier(ClassifierMixin, BaseEstimator):
     r"""
     Data reuploading classifier from https://arxiv.org/abs/1907.02085. Here we code the 'multi-qubit classifier'.
     The model consists of layers of trainable data encoding unitaries. Each subsequent sequence of 3 elements of
