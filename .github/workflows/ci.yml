@@ -58,6 +58,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
           cache-dependency-glob: pyproject.toml
+          activate-environment: true
       - name: Install
         run: uv pip install -e . --group test
       - name: Fast tests
@@ -75,6 +76,7 @@ jobs:
           python-version: "3.12"
           enable-cache: true
           cache-dependency-glob: pyproject.toml
+          activate-environment: true
       - name: Install (CPU-only PyTorch)
         run: |
           uv pip install torch --index-url https://download.pytorch.org/whl/cpu
@@ -93,6 +95,7 @@ jobs:
           python-version: "3.12"
           enable-cache: true
           cache-dependency-glob: pyproject.toml
+          activate-environment: true
       - name: Install
         run: uv pip install -e . --group test
       - name: Slow tests (fit and predict every model)
