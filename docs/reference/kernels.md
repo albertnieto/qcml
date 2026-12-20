@@ -26,3 +26,14 @@ Each kernel takes `backend="numpy"`, `"jax"` or `"torch"`.
 ::: qcml.kernels.classical.anova_kernel
 ::: qcml.kernels.classical.chi_squared_kernel
 ::: qcml.kernels.classical.histogram_intersection_kernel
+
+## Kernel analysis
+
+::: qcml.kernels.analysis
+    options:
+      members:
+        - kernel_target_alignment
+        - model_complexity
+        - geometric_difference
+        - effective_dimension
+        - normalize_trace
