@@ -1,0 +1,92 @@
+# Benchmark results
+
+This page shows one benchmark of five kernel models on four synthetic datasets, 20 seeds
+each. Everything here is produced by one script, so you can repeat it:
+
+```bash
+python tools/benchmark_study.py results/ --seeds 20 --n-samples 200
+```
+
+(roughly 10 to 15 minutes on 4 CPU cores; `results/runs.csv` is saved after every run, so the
+script can be stopped and started again.) The code to read this page's tables is
+`qcml.bench.run_benchmark`; see [Compare models](guides/compare-models.md).
+
+## What was measured
+
+- **Datasets** (200 points each, the generators of `qcml.data` with the default settings of
+  the runner): `linearly_separable` (2 features), `two_curves` (2 features, degree 3),
+  `hidden_manifold` (4 features, manifold dimension 2) and `hyperplanes` (4 features,
+  3 hyperplanes of dimension 2).
+- **Protocol:** for every seed, 25 % of the points are held out. Each model chooses its
+  settings by 3-fold cross-validation on the other 75 % only, is refit on all of that
+  part, and is scored once on the held-out points. The seed sets the data, the split and
+  the model's `random_state`.
+- **Models and the settings they searched:**
+
+| Model | Grid searched |
+| --- | --- |
+| SVC (RBF) | `C` in 0.1, 1, 10, 100 and `gamma` in "scale", 0.1, 1 |
+| SVC (linear) | `C` in 0.1, 1, 10, 100 |
+| IQP kernel (`IQPKernelClassifier`) | `C` as above, `repeats` in 1, 2 |
+| Projected quantum kernel (`ProjectedQuantumKernel`) | `C` as above, `gamma_factor` in 0.1, 1, 10 |
+| Separable kernel (`SeparableKernelClassifier`) | `C` as above, `encoding_layers` in 1, 2 |
+
+The quantum models are simulated on a classical computer; no quantum hardware is involved.
+
+## Test accuracy (mean ± standard deviation over 20 seeds)
+
+The best mean in each row is in bold.
+
+| dataset | SVC (RBF) | SVC (linear) | IQP kernel | Projected quantum kernel | Separable kernel |
+|---|---|---|---|---|---|
+| linearly_separable | 0.997 ± 0.007 | **1.000 ± 0.000** | 0.993 ± 0.012 | 0.857 ± 0.046 | 0.994 ± 0.013 |
+| two_curves | 0.819 ± 0.104 | 0.544 ± 0.117 | 0.746 ± 0.116 | **0.830 ± 0.078** | 0.698 ± 0.127 |
+| hidden_manifold | 0.970 ± 0.034 | 0.963 ± 0.043 | 0.957 ± 0.049 | 0.896 ± 0.061 | **0.971 ± 0.024** |
+| hyperplanes | **0.928 ± 0.034** | 0.846 ± 0.089 | 0.896 ± 0.060 | 0.907 ± 0.060 | 0.876 ± 0.072 |
+
+`hyperplanes` has 19 seeds: for seed 8 the generator cannot make a valid dataset
+("Only 90 candidate points in one class, 100 needed"), so that seed is a failed run for
+all models and is left out of the means (the runner reports it instead of stopping).
+
+## Is a difference real?
+
+Each quantum model against the RBF SVM, with the paired Wilcoxon test of
+[`compare`](guides/compare-models.md) (`mean_diff` is quantum minus RBF; wins are
+counted over the paired seeds). A p-value below 0.05 is marked ✔. Twelve tests were run,
+so one or two p-values just under 0.05 could happen by chance; the smaller ones are
+more trustworthy.
+
+| Model vs SVC (RBF) | dataset | mean_diff | wins / losses / ties | p-value | |
+|---|---|---|---|---|---|
+| IQP kernel | linearly_separable | −0.004 | 1 / 4 / 15 | 0.157 | |
+| IQP kernel | two_curves | −0.073 | 3 / 13 / 4 | 0.009 | ✔ worse |
+| IQP kernel | hidden_manifold | −0.013 | 4 / 11 / 5 | 0.057 | |
+| IQP kernel | hyperplanes | −0.033 | 7 / 11 / 1 | 0.023 | ✔ worse |
+| Projected quantum kernel | linearly_separable | −0.140 | 0 / 20 / 0 | 0.00009 | ✔ worse |
+| Projected quantum kernel | two_curves | +0.011 | 12 / 8 / 0 | 0.955 | |
+| Projected quantum kernel | hidden_manifold | −0.074 | 1 / 18 / 1 | 0.00014 | ✔ worse |
+| Projected quantum kernel | hyperplanes | −0.021 | 7 / 9 / 3 | 0.192 | |
+| Separable kernel | linearly_separable | −0.003 | 0 / 3 / 17 | 0.083 | |
+| Separable kernel | two_curves | −0.121 | 3 / 16 / 1 | 0.003 | ✔ worse |
+| Separable kernel | hidden_manifold | +0.001 | 4 / 5 / 11 | 0.809 | |
+| Separable kernel | hyperplanes | −0.053 | 5 / 12 / 2 | 0.009 | ✔ worse |
+
+## What you can and cannot conclude
+
+- **On these datasets no quantum kernel model is reliably better than a tuned RBF SVM.**
+  The only rows where a quantum model has the higher mean (projected kernel on
+  `two_curves`, separable kernel on `hidden_manifold`) have p-values of 0.96 and 0.81:
+  those are ties, not wins. In 6 of the 12 comparisons the RBF SVM is significantly better.
+- The datasets are small, synthetic and low-dimensional (2 to 4 features, 200 points) and
+  most are easy for a classical kernel. This is data on which a classical kernel is expected to do well, so
+  it says nothing about data that is built to be hard for classical kernels (see
+  [Compare kernels](guides/kernel-analysis.md)).
+- The data was not rescaled. Quantum feature maps put each feature into a rotation
+  angle, so the range of the features matters a lot (see
+  [Troubleshooting](guides/troubleshooting.md)). The poor result of the projected kernel
+  on `linearly_separable` (points in [−1, 1]) may partly come from this. A different
+  scaling or wider grids could change the ranking between the quantum models.
+- Cross-validation chose among 4 to 12 settings per model, with the same 3 folds for
+  every model. A larger search could help any of the models.
+- Time: the quantum kernel models took between 0.5 and 2.8 s per run (search and final
+  fit included) against about 0.1 s for the RBF SVM, on a simulator with 2 to 5 qubits.

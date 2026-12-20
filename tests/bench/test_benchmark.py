@@ -169,3 +169,22 @@ def test_markdown_table_marks_the_best_model():
     assert lines[0].startswith("| dataset | SVC | Ridge |")
     assert "**" in lines[2]
     assert "±" in lines[2]
+
+
+def test_a_seed_whose_data_cannot_be_generated_is_reported_not_raised():
+    def sometimes_fails(n_samples, random_state):
+        if random_state == 1:
+            raise ValueError("cannot make this seed")
+        rng = np.random.default_rng(random_state)
+        X = rng.normal(size=(n_samples, 2))
+        return X, (X[:, 0] > 0).astype(int)
+
+    results = run_benchmark(
+        ["SVC"], {"flaky": sometimes_fails}, seeds=[0, 1, 2], n_samples=40, cv=2
+    )
+    assert len(results) == 3
+    failed = results[results["seed"] == 1].iloc[0]
+    assert "data generation failed" in failed["error"]
+    table = summarize(results)
+    assert table["n_runs"].iloc[0] == 2
+    assert table["n_failed"].iloc[0] == 1

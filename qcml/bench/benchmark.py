@@ -195,6 +195,15 @@ def run_benchmark(
     if not isinstance(datasets, Mapping):
         datasets = {d: d for d in datasets}
     resolved = {label: _resolve_model(spec) for label, spec in models.items()}
+    for ds_spec in datasets.values():  # fail early on a wrong name
+        if isinstance(ds_spec, str) or (
+            isinstance(ds_spec, tuple) and isinstance(ds_spec[0], str)
+        ):
+            name = ds_spec if isinstance(ds_spec, str) else ds_spec[0]
+            if name not in _generators():
+                raise ValueError(
+                    f"Unknown dataset {name!r}. Choose from {sorted(_generators())}."
+                )
 
     rows = []
     done: set[tuple] = set()
@@ -209,10 +218,32 @@ def run_benchmark(
         logger.info("Resuming: %d runs already done", len(done))
     for ds_label, ds_spec in datasets.items():
         for seed in seeds:
-            X, y = _make_data(ds_label, ds_spec, n_samples, seed)
-            X_train, X_test, y_train, y_test = train_test_split(
-                X, y, test_size=test_size, random_state=seed, stratify=y
-            )
+            pending = [m for m in resolved if (m, ds_label, int(seed)) not in done]
+            if not pending:
+                continue
+            try:
+                X, y = _make_data(ds_label, ds_spec, n_samples, seed)
+                X_train, X_test, y_train, y_test = train_test_split(
+                    X, y, test_size=test_size, random_state=seed, stratify=y
+                )
+            except ValueError as exc:  # e.g. a generator that cannot make this seed
+                logger.warning("%s (seed %s): no data: %s", ds_label, seed, exc)
+                for label in pending:
+                    rows.append(
+                        {
+                            "model": label,
+                            "dataset": ds_label,
+                            "seed": seed,
+                            "test_score": np.nan,
+                            "cv_score": np.nan,
+                            "best_params": {},
+                            "error": f"data generation failed: {exc}",
+                            "fit_seconds": 0.0,
+                        }
+                    )
+                if results_path is not None:
+                    pd.DataFrame(rows).to_csv(results_path, index=False)
+                continue
             for label, (estimator, grid) in resolved.items():
                 if (label, ds_label, int(seed)) in done:
                     continue

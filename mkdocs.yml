@@ -47,6 +47,7 @@ nav:
       - Reproducibility: guides/reproducibility.md
       - Troubleshooting: guides/troubleshooting.md
   - Examples: examples.md
+  - Results: results.md
   - API reference:
       - qcml.kernels: reference/kernels.md
       - qcml.models: reference/models.md
