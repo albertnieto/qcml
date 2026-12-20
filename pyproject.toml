@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -35,43 +35,43 @@ classifiers = [
 ]
 # Core dependencies: everything needed for kernels, models and the benchmark engine.
 dependencies = [
-    "numpy>=1.26",
-    "scipy>=1.11",
-    "scikit-learn>=1.4",
-    "pandas>=2.1",
+    "numpy>=2.4.6",
+    "scipy>=1.17.1",
+    "scikit-learn>=1.9.1",
+    "pandas>=3.1.2",
     # PennyLane <=0.45 calls jax.core.is_concrete, which JAX 0.11 removed.
-    "jax>=0.4.30,<0.11",
-    "optax>=0.2.2",
-    "flax>=0.8.5",
-    "pennylane>=0.42",
+    "jax>=0.10.2,<0.11",
+    "optax>=0.2.9",
+    "flax>=0.12.8",
+    "pennylane>=0.45.1",
 ]
 
 [project.optional-dependencies]
 # PyTorch backend for classical kernels and the state-vector simulator.
-torch = ["torch>=2.2"]
+torch = ["torch>=2.15.0"]
 # Plotting helpers in qcml.visualization and qcml.utils.visualization.
-viz = ["matplotlib>=3.8", "seaborn>=0.13", "sympy>=1.12", "ipython>=8.0"]
+viz = ["matplotlib>=3.11.2", "seaborn>=0.13.2", "sympy>=1.14.0", "ipython>=9.19.1"]
 # Bloch-sphere and state plots that rely on Qiskit / QuTiP.
-bloch = ["qiskit>=1.0", "qutip>=5.0"]
+bloch = ["qiskit>=2.6.3", "qutip>=5.3.1"]
 # Image datasets (MNIST, EuroSAT, DeepSat).
-datasets = ["torch>=2.2", "torchvision>=0.17"]
+datasets = ["torch>=2.15.0", "torchvision>=0.29.2"]
 # Dimensionality reduction helpers (qcml.utils.dimensional).
-analysis = ["umap-learn>=0.5"]
+analysis = ["umap-learn>=0.6.0"]
 # GPU monitoring helpers (qcml.utils.gpu).
-gpu = ["nvidia-ml-py>=12.535", "numba>=0.59"]
+gpu = ["nvidia-ml-py>=13.620.70", "numba>=0.68.1"]
 # Optional log sinks used by qcml.utils.log.
-logging = ["slack-sdk>=3.27", "dask>=2024.1"]
+logging = ["slack-sdk>=3.52.0", "dask>=2026.11.0"]
 all = ["qcml[torch,viz,bloch,datasets,analysis,gpu,logging]"]
 
 [dependency-groups]
-test = ["pytest>=8.0", "pytest-cov>=5.0"]
-lint = ["ruff>=0.8", "pre-commit>=3.7"]
-docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
+test = ["pytest>=9.2.0", "pytest-cov>=7.1.0"]
+lint = ["ruff>=0.17.7", "pre-commit>=4.7.0"]
+docs = ["mkdocs>=1.6.1,<2", "mkdocs-material>=9.8.2", "mkdocstrings[python]>=1.0.8"]
 dev = [
     { include-group = "test" },
     { include-group = "lint" },
-    "build>=1.2",
-    "twine>=5.1",
+    "build>=1.6.1",
+    "twine>=7.0.0",
 ]
 
 [project.scripts]
