@@ -235,6 +235,8 @@ suite, CI and contributor documentation.
 
 ### Added
 
+- `tools/benchmark_study.py` and a "Results" page: 5 kernel models on 4 datasets with 20
+  seeds, with paired tests against the RBF SVM.
 - `qcml.kernels.analysis` (also in `qcml.kernels`): `kernel_target_alignment`,
   `model_complexity`, `geometric_difference`, `effective_dimension` and `normalize_trace`
   from Huang et al. (2021) and Cristianini et al. (2001), with a guide and example 06.
@@ -243,7 +245,8 @@ suite, CI and contributor documentation.
   cross-validation on the training part only, and a mean ± std table. New guide:
   "Compare models in one command". It can resume from a CSV file, use your own data
   (arrays, a function or `--csv-data`), compare two models with a paired Wilcoxon test
-  (`compare`) and print a markdown table (`to_markdown`).
+  (`compare`) and print a markdown table (`to_markdown`). A seed for which a dataset
+  cannot be generated is reported as a failed run instead of stopping the benchmark.
 - **Documentation site** (MkDocs Material, built in CI and published to GitHub
   Pages on release tags): getting started, a step-by-step tutorial on a fair
   quantum-vs-classical benchmark, guides to kernels, models, benchmarking,
