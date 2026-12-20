@@ -125,9 +125,6 @@ def test_to_plain_makes_results_printable_and_parseable():
 
 
 def test_grid_search_results_can_be_analysed(tmp_path):
-    import matplotlib
-
-    matplotlib.use("Agg")
     from sklearn.datasets import make_classification
     from sklearn.linear_model import RidgeClassifier
 
@@ -222,7 +219,7 @@ def test_bloch_vector_has_the_right_signs():
 
 
 def test_importing_the_bloch_module_draws_nothing():
-    import matplotlib.pyplot as plt
+    plt = pytest.importorskip("matplotlib.pyplot")
 
     import qcml.utils.visualization.bloch  # noqa: F401
 
@@ -230,8 +227,8 @@ def test_importing_the_bloch_module_draws_nothing():
 
 
 def test_plot_2d_dataset_uses_both_csv_files(tmp_path, monkeypatch):
-    import matplotlib
-
+    matplotlib = pytest.importorskip("matplotlib")
+    pytest.importorskip("seaborn")
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
@@ -250,8 +247,7 @@ def test_plot_2d_dataset_uses_both_csv_files(tmp_path, monkeypatch):
 
 
 def test_circle_notation_default_omit_line_works(monkeypatch):
-    import matplotlib
-
+    matplotlib = pytest.importorskip("matplotlib")
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
@@ -282,3 +278,18 @@ def test_hyperparameter_settings_only_name_real_models_and_parameters():
         params = set(getattr(qm, name)().get_params())
         unknown = set(grid) - params
         assert not unknown, f"{name} has no parameters {sorted(unknown)}"
+
+
+def test_analysis_and_bloch_helpers_work_without_matplotlib():
+    code = (
+        "import sys\n"
+        "for m in ('matplotlib', 'matplotlib.pyplot', 'seaborn', 'qutip'):\n"
+        "    sys.modules[m] = None\n"
+        "import qcml.utils.analysis.grid_search\n"
+        "from qcml.utils.visualization.bloch import compute_bloch_vector\n"
+        "assert compute_bloch_vector([1, 0]) == [0.0, 0.0, 1.0]\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=120
+    )
+    assert result.returncode == 0, result.stderr[-1500:]

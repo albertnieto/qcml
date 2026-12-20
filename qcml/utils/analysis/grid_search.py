@@ -15,12 +15,23 @@
 import ast
 import logging
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import seaborn as sns
 
 logger = logging.getLogger(__name__)
+
+
+def _plotting():
+    """Import matplotlib and seaborn only when a plot is drawn (optional extras)."""
+    try:
+        import matplotlib.pyplot as plt
+        import seaborn as sns
+    except ImportError as exc:  # pragma: no cover - depends on the environment
+        raise ImportError(
+            "Plotting needs matplotlib and seaborn. "
+            "Install them with: pip install 'qcml[viz]'"
+        ) from exc
+    return plt, sns
 
 
 def _parse_literal(text):
@@ -80,6 +91,7 @@ class GridSearchAnalysis:
         legend_title=None,
         palette="husl",
     ):
+        plt, sns = _plotting()
         if self.df is None:
             raise ValueError("No data loaded.")
 
@@ -174,6 +186,7 @@ class GridSearchAnalysis:
         title=None,
         x_labels=None,
     ):
+        plt, sns = _plotting()
         if self.df is None:
             raise ValueError("No data loaded.")
 

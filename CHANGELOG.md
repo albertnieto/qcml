@@ -27,6 +27,8 @@ suite, CI and contributor documentation.
 - `qcml.utils.visualization.bloch.compute_bloch_vector` returned the wrong sign for
   the Y coordinate (`|+i>` came out as `-Y`). Importing the module also drew plots
   at once; the plots now run only from `__main__` or when you call the functions.
+- `GridSearchAnalysis` and the Bloch helpers no longer import matplotlib, seaborn or
+  qutip when the module is imported; they are needed only when a plot is drawn.
 - `plot_2d_dataset` read the training CSV twice and never used the test CSV.
 - `CircleNotation` crashed with its own default `omit_line=False`.
 - `hyperparameter_settings` named models that do not exist in qcml
