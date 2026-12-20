@@ -316,9 +316,7 @@ def showUtilization(all=False, attrList=None, useOldCode=False):
                     f".{attrDict['precision']}" if "precision" in attrDict else ""
                 )
                 attrSuffix = str(attrDict["suffix"]) if "suffix" in attrDict else ""
-                attrTransform = (
-                    attrDict["transform"] if "transform" in attrDict else lambda x: x
-                )
+                attrTransform = attrDict.get("transform", lambda x: x)
                 for gpu in GPUs:
                     attr = getattr(gpu, attrDict["attr"])
                     attr = attrTransform(attr)

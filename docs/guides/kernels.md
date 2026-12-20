@@ -102,6 +102,7 @@ k(x, y) = \exp\!\Big(-\gamma \sum_{q}\sum_{P \in \{X,Y,Z\}}
 | `sigmoid_kernel` | \(\tanh(\alpha\, x\cdot y + c)\) | `alpha`, `c` |
 | `rbf_kernel`, `gaussian_kernel` | \(\exp(-\gamma\lVert x-y\rVert^2)\) | `gamma` (`None` = 1 / n_features) |
 | `laplacian_kernel` | \(\exp(-\gamma\lVert x-y\rVert_1)\) | `gamma` |
+| `cosine_kernel` | \(x\cdot y/(\lVert x\rVert\lVert y\rVert)\) | |
 | `anova_kernel` | \(\big(\sum_i e^{-\sigma (x_i-y_i)^2}\big)^{d}\) | `d`, `sigma` |
 | `chi_squared_kernel` | \(\sum_i 2 x_i y_i/(x_i+y_i+\varepsilon)\) | `eps` |
 | `histogram_intersection_kernel` | \(\sum_i \min(x_i, y_i)\) | |

@@ -123,6 +123,22 @@ results = run_benchmark(
 From the command line: `--csv-data data.csv` (comma-separated numbers, no header, label
 in the last column). There must be exactly two classes; they are renamed to -1 and 1.
 
+## More metrics than accuracy
+
+Accuracy hides a lot when classes are unbalanced. Ask for more with `metrics`; each adds
+a column `test_<name>` computed on the held-out part (the settings are still chosen with
+`scoring`):
+
+```bash
+python -m qcml.bench --models SVC --datasets two_curves --seeds 5 \
+    --metrics balanced_accuracy f1 roc_auc
+```
+
+In Python: `run_benchmark(..., metrics=("balanced_accuracy", "f1", "roc_auc"))`, then
+`summarize(results, metric="test_f1")`. Any scikit-learn scoring name works. A metric a
+model cannot give is `NaN` for that model: `roc_auc` needs scores or probabilities
+(`SVC` gives scores; `IQPKernelClassifier` gives probabilities).
+
 ## What happens when a model fails
 
 A run that raises an error does not stop the benchmark. It is logged, kept in the table

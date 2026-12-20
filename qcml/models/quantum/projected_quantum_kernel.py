@@ -26,7 +26,7 @@ from qcml.kernels.quantum_kernels import (
 from qcml.utils.model import make_kernel_classifier
 
 
-class ProjectedQuantumKernel(BaseEstimator, ClassifierMixin):
+class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
     r"""Projected quantum kernel classifier (Huang et al., 2021, arXiv:2011.01938).
 
     The kernel is

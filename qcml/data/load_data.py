@@ -48,10 +48,7 @@ def get_dataset(
         y (ndarray): Array of labels.
         If file_type is 'split', returns X_train, X_test, y_train, y_test.
     """
-    if parameters:
-        params = "_".join(parameters)
-    else:
-        params = ""
+    params = "_".join(parameters) if parameters else ""
 
     def load_file(file_type=None):
         # Build the filename based on the dataset name, file_type, and additional parameters

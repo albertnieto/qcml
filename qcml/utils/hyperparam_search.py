@@ -16,6 +16,7 @@
 """Utility functions for hyperparameter search"""
 
 import ast
+import contextlib
 import csv
 
 import numpy as np
@@ -80,9 +81,7 @@ def csv_to_dict(file_path):
         next(csvreader)  # skip the header
         for row in csvreader:
             hyperparameter, value = row
-            try:
-                value = ast.literal_eval(value)
-            except (ValueError, SyntaxError):
-                pass  # not a literal: keep the string
+            with contextlib.suppress(ValueError, SyntaxError):
+                value = ast.literal_eval(value)  # not a literal: keep the string
             result[hyperparameter] = value
     return result

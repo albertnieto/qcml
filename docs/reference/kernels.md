@@ -23,6 +23,7 @@ Each kernel takes `backend="numpy"`, `"jax"` or `"torch"`.
 ::: qcml.kernels.classical.rbf_kernel
 ::: qcml.kernels.classical.gaussian_kernel
 ::: qcml.kernels.classical.laplacian_kernel
+::: qcml.kernels.classical.cosine_kernel
 ::: qcml.kernels.classical.anova_kernel
 ::: qcml.kernels.classical.chi_squared_kernel
 ::: qcml.kernels.classical.histogram_intersection_kernel

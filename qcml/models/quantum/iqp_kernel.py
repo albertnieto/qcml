@@ -26,7 +26,7 @@ from qcml.utils.model import make_kernel_classifier
 jax.config.update("jax_enable_x64", True)
 
 
-class IQPKernelClassifier(BaseEstimator, ClassifierMixin):
+class IQPKernelClassifier(ClassifierMixin, BaseEstimator):
     r"""
     Kernel version of the IQP classifier (Havlíček et al., 2019, arXiv:1804.11326;
     Bowles et al., 2024, arXiv:2403.07059, Appendix C.9).

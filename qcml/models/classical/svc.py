@@ -25,6 +25,7 @@ from sklearn.svm import SVC as SVC_base
 from qcml.kernels import (
     anova_kernel,
     chi_squared_kernel,
+    cosine_kernel,
     gaussian_kernel,
     histogram_intersection_kernel,
     laplacian_kernel,
@@ -43,6 +44,7 @@ KERNELS = {
     "laplacian": laplacian_kernel,
     "anova": anova_kernel,
     "chi_squared": chi_squared_kernel,
+    "cosine": cosine_kernel,
     "histogram_intersection": histogram_intersection_kernel,
     "linear": linear_kernel,
     "polynomial": polynomial_kernel,

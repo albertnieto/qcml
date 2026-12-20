@@ -19,7 +19,7 @@ from jax import jit
 from sklearn.base import BaseEstimator, ClassifierMixin
 
 
-class Perceptron(BaseEstimator, ClassifierMixin):
+class Perceptron(ClassifierMixin, BaseEstimator):
     """Linear perceptron (Rosenblatt) trained for a fixed number of passes.
 
     The weights start at zero and the data is visited in order, so training is

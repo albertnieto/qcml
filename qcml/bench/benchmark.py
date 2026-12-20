@@ -47,6 +47,7 @@ import numpy as np
 import pandas as pd
 from sklearn.base import clone
 from sklearn.exceptions import ConvergenceWarning
+from sklearn.metrics import get_scorer
 from sklearn.model_selection import GridSearchCV, train_test_split
 
 logger = logging.getLogger(__name__)
@@ -115,6 +116,14 @@ def _resolve_model(spec) -> tuple[Any, dict[str, list]]:
     return estimator, dict(grid)
 
 
+def _extra_metric(name: str, estimator, X_test, y_test) -> float:
+    try:
+        return float(get_scorer(name)(estimator, X_test, y_test))
+    except Exception as exc:  # a model may not support this metric
+        logger.warning("Metric %s not available for %s: %s", name, estimator, exc)
+        return float("nan")
+
+
 def _two_classes(X, y, name: str):
     X, y = np.asarray(X), np.asarray(y)
     classes = np.unique(y)
@@ -131,9 +140,9 @@ def _make_data(label: str, spec, n_samples: int, seed: int):
     ``f(n_samples, random_state) -> (X, y)``, or fixed arrays ``(X, y)``.
     Fixed arrays are used as they are: the seed only changes the split.
     """
-    if isinstance(spec, tuple) and len(spec) == 2 and not isinstance(spec[0], str):
-        if not callable(spec[0]):
-            return _two_classes(spec[0], spec[1], label)
+    is_pair = isinstance(spec, tuple) and len(spec) == 2
+    if is_pair and not isinstance(spec[0], str) and not callable(spec[0]):
+        return _two_classes(spec[0], spec[1], label)
     if callable(spec):
         X, y = spec(n_samples=n_samples, random_state=seed)
         return _two_classes(X, y, label)
@@ -156,6 +165,7 @@ def run_benchmark(
     n_jobs: int | None = None,
     scoring: str = "accuracy",
     results_path: str | os.PathLike | None = None,
+    metrics: Sequence[str] = (),
 ) -> pd.DataFrame:
     """Benchmark models on datasets, one row per (model, dataset, seed).
 
@@ -177,6 +187,11 @@ def run_benchmark(
         test_size: Fraction of the data held out for the final score.
         n_jobs: Parallel jobs for the cross-validation (``None``: one).
         scoring: Any scikit-learn scoring name used for the choice and the final score.
+        metrics: Extra scikit-learn scoring names computed on the test part, for example
+            ``("balanced_accuracy", "f1", "roc_auc")``. Each adds a column
+            ``test_<name>``. They are only reported; the settings are still chosen with
+            ``scoring``. A metric a model cannot give (``roc_auc`` needs scores or
+            probabilities) is ``NaN`` for that model.
         results_path: Optional CSV file. The table is saved there after every run, and
             runs already in the file (without an error) are not repeated, so a
             stopped benchmark continues where it stopped. Use the same settings
@@ -270,6 +285,10 @@ def run_benchmark(
                         best_params=dict(search.best_params_),
                         error="",
                     )
+                    for name in metrics:
+                        row[f"test_{name}"] = _extra_metric(
+                            name, search.best_estimator_, X_test, y_test
+                        )
                 except Exception as exc:  # keep going; report in the table
                     logger.warning(
                         "%s on %s (seed %s) failed: %s", label, ds_label, seed, exc
@@ -287,19 +306,21 @@ def run_benchmark(
                 logger.info(
                     "%s / %s / seed %s: %s", label, ds_label, seed, row["test_score"]
                 )
-    return pd.DataFrame(rows, columns=_COLUMNS)
+    extra = [f"test_{name}" for name in metrics]
+    return pd.DataFrame(rows, columns=_COLUMNS + extra)
 
 
-def summarize(results: pd.DataFrame) -> pd.DataFrame:
+def summarize(results: pd.DataFrame, metric: str = "test_score") -> pd.DataFrame:
     """Average the test score over seeds: one row per (dataset, model).
 
-    The columns are ``mean``, ``std`` (sample standard deviation over seeds, 0
-    when there is a single run), ``n_runs`` (runs that finished) and
+    ``metric`` is the column to average (``"test_score"``, or one of the extra
+    ``test_<name>`` columns from ``run_benchmark(metrics=...)``). The columns are
+    ``mean``, ``std`` (sample standard deviation over seeds, 0 when there is a single run), ``n_runs`` (runs that finished) and
     ``n_failed``.
     """
     ok = results["error"].eq("")
     grouped = results.assign(ok=ok).groupby(["dataset", "model"], sort=False)
-    summary = grouped["test_score"].agg(mean="mean", std="std")
+    summary = grouped[metric].agg(mean="mean", std="std")
     summary["std"] = summary["std"].fillna(0.0)
     summary["n_runs"] = grouped["ok"].sum().astype(int)
     summary["n_failed"] = grouped["ok"].count().astype(int) - summary["n_runs"]
@@ -412,6 +433,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--cv", type=int, default=3)
     parser.add_argument("--n-jobs", type=int, default=None)
     parser.add_argument(
+        "--metrics",
+        nargs="+",
+        default=[],
+        help="extra metrics on the test part, e.g. balanced_accuracy f1 roc_auc",
+    )
+    parser.add_argument(
         "--output",
         help="save the per-run table to this CSV file after every run; "
         "if the file exists, finished runs are skipped (resume)",
@@ -447,6 +474,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         cv=args.cv,
         n_jobs=args.n_jobs,
         results_path=args.output,
+        metrics=args.metrics,
     )
     table = summarize(results)
     if args.markdown:
@@ -457,6 +485,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     ]
     cols = ["dataset", "model", "test accuracy", "n_runs", "n_failed"]
     sys.stdout.write(table[cols].to_string(index=False) + "\n")
+    for name in args.metrics:
+        extra = summarize(results, metric=f"test_{name}")
+        extra[name] = [
+            f"{m:.3f} ± {s:.3f}"
+            for m, s in zip(extra["mean"], extra["std"], strict=True)
+        ]
+        sys.stdout.write(
+            "\n" + extra[["dataset", "model", name]].to_string(index=False) + "\n"
+        )
     if args.compare:
         sys.stdout.write(compare(results, *args.compare).to_string(index=False) + "\n")
     return 1 if table["n_runs"].eq(0).any() else 0

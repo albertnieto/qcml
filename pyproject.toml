@@ -112,6 +112,7 @@ select = [
     "C4",  # flake8-comprehensions
     "NPY", # numpy-specific rules
     "PT",  # flake8-pytest-style
+    "SIM", # flake8-simplify
     "RUF100", # unused noqa
 ]
 ignore = [

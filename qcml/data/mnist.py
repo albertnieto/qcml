@@ -84,12 +84,12 @@ def generate_mnist(
         (X_train_original, y_train), (X_test_original, y_test) = mnist.load_data()
 
         # subselect a binary classification task
-        pick_train = [i for i, y in enumerate(y_train) if (y == digitA or y == digitB)]
+        pick_train = [i for i, y in enumerate(y_train) if (y in (digitA, digitB))]
         X_train_original = X_train_original[pick_train]
         y_train = y_train[pick_train]
         y_train = np.array([-1.0 if y == digitA else 1.0 for y in y_train])
 
-        pick_test = [i for i, y in enumerate(y_test) if (y == digitA or y == digitB)]
+        pick_test = [i for i, y in enumerate(y_test) if (y in (digitA, digitB))]
         X_test_original = X_test_original[pick_test]
         y_test = y_test[pick_test]
         y_test = np.array([-1.0 if y == digitA else 1.0 for y in y_test])

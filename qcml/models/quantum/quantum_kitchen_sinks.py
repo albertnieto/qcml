@@ -40,7 +40,7 @@ def _unregularised_logistic_regression():
     return LogisticRegression(C=np.inf, solver="lbfgs", tol=1e-3)
 
 
-class QuantumKitchenSinks(BaseEstimator, ClassifierMixin):
+class QuantumKitchenSinks(ClassifierMixin, BaseEstimator):
     r"""
     Quantum kitchen sinks model classical data classification.
 

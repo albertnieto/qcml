@@ -24,7 +24,7 @@ from sklearn.preprocessing import MinMaxScaler
 from qcml.utils.model import chunk_vmapped_fn, train
 
 
-class IQPVariationalClassifier(BaseEstimator, ClassifierMixin):
+class IQPVariationalClassifier(ClassifierMixin, BaseEstimator):
     r"""
     Variational verison of the classifier from https://arxiv.org/pdf/1804.11326v2.pdf.
     The model is a standard variational quantum classifier

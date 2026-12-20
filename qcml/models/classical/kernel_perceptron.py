@@ -18,7 +18,7 @@ from jax import jit
 from sklearn.base import BaseEstimator, ClassifierMixin
 
 
-class KernelPerceptron(BaseEstimator, ClassifierMixin):
+class KernelPerceptron(ClassifierMixin, BaseEstimator):
     """
     Kernel Perceptron classifier.
 

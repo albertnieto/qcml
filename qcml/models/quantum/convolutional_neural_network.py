@@ -56,7 +56,7 @@ def construct_cnn(output_channels, kernel_shape):
     return CNN()
 
 
-class ConvolutionalNeuralNetwork(BaseEstimator, ClassifierMixin):
+class ConvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
     r"""
     This implements a vanilla convolutional neural network (CNN) two-class classifier with JAX and flax
     (https://github.com/google/flax).

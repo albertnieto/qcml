@@ -24,6 +24,12 @@ suite, CI and contributor documentation.
 
 ### Fixed — wrong results
 
+- Almost all models declared `(BaseEstimator, ClassifierMixin)`. Since scikit-learn
+  1.6 the mixin must come first, otherwise `is_classifier(model)` is `False`. Then
+  `GridSearchCV(cv=k)` and `cross_val_score` split the data **without stratification**
+  (for `SVC` they were stratified), and scorers such as `roc_auc` refused the model.
+  All models now have `ClassifierMixin` first. Results that you got with
+  scikit-learn's cross-validation on these models can change slightly.
 - `qcml.utils.visualization.bloch.compute_bloch_vector` returned the wrong sign for
   the Y coordinate (`|+i>` came out as `-Y`). Importing the module also drew plots
   at once; the plots now run only from `__main__` or when you call the functions.
@@ -237,6 +243,8 @@ suite, CI and contributor documentation.
 
 - `tools/benchmark_study.py` and a "Results" page: 5 kernel models on 4 datasets with 20
   seeds, with paired tests against the RBF SVM.
+- `cosine_kernel` (NumPy, JAX and PyTorch; also `kernel="cosine"` in `SVCCustom`), tested
+  against scikit-learn.
 - `qcml.kernels.analysis` (also in `qcml.kernels`): `kernel_target_alignment`,
   `model_complexity`, `geometric_difference`, `effective_dimension` and `normalize_trace`
   from Huang et al. (2021) and Cristianini et al. (2001), with a guide and example 06.
@@ -245,7 +253,9 @@ suite, CI and contributor documentation.
   cross-validation on the training part only, and a mean ± std table. New guide:
   "Compare models in one command". It can resume from a CSV file, use your own data
   (arrays, a function or `--csv-data`), compare two models with a paired Wilcoxon test
-  (`compare`) and print a markdown table (`to_markdown`). A seed for which a dataset
+  (`compare`) and print a markdown table (`to_markdown`). Extra metrics
+  (`metrics=("balanced_accuracy", "f1", "roc_auc")` or `--metrics`) are reported as
+  `test_<name>` columns. A seed for which a dataset
   cannot be generated is reported as a failed run instead of stopping the benchmark.
 - **Documentation site** (MkDocs Material, built in CI and published to GitHub
   Pages on release tags): getting started, a step-by-step tutorial on a fair
