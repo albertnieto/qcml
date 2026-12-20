@@ -81,6 +81,9 @@ DEFAULT_GRIDS: dict[str, dict[str, list]] = {
     "SVC": {"C": [0.1, 1, 10, 100], "gamma": ["scale", 0.1, 1]},
     "IQPKernelClassifier": {"C": [1, 10, 100], "repeats": [1, 2]},
     "LinearSVC": {"C": [0.1, 1, 10]},
+    "RealSVFidelityKernelClassifier": {"C": [1, 10, 100]},
+    "RealSVProjectedKernelClassifier": {"C": [1, 10, 100], "gamma_factor": [0.1, 1]},
+    "RealSVVariationalClassifier": {"n_layers": [2, 4], "learning_rate": [0.05, 0.1]},
     "MLPClassifier": {"hidden_layer_sizes": [(16,), (32, 16)], "alpha": [1e-4, 1e-2]},
 }
 

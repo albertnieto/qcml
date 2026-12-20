@@ -257,6 +257,12 @@ suite, CI and contributor documentation.
   "Your own quantum kernel" and "Metrics", and example 07.
 - `tools/benchmark_study.py` and a "Results" page: 5 kernel models on 4 datasets with 20
   seeds, with paired tests against the RBF SVM.
+- realsv backend (simulator by the same author, `albertnieto/real-sv-`): `realsv_fidelity_kernel` and
+  `realsv_projected_kernel`, and the models `RealSVFidelityKernelClassifier`,
+  `RealSVProjectedKernelClassifier` and `RealSVVariationalClassifier` in `qcml.models` (also in
+  `run_benchmark`). They are thin wrappers: the code lives in `realsv.qml`. realsv is optional and not a
+  dependency; without it these names raise an `ImportError` with install instructions. The kernels agree
+  with the PennyLane kernels to 1e-10. See the guide "The realsv backend".
 - `matern_kernel` (`length_scale`, `nu` = 0.5, 1.5 or 2.5), `rational_quadratic_kernel`
   and `periodic_kernel` in NumPy, JAX and PyTorch, also available as `kernel="matern"`,
   `"rational_quadratic"` and `"periodic"` in `SVCCustom`. Tested against

@@ -64,6 +64,8 @@ _CUSTOM_KERNELS = (
     "train_kernel_alignment",
 )
 
+_REALSV_KERNELS = ("realsv_fidelity_kernel", "realsv_projected_kernel")
+
 __all__ = [
     "effective_dimension",
     "geometric_difference",
@@ -85,6 +87,7 @@ __all__ = [
     "sigmoid_kernel",
     *_QUANTUM_KERNELS,
     *_CUSTOM_KERNELS,
+    *_REALSV_KERNELS,
 ]
 
 
@@ -94,6 +97,9 @@ def __getattr__(name: str) -> Any:
         return getattr(module, name)
     if name in _CUSTOM_KERNELS:
         module = importlib.import_module(".custom", __name__)
+        return getattr(module, name)
+    if name in _REALSV_KERNELS:
+        module = importlib.import_module(".realsv_backend", __name__)
         return getattr(module, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 

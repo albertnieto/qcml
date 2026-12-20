@@ -44,6 +44,7 @@ nav:
       - Compare kernels: guides/kernel-analysis.md
       - Your own quantum kernel: guides/custom-kernels.md
       - Metrics: guides/metrics.md
+      - The realsv backend: guides/realsv.md
       - Datasets: guides/datasets.md
       - Simulator: guides/simulator.md
       - Reproducibility: guides/reproducibility.md

@@ -100,6 +100,24 @@ __all__ = [
 ]
 
 
+# Models that run on the realsv simulator. They live in ``realsv.qml``; these
+# names only forward to them, and realsv is imported when one is first used.
+# They are not in ``__all__`` because realsv is optional.
+_REALSV_MODELS = {
+    "RealSVFidelityKernelClassifier": "FidelityKernelSVC",
+    "RealSVProjectedKernelClassifier": "ProjectedKernelSVC",
+    "RealSVVariationalClassifier": "VariationalClassifier",
+}
+
+
+def __getattr__(name):
+    if name in _REALSV_MODELS:
+        from qcml.kernels.realsv_backend import require_realsv
+
+        return getattr(require_realsv(), _REALSV_MODELS[name])
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 # scikit-learn's own default for SVC(probability=...): False on older releases,
 # a "deprecated" sentinel from 1.9 on. Using it avoids a FutureWarning on every fit.
 _PROBABILITY_DEFAULT = (

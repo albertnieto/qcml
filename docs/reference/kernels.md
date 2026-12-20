@@ -51,3 +51,11 @@ Each kernel takes `backend="numpy"`, `"jax"` or `"torch"`.
         - geometric_difference
         - effective_dimension
         - normalize_trace
+
+## realsv backend
+
+::: qcml.kernels.realsv_backend
+    options:
+      members:
+        - realsv_fidelity_kernel
+        - realsv_projected_kernel

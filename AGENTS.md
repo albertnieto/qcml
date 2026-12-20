@@ -57,6 +57,7 @@ qcml/
       _backend.py         lazy loader: imports numpy/jax/torch sub-package on demand
       numpy/ jax/ torch/  one implementation per backend, same signature
     quantum_kernels.py    quantum kernels (PennyLane + JAX), each with a .gram_matrix fast path
+    realsv_backend.py     thin wrapper over realsv.qml (simulator in albertnieto/real-sv-, optional)
   models/
     quantum/              quantum classifiers (most adapted from XanaduAI/qml-benchmarks)
     classical/            SVC/perceptron/MLP baselines and kernel variants
