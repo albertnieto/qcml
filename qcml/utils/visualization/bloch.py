@@ -14,7 +14,6 @@
 
 from __future__ import annotations
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pennylane as qml
 
@@ -45,10 +44,11 @@ def compute_bloch_vector(state) -> list[float]:
 def plot_bloch_vector(vectors, title="", color="b"):
     """Draw Bloch vectors on a Bloch sphere (needs the optional ``qutip``)."""
     try:
+        import matplotlib.pyplot as plt
         from qutip import Bloch
     except ImportError as exc:  # pragma: no cover - optional dependency
         raise ImportError(
-            "plot_bloch_vector needs qutip. Install it with: pip install qutip"
+            "plot_bloch_vector needs matplotlib and qutip. Install them with: pip install 'qcml[viz,bloch]'"
         ) from exc
     bloch = Bloch()
     for vec in vectors:
