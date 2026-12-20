@@ -320,3 +320,20 @@ def test_parallel_and_sequential_runs_agree(tmp_path):
 def test_invalid_cv_is_rejected():
     with pytest.raises(ValueError, match="cv must be"):
         GridSearch([SVC], {"C": [1.0]}, cv=1)
+
+
+def test_summary_has_columns_for_extra_metrics(tmp_path):
+    X, y = make_classification(n_samples=100, n_features=4, random_state=0)
+    search = GridSearch(
+        [SVC],
+        {"C": [0.1, 1.0]},
+        results_path=str(tmp_path),
+        cv=2,
+        metrics=("balanced_accuracy", "roc_auc"),
+        experiment_name="metrics",
+    )
+    search.run(X=X, y=y)
+    row = search.summary_[0]
+    assert 0 <= row["test_balanced_accuracy"] <= 1
+    assert "test_roc_auc" in row
+    assert "test_accuracy" in row

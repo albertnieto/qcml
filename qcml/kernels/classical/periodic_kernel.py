@@ -1,0 +1,48 @@
+# Copyright 2024 Albert Nieto
+
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+
+#     http://www.apache.org/licenses/LICENSE-2.0
+
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+from ._backend import get_backend
+
+
+def periodic_kernel(x1, x2, length_scale=1.0, periodicity=1.0, backend="numpy"):
+    """Periodic (exp-sine-squared) kernel.
+
+    ``k(x, y) = exp(-2 sin^2(pi ||x - y|| / periodicity) / length_scale^2)``
+
+    Points whose distance is a multiple of ``periodicity`` are treated as identical. It
+    matches ``sklearn.gaussian_process.kernels.ExpSineSquared``.
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        length_scale (float): Length scale, must be positive. Default 1.0.
+        periodicity (float): Distance after which the pattern repeats, must be positive.
+            Default 1.0.
+        backend (str): Array library: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
+
+    Returns:
+        The kernel value. Leading batch dimensions are broadcast, so passing
+        arrays of shape ``(..., n_features)`` returns shape ``(...)``.
+
+    Raises:
+        ValueError: If a parameter is invalid or ``backend`` is not supported.
+        ImportError: If the backend library is not installed.
+
+    Example:
+        >>> import numpy as np
+        >>> from qcml.kernels import periodic_kernel
+        >>> round(float(periodic_kernel(np.array([0.0]), np.array([1.0]))), 4)
+        1.0
+    """
+    return get_backend(backend).periodic_kernel(x1, x2, length_scale, periodicity)

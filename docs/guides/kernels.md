@@ -103,6 +103,9 @@ k(x, y) = \exp\!\Big(-\gamma \sum_{q}\sum_{P \in \{X,Y,Z\}}
 | `rbf_kernel`, `gaussian_kernel` | \(\exp(-\gamma\lVert x-y\rVert^2)\) | `gamma` (`None` = 1 / n_features) |
 | `laplacian_kernel` | \(\exp(-\gamma\lVert x-y\rVert_1)\) | `gamma` |
 | `cosine_kernel` | \(x\cdot y/(\lVert x\rVert\lVert y\rVert)\) | |
+| `matern_kernel` | with \(d=\lVert x-y\rVert/\ell\): \(e^{-d}\) (`nu=0.5`), \((1+\sqrt3 d)e^{-\sqrt3 d}\) (`nu=1.5`), \((1+\sqrt5 d+\tfrac53 d^2)e^{-\sqrt5 d}\) (`nu=2.5`) | `length_scale`, `nu` |
+| `rational_quadratic_kernel` | \((1+\lVert x-y\rVert^2/(2\alpha\ell^2))^{-\alpha}\) | `length_scale`, `alpha` |
+| `periodic_kernel` | \(\exp(-2\sin^2(\pi\lVert x-y\rVert/p)/\ell^2)\) | `length_scale`, `periodicity` |
 | `anova_kernel` | \(\big(\sum_i e^{-\sigma (x_i-y_i)^2}\big)^{d}\) | `d`, `sigma` |
 | `chi_squared_kernel` | \(\sum_i 2 x_i y_i/(x_i+y_i+\varepsilon)\) | `eps` |
 | `histogram_intersection_kernel` | \(\sum_i \min(x_i, y_i)\) | |

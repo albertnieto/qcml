@@ -47,8 +47,9 @@ import numpy as np
 import pandas as pd
 from sklearn.base import clone
 from sklearn.exceptions import ConvergenceWarning
-from sklearn.metrics import get_scorer
 from sklearn.model_selection import GridSearchCV, train_test_split
+
+from qcml.metrics import compute_metrics
 
 logger = logging.getLogger(__name__)
 
@@ -116,14 +117,6 @@ def _resolve_model(spec) -> tuple[Any, dict[str, list]]:
     return estimator, dict(grid)
 
 
-def _extra_metric(name: str, estimator, X_test, y_test) -> float:
-    try:
-        return float(get_scorer(name)(estimator, X_test, y_test))
-    except Exception as exc:  # a model may not support this metric
-        logger.warning("Metric %s not available for %s: %s", name, estimator, exc)
-        return float("nan")
-
-
 def _two_classes(X, y, name: str):
     X, y = np.asarray(X), np.asarray(y)
     classes = np.unique(y)
@@ -187,8 +180,9 @@ def run_benchmark(
         test_size: Fraction of the data held out for the final score.
         n_jobs: Parallel jobs for the cross-validation (``None``: one).
         scoring: Any scikit-learn scoring name used for the choice and the final score.
-        metrics: Extra scikit-learn scoring names computed on the test part, for example
-            ``("balanced_accuracy", "f1", "roc_auc")``. Each adds a column
+        metrics: Extra metrics computed on the test part, for example
+            ``("balanced_accuracy", "f1", "roc_auc")``. See :mod:`qcml.metrics` for the
+            names (any scikit-learn scoring name also works). Each adds a column
             ``test_<name>``. They are only reported; the settings are still chosen with
             ``scoring``. A metric a model cannot give (``roc_auc`` needs scores or
             probabilities) is ``NaN`` for that model.
@@ -285,10 +279,10 @@ def run_benchmark(
                         best_params=dict(search.best_params_),
                         error="",
                     )
-                    for name in metrics:
-                        row[f"test_{name}"] = _extra_metric(
-                            name, search.best_estimator_, X_test, y_test
-                        )
+                    extra = compute_metrics(
+                        search.best_estimator_, X_test, y_test, metrics
+                    )
+                    row.update({f"test_{name}": value for name, value in extra.items()})
                 except Exception as exc:  # keep going; report in the table
                     logger.warning(
                         "%s on %s (seed %s) failed: %s", label, ds_label, seed, exc

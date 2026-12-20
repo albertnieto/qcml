@@ -1,0 +1,51 @@
+# Copyright 2024 Albert Nieto
+
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+
+#     http://www.apache.org/licenses/LICENSE-2.0
+
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import jax.numpy as jnp
+
+
+def _sq(x1, x2):
+    return jnp.sum((x1 - x2) ** 2, axis=-1)
+
+
+def _dist(x1, x2):
+    # sqrt has an infinite derivative at 0; the double where keeps gradients finite.
+    sq = _sq(x1, x2)
+    safe = jnp.where(sq > 0, sq, 1.0)
+    return jnp.where(sq > 0, jnp.sqrt(safe), 0.0)
+
+
+def rational_quadratic_kernel(x1, x2, length_scale=1.0, alpha=1.0):
+    """Rational quadratic kernel. Implemented with JAX.
+
+    ``k(x, y) = (1 + ||x - y||^2 / (2 alpha length_scale^2)) ** (-alpha)``
+
+    A mixture of RBF kernels with many length scales. It tends to the RBF kernel when
+    ``alpha`` goes to infinity. It matches
+    ``sklearn.gaussian_process.kernels.RationalQuadratic``.
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        length_scale (float): Distance scale, must be positive. Default 1.0.
+        alpha (float): Mixing parameter, must be positive. Default 1.0.
+
+    Returns:
+        The kernel value. Leading batch dimensions are broadcast, so passing
+        arrays of shape ``(..., n_features)`` returns shape ``(...)``.
+    """
+    if length_scale <= 0 or alpha <= 0:
+        raise ValueError("length_scale and alpha must be positive.")
+    sq = _sq(x1, x2)
+    return (1.0 + sq / (2.0 * alpha * length_scale**2)) ** (-alpha)

@@ -24,7 +24,26 @@ import numpy as np
 from sklearn.metrics import accuracy_score, f1_score, precision_score
 from sklearn.model_selection import StratifiedKFold
 
-METRICS = ("accuracy", "f1_score", "precision")
+from qcml.metrics import compute_metrics
+
+METRICS = ("accuracy", "f1_score", "precision")  # always reported (weighted averages)
+
+
+def check_extra_metrics(metrics) -> tuple[str, ...]:
+    """Validate the names of the extra metrics asked from ``ModelEvaluator``.
+
+    ``accuracy`` is always reported, so it is dropped. ``precision`` and ``f1_score``
+    are always reported as weighted averages, so asking for ``precision`` would be
+    ambiguous: it is refused (use ``precision_weighted`` or ``precision_positive``).
+    """
+    names = [] if metrics is None else list(dict.fromkeys(metrics))
+    if "precision" in names:
+        raise ValueError(
+            "'precision' is always reported as a weighted average. Ask for "
+            "'precision_weighted' (the same number) or 'precision_positive' "
+            "(positive class only)."
+        )
+    return tuple(n for n in names if n not in ("accuracy", "f1_score"))
 
 
 def _scores(y_true, y_pred) -> dict[str, float]:
@@ -44,10 +63,14 @@ class ModelEvaluator:
 
     Args:
         use_jax (bool): Kept for backwards compatibility; not used.
+        metrics: Extra metrics to compute on the validation data, by the names of
+            :mod:`qcml.metrics` (for example ``("balanced_accuracy", "roc_auc")``).
+            They are returned in the ``"metrics"`` entry of the result.
     """
 
-    def __init__(self, use_jax: bool = False):
+    def __init__(self, use_jax: bool = False, metrics=None):
         self.use_jax = use_jax
+        self.metrics = check_extra_metrics(metrics)
 
     def evaluate(
         self,
@@ -69,8 +92,8 @@ class ModelEvaluator:
 
         Returns:
             dict: ``accuracy``, ``f1_score``, ``precision`` (on the validation
-            data), ``execution_time`` in seconds (transformation, fit and
-            predict) and the fitted ``model``.
+            data), the extra ``metrics`` if any were asked, ``execution_time`` in
+            seconds (transformation, fit and predict) and the fitted ``model``.
         """
         start_time = time.time()
 
@@ -83,11 +106,12 @@ class ModelEvaluator:
         model.fit(X_train, y_train)
         predictions = model.predict(X_val)
 
-        return {
-            **_scores(y_val, predictions),
-            "execution_time": time.time() - start_time,
-            "model": model,
-        }
+        result = {**_scores(y_val, predictions)}
+        if self.metrics:
+            result["metrics"] = compute_metrics(model, X_val, y_val, self.metrics)
+        result["execution_time"] = time.time() - start_time
+        result["model"] = model
+        return result
 
     def cross_validate(
         self,
@@ -135,6 +159,14 @@ class ModelEvaluator:
             values = [r[metric] for r in per_fold]
             summary[metric] = float(np.mean(values))
             summary[f"{metric}_std"] = float(np.std(values))
+        if self.metrics:
+            summary["metrics"] = {
+                name: {
+                    "mean": float(np.nanmean([r["metrics"][name] for r in per_fold])),
+                    "std": float(np.nanstd([r["metrics"][name] for r in per_fold])),
+                }
+                for name in self.metrics
+            }
         summary["fold_accuracies"] = [r["accuracy"] for r in per_fold]
         summary["execution_time"] = time.time() - start_time
         return summary

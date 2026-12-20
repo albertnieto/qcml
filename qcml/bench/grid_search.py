@@ -125,6 +125,10 @@ class GridSearch:
             is given, e.g. ``"80/20"`` (default).
         cv: Number of cross-validation folds, or None (see above).
         random_state: Seed for the train/validation split and the folds.
+        metrics: Extra metrics for the held-out score (with ``cv``), by the names of
+            :mod:`qcml.metrics`, e.g. ``("balanced_accuracy", "roc_auc")``. Each adds
+            a ``test_<name>`` entry to ``summary_``. The three usual ones are always
+            reported.
 
     Attributes:
         results: Scores of every combination of the last classifier and dataset.
@@ -164,6 +168,7 @@ class GridSearch:
         split_ratio: str | None = None,
         cv: int | None = None,
         random_state: int | None = 42,
+        metrics: tuple[str, ...] | list[str] | None = None,
     ):
         if combinations is None and param_grid is None:
             raise ValueError("Either 'param_grid' or 'combinations' must be provided.")
@@ -189,7 +194,8 @@ class GridSearch:
         self.results = []
         self.all_results = []
         self.summary_ = []
-        self.evaluator = ModelEvaluator(use_jax=self.use_jax)
+        self.metrics = metrics
+        self.evaluator = ModelEvaluator(use_jax=self.use_jax, metrics=metrics)
 
         self._grid_per_classifier = self._is_per_classifier_grid(param_grid)
         if combinations is not None:
@@ -385,6 +391,8 @@ class GridSearch:
                     "test_precision": test["precision"],
                 }
             )
+            for name, value in test.get("metrics", {}).items():
+                summary[f"test_{name}"] = value
         self.summary_.append(summary)
         self.all_results.extend(self.results)
 

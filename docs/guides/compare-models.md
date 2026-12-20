@@ -135,7 +135,7 @@ python -m qcml.bench --models SVC --datasets two_curves --seeds 5 \
 ```
 
 In Python: `run_benchmark(..., metrics=("balanced_accuracy", "f1", "roc_auc"))`, then
-`summarize(results, metric="test_f1")`. Any scikit-learn scoring name works. A metric a
+`summarize(results, metric="test_f1")`. The full list (19 metrics, any scikit-learn scoring name also works) is in [Metrics](metrics.md). A metric a
 model cannot give is `NaN` for that model: `roc_auc` needs scores or probabilities
 (`SVC` gives scores; `IQPKernelClassifier` gives probabilities).
 

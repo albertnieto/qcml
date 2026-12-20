@@ -30,10 +30,14 @@ from qcml.kernels import (
     histogram_intersection_kernel,
     laplacian_kernel,
     linear_kernel,
+    matern_kernel,
+    periodic_kernel,
     polynomial_kernel,
+    rational_quadratic_kernel,
     rbf_kernel,
     sigmoid_kernel,
 )
+from qcml.utils.kernel import compute_gram_matrix
 
 _PROBABILITY_DEFAULT = (
     inspect.signature(SVC_base.__init__).parameters["probability"].default
@@ -45,6 +49,9 @@ KERNELS = {
     "anova": anova_kernel,
     "chi_squared": chi_squared_kernel,
     "cosine": cosine_kernel,
+    "matern": matern_kernel,
+    "rational_quadratic": rational_quadratic_kernel,
+    "periodic": periodic_kernel,
     "histogram_intersection": histogram_intersection_kernel,
     "linear": linear_kernel,
     "polynomial": polynomial_kernel,
@@ -150,8 +157,10 @@ class SVCCustom(ClassifierMixin, BaseEstimator):
 
     def _gram(self, A, B):
         A, B = np.asarray(A, dtype=float), np.asarray(B, dtype=float)
+        # Uses ``kernel.gram_matrix`` when the kernel has one (all quantum kernels
+        # do: every data point is simulated once), else broadcasting.
         return np.asarray(
-            self.kernel_func_(A[:, None, :], B[None, :, :], **self.kernel_args_)
+            compute_gram_matrix(A, B, self.kernel_func_, **self.kernel_args_)
         )
 
     def fit(self, X, y):

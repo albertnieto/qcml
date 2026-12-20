@@ -1,0 +1,402 @@
+# Copyright 2024 Albert Nieto
+
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+
+#     http://www.apache.org/licenses/LICENSE-2.0
+
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+r"""Quantum kernels from your own circuit: embedding, ansatz and measurements.
+
+The kernels in :mod:`qcml.kernels.quantum_kernels` use fixed circuits. Here you give
+the circuit yourself, as a function that applies PennyLane gates, and get back a kernel
+with the same fast ``gram_matrix`` path (every data point is simulated once).
+
+``fidelity_kernel``
+    ``k(x, x') = |<phi(x')|phi(x)>|^2`` for the state ``|phi(x)> = U(x[, params])|0>``
+    that **your** circuit prepares. The circuit can contain a trainable ansatz.
+
+``projected_kernel``
+    ``k(x, x') = exp(-gamma * sum_o (<o>_x - <o>_x')^2)``, where ``o`` runs over the
+    observables **you** choose to measure (Huang et al., 2021: the one-qubit Pauli
+    expectation values; by default all of them).
+
+``train_kernel_alignment``
+    Adjust the ansatz parameters so that the kernel is aligned with the labels
+    (Hubregtsen et al., 2022).
+
+Your circuit function is ``embedding(x, wires)`` or, with trainable parameters,
+``embedding(x, wires, params)``. ``x`` is one data point, ``wires`` the list of qubits
+``[0, ..., n_qubits - 1]``. Use ``jax.numpy`` for any maths on ``x`` or ``params``.
+
+Example:
+    >>> import numpy as np
+    >>> import pennylane as qml
+    >>> from qcml.kernels.custom import fidelity_kernel
+    >>> def embedding(x, wires):
+    ...     qml.AngleEmbedding(x, wires=wires, rotation="Y")
+    >>> kernel = fidelity_kernel(embedding)
+    >>> X = np.array([[0.1, 0.2], [0.3, 0.4]])
+    >>> K = np.asarray(kernel.gram_matrix(X, X))
+    >>> bool(np.allclose(np.diag(K), 1.0))
+    True
+"""
+
+from __future__ import annotations
+
+import inspect
+from collections.abc import Callable, Sequence
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pennylane as qml
+
+from qcml.kernels.quantum_kernels import (
+    DEFAULT_DEVICE,
+    _as_matrix,
+    _fidelity_gram,
+    _map_in_chunks,
+    _squared_distances,
+    default_projected_gamma,
+)
+
+jax.config.update("jax_enable_x64", True)
+
+__all__ = [
+    "fidelity_kernel",
+    "projected_kernel",
+    "pauli_observables",
+    "train_kernel_alignment",
+]
+
+
+def _check_embedding(embedding: Callable) -> bool:
+    """Validate the signature; return True if the circuit takes ``params``."""
+    if not callable(embedding):
+        raise ValueError("embedding must be a function embedding(x, wires[, params]).")
+    signature = inspect.signature(embedding)
+    for arguments in ((0, [0]), (0, [0], 0)):
+        try:
+            signature.bind(*arguments)
+            return len(arguments) == 3
+        except TypeError:
+            continue
+    raise ValueError(
+        "embedding must accept (x, wires) or, for trainable circuits, "
+        f"(x, wires, params); its signature is {signature}."
+    )
+
+
+def _check_params(needs_params: bool, params) -> None:
+    if needs_params and params is None:
+        raise ValueError("This circuit takes trainable parameters: pass params=...")
+    if not needs_params and params is not None:
+        raise ValueError("This circuit has no params argument, but params were given.")
+
+
+def _apply(embedding: Callable, x, wires: list[int], params) -> None:
+    if params is None:
+        embedding(x, wires)
+    else:
+        embedding(x, wires, params)
+
+
+def _n_qubits(n_qubits: int | None, n_features: int) -> int:
+    n = n_features if n_qubits is None else int(n_qubits)
+    if n < 1:
+        raise ValueError("n_qubits must be at least 1.")
+    return n
+
+
+def _with_gram(kernel: Callable, gram: Callable) -> Callable:
+    kernel.gram_matrix = gram
+    return kernel
+
+
+def fidelity_kernel(
+    embedding: Callable, n_qubits: int | None = None, dev_type: str = DEFAULT_DEVICE
+) -> Callable:
+    r"""Build the fidelity kernel of your own circuit.
+
+    .. math::
+        k(x, x') = |\langle \phi(x') | \phi(x) \rangle|^2, \qquad
+        |\phi(x)\rangle = U(x, \theta)\,|0\ldots 0\rangle .
+
+    It is a valid kernel: symmetric, positive semi-definite, ``k(x, x) = 1`` and values
+    in ``[0, 1]``.
+
+    .. warning::
+        Trainable gates must come **before** or **between** the data-dependent gates.
+        Gates applied after the last data-dependent gate cancel out of the fidelity
+        (``|<phi(x')|V†V|phi(x)>|² = |<phi(x')|phi(x)>|²``), so training them changes
+        nothing. (For :func:`projected_kernel` they matter only if the measured
+        observables are incomplete: a one-qubit gate just permutes the values of X, Y
+        and Z on that qubit, which leaves the distance unchanged. With, say, only Z
+        measured, the kernel is not invariant under ``V``.)
+
+    Args:
+        embedding: ``embedding(x, wires)`` applies your gates for one data point
+            ``x``. For a trainable circuit, write ``embedding(x, wires, params)`` and
+            give ``params`` when you call the kernel.
+        n_qubits: Number of qubits. By default one per feature.
+        dev_type: PennyLane device (default ``"default.qubit"``).
+
+    Returns:
+        A kernel ``k(x1, x2, params=None)`` with the fast path
+        ``k.gram_matrix(X1, X2, params=None)``.
+
+    Raises:
+        ValueError: If ``embedding`` has the wrong signature.
+
+    Example:
+        A trainable circuit: angle embedding followed by a layer of rotations.
+
+        >>> import numpy as np
+        >>> import pennylane as qml
+        >>> def circuit(x, wires, params):
+        ...     qml.AngleEmbedding(x, wires=wires)
+        ...     for w in wires:
+        ...         qml.RY(params[w], wires=w)
+        >>> kernel = fidelity_kernel(circuit)
+        >>> X = np.array([[0.1, 0.2], [0.5, 0.6]])
+        >>> kernel.gram_matrix(X, X, params=np.array([0.3, 0.7])).shape
+        (2, 2)
+    """
+    needs_params = _check_embedding(embedding)
+    cache: dict[int, Callable] = {}
+
+    def states_fn(n: int) -> Callable:
+        if n not in cache:
+            dev = qml.device(dev_type, wires=n)
+
+            @qml.qnode(dev, interface="jax")
+            def state(x, params):
+                _apply(embedding, x, list(range(n)), params)
+                return qml.state()
+
+            cache[n] = jax.jit(jax.vmap(state, in_axes=(0, None)))
+        return cache[n]
+
+    def gram(X1, X2, params=None):
+        _check_params(needs_params, params)
+        X1, X2 = _as_matrix(X1), _as_matrix(X2)
+        if X1.shape[1] != X2.shape[1]:
+            raise ValueError("X1 and X2 must have the same number of features.")
+        fn = states_fn(_n_qubits(n_qubits, X1.shape[1]))
+        p = None if params is None else jnp.asarray(params, dtype=jnp.float64)
+        states1 = _map_in_chunks(lambda chunk: fn(chunk, p), X1)
+        states2 = _map_in_chunks(lambda chunk: fn(chunk, p), X2)
+        return _fidelity_gram(states1, states2)
+
+    def kernel(x1, x2, params=None):
+        return gram(jnp.atleast_2d(x1), jnp.atleast_2d(x2), params)[0, 0]
+
+    return _with_gram(kernel, gram)
+
+
+def pauli_observables(
+    n_qubits: int, paulis: str = "XYZ", pairs: bool = False
+) -> list[qml.operation.Operator]:
+    """Pauli observables to measure, for :func:`projected_kernel`.
+
+    Args:
+        n_qubits: Number of qubits.
+        paulis: Which one-qubit Paulis, any of ``"X"``, ``"Y"``, ``"Z"``. The order is
+            all qubits for the first letter, then all qubits for the second, ...
+            (the order of :func:`qcml.kernels.projected_quantum_features`).
+        pairs: Also add the two-qubit correlators ``P_i P_{i+1}`` of neighbouring
+            qubits, for each letter ``P`` (these go beyond the one-qubit reduced
+            states).
+
+    Returns:
+        A list of PennyLane observables.
+
+    Raises:
+        ValueError: If ``paulis`` has a letter other than X, Y, Z.
+    """
+    table = {"X": qml.PauliX, "Y": qml.PauliY, "Z": qml.PauliZ}
+    if not paulis or any(p not in table for p in paulis):
+        raise ValueError(f"paulis must use the letters X, Y and Z, got {paulis!r}.")
+    observables = [table[p](q) for p in paulis for q in range(n_qubits)]
+    if pairs:
+        observables += [
+            table[p](q) @ table[p](q + 1) for p in paulis for q in range(n_qubits - 1)
+        ]
+    return observables
+
+
+def projected_kernel(
+    embedding: Callable,
+    observables: Sequence | Callable | None = None,
+    n_qubits: int | None = None,
+    gamma: float | None = None,
+    gamma_factor: float = 1.0,
+    dev_type: str = DEFAULT_DEVICE,
+) -> Callable:
+    r"""Build a projected kernel from your own circuit and your own measurements.
+
+    .. math::
+        k(x, x') = \exp\Big(-\gamma \sum_{o}
+        \big(\langle o\rangle_{x} - \langle o\rangle_{x'}\big)^2\Big),
+
+    where :math:`\langle o\rangle_x` is the expectation value of the observable ``o``
+    in the state your circuit prepares for ``x``. With the default observables (all
+    one-qubit ``X``, ``Y``, ``Z``) this is the projected quantum kernel of Huang et al.
+    (2021). The bandwidth is ``gamma_factor * gamma``; by default
+    ``gamma = 1 / (n_features * Var[features])`` of the second data set, as in
+    :func:`qcml.kernels.projected_quantum_kernel`.
+
+    Args:
+        embedding: ``embedding(x, wires)`` (or ``embedding(x, wires, params)``).
+        observables: A list of PennyLane observables (see :func:`pauli_observables`),
+            or a function ``n_qubits -> list``. Default: all one-qubit X, Y, Z.
+        n_qubits: Number of qubits. By default one per feature.
+        gamma: Base bandwidth. ``None`` means the data-dependent default above, which
+            needs a data set: the pairwise form ``k(x1, x2)`` then needs ``gamma``.
+        gamma_factor: Factor that multiplies ``gamma``.
+        dev_type: PennyLane device.
+
+    Returns:
+        A kernel ``k(x1, x2, params=None)`` with ``k.gram_matrix(X1, X2, params=None)``
+        and ``k.features(X, params=None)``, the measured values of every data point.
+
+    Raises:
+        ValueError: If ``embedding`` has the wrong signature or no observable is given.
+    """
+    needs_params = _check_embedding(embedding)
+    cache: dict[int, Callable] = {}
+
+    def features_fn(n: int) -> Callable:
+        if n not in cache:
+            ops = observables
+            if ops is None:
+                ops = pauli_observables(n)
+            elif callable(ops):
+                ops = ops(n)
+            ops = list(ops)
+            if not ops:
+                raise ValueError("At least one observable is needed.")
+            dev = qml.device(dev_type, wires=n)
+
+            @qml.qnode(dev, interface="jax")
+            def circuit(x, params):
+                _apply(embedding, x, list(range(n)), params)
+                return [qml.expval(op) for op in ops]
+
+            def stacked(x, params):
+                return jnp.stack(circuit(x, params))
+
+            cache[n] = jax.jit(jax.vmap(stacked, in_axes=(0, None)))
+        return cache[n]
+
+    def features(X, params=None):
+        _check_params(needs_params, params)
+        X = _as_matrix(X)
+        fn = features_fn(_n_qubits(n_qubits, X.shape[1]))
+        p = None if params is None else jnp.asarray(params, dtype=jnp.float64)
+        return _map_in_chunks(lambda chunk: fn(chunk, p), X)
+
+    def gram(X1, X2, params=None):
+        X1, X2 = _as_matrix(X1), _as_matrix(X2)
+        if X1.shape[1] != X2.shape[1]:
+            raise ValueError("X1 and X2 must have the same number of features.")
+        F1, F2 = features(X1, params), features(X2, params)
+        g = gamma if gamma is not None else default_projected_gamma(F2, X2.shape[1])
+        return jnp.exp(-gamma_factor * g * _squared_distances(F1, F2))
+
+    def kernel(x1, x2, params=None):
+        if gamma is None:
+            raise ValueError(
+                "The pairwise form needs gamma: a single pair carries no information "
+                "about the data. Pass gamma, or use kernel.gram_matrix."
+            )
+        return gram(jnp.atleast_2d(x1), jnp.atleast_2d(x2), params)[0, 0]
+
+    kernel.features = features
+    return _with_gram(kernel, gram)
+
+
+def _alignment(K, y, centered: bool):
+    """Differentiable kernel-target alignment (the NumPy version is in analysis.py)."""
+    if centered:
+        n = K.shape[0]
+        H = jnp.eye(n) - 1.0 / n
+        K, y = H @ K @ H, H @ y
+    return y @ K @ y / (jnp.linalg.norm(K) * (y @ y))
+
+
+def train_kernel_alignment(
+    kernel: Callable,
+    X,
+    y,
+    params,
+    steps: int = 100,
+    learning_rate: float = 0.1,
+    centered: bool = True,
+    optimizer=None,
+):
+    r"""Train the ansatz parameters of a kernel to align it with the labels.
+
+    Maximises the kernel-target alignment
+    :math:`A = \langle K, yy^\top\rangle_F / (\lVert K\rVert_F \lVert y\rVert^2)`
+    (Cristianini et al., 2001; Hubregtsen et al., 2022) on the training data, by
+    gradient ascent (Adam from ``optax`` by default). The gradient comes from JAX
+    through the simulation, so it is exact. The cost per step is one simulation of every
+    training point, so keep ``len(X)`` moderate.
+
+    Args:
+        kernel: A kernel from :func:`fidelity_kernel` or :func:`projected_kernel` whose
+            circuit takes ``params``.
+        X: Training features, shape ``(n_samples, n_features)``.
+        y: Training labels (two classes, ``-1`` and ``1`` or any two values).
+        params: Starting parameters (any array shape your circuit expects).
+        steps: Number of optimisation steps.
+        learning_rate: Step size of the default Adam optimiser.
+        centered: Use the centred alignment (robust against unbalanced classes).
+        optimizer: Any ``optax`` optimiser; overrides ``learning_rate``.
+
+    Returns:
+        ``(params, history)``: the trained parameters and the alignment after each step
+        (before the update), as a list of floats. Using ``params`` in the kernel gives
+        at least the starting alignment if the history is increasing.
+
+    Raises:
+        ValueError: If there are not exactly two classes, ``steps < 0``, or ``kernel``
+            has no ``gram_matrix``.
+    """
+    import optax
+
+    if not hasattr(kernel, "gram_matrix"):
+        raise ValueError(
+            "kernel needs a gram_matrix: build it with fidelity_kernel or projected_kernel."
+        )
+    if steps < 0:
+        raise ValueError("steps must be >= 0.")
+    X = _as_matrix(X)
+    y = np.asarray(y).ravel()
+    classes = np.unique(y)
+    if len(classes) != 2 or len(y) != len(X):
+        raise ValueError("y must have one label per row of X and exactly two classes.")
+    target = jnp.asarray(np.where(y == classes[1], 1.0, -1.0))
+    params = jnp.asarray(params, dtype=jnp.float64)
+
+    def loss(p):
+        return -_alignment(kernel.gram_matrix(X, X, params=p), target, centered)
+
+    optimizer = optimizer or optax.adam(learning_rate)
+    state = optimizer.init(params)
+    value_and_grad = jax.value_and_grad(loss)
+    history = []
+    for _ in range(steps):
+        value, grad = value_and_grad(params)
+        history.append(float(-value))
+        updates, state = optimizer.update(grad, state, params)
+        params = optax.apply_updates(params, updates)
+    return params, history

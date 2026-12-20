@@ -203,6 +203,9 @@ suite, CI and contributor documentation.
 
 ### Changed
 
+- `SVCCustom` uses `kernel.gram_matrix` when the kernel has one, so quantum kernels
+  (also your own) are simulated once per data point instead of once per pair.
+
 - **Python 3.11 or newer is required.** Dependencies are declared in
   `pyproject.toml`; optional features are extras: `torch`, `viz`, `bloch`,
   `datasets`, `analysis`, `gpu`, `logging` and `all`.
@@ -241,8 +244,23 @@ suite, CI and contributor documentation.
 
 ### Added
 
+- `qcml.metrics.compute_metrics`: 19 metrics for any classifier (accuracy, balanced
+  accuracy, precision, recall, specificity, F1 variants, Jaccard, Matthews correlation,
+  Cohen's kappa, ROC AUC, average precision, log loss, Brier score, ...), `NaN` when a
+  model cannot give one. `run_benchmark`, `GridSearch(metrics=...)` and
+  `ModelEvaluator(metrics=...)` accept the names. The three metrics they always
+  reported (accuracy, weighted F1, weighted precision) are unchanged.
+- `qcml.kernels.custom`: `fidelity_kernel`, `projected_kernel`, `pauli_observables` and
+  `train_kernel_alignment` build quantum kernels from **your own** circuit (embedding,
+  trainable ansatz, qubits) and your own measurements, with the fast `gram_matrix` path.
+  With the circuits of the built-in IQP kernels they give the same numbers. New guides
+  "Your own quantum kernel" and "Metrics", and example 07.
 - `tools/benchmark_study.py` and a "Results" page: 5 kernel models on 4 datasets with 20
   seeds, with paired tests against the RBF SVM.
+- `matern_kernel` (`length_scale`, `nu` = 0.5, 1.5 or 2.5), `rational_quadratic_kernel`
+  and `periodic_kernel` in NumPy, JAX and PyTorch, also available as `kernel="matern"`,
+  `"rational_quadratic"` and `"periodic"` in `SVCCustom`. Tested against
+  `sklearn.gaussian_process.kernels`; gradients stay finite at zero distance.
 - `cosine_kernel` (NumPy, JAX and PyTorch; also `kernel="cosine"` in `SVCCustom`), tested
   against scikit-learn.
 - `qcml.kernels.analysis` (also in `qcml.kernels`): `kernel_target_alignment`,

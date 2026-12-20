@@ -21,6 +21,7 @@ import sys
 
 import numpy as np
 import pytest
+from sklearn.gaussian_process import kernels as gp
 from sklearn.metrics import pairwise
 
 from qcml import kernels
@@ -50,6 +51,27 @@ def as_float(value) -> float:
 
 # name, kwargs, inputs, reference value
 REFERENCE_CASES = [
+    *[
+        (
+            "matern_kernel",
+            {"length_scale": 1.3, "nu": nu},
+            (X, Y),
+            float(gp.Matern(length_scale=1.3, nu=nu)([X], [Y])[0, 0]),
+        )
+        for nu in (0.5, 1.5, 2.5)
+    ],
+    (
+        "rational_quadratic_kernel",
+        {"length_scale": 1.3, "alpha": 0.7},
+        (X, Y),
+        float(gp.RationalQuadratic(length_scale=1.3, alpha=0.7)([X], [Y])[0, 0]),
+    ),
+    (
+        "periodic_kernel",
+        {"length_scale": 1.3, "periodicity": 2.1},
+        (X, Y),
+        float(gp.ExpSineSquared(length_scale=1.3, periodicity=2.1)([X], [Y])[0, 0]),
+    ),
     ("linear_kernel", {}, (X, Y), float(pairwise.linear_kernel([X], [Y])[0, 0])),
     (
         "polynomial_kernel",
@@ -194,3 +216,43 @@ def test_cosine_kernel_zero_vector_and_batches_match_scikit_learn():
     got = np.asarray(cosine_kernel(A[:, None, :], B[None, :, :]))
     np.testing.assert_allclose(got, expected, atol=1e-12)
     assert not np.isnan(got).any()
+
+
+@pytest.mark.parametrize(
+    ("name", "kwargs"),
+    [
+        ("matern_kernel", {"nu": 2.0}),
+        ("matern_kernel", {"length_scale": 0.0}),
+        ("rational_quadratic_kernel", {"alpha": -1.0}),
+        ("periodic_kernel", {"periodicity": 0.0}),
+    ],
+)
+def test_new_kernels_reject_invalid_settings(name, kwargs):
+    with pytest.raises(ValueError, match="must be"):
+        getattr(kernels, name)(np.ones(3), np.zeros(3), **kwargs)
+
+
+@pytest.mark.parametrize("name", ["matern_kernel", "periodic_kernel"])
+def test_distance_kernels_have_finite_gradient_at_zero_distance(name):
+    """The derivative of sqrt is infinite at 0; the kernels must not return NaN."""
+    jax = pytest.importorskip("jax")
+    fn = getattr(kernels, name)
+    x = np.array([0.3, -0.2, 0.5])
+    grad = jax.grad(lambda a: fn(a, x, backend="jax"))(x)
+    assert np.all(np.isfinite(np.asarray(grad)))
+    torch = pytest.importorskip("torch")
+    a = torch.tensor(x, requires_grad=True)
+    fn(a, torch.tensor(x), backend="torch").backward()
+    assert torch.all(torch.isfinite(a.grad))
+
+
+@pytest.mark.parametrize("kernel", ["matern", "rational_quadratic", "periodic"])
+def test_svc_custom_accepts_new_kernel_names(kernel):
+    from qcml.models.classical.svc import SVCCustom
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(30, 2))
+    y = (X[:, 0] > 0).astype(int)
+    params = {"periodicity": 10.0} if kernel == "periodic" else {}
+    model = SVCCustom(kernel=kernel, kernel_params=params).fit(X, y)
+    assert model.score(X, y) > 0.8

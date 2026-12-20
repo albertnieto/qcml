@@ -19,7 +19,10 @@ from .gaussian_kernel import gaussian_kernel
 from .histogram_intersection_kernel import histogram_intersection_kernel
 from .laplacian_kernel import laplacian_kernel
 from .linear_kernel import linear_kernel
+from .matern_kernel import matern_kernel
+from .periodic_kernel import periodic_kernel
 from .polynomial_kernel import polynomial_kernel
+from .rational_quadratic_kernel import rational_quadratic_kernel
 from .rbf_kernel import rbf_kernel
 from .sigmoid_kernel import sigmoid_kernel
 
@@ -30,6 +33,9 @@ __all__ = [
     "gaussian_kernel",
     "histogram_intersection_kernel",
     "laplacian_kernel",
+    "matern_kernel",
+    "periodic_kernel",
+    "rational_quadratic_kernel",
     "linear_kernel",
     "polynomial_kernel",
     "rbf_kernel",

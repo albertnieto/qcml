@@ -42,6 +42,8 @@ nav:
       - Benchmarking: guides/benchmarking.md
       - Compare models: guides/compare-models.md
       - Compare kernels: guides/kernel-analysis.md
+      - Your own quantum kernel: guides/custom-kernels.md
+      - Metrics: guides/metrics.md
       - Datasets: guides/datasets.md
       - Simulator: guides/simulator.md
       - Reproducibility: guides/reproducibility.md

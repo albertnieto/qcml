@@ -18,6 +18,7 @@ import logging
 
 import pytest
 from sklearn.datasets import make_classification
+from sklearn.linear_model import LogisticRegression
 from sklearn.svm import SVC
 
 from qcml.bench.model_evaluator import ModelEvaluator
@@ -146,3 +147,37 @@ def test_evaluate_with_exception_handling():
             X_val=X_val,
             y_val=y_val,
         )
+
+
+def test_extra_metrics_are_returned_next_to_the_legacy_ones():
+    X, y = make_classification(n_samples=150, n_features=6, random_state=1)
+    evaluator = ModelEvaluator(metrics=("balanced_accuracy", "recall", "accuracy"))
+    result = evaluator.evaluate(
+        LogisticRegression,
+        {},
+        X[:100],
+        y[:100],
+        X[100:],
+        y[100:],
+    )
+    assert {"accuracy", "f1_score", "precision"} <= set(result)
+    assert set(result["metrics"]) == {
+        "balanced_accuracy",
+        "recall",
+    }  # accuracy is redundant
+    assert 0 <= result["metrics"]["balanced_accuracy"] <= 1
+
+
+def test_cross_validate_summarises_extra_metrics():
+    X, y = make_classification(n_samples=120, n_features=6, random_state=2)
+    summary = ModelEvaluator(metrics=("balanced_accuracy",)).cross_validate(
+        SVC, {"kernel": "linear"}, X, y, cv=3
+    )
+    stats = summary["metrics"]["balanced_accuracy"]
+    assert 0 <= stats["mean"] <= 1
+    assert stats["std"] >= 0
+
+
+def test_asking_for_the_ambiguous_precision_is_refused():
+    with pytest.raises(ValueError, match="weighted"):
+        ModelEvaluator(metrics=("precision",))

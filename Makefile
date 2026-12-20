@@ -21,7 +21,7 @@ coverage: ## Run tests with a coverage report
 	$(PY) -m pytest -m "not slow" --cov=qcml --cov-report=term-missing
 
 doctest: ## Run the examples in docstrings
-	$(PY) -m pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/simulator/circuit.py qcml/utils/circuits.py qcml/utils/kernel.py qcml/bench/grid_search.py qcml/bench/benchmark.py qcml/data/two_curves.py qcml/data/hidden_manifold.py qcml/data/linearly_separable.py qcml/data/bars_and_stripes.py qcml/models/classical/svc.py
+	$(PY) -m pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/simulator/circuit.py qcml/utils/circuits.py qcml/utils/kernel.py qcml/bench/grid_search.py qcml/bench/benchmark.py qcml/metrics.py qcml/kernels/custom.py qcml/kernels/analysis.py qcml/data/two_curves.py qcml/data/hidden_manifold.py qcml/data/linearly_separable.py qcml/data/bars_and_stripes.py qcml/models/classical/svc.py
 
 lint: ## Check code style
 	ruff check .

@@ -39,7 +39,10 @@ from .classical import (
     histogram_intersection_kernel,
     laplacian_kernel,
     linear_kernel,
+    matern_kernel,
+    periodic_kernel,
     polynomial_kernel,
+    rational_quadratic_kernel,
     rbf_kernel,
     sigmoid_kernel,
 )
@@ -54,6 +57,13 @@ _QUANTUM_KERNELS = (
     "default_projected_gamma",
 )
 
+_CUSTOM_KERNELS = (
+    "fidelity_kernel",
+    "projected_kernel",
+    "pauli_observables",
+    "train_kernel_alignment",
+)
+
 __all__ = [
     "effective_dimension",
     "geometric_difference",
@@ -66,17 +76,24 @@ __all__ = [
     "gaussian_kernel",
     "histogram_intersection_kernel",
     "laplacian_kernel",
+    "matern_kernel",
+    "periodic_kernel",
+    "rational_quadratic_kernel",
     "linear_kernel",
     "polynomial_kernel",
     "rbf_kernel",
     "sigmoid_kernel",
     *_QUANTUM_KERNELS,
+    *_CUSTOM_KERNELS,
 ]
 
 
 def __getattr__(name: str) -> Any:
     if name in _QUANTUM_KERNELS:
         module = importlib.import_module(".quantum_kernels", __name__)
+        return getattr(module, name)
+    if name in _CUSTOM_KERNELS:
+        module = importlib.import_module(".custom", __name__)
         return getattr(module, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
