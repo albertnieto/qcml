@@ -24,6 +24,13 @@ from __future__ import annotations
 import importlib
 from typing import Any
 
+from .analysis import (
+    effective_dimension,
+    geometric_difference,
+    kernel_target_alignment,
+    model_complexity,
+    normalize_trace,
+)
 from .classical import (
     anova_kernel,
     chi_squared_kernel,
@@ -47,6 +54,11 @@ _QUANTUM_KERNELS = (
 )
 
 __all__ = [
+    "effective_dimension",
+    "geometric_difference",
+    "kernel_target_alignment",
+    "model_complexity",
+    "normalize_trace",
     "anova_kernel",
     "chi_squared_kernel",
     "gaussian_kernel",

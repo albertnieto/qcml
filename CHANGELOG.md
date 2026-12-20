@@ -235,6 +235,9 @@ suite, CI and contributor documentation.
 
 ### Added
 
+- `qcml.kernels.analysis` (also in `qcml.kernels`): `kernel_target_alignment`,
+  `model_complexity`, `geometric_difference`, `effective_dimension` and `normalize_trace`
+  from Huang et al. (2021) and Cristianini et al. (2001), with a guide and example 06.
 - `qcml.bench.run_benchmark` and `summarize`, and a command line `python -m qcml.bench`
   (also `qcml-benchmark`): compare many models on many datasets and seeds, with
   cross-validation on the training part only, and a mean ± std table. New guide:
