@@ -62,6 +62,10 @@ These names are in `qcml.models` and work in `run_benchmark` like any other mode
 | `RealSVFidelityKernelClassifier` | SVM on the fidelity kernel |
 | `RealSVProjectedKernelClassifier` | SVM on the projected kernel |
 | `RealSVVariationalClassifier` | circuit with trainable `RY` rotations, trained with exact gradients (two classes) |
+| `RealSVReuploadingClassifier` | like the above, with trainable weights and shifts on every data angle |
+| `RealSVAlignedKernelClassifier` | learns a scale per feature by kernel-target alignment, then an SVM |
+| `RealSVKernelPerceptron` | perceptron on a quantum kernel |
+| `RealSVQuantumKitchenSinks` | random small circuits feeding a logistic regression |
 
 ```python
 from qcml.bench import run_benchmark

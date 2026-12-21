@@ -107,6 +107,10 @@ _REALSV_MODELS = {
     "RealSVFidelityKernelClassifier": "FidelityKernelSVC",
     "RealSVProjectedKernelClassifier": "ProjectedKernelSVC",
     "RealSVVariationalClassifier": "VariationalClassifier",
+    "RealSVAlignedKernelClassifier": "AlignedKernelSVC",
+    "RealSVKernelPerceptron": "KernelPerceptronClassifier",
+    "RealSVQuantumKitchenSinks": "QuantumKitchenSinks",
+    "RealSVReuploadingClassifier": "ReuploadingClassifier",
 }
 
 

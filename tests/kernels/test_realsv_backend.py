@@ -65,6 +65,10 @@ def test_kernels_plug_into_existing_qcml_tools():
         "RealSVFidelityKernelClassifier",
         "RealSVProjectedKernelClassifier",
         "RealSVVariationalClassifier",
+        "RealSVAlignedKernelClassifier",
+        "RealSVKernelPerceptron",
+        "RealSVQuantumKitchenSinks",
+        "RealSVReuploadingClassifier",
     ],
 )
 def test_models_are_available_by_name_and_benchmarkable(name, tmp_path):
@@ -75,7 +79,14 @@ def test_models_are_available_by_name_and_benchmarkable(name, tmp_path):
     model = getattr(qm, name)()
     assert is_classifier(model)
     clone(model)
-    grid = {"C": [1.0]} if "Kernel" in name else {"n_layers": [2]}
+    grids = {
+        "RealSVFidelityKernelClassifier": {"C": [1.0]},
+        "RealSVProjectedKernelClassifier": {"C": [1.0]},
+        "RealSVAlignedKernelClassifier": {"C": [1.0]},
+        "RealSVKernelPerceptron": {"max_iter": [20]},
+        "RealSVQuantumKitchenSinks": {"n_episodes": [10]},
+    }
+    grid = grids.get(name, {"n_layers": [2]})
     results = run_benchmark(
         {name: (name, grid)},
         ["linearly_separable"],
