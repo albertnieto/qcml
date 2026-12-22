@@ -1,13 +1,13 @@
 # Benchmark results
 
-This page shows one benchmark of five kernel models on four synthetic datasets, 20 seeds
-each. Everything here is produced by one script, so you can repeat it:
+This page shows one benchmark of seven kernel models (four classical, three quantum) on four
+synthetic datasets, 20 seeds each. Everything here is produced by one script, so you can repeat it:
 
 ```bash
 python tools/benchmark_study.py results/ --seeds 20 --n-samples 200
 ```
 
-(roughly 10 to 15 minutes on 4 CPU cores; `results/runs.csv` is saved after every run, so the
+(roughly 10 to 20 minutes on 4 CPU cores; `results/runs.csv` is saved after every run, so the
 script can be stopped and started again.) The code to read this page's tables is
 `qcml.bench.run_benchmark`; see [Compare models](guides/compare-models.md).
 
@@ -30,6 +30,8 @@ script can be stopped and started again.) The code to read this page's tables is
 | IQP kernel (`IQPKernelClassifier`) | `C` as above, `repeats` in 1, 2 |
 | Projected quantum kernel (`ProjectedQuantumKernel`) | `C` as above, `gamma_factor` in 0.1, 1, 10 |
 | Separable kernel (`SeparableKernelClassifier`) | `C` as above, `encoding_layers` in 1, 2 |
+| SVC (Matern) (`SVCCustom`) | `C` as above, `length_scale` in 0.3, 1, 3 (`nu` = 1.5) |
+| SVC (rational quadratic) (`SVCCustom`) | `C` as above, `length_scale` in 0.3, 1, 3 (`alpha` = 1) |
 
 Cross-validation is stratified (equal class shares in every fold) for all models.
 
@@ -39,12 +41,12 @@ The quantum models are simulated on a classical computer; no quantum hardware is
 
 The best mean in each row is in bold.
 
-| dataset | SVC (RBF) | SVC (linear) | IQP kernel | Projected quantum kernel | Separable kernel |
-|---|---|---|---|---|---|
-| linearly_separable | 0.997 ± 0.007 | **1.000 ± 0.000** | 0.994 ± 0.011 | 0.864 ± 0.051 | 0.996 ± 0.008 |
-| two_curves | 0.819 ± 0.104 | 0.544 ± 0.117 | 0.751 ± 0.111 | **0.839 ± 0.080** | 0.704 ± 0.120 |
-| hidden_manifold | **0.970 ± 0.034** | 0.963 ± 0.043 | 0.964 ± 0.032 | 0.902 ± 0.060 | 0.969 ± 0.026 |
-| hyperplanes | **0.928 ± 0.034** | 0.846 ± 0.089 | 0.896 ± 0.057 | 0.907 ± 0.060 | 0.882 ± 0.078 |
+| dataset | SVC (RBF) | SVC (linear) | IQP kernel | Projected quantum kernel | Separable kernel | SVC (Matern) | SVC (rational quadratic) |
+|---|---|---|---|---|---|---|---|
+| linearly_separable | 0.997 ± 0.007 | **1.000 ± 0.000** | 0.994 ± 0.011 | 0.864 ± 0.051 | 0.996 ± 0.008 | 0.995 ± 0.009 | 0.995 ± 0.009 |
+| two_curves | 0.819 ± 0.104 | 0.544 ± 0.117 | 0.751 ± 0.111 | 0.839 ± 0.080 | 0.704 ± 0.120 | **0.846 ± 0.065** | 0.846 ± 0.081 |
+| hidden_manifold | **0.970 ± 0.034** | 0.963 ± 0.043 | 0.964 ± 0.032 | 0.902 ± 0.060 | 0.969 ± 0.026 | 0.961 ± 0.041 | 0.969 ± 0.036 |
+| hyperplanes | 0.928 ± 0.034 | 0.846 ± 0.089 | 0.896 ± 0.057 | 0.907 ± 0.060 | 0.882 ± 0.078 | 0.932 ± 0.038 | **0.936 ± 0.030** |
 
 `hyperplanes` has 19 seeds: for seed 8 the generator cannot make a valid dataset
 ("Only 90 candidate points in one class, 100 needed"), so that seed is a failed run for
@@ -57,6 +59,10 @@ Each quantum model against the RBF SVM, with the paired Wilcoxon test of
 counted over the paired seeds). A p-value below 0.05 is marked ✔. Twelve tests were run,
 so one or two p-values just under 0.05 could happen by chance; the smaller ones are
 more trustworthy.
+
+The two new classical kernels (Matern, rational quadratic) were also compared with RBF:
+none of those eight differences is significant (the largest is +0.027 on `two_curves`,
+p = 0.11 and 0.15).
 
 | Model vs SVC (RBF) | dataset | mean_diff | wins / losses / ties | p-value | |
 |---|---|---|---|---|---|
@@ -72,6 +78,34 @@ more trustworthy.
 | Separable kernel | two_curves | −0.115 | 3 / 16 / 1 | 0.003 | ✔ worse |
 | Separable kernel | hidden_manifold | −0.001 | 3 / 5 / 12 | 0.570 | |
 | Separable kernel | hyperplanes | −0.046 | 7 / 11 / 1 | 0.020 | ✔ worse |
+
+## Trainable models on the realsv simulator
+
+These four models run on [realsv](guides/realsv.md), which is **not publicly available
+yet**, so you cannot repeat this part for now. With access:
+
+```bash
+python tools/benchmark_study.py results-realsv/ --realsv
+```
+
+Same datasets, seeds and protocol. Settings searched: variational and re-uploading
+classifiers: `n_layers` in 2, 4 and `learning_rate` in 0.05, 0.1; kitchen sinks:
+`n_episodes` in 10, 30 and `C` in 1, 10; aligned kernel: `C` in 1, 10 with 10 training
+iterations. The last grid is smaller than the others because training is slow.
+
+| dataset | SVC (RBF) | Variational (realsv) | Re-uploading (realsv) | Kitchen sinks (realsv) | Aligned kernel (realsv) |
+|---|---|---|---|---|---|
+| linearly_separable | 0.997 ± 0.007 | 0.989 ± 0.018 | 0.996 ± 0.010 | 0.994 ± 0.011 | **0.999 ± 0.004** |
+| two_curves | **0.819 ± 0.104** | 0.647 ± 0.115 | 0.692 ± 0.093 | 0.780 ± 0.105 | 0.651 ± 0.099 |
+| hidden_manifold | **0.970 ± 0.034** | 0.919 ± 0.058 | 0.953 ± 0.046 | 0.966 ± 0.033 | 0.935 ± 0.045 |
+| hyperplanes | 0.928 ± 0.034 | 0.863 ± 0.051 | 0.898 ± 0.048 | **0.935 ± 0.043** | 0.849 ± 0.096 |
+
+Against the RBF SVM, 10 of these 16 comparisons are significantly worse and none is
+significantly better (paired Wilcoxon, p < 0.05). The closest is quantum kitchen sinks,
+significantly worse only on `two_curves`; its higher mean on `hyperplanes` (+0.006) has
+p = 0.73. The aligned kernel, which trains feature scales to maximise kernel-target
+alignment, scored low on `two_curves` and `hyperplanes`: a higher alignment on the
+training data did not mean better predictions here.
 
 ## What you can and cannot conclude
 
@@ -89,5 +123,6 @@ more trustworthy.
   scaling or wider grids could change the ranking between the quantum models.
 - Cross-validation chose among 4 to 12 settings per model, with the same 3 folds for
   every model. A larger search could help any of the models.
-- Time: the quantum kernel models took between 0.6 and 2.9 s per run (search and final
-  fit included) against about 0.1 s for the RBF SVM, on a simulator with 2 to 5 qubits.
+- Time: the quantum kernel models typically took 0.4 to 1.2 s per run (search and final
+  fit included; at most 2.8 s) against about 0.1 s for the classical kernels, on a simulator
+  with 2 to 5 qubits.

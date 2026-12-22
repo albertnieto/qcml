@@ -265,6 +265,8 @@ suite, CI and contributor documentation.
   dependency and not publicly available yet; without it these names raise an `ImportError`
   that says so. The kernels agree
   with the PennyLane kernels to 1e-10. See the guide "The realsv backend".
+- The benchmark study (`tools/benchmark_study.py`, Results page) also compares Matern and rational
+  quadratic SVMs and, with `--realsv`, four trainable realsv models.
 - `matern_kernel` (`length_scale`, `nu` = 0.5, 1.5 or 2.5), `rational_quadratic_kernel`
   and `periodic_kernel` in NumPy, JAX and PyTorch, also available as `kernel="matern"`,
   `"rational_quadratic"` and `"periodic"` in `SVCCustom`. Tested against

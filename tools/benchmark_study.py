@@ -47,6 +47,42 @@ MODELS = {
         "SeparableKernelClassifier",
         {"C": C_GRID, "encoding_layers": [1, 2]},
     ),
+    "SVC (Matern)": (
+        "SVCCustom",
+        {
+            "kernel": ["matern"],
+            "C": C_GRID,
+            "kernel_params": [{"length_scale": s} for s in (0.3, 1.0, 3.0)],
+        },
+    ),
+    "SVC (rational quadratic)": (
+        "SVCCustom",
+        {
+            "kernel": ["rational_quadratic"],
+            "C": C_GRID,
+            "kernel_params": [{"length_scale": s} for s in (0.3, 1.0, 3.0)],
+        },
+    ),
+}
+# Extra models on the realsv simulator (``--realsv``; realsv is not public yet).
+REALSV_MODELS = {
+    "SVC (RBF)": MODELS["SVC (RBF)"],
+    "Variational (realsv)": (
+        "RealSVVariationalClassifier",
+        {"n_layers": [2, 4], "learning_rate": [0.05, 0.1]},
+    ),
+    "Re-uploading (realsv)": (
+        "RealSVReuploadingClassifier",
+        {"n_layers": [2, 4], "learning_rate": [0.05, 0.1]},
+    ),
+    "Kitchen sinks (realsv)": (
+        "RealSVQuantumKitchenSinks",
+        {"n_episodes": [10, 30], "C": [1, 10]},
+    ),
+    "Aligned kernel (realsv)": (
+        "RealSVAlignedKernelClassifier",
+        {"C": [1, 10], "max_iter_scaling": [10]},
+    ),
 }
 DATASETS = ["linearly_separable", "two_curves", "hidden_manifold", "hyperplanes"]
 
@@ -57,13 +93,17 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, default=20)
     parser.add_argument("--n-samples", type=int, default=200)
     parser.add_argument("--cv", type=int, default=3)
+    parser.add_argument(
+        "--realsv", action="store_true", help="run the realsv models instead"
+    )
     args = parser.parse_args()
+    models = REALSV_MODELS if args.realsv else MODELS
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     warnings.filterwarnings("ignore")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     results = run_benchmark(
-        MODELS,
+        models,
         DATASETS,
         seeds=range(args.seeds),
         n_samples=args.n_samples,
@@ -73,7 +113,7 @@ def main() -> None:
     table = summarize(results)
     (args.output_dir / "summary.md").write_text(to_markdown(table) + "\n")
     lines = []
-    for model in MODELS:
+    for model in models:
         if model != "SVC (RBF)":
             lines.append(f"{model} (a) vs SVC (RBF) (b)")
             lines.append(compare(results, model, "SVC (RBF)").to_string(index=False))
