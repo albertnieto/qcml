@@ -8,17 +8,22 @@ quantum models.
 The simulation code, the kernels and the models live in the `realsv.qml` package of
 realsv. qcml only forwards to them, so there is one implementation to maintain.
 
-## Install
+## Availability
 
-realsv is not a dependency of qcml, so qcml installs without it. Install it
-yourself (it needs a Rust toolchain to build):
+!!! note "Not publicly available yet"
+    realsv is still a private repository. It will be published soon. Until then you
+    can only use this backend if you have access to it; everything else in qcml works
+    without it.
+
+realsv is not a dependency of qcml, so qcml installs without it. With access to the
+repository, install it yourself (it needs a Rust toolchain to build):
 
 ```bash
 pip install git+https://github.com/albertnieto/real-sv-
 pip install scikit-learn   # needed by the realsv models
 ```
 
-Without realsv, using these names raises an `ImportError` that tells you this.
+Without realsv, using these names raises an `ImportError` that says so.
 
 ## Kernels
 

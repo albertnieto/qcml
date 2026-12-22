@@ -261,8 +261,9 @@ suite, CI and contributor documentation.
   `realsv_projected_kernel`, and the models `RealSVFidelityKernelClassifier`,
   `RealSVProjectedKernelClassifier`, `RealSVVariationalClassifier`, `RealSVReuploadingClassifier`,
   `RealSVAlignedKernelClassifier`, `RealSVKernelPerceptron` and `RealSVQuantumKitchenSinks` in `qcml.models` (also in
-  `run_benchmark`). They are thin wrappers: the code lives in `realsv.qml`. realsv is optional and not a
-  dependency; without it these names raise an `ImportError` with install instructions. The kernels agree
+  `run_benchmark`). They are thin wrappers: the code lives in `realsv.qml`. realsv is optional, not a
+  dependency and not publicly available yet; without it these names raise an `ImportError`
+  that says so. The kernels agree
   with the PennyLane kernels to 1e-10. See the guide "The realsv backend".
 - `matern_kernel` (`length_scale`, `nu` = 0.5, 1.5 or 2.5), `rational_quadratic_kernel`
   and `periodic_kernel` in NumPy, JAX and PyTorch, also available as `kernel="matern"`,

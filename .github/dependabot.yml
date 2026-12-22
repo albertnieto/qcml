@@ -6,6 +6,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # qcml is a library: keep the minimum versions as low as they can be.
+    versioning-strategy: "increase-if-necessary"
     groups:
       python-dependencies:
         patterns: ["*"]

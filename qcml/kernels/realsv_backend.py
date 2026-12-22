@@ -40,7 +40,8 @@ def require_realsv() -> Any:
         import realsv.qml as qml
     except ImportError as error:  # pragma: no cover - depends on the environment
         raise ImportError(
-            "The realsv backend needs the realsv package: "
+            "The realsv backend needs the realsv package, which is not publicly "
+            "available yet. With access to it: "
             "pip install git+https://github.com/albertnieto/real-sv-"
         ) from error
     return qml
