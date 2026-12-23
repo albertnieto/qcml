@@ -49,6 +49,8 @@ from sklearn.base import clone
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.model_selection import GridSearchCV, train_test_split
 
+from qcml.bench.multiclass import OneVsRest, needs_one_vs_rest
+from qcml.bench.record import update_record
 from qcml.metrics import compute_metrics
 
 logger = logging.getLogger(__name__)
@@ -124,13 +126,14 @@ def _resolve_model(spec) -> tuple[Any, dict[str, list]]:
     return estimator, dict(grid)
 
 
-def _two_classes(X, y, name: str):
+def _encode_labels(X, y, name: str):
     X, y = np.asarray(X), np.asarray(y)
-    classes = np.unique(y)
-    if len(classes) != 2:
-        raise ValueError(f"Dataset {name!r} must have two classes, got {classes}.")
-    # Quantum models need the labels -1 and 1; every model accepts them.
-    return X, np.where(y == classes[0], -1, 1)
+    classes, codes = np.unique(y, return_inverse=True)
+    if len(classes) < 2:
+        raise ValueError(f"Dataset {name!r} needs at least two classes, got {classes}.")
+    # Quantum models need the labels -1 and 1 for two classes; more classes
+    # become 0, 1, 2, ...
+    return X, np.where(codes == 0, -1, 1) if len(classes) == 2 else codes
 
 
 def _make_data(label: str, spec, n_samples: int, seed: int):
@@ -142,16 +145,16 @@ def _make_data(label: str, spec, n_samples: int, seed: int):
     """
     is_pair = isinstance(spec, tuple) and len(spec) == 2
     if is_pair and not isinstance(spec[0], str) and not callable(spec[0]):
-        return _two_classes(spec[0], spec[1], label)
+        return _encode_labels(spec[0], spec[1], label)
     if callable(spec):
         X, y = spec(n_samples=n_samples, random_state=seed)
-        return _two_classes(X, y, label)
+        return _encode_labels(X, y, label)
     name, params = spec if isinstance(spec, tuple) else (spec, DATASETS.get(spec, {}))
     generators = _generators()
     if name not in generators:
         raise ValueError(f"Unknown dataset {name!r}. Choose from {sorted(generators)}.")
     X, y = generators[name](n_samples=n_samples, random_state=seed, **params)
-    return _two_classes(X, y, name)
+    return _encode_labels(X, y, name)
 
 
 def run_benchmark(
@@ -177,8 +180,9 @@ def run_benchmark(
         datasets: Dataset names (see :data:`DATASETS`) or a dict ``{label: spec}``.
             A spec is a name, ``(name, generator_kwargs)``, your own function
             ``f(n_samples, random_state) -> (X, y)``, or fixed arrays ``(X, y)``
-            (then the seed changes only the train/test split). There must be two
-            classes.
+            (then the seed changes only the train/test split). With more than two
+            classes, the qcml quantum models are trained one-vs-rest (one model
+            per class, see :class:`qcml.bench.multiclass.OneVsRest`).
         seeds: One run per seed. The seed sets the data, the split and the
             model's ``random_state`` (when the model has one).
         n_samples: Number of points generated per dataset.
@@ -195,8 +199,9 @@ def run_benchmark(
             probabilities) is ``NaN`` for that model.
         results_path: Optional CSV file. The table is saved there after every run, and
             runs already in the file (without an error) are not repeated, so a
-            stopped benchmark continues where it stopped. Use the same settings
-            when you continue.
+            stopped benchmark continues where it stopped. The settings and library
+            versions are saved next to it (``<name>.meta.json``); continuing with
+            changed settings is an error.
 
     Returns:
         A table with the columns ``model``, ``dataset``, ``seed``, ``test_score``,
@@ -204,7 +209,8 @@ def run_benchmark(
         kept in the table with ``NaN`` scores and the error text in ``error``.
 
     Raises:
-        ValueError: For an unknown model or dataset name.
+        ValueError: For an unknown model or dataset name, or when ``results_path``
+            holds runs made with other settings.
     """
     if not isinstance(models, Mapping):
         models = {m: m for m in models}
@@ -220,6 +226,23 @@ def run_benchmark(
                 raise ValueError(
                     f"Unknown dataset {name!r}. Choose from {sorted(_generators())}."
                 )
+
+    if results_path is not None:
+        update_record(
+            results_path,
+            {
+                "models": {label: list(pair) for label, pair in resolved.items()},
+                "datasets": {
+                    label: [spec, DATASETS.get(spec)] if isinstance(spec, str) else spec
+                    for label, spec in datasets.items()
+                },
+                "n_samples": n_samples,
+                "cv": cv,
+                "test_size": test_size,
+                "scoring": scoring,
+                "metrics": list(metrics),
+            },
+        )
 
     rows = []
     done: set[tuple] = set()
@@ -269,9 +292,13 @@ def run_benchmark(
                     model = clone(estimator)
                     if "random_state" in model.get_params():
                         model.set_params(random_state=seed)
+                    search_grid = grid
+                    if len(np.unique(y_train)) > 2 and needs_one_vs_rest(model):
+                        model = OneVsRest(model)
+                        search_grid = {f"estimator__{k}": v for k, v in grid.items()}
                     search = GridSearchCV(
                         model,
-                        grid or {},
+                        search_grid,
                         cv=cv,
                         scoring=scoring,
                         n_jobs=n_jobs,
@@ -283,7 +310,10 @@ def run_benchmark(
                     row.update(
                         test_score=float(search.score(X_test, y_test)),
                         cv_score=float(search.best_score_),
-                        best_params=dict(search.best_params_),
+                        best_params={
+                            k.removeprefix("estimator__"): v
+                            for k, v in search.best_params_.items()
+                        },
                         error="",
                     )
                     extra = compute_metrics(

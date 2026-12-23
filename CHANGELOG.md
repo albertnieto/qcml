@@ -8,6 +8,13 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- `run_benchmark` accepts datasets with more than two classes. Models that only handle
+  two classes are trained one-vs-rest.
+- `run_benchmark(results_path=...)` saves a run record (`<name>.meta.json`) with the
+  settings and library versions. Continuing with changed settings is now an error.
+
 ### Changed
 
 - `gaussian_kernel` now uses the `rbf_kernel` code (same formula). Results and default

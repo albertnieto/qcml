@@ -92,6 +92,33 @@ Ready-made grids of kernel settings are in `qcml.bench`
 (`kernel_grid`, `classical_kernel_grid`, `quantum_kernel_grid`,
 `reduced_kernel_grid`, `select_kernels`).
 
+## `run_benchmark`: many seeds
+
+`qcml.bench.run_benchmark` runs each model on each dataset several times, each
+time with a new seed (a number that fixes the random data and split):
+
+```python
+from qcml.bench import run_benchmark, summarize
+
+results = run_benchmark(
+    ["SVC", "LinearSVC"], ["two_curves"], seeds=range(5), results_path="runs.csv"
+)
+print(summarize(results))
+```
+
+**The run record.** With `results_path="runs.csv"` it also writes
+`runs.meta.json`: the settings, and the Python and library versions of each time
+you ran it. You can continue a stopped run and add seeds, models or datasets. If
+you change anything else (the number of samples, a model's grid, the data), you
+get an error, because old and new numbers could not be compared. A change of
+library versions only logs a warning.
+
+**More than two classes.** A dataset may have any number of classes (give it as
+arrays or your own function). The qcml quantum models only handle two, so for
+them one model is trained per class ("this class or not"), and the class with
+the highest score wins. This takes about as many times longer as there are
+classes.
+
 ## Results on disk
 
 One CSV is written per model and dataset:

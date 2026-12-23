@@ -239,3 +239,75 @@ def test_command_line_prints_extra_metrics(capsys):
     )  # fmt: skip
     assert code == 0
     assert "f1" in capsys.readouterr().out
+
+
+def _three_blobs(n_samples, random_state):
+    rng = np.random.default_rng(random_state)
+    y = np.arange(n_samples) % 3
+    centres = np.array([[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]])
+    return centres[y] + rng.normal(scale=0.2, size=(n_samples, 2)), y
+
+
+def test_three_classes():
+    results = run_benchmark(
+        {"SVC": ("SVC", {"C": [1, 10]})},
+        {"blobs": _three_blobs},
+        seeds=[0],
+        n_samples=60,
+        cv=2,
+        metrics=["f1", "roc_auc"],
+    )
+    assert results["error"].iloc[0] == ""
+    assert results["test_score"].iloc[0] > 0.9
+    assert results["test_f1"].iloc[0] > 0.9
+
+
+def test_one_vs_rest_trains_with_labels_minus_one_and_one():
+    from qcml.bench.multiclass import OneVsRest
+
+    seen = []
+
+    class Spy(RidgeClassifier):
+        def fit(self, X, y):
+            seen.append(sorted(np.unique(y)))
+            return super().fit(X, y)
+
+    X, y = _three_blobs(60, 0)
+    model = OneVsRest(Spy()).fit(X, y)
+    assert seen == [[-1, 1]] * 3
+    assert model.score(X, y) > 0.9
+    assert model.decision_function(X).shape == (60, 3)
+
+
+@pytest.mark.slow
+def test_a_quantum_kernel_model_with_three_classes():
+    results = run_benchmark(
+        {"IQP": ("IQPKernelClassifier", {"C": [1, 10]})},
+        {"blobs": _three_blobs},
+        seeds=[0],
+        n_samples=45,
+        cv=2,
+    )
+    assert results["error"].iloc[0] == ""
+    assert results["test_score"].iloc[0] > 0.6
+    assert set(results["best_params"].iloc[0]) == {"C"}
+
+
+def test_resume_refuses_changed_settings(tmp_path):
+    out = tmp_path / "runs.csv"
+    _small(results_path=out, seeds=[0])
+    assert (tmp_path / "runs.meta.json").exists()
+    _small(results_path=out, seeds=[0, 1])  # more seeds is fine
+    with pytest.raises(ValueError, match="n_samples"):
+        _small(results_path=out, seeds=[0], n_samples=80)
+    with pytest.raises(ValueError, match="Model 'SVC' changed"):
+        _small(results_path=out, models={"SVC": ("SVC", {"C": [100]})})
+
+
+def test_changed_data_arrays_are_refused(tmp_path):
+    out = tmp_path / "runs.csv"
+    X, y = _three_blobs(30, 0)
+    kwargs = {"models": ["SVC"], "seeds": [0], "cv": 2, "results_path": out}
+    run_benchmark(datasets={"mine": (X, y)}, **kwargs)
+    with pytest.raises(ValueError, match="Dataset 'mine' changed"):
+        run_benchmark(datasets={"mine": (X + 1, y)}, **kwargs)

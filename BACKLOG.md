@@ -15,8 +15,8 @@ for the rules every change follows.
 
 ### 2. Benchmark engine
 
-- [ ] Record each run's setup: library versions, seeds, settings, date.
-- [ ] Problems with more than two classes.
+- [x] Record each run's setup: library versions, seeds, settings, date.
+- [x] Problems with more than two classes.
 - [ ] Regression (predicting numbers), with regression metrics and baselines.
 - [ ] Nested cross-validation (tune and score on separate data).
 - [ ] Statistics across many datasets (Friedman and Nemenyi tests) and a
