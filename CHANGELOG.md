@@ -10,6 +10,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `qcml.circuits`: encodings, ansatze, measurements and amplitude orderings by
+  name.
+- `qcml.nn` (extra `nn`): hybrid and pure quantum image networks, a scikit-learn
+  style `ImageClassifier`, and a resumable `sweep`, to run the experiments of
+  arXiv:2506.20355.
+- `qcml.data.images.load_eurosat_rgb`: EuroSAT RGB from its class folders.
 - Datasets: `generate_moons`, `generate_circles`, `generate_xor`, `generate_spirals`,
   `generate_checkerboard`, `generate_blobs`, `generate_gaussian_quantiles`,
   `generate_spin_blobs`, `generate_8blobs`, `generate_ising`, and `list_datasets`.

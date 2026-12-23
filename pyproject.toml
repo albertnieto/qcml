@@ -49,6 +49,8 @@ dependencies = [
 [project.optional-dependencies]
 # PyTorch backend for classical kernels and the state-vector simulator.
 torch = ["torch>=2.2"]
+# Hybrid and quantum image networks (qcml.nn).
+nn = ["torch>=2.2", "schedulefree>=1.4"]
 # Plotting helpers in qcml.visualization and qcml.utils.visualization.
 viz = ["matplotlib>=3.8", "seaborn>=0.13", "sympy>=1.12", "ipython>=8.0"]
 # Bloch-sphere and state plots that rely on Qiskit / QuTiP.
@@ -61,7 +63,7 @@ analysis = ["umap-learn>=0.5"]
 gpu = ["nvidia-ml-py>=12.535", "numba>=0.59"]
 # Optional log sinks used by qcml.utils.log.
 logging = ["slack-sdk>=3.27", "dask>=2024.1"]
-all = ["qcml[torch,viz,bloch,datasets,analysis,gpu,logging]"]
+all = ["qcml[torch,nn,viz,bloch,datasets,analysis,gpu,logging]"]
 
 [dependency-groups]
 test = ["pytest>=8.0", "pytest-cov>=5.0"]

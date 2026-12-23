@@ -81,8 +81,9 @@ jobs:
         run: |
           uv pip install torch --index-url https://download.pytorch.org/whl/cpu
           uv pip install -e . --group test
-      - name: Kernel and simulator tests
-        run: pytest tests/kernels tests/simulator -m "not slow"
+          uv pip install "schedulefree>=1.4" pillow
+      - name: Kernel, simulator and network tests
+        run: pytest tests/kernels tests/simulator tests/nn
 
   models:
     name: Model smoke tests
