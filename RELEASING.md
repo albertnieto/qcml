@@ -38,13 +38,18 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-Then check the "Release" workflow on GitHub, the new page on
-<https://pypi.org/project/qcml/>, and create a GitHub release from the tag with the
-CHANGELOG section as text. The Zenodo record is created from the GitHub release.
+Then check the "Release" workflow on GitHub and the new page on
+<https://pypi.org/project/qcml/>. The workflow also creates the GitHub release; edit it
+and paste the CHANGELOG section as its text. A Zenodo record is created from the GitHub
+release if the repository is switched on at <https://zenodo.org/account/settings/github/>.
 
 ## One-time setup
 
 - PyPI trusted publishing: pypi.org → qcml → Publishing → add a GitHub publisher
   (owner `albertnieto`, repository `qcml`, workflow `release.yml`, environment `pypi`).
 - GitHub Pages for the docs: Settings → Pages → Source: "GitHub Actions". The docs
-  workflow publishes on version tags and can be started by hand.
+  workflow publishes on version tags and can be started by hand (Actions → Docs →
+  Run workflow).
+- Let tags publish the docs: Settings → Environments → `github-pages` → Deployment
+  branches and tags → add a tag rule `v*`. Without it GitHub only allows `main`, and
+  the docs run started by a tag fails.
