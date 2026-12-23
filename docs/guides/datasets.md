@@ -75,6 +75,64 @@ Details and sizes:
 | `generate_8blobs(n_samples, p)` | The same with eight fixed 4 x 4 pictures |
 | `generate_ising(n_samples, J, b, T)` | Samples of an Ising model (a standard model of interacting spins). **No labels**: for models that learn to produce data |
 
+## Real datasets
+
+These come with scikit-learn, so nothing is downloaded. `n_samples` takes a random
+part with the same share of each class.
+
+| Name | Samples | Features | Classes |
+| --- | --- | --- | --- |
+| `iris` | 150 | 4 | 3 |
+| `wine` | 178 | 13 | 3 |
+| `breast_cancer` | 569 | 30 | 2 |
+| `digits` | 1797 | 64 | 10 |
+
+qcml does not scale or shrink them for you. A quantum model often needs one qubit
+per feature, so reduce many features first. Give the reduction to
+`feature_scaling`, so that it is fitted on training data only (a reduction fitted
+on all the data would let information from the test part leak in):
+
+```python
+from sklearn.decomposition import PCA
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from qcml.bench import run_benchmark
+
+reduce_to_4 = make_pipeline(StandardScaler(), PCA(n_components=4))
+results = run_benchmark(
+    ["SVC"], ["digits"], seeds=[0], n_samples=200, feature_scaling=[reduce_to_4]
+)
+print(results["test_score"])
+```
+
+**Larger datasets** are downloaded from [OpenML](https://www.openml.org) on first
+use and need a connection. Pass them as a function:
+
+```python
+from functools import partial
+
+from qcml.data import load_fashion_mnist, load_openml
+
+datasets = {
+    "clothes": load_fashion_mnist,
+    "banknotes": partial(load_openml, "banknote-authentication", version=1),
+}
+```
+
+Data with missing values or with text features is refused with an error.
+
+## Regression
+
+`list_datasets("regression")` shows them; use the names with
+`run_benchmark(..., task="regression")`.
+
+| Name | What it is |
+| --- | --- |
+| `sine` | A noisy wave, one feature |
+| `linear` | A random linear function |
+| `friedman1`, `friedman2`, `friedman3` | Friedman's three standard non-linear problems |
+| `diabetes` | 442 real patients, 10 measurements |
+
 ## A difficulty sweep
 
 ```python

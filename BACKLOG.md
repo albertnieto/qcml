@@ -34,9 +34,9 @@ Every generator takes a seed and has a test and a docs entry.
 - [x] From Xanadu's qml-benchmarks: spin blobs, 8 blobs, Ising.
 - [x] Classical synthetic: moons, circles, XOR, spirals, checkerboard, Gaussian
       blobs and quantiles.
-- [ ] Small real datasets (scikit-learn: iris, wine, breast cancer, digits).
-- [ ] Larger real datasets through an optional loader (OpenML, Fashion-MNIST).
-- [ ] Regression datasets.
+- [x] Small real datasets (scikit-learn: iris, wine, breast cancer, digits).
+- [x] Larger real datasets through an optional loader (OpenML, Fashion-MNIST).
+- [x] Regression datasets.
 - [ ] Quantum-designed: ad hoc data (Havlicek et al. 2019), data engineered with
       the geometric difference (Huang et al. 2021), discrete logarithm (Liu et
       al. 2021), quantum phases of matter.

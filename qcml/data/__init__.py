@@ -29,7 +29,23 @@ from qcml.data.hidden_manifold import generate_hidden_manifold_model
 from qcml.data.hyperplanes import generate_hyperplanes_parity
 from qcml.data.linearly_separable import generate_linearly_separable
 from qcml.data.load_data import get_dataset
+from qcml.data.real import (
+    load_breast_cancer,
+    load_digits,
+    load_fashion_mnist,
+    load_iris,
+    load_openml,
+    load_wine,
+)
 from qcml.data.registry import list_datasets
+from qcml.data.regression import (
+    generate_friedman1,
+    generate_friedman2,
+    generate_friedman3,
+    generate_linear_regression,
+    generate_sine,
+    load_diabetes,
+)
 from qcml.data.spins import generate_8blobs, generate_ising, generate_spin_blobs
 from qcml.data.two_curves import generate_two_curves
 
@@ -51,4 +67,16 @@ __all__ = [
     "generate_xor",
     "get_dataset",
     "list_datasets",
+    "generate_friedman1",
+    "generate_friedman2",
+    "generate_friedman3",
+    "generate_linear_regression",
+    "generate_sine",
+    "load_breast_cancer",
+    "load_diabetes",
+    "load_digits",
+    "load_fashion_mnist",
+    "load_iris",
+    "load_openml",
+    "load_wine",
 ]

@@ -15,6 +15,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
   `generate_spin_blobs`, `generate_8blobs`, `generate_ising`, and `list_datasets`.
   `run_benchmark` accepts them by name (except Ising, which has no labels), and also
   `bars_and_stripes`.
+- Real datasets: `load_iris`, `load_wine`, `load_breast_cancer`, `load_digits`
+  (by name in `run_benchmark`), and `load_openml`, `load_fashion_mnist` (downloads).
+- Regression datasets by name with `task="regression"`: `sine`, `linear`, `friedman1`
+  to `friedman3`, `diabetes`.
 - `run_benchmark(feature_scaling=...)`, `n_workers`, `time_limit` and `n_train`, and
   `learning_curve`. Results files are now written in one step.
 - `rank_models` (Friedman and Nemenyi tests across datasets), `holm`, a `p_holm`

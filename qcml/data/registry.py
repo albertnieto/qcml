@@ -35,10 +35,19 @@ from qcml.data.classical import (
 from qcml.data.hidden_manifold import generate_hidden_manifold_model
 from qcml.data.hyperplanes import generate_hyperplanes_parity
 from qcml.data.linearly_separable import generate_linearly_separable
+from qcml.data.real import load_breast_cancer, load_digits, load_iris, load_wine
+from qcml.data.regression import (
+    generate_friedman1,
+    generate_friedman2,
+    generate_friedman3,
+    generate_linear_regression,
+    generate_sine,
+    load_diabetes,
+)
 from qcml.data.spins import generate_8blobs, generate_spin_blobs
 from qcml.data.two_curves import generate_two_curves
 
-__all__ = ["REGISTRY", "DatasetInfo", "list_datasets"]
+__all__ = ["REGISTRY", "REGRESSION_REGISTRY", "DatasetInfo", "list_datasets"]
 
 
 @dataclass(frozen=True)
@@ -50,9 +59,10 @@ class DatasetInfo:
             returns ``(X, y)`` with flat ``X``.
         defaults: Arguments used when none are given.
         n_features: Columns of ``X`` with the defaults.
-        n_classes: Number of classes with the defaults.
+        n_classes: Number of classes with the defaults; 0 for regression.
         source: Where the dataset was defined.
-        description: What the classes are.
+        description: What the classes (or the target) are.
+        size: For a real dataset, how many samples exist.
     """
 
     generator: Callable
@@ -61,6 +71,7 @@ class DatasetInfo:
     source: str
     description: str
     defaults: dict[str, Any] = field(default_factory=dict)
+    size: int | None = None
 
 
 def _flat_bars_and_stripes(n_samples, random_state=None, **kwargs):
@@ -137,16 +148,43 @@ REGISTRY: dict[str, DatasetInfo] = {
         "inside or outside a sphere in a Gaussian cloud",
         {"n_features": 2, "n_classes": 2},
     ),
+    "iris": DatasetInfo(load_iris, 4, 3, "Fisher 1936", "species of flower", size=150),
+    "wine": DatasetInfo(load_wine, 13, 3, "UCI", "grower of a wine", size=178),
+    "breast_cancer": DatasetInfo(
+        load_breast_cancer, 30, 2, "UCI", "malignant or benign tumour", size=569
+    ),
+    "digits": DatasetInfo(load_digits, 64, 10, "UCI", "handwritten digit", size=1797),
+}  # fmt: skip
+
+REGRESSION_REGISTRY: dict[str, DatasetInfo] = {
+    "sine": DatasetInfo(generate_sine, 1, 0, _CLASSIC, "a wave"),
+    "linear": DatasetInfo(
+        generate_linear_regression, 4, 0, _SKLEARN, "a linear function",
+        {"n_features": 4},
+    ),
+    "friedman1": DatasetInfo(generate_friedman1, 5, 0, "Friedman 1991", "see docs"),
+    "friedman2": DatasetInfo(generate_friedman2, 4, 0, "Friedman 1991", "see docs"),
+    "friedman3": DatasetInfo(generate_friedman3, 4, 0, "Friedman 1991", "see docs"),
+    "diabetes": DatasetInfo(
+        load_diabetes, 10, 0, "Efron et al. 2004", "disease progression", size=442
+    ),
 }  # fmt: skip
 
 
-def list_datasets() -> pd.DataFrame:
+def list_datasets(task: str = "classification") -> pd.DataFrame:
     """All datasets that ``run_benchmark`` accepts by name.
 
+    Args:
+        task: ``"classification"`` or ``"regression"``.
+
     Returns:
-        One row per dataset with ``name``, ``n_features``, ``n_classes``,
+        One row per dataset with ``name``, ``n_features``, ``n_classes`` (0 for
+        regression), ``size`` (of a real dataset; generators make any number),
         ``source`` and ``description``. The sizes are those of the default
         arguments.
+
+    Raises:
+        ValueError: For another task.
 
     Example:
         >>> from qcml.data import list_datasets
@@ -154,9 +192,13 @@ def list_datasets() -> pd.DataFrame:
         >>> int(table.set_index("name").loc["8blobs", "n_classes"])
         8
     """
-    columns = ("n_features", "n_classes", "source", "description")
+    registries = {"classification": REGISTRY, "regression": REGRESSION_REGISTRY}
+    if task not in registries:
+        raise ValueError(f"task must be one of {sorted(registries)}, got {task!r}.")
+    columns = ("n_features", "n_classes", "size", "source", "description")
     rows = [
         {"name": name, **{c: getattr(info, c) for c in columns}}
-        for name, info in REGISTRY.items()
+        for name, info in registries[task].items()
     ]
-    return pd.DataFrame(rows, columns=["name", *columns])
+    table = pd.DataFrame(rows, columns=["name", *columns])
+    return table.astype({"size": "Int64"})

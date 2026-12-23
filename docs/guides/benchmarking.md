@@ -120,7 +120,7 @@ the highest score wins. This takes about as many times longer as there are
 classes.
 
 **Regression.** To predict numbers instead of classes, pass `task="regression"`
-with your own data. The score is R² (1 is perfect, 0 is no better than always
+with a [regression dataset](datasets.md#regression) or your own data. The score is R² (1 is perfect, 0 is no better than always
 predicting the average). Models can be named: `SVR`, `KernelRidge`, `Ridge`,
 `RandomForestRegressor`, `KNeighborsRegressor`, `DummyRegressor` (always predicts
 the average), or be any scikit-learn regressor. qcml has no quantum regression

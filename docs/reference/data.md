@@ -16,4 +16,16 @@
 ::: qcml.data.generate_blobs
 ::: qcml.data.generate_gaussian_quantiles
 ::: qcml.data.list_datasets
+::: qcml.data.generate_friedman1
+::: qcml.data.generate_friedman2
+::: qcml.data.generate_friedman3
+::: qcml.data.generate_linear_regression
+::: qcml.data.generate_sine
+::: qcml.data.load_breast_cancer
+::: qcml.data.load_diabetes
+::: qcml.data.load_digits
+::: qcml.data.load_fashion_mnist
+::: qcml.data.load_iris
+::: qcml.data.load_openml
+::: qcml.data.load_wine
 ::: qcml.data.get_dataset

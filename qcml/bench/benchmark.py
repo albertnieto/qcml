@@ -68,13 +68,14 @@ from qcml.bench.multiclass import OneVsRest, needs_one_vs_rest
 from qcml.bench.record import update_record
 from qcml.bench.statistics import holm, rank_models
 from qcml.bench.workers import run_in_workers
-from qcml.data.registry import REGISTRY
+from qcml.data.registry import REGISTRY, REGRESSION_REGISTRY
 from qcml.metrics import HIGHER_IS_BETTER, compute_metrics
 
 logger = logging.getLogger(__name__)
 
 __all__ = [
     "DATASETS",
+    "REGRESSION_DATASETS",
     "FEATURE_SCALINGS",
     "run_benchmark",
     "learning_curve",
@@ -85,14 +86,19 @@ __all__ = [
 ]
 
 
-def _generators() -> dict[str, Any]:
-    return {name: info.generator for name, info in REGISTRY.items()}
+def _registry(task: str) -> dict[str, Any]:
+    return REGRESSION_REGISTRY if task == "regression" else REGISTRY
 
 
 #: Names accepted for ``datasets``, with the generator arguments used when none
-#: are given. See :func:`qcml.data.list_datasets`.
+#: are given. See :func:`qcml.data.list_datasets`. Regression datasets are in
+#: :data:`REGRESSION_DATASETS`.
 DATASETS: dict[str, dict[str, Any]] = {
     name: dict(info.defaults) for name, info in REGISTRY.items()
+}
+#: The same for ``task="regression"``.
+REGRESSION_DATASETS: dict[str, dict[str, Any]] = {
+    name: dict(info.defaults) for name, info in REGRESSION_REGISTRY.items()
 }
 
 #: Small grids used when only a model name is given.
@@ -369,6 +375,15 @@ def _save(rows: list, path) -> None:
     os.replace(temporary, path)
 
 
+def _unknown_dataset(name: str, task: str) -> str:
+    message = (
+        f"Unknown dataset {name!r}. For {task} choose from {sorted(_registry(task))}."
+    )
+    if task == "regression" and name in REGISTRY:
+        message = f"Dataset {name!r} has classes, not numbers to predict. " + message
+    return message
+
+
 def _make_data(label: str, spec, n_samples: int, seed: int, task: str):
     """Build ``(X, y)`` from a dataset spec.
 
@@ -383,11 +398,13 @@ def _make_data(label: str, spec, n_samples: int, seed: int, task: str):
     if callable(spec):
         X, y = spec(n_samples=n_samples, random_state=seed)
         return prepare(X, y, label)
-    name, params = spec if isinstance(spec, tuple) else (spec, DATASETS.get(spec, {}))
-    generators = _generators()
-    if name not in generators:
-        raise ValueError(f"Unknown dataset {name!r}. Choose from {sorted(generators)}.")
-    X, y = generators[name](n_samples=n_samples, random_state=seed, **params)
+    registry = _registry(task)
+    name, params = spec if isinstance(spec, tuple) else (spec, None)
+    if name not in registry:
+        raise ValueError(_unknown_dataset(name, task))
+    if params is None:
+        params = registry[name].defaults
+    X, y = registry[name].generator(n_samples=n_samples, random_state=seed, **params)
     return prepare(X, y, name)
 
 
@@ -418,7 +435,7 @@ def run_benchmark(
             or a dict ``{label: spec}``. A spec is a name, an estimator, or a
             ``(name_or_estimator, param_grid)`` pair. Without a grid, a small default
             grid is used if there is one; otherwise the model runs with its defaults.
-        datasets: Dataset names (see :data:`DATASETS`) or a dict ``{label: spec}``.
+        datasets: Dataset names (see :func:`qcml.data.list_datasets`) or a dict ``{label: spec}``.
             A spec is a name, ``(name, generator_kwargs)``, your own function
             ``f(n_samples, random_state) -> (X, y)``, or fixed arrays ``(X, y)``
             (then the seed changes only the train/test split). With more than two
@@ -446,7 +463,8 @@ def run_benchmark(
             changed settings is an error.
 
         task: ``"classification"`` (default) or ``"regression"``. Regression
-            takes your own data (arrays or a function) and the models in
+            takes the datasets in :data:`REGRESSION_DATASETS` or your own, and the
+            models in
             :data:`REGRESSION_GRIDS` by name, or any scikit-learn regressor.
         outer_cv: ``None`` (default): one train/test split per seed. A number
             ``k``: nested cross-validation with ``k`` outer folds (``test_size`` is
@@ -510,15 +528,8 @@ def run_benchmark(
             isinstance(ds_spec, tuple) and isinstance(ds_spec[0], str)
         ):
             name = ds_spec if isinstance(ds_spec, str) else ds_spec[0]
-            if task == "regression":
-                raise ValueError(
-                    f"Dataset {name!r} has classes. For regression pass arrays or "
-                    "a function."
-                )
-            if name not in _generators():
-                raise ValueError(
-                    f"Unknown dataset {name!r}. Choose from {sorted(_generators())}."
-                )
+            if name not in _registry(task):
+                raise ValueError(_unknown_dataset(name, task))
 
     if results_path is not None:
         update_record(
@@ -526,7 +537,11 @@ def run_benchmark(
             {
                 "models": {label: list(pair) for label, pair in resolved.items()},
                 "datasets": {
-                    label: [spec, DATASETS.get(spec)] if isinstance(spec, str) else spec
+                    label: (
+                        [spec, _registry(task)[spec].defaults]
+                        if isinstance(spec, str)
+                        else spec
+                    )
                     for label, spec in datasets.items()
                 },
                 "n_samples": n_samples,
@@ -805,8 +820,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         prog="python -m qcml.bench",
         description="Compare models on synthetic datasets and print mean ± std.",
     )
-    parser.add_argument("--models", nargs="+", default=["SVC", "IQPKernelClassifier"])
-    parser.add_argument("--datasets", nargs="+", default=["linearly_separable"])
+    parser.add_argument("--models", nargs="+", default=None)
+    parser.add_argument("--datasets", nargs="+", default=None)
     parser.add_argument("--seeds", type=int, default=3, help="number of seeds (0..N-1)")
     parser.add_argument("--n-samples", type=int, default=100)
     parser.add_argument("--cv", type=int, default=3)
@@ -869,6 +884,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING)
+    regression = args.task == "regression"
+    if args.models is None:
+        args.models = (
+            ["SVR", "DummyRegressor"] if regression else ["SVC", "IQPKernelClassifier"]
+        )
+    if args.datasets is None:
+        args.datasets = ["friedman1" if regression else "linearly_separable"]
     datasets: dict[str, Any] = {} if args.csv_data else {d: d for d in args.datasets}
     for path in args.csv_data:
         datasets[os.path.basename(path)] = _load_csv_dataset(path)

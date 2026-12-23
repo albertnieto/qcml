@@ -21,6 +21,7 @@ import itertools
 
 import numpy as np
 import pytest
+from sklearn.utils import Bunch
 
 from qcml.bench import run_benchmark
 from qcml.data import (
@@ -36,8 +37,12 @@ from qcml.data import (
     generate_two_curves,
     generate_xor,
     list_datasets,
+    load_breast_cancer,
+    load_fashion_mnist,
+    load_iris,
+    load_openml,
 )
-from qcml.data.registry import REGISTRY
+from qcml.data.registry import REGISTRY, REGRESSION_REGISTRY
 
 GENERATORS = {
     "two_curves": (generate_two_curves, (20, 3, 3, 0.1, 0.01)),
@@ -107,7 +112,8 @@ def test_every_registered_dataset_matches_its_description(name):
     X2, y2 = info.generator(n_samples=400, random_state=0, **info.defaults)
     np.testing.assert_array_equal(X, X2)
     np.testing.assert_array_equal(y, y2)
-    assert X.shape == (400, info.n_features)
+    n = 400 if info.size is None else min(400, info.size)
+    assert X.shape == (n, info.n_features)
     assert np.isfinite(X).all()
     expected = [-1, 1] if info.n_classes == 2 else list(range(info.n_classes))
     assert np.unique(y).tolist() == expected
@@ -178,3 +184,79 @@ def test_ising_checks_its_input():
         generate_ising(5, np.zeros((2, 2)), np.zeros(2), T=0)
     with pytest.raises(ValueError, match="J must be"):
         generate_ising(5, np.zeros((3, 3)), np.zeros(2), T=1)
+
+
+@pytest.mark.parametrize("name", REGRESSION_REGISTRY)
+def test_every_regression_dataset(name):
+    info = REGRESSION_REGISTRY[name]
+    X, y = info.generator(n_samples=200, random_state=0, **info.defaults)
+    again = info.generator(n_samples=200, random_state=0, **info.defaults)
+    np.testing.assert_array_equal(X, again[0])
+    np.testing.assert_array_equal(y, again[1])
+    assert X.shape == (200, info.n_features)
+    assert y.shape == (200,)
+    assert np.isfinite(y).all()
+    assert len(np.unique(y)) > 20
+
+
+def test_regression_datasets_run_by_name():
+    results = run_benchmark(
+        ["Ridge"], list(REGRESSION_REGISTRY), seeds=[0], cv=2, task="regression"
+    )
+    assert (results["error"] == "").all(), results[["dataset", "error"]]
+    assert results.set_index("dataset").loc["linear", "test_score"] > 0.99
+    names = list_datasets("regression")["name"]
+    assert list(names) == list(REGRESSION_REGISTRY)
+    with pytest.raises(ValueError, match="task must be"):
+        list_datasets("ranking")
+
+
+def test_a_sample_of_a_real_dataset_keeps_the_classes_and_the_rows():
+    full_X, full_y = load_breast_cancer(random_state=0)
+    X, y = load_breast_cancer(100, random_state=1)
+    assert full_X.shape == (569, 30)
+    assert np.sum(full_y == -1) == 212  # malignant
+    assert np.sum(y == -1) in (37, 38)  # 212 / 569 of 100
+    rows = {tuple(row): label for row, label in zip(full_X, full_y, strict=True)}
+    assert all(rows[tuple(row)] == label for row, label in zip(X, y, strict=True))
+    assert len(load_iris(1000, random_state=0)[1]) == 150
+
+
+def _fake_openml(monkeypatch, data, target):
+    seen = {}
+
+    def fetch(**kwargs):
+        seen.update(kwargs)
+        return Bunch(data=np.asarray(data, dtype=object), target=np.asarray(target))
+
+    monkeypatch.setattr("sklearn.datasets.fetch_openml", fetch)
+    return seen
+
+
+def test_load_openml(monkeypatch):
+    seen = _fake_openml(monkeypatch, [[1, 2], [3, 4], [5, 6]], ["b", "a", "b"])
+    X, y = load_openml("toy", random_state=0, version=3)
+    assert (seen["name"], seen["version"], seen["as_frame"]) == ("toy", 3, False)
+    assert X.dtype == float
+    order = np.argsort(X[:, 0])
+    np.testing.assert_array_equal(y[order], [1, -1, 1])  # "a" is -1, "b" is 1
+    load_openml(61)
+    assert seen["data_id"] == 61
+    load_fashion_mnist()
+    assert (seen["name"], seen["version"]) == ("Fashion-MNIST", 1)
+
+
+@pytest.mark.parametrize(
+    ("data", "target", "message"),
+    [
+        ([["red", 1], ["blue", 2]], ["a", "b"], "not numbers"),
+        ([[np.nan, 1], [1, 2]], ["a", "b"], "missing"),
+        ([[0, 1], [1, 2]], [None, "b"], "missing"),
+    ],
+)
+def test_load_openml_refuses_data_it_would_get_wrong(
+    monkeypatch, data, target, message
+):
+    _fake_openml(monkeypatch, data, target)
+    with pytest.raises(ValueError, match=message):
+        load_openml("toy")
