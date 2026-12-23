@@ -43,6 +43,17 @@ Each kernel takes `backend="numpy"`, `"jax"` or `"torch"`.
 ::: qcml.kernels.combine.CombinedKernel
 ::: qcml.kernels.bandwidth.median_gamma
 
+## Learned weights and matrix repair
+
+::: qcml.kernels.multiple.learn_kernel_weights
+::: qcml.kernels.analysis.check_gram
+::: qcml.kernels.analysis.nearest_psd
+::: qcml.kernels.analysis.center_gram
+
+## Models that use these kernels
+
+::: qcml.models.classical.kernel_models
+
 ## Approximations for large data
 
 ::: qcml.kernels.approximation.NystromFeatures

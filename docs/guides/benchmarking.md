@@ -121,7 +121,8 @@ classes.
 
 **Regression.** To predict numbers instead of classes, pass `task="regression"`
 with a [regression dataset](datasets.md#regression) or your own data. The score is R² (1 is perfect, 0 is no better than always
-predicting the average). Models can be named: `SVR`, `KernelRidge`, `Ridge`,
+predicting the average). `KernelRidge` subtracts the average of the target before
+fitting (scikit-learn's version does not). Models can be named: `SVR`, `KernelRidge`, `Ridge`,
 `RandomForestRegressor`, `KNeighborsRegressor`, `DummyRegressor` (always predicts
 the average), or be any scikit-learn regressor. qcml has no quantum regression
 models yet.

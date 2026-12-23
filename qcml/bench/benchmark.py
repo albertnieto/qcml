@@ -132,14 +132,17 @@ REGRESSION_GRIDS: dict[str, dict[str, list]] = {
 def _regressor(name: str):
     from sklearn.dummy import DummyRegressor
     from sklearn.ensemble import RandomForestRegressor
-    from sklearn.kernel_ridge import KernelRidge
     from sklearn.linear_model import Ridge
     from sklearn.neighbors import KNeighborsRegressor
     from sklearn.svm import SVR
 
-    classes = (SVR, KernelRidge, Ridge, RandomForestRegressor)
-    classes += (KNeighborsRegressor, DummyRegressor)
-    return {c.__name__: c for c in classes}[name]()
+    from qcml.models.classical.kernel_models import KernelRidgeCustom
+
+    classes = (SVR, Ridge, RandomForestRegressor, KNeighborsRegressor, DummyRegressor)
+    models = {c.__name__: c for c in classes}
+    # sklearn's KernelRidge has no intercept: it pulls predictions towards 0
+    models["KernelRidge"] = KernelRidgeCustom
+    return models[name]()
 
 
 #: Names for the ``feature_scaling`` setting. The scaler is fitted on training

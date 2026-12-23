@@ -265,6 +265,76 @@ for kernel in (trend_and_local, quantum_and_classical):
 Weights must be 0 or more, because a negative weight can give something that is
 not a kernel.
 
+## Regression and error bars
+
+The same kernels work when the target is a number.
+
+| Model | What you get |
+| --- | --- |
+| `KernelRidgeCustom` | a fast least-squares fit |
+| `SVRCustom` | support vector regression; ignores small errors |
+| `GaussianProcessCustom` | a prediction **and** a standard deviation (how unsure it is) |
+
+```python
+import numpy as np
+from qcml.models.classical import GaussianProcessCustom, KernelRidgeCustom
+
+X = np.linspace(-2, 2, 30).reshape(-1, 1)
+y = np.sin(2 * X[:, 0])
+print(KernelRidgeCustom(alpha=1e-3, gamma=1.0).fit(X, y).predict([[0.5]]))
+mean, std = (
+    GaussianProcessCustom(noise=1e-3, gamma=1.0)
+    .fit(X, y)
+    .predict([[0.5], [5.0]], return_std=True)
+)
+print(mean, std)  # std is much larger at 5.0, far from the data
+```
+
+The standard deviation is only as good as your settings. `noise` and
+`signal_variance` are not learned for you; compare choices with
+`log_marginal_likelihood_` (higher is better).
+
+## Learning which kernels to use
+
+Instead of picking one kernel, give several and learn a weight for each. The
+weights make "similar by the kernel" agree as well as possible with "same class"
+(this agreement is called *centred alignment*).
+
+```python
+import numpy as np
+from qcml.kernels import iqp_embedding_kernel, linear_kernel, rbf_kernel
+from qcml.models.classical import MultipleKernelSVC
+
+X = np.random.default_rng(0).uniform(-1, 1, size=(60, 2))
+y = np.where(X[:, 0] * X[:, 1] > 0, 1, -1)
+model = MultipleKernelSVC([linear_kernel, rbf_kernel, iqp_embedding_kernel])
+model.fit(X, y)
+print(model.weights_)
+```
+
+`learn_kernel_weights(kernels, X, y)` gives the combined kernel itself. Learn the
+weights on training data only; `MultipleKernelSVC` does that inside `fit`, so
+cross-validation stays honest.
+
+## Checking and repairing a kernel matrix
+
+A valid kernel matrix has no negative *eigenvalues* (numbers that describe how
+the matrix stretches space). Kernels measured on noisy hardware, or formulas that
+are not true kernels (such as the sigmoid), can break this.
+
+```python
+import numpy as np
+from qcml.kernels import check_gram, nearest_psd
+
+K = np.array([[1.0, 0.9, 0.1], [0.9, 1.0, 0.9], [0.1, 0.9, 1.0]])
+print(check_gram(K)["min_eigenvalue"])  # below 0
+repaired = nearest_psd(K, unit_diagonal=True)
+print(check_gram(repaired)["positive_semidefinite"])
+```
+
+Repair only the training matrix, and report that you did. `center_gram` centres
+a matrix (moves the average of the data to zero in the kernel's space).
+
 ## Large data sets
 
 A kernel method on `n` points builds an `n x n` matrix. At 100 000 points that is

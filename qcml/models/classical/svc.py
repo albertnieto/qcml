@@ -73,7 +73,69 @@ KERNELS = {
 }
 
 
-class SVCCustom(ClassifierMixin, BaseEstimator):
+class _KernelModel:
+    """Turns ``kernel``, ``gamma``, ``degree``, ``coef0`` and ``kernel_params``
+    into Gram matrices; shared by the kernel models."""
+
+    def _resolve_gamma(self, X, name):
+        gamma = self.gamma
+        if isinstance(gamma, str):
+            if gamma == "scale":
+                variance = X.var()
+                return 1.0 / (X.shape[1] * variance) if variance > 0 else 1.0
+            if gamma == "auto":
+                return 1.0 / X.shape[1]
+            if gamma == "median" and name in _DISTANCE_KERNELS:
+                metric = "manhattan" if name == "laplacian" else "sqeuclidean"
+                return median_gamma(X, metric=metric)
+            raise ValueError(f"gamma={gamma!r} is not available for kernel {name!r}.")
+        if np.ndim(gamma) == 0:
+            return float(gamma)
+        if name not in _DISTANCE_KERNELS:
+            raise ValueError(f"The {name} kernel takes one gamma, not one per feature.")
+        return np.asarray(gamma, dtype=float)
+
+    def _kernel_arguments(self, X):
+        name = self.kernel if isinstance(self.kernel, str) else None
+        params = {}
+        if name in (*_DISTANCE_KERNELS, "exponential_chi2"):
+            params["gamma"] = self._resolve_gamma(X, name)
+        elif name == "sigmoid":
+            params.update(alpha=self._resolve_gamma(X, name), c=self.coef0)
+        elif name == "polynomial":
+            params.update(degree=self.degree, coef0=self.coef0)
+        params.update(self.kernel_params or {})
+        return params
+
+    def _gram(self, A, B):
+        A, B = np.asarray(A, dtype=float), np.asarray(B, dtype=float)
+        # Uses ``kernel.gram_matrix`` when the kernel has one (all quantum kernels
+        # do: every data point is simulated once), else broadcasting.
+        return np.asarray(
+            compute_gram_matrix(A, B, self.kernel_func_, **self.kernel_args_)
+        )
+
+    def _prepare_kernel(self, X):
+        """Set ``kernel_func_``, ``kernel_args_`` and ``X_fit_`` from ``X``."""
+        if isinstance(self.kernel, str):
+            if self.kernel not in KERNELS:
+                raise ValueError(
+                    f"Unknown kernel {self.kernel!r}; use one of {sorted(KERNELS)} "
+                    "or a callable."
+                )
+            self.kernel_func_ = KERNELS[self.kernel]
+        elif callable(self.kernel):
+            self.kernel_func_ = self.kernel
+        else:
+            raise ValueError(
+                f"kernel must be a name or a callable, got {self.kernel!r}."
+            )
+        self.kernel_args_ = self._kernel_arguments(X)
+        self.X_fit_ = X
+        self.n_features_in_ = X.shape[1]
+
+
+class SVCCustom(_KernelModel, ClassifierMixin, BaseEstimator):
     """Support vector classifier with a kernel from :mod:`qcml.kernels`.
 
     The kernel matrix is computed with the qcml kernel and passed to
@@ -150,62 +212,10 @@ class SVCCustom(ClassifierMixin, BaseEstimator):
         self.random_state = random_state
         self.kernel_params = kernel_params
 
-    def _resolve_gamma(self, X, name):
-        gamma = self.gamma
-        if isinstance(gamma, str):
-            if gamma == "scale":
-                variance = X.var()
-                return 1.0 / (X.shape[1] * variance) if variance > 0 else 1.0
-            if gamma == "auto":
-                return 1.0 / X.shape[1]
-            if gamma == "median" and name in _DISTANCE_KERNELS:
-                metric = "manhattan" if name == "laplacian" else "sqeuclidean"
-                return median_gamma(X, metric=metric)
-            raise ValueError(f"gamma={gamma!r} is not available for kernel {name!r}.")
-        if np.ndim(gamma) == 0:
-            return float(gamma)
-        if name not in _DISTANCE_KERNELS:
-            raise ValueError(f"The {name} kernel takes one gamma, not one per feature.")
-        return np.asarray(gamma, dtype=float)
-
-    def _kernel_arguments(self, X):
-        name = self.kernel if isinstance(self.kernel, str) else None
-        params = {}
-        if name in (*_DISTANCE_KERNELS, "exponential_chi2"):
-            params["gamma"] = self._resolve_gamma(X, name)
-        elif name == "sigmoid":
-            params.update(alpha=self._resolve_gamma(X, name), c=self.coef0)
-        elif name == "polynomial":
-            params.update(degree=self.degree, coef0=self.coef0)
-        params.update(self.kernel_params or {})
-        return params
-
-    def _gram(self, A, B):
-        A, B = np.asarray(A, dtype=float), np.asarray(B, dtype=float)
-        # Uses ``kernel.gram_matrix`` when the kernel has one (all quantum kernels
-        # do: every data point is simulated once), else broadcasting.
-        return np.asarray(
-            compute_gram_matrix(A, B, self.kernel_func_, **self.kernel_args_)
-        )
-
     def fit(self, X, y):
         """Compute the training kernel matrix and fit the SVC on it."""
         X = np.asarray(X, dtype=float)
-        if isinstance(self.kernel, str):
-            if self.kernel not in KERNELS:
-                raise ValueError(
-                    f"Unknown kernel {self.kernel!r}; use one of {sorted(KERNELS)} "
-                    "or a callable."
-                )
-            self.kernel_func_ = KERNELS[self.kernel]
-        elif callable(self.kernel):
-            self.kernel_func_ = self.kernel
-        else:
-            raise ValueError(
-                f"kernel must be a name or a callable, got {self.kernel!r}."
-            )
-        self.kernel_args_ = self._kernel_arguments(X)
-        self.X_fit_ = X
+        self._prepare_kernel(X)
         self.svc_ = SVC_base(
             C=self.C,
             kernel="precomputed",

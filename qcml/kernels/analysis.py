@@ -44,6 +44,9 @@ __all__ = [
     "model_complexity",
     "geometric_difference",
     "effective_dimension",
+    "check_gram",
+    "nearest_psd",
+    "center_gram",
 ]
 
 _TOL = 1e-12
@@ -237,3 +240,119 @@ def effective_dimension(K, normalize: bool = True) -> float:
     tail_sums = np.cumsum(t[::-1])[::-1]  # sum_{l >= k} t_l
     counts = np.arange(len(t), 0, -1)  # N - k + 1
     return float(np.sum(tail_sums / counts))
+
+
+def check_gram(K, tol: float = 1e-8) -> dict:
+    """Is ``K`` a valid training kernel matrix?
+
+    A valid one is symmetric and **positive semi-definite** (no negative
+    eigenvalue). Measured or approximate kernels often fail this a little.
+
+    Args:
+        K: Square matrix.
+        tol: Allowed error, relative to the largest entry or eigenvalue.
+
+    Returns:
+        dict: ``symmetric`` (bool), ``asymmetry`` (largest ``|K - K.T|``),
+        ``min_eigenvalue``, ``max_eigenvalue`` (of the symmetric part),
+        ``positive_semidefinite`` (bool) and ``unit_diagonal`` (bool).
+
+    Raises:
+        ValueError: If ``K`` is not a finite square matrix.
+
+    Example:
+        >>> report = check_gram([[1.0, 2.0], [2.0, 1.0]])
+        >>> report["positive_semidefinite"], round(report["min_eigenvalue"], 6)
+        (False, -1.0)
+    """
+    K = _square(K)
+    asymmetry = float(np.abs(K - K.T).max())
+    w = np.linalg.eigvalsh((K + K.T) / 2)
+    return {
+        "symmetric": asymmetry <= tol * max(1.0, np.abs(K).max()),
+        "asymmetry": asymmetry,
+        "min_eigenvalue": float(w[0]),
+        "max_eigenvalue": float(w[-1]),
+        "positive_semidefinite": bool(w[0] >= -tol * max(1.0, w[-1])),
+        "unit_diagonal": bool(np.allclose(np.diag(K), 1.0, rtol=0, atol=tol)),
+    }
+
+
+def _square(K) -> np.ndarray:
+    K = np.asarray(K, dtype=float)
+    if K.ndim != 2 or K.shape[0] != K.shape[1] or not np.isfinite(K).all():
+        raise ValueError(f"K must be a finite square matrix, got shape {K.shape}.")
+    return K
+
+
+def nearest_psd(K, method: str = "clip", unit_diagonal: bool = False) -> np.ndarray:
+    """Repair a kernel matrix that has negative eigenvalues.
+
+    - ``"clip"``: set negative eigenvalues to 0. This gives the closest positive
+      semi-definite matrix (Frobenius norm).
+    - ``"flip"``: replace them by their absolute value.
+    - ``"shift"``: add the same amount to the diagonal until none is negative.
+
+    (Hubregtsen et al., 2022, compare these for noisy quantum kernels.) The
+    matrix is made symmetric first. Repair the **training** matrix: changing it
+    does not change the kernel values of new points.
+
+    Args:
+        K: Square matrix.
+        method: ``"clip"``, ``"flip"`` or ``"shift"``.
+        unit_diagonal: Afterwards rescale so that the diagonal is 1 again (the
+            result stays positive semi-definite, but is no longer the closest).
+
+    Returns:
+        ndarray: The repaired matrix.
+
+    Raises:
+        ValueError: For an unknown method, or ``unit_diagonal`` with a zero on
+            the diagonal.
+
+    Example:
+        >>> nearest_psd([[1.0, 2.0], [2.0, 1.0]]).round(2).tolist()
+        [[1.5, 1.5], [1.5, 1.5]]
+    """
+    if method not in ("clip", "flip", "shift"):
+        raise ValueError(f"method must be 'clip', 'flip' or 'shift', got {method!r}.")
+    K = _square(K)
+    K = (K + K.T) / 2
+    w, U = np.linalg.eigh(K)
+    if method == "shift":
+        repaired = K + max(-w[0], 0.0) * np.eye(len(K))
+    else:
+        w = np.clip(w, 0.0, None) if method == "clip" else np.abs(w)
+        repaired = (U * w) @ U.T
+        repaired = (repaired + repaired.T) / 2
+    if unit_diagonal:
+        d = np.sqrt(np.clip(np.diag(repaired), 0.0, None))
+        if d.min() <= 0:
+            raise ValueError("Cannot rescale: a diagonal entry is 0.")
+        repaired = repaired / np.outer(d, d)
+    return repaired
+
+
+def center_gram(K, K_train=None) -> np.ndarray:
+    """Centre a kernel matrix: move the mean of the training data to the origin
+    of the feature space.
+
+    Args:
+        K: The training matrix, or with ``K_train`` the matrix between new points
+            (rows) and the training points (columns).
+        K_train: The **uncentred** training matrix, needed for new points so that
+            they are moved by the same amount.
+
+    Returns:
+        ndarray: The centred matrix, as
+        :class:`sklearn.preprocessing.KernelCenterer` computes it.
+
+    Example:
+        >>> K = center_gram([[2.0, 0.0], [0.0, 2.0]])
+        >>> K.tolist()
+        [[1.0, -1.0], [-1.0, 1.0]]
+    """
+    from sklearn.preprocessing import KernelCenterer
+
+    train = _square(K if K_train is None else K_train)
+    return KernelCenterer().fit(train).transform(np.asarray(K, dtype=float))

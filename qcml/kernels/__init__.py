@@ -25,10 +25,13 @@ import importlib
 from typing import Any
 
 from .analysis import (
+    center_gram,
+    check_gram,
     effective_dimension,
     geometric_difference,
     kernel_target_alignment,
     model_complexity,
+    nearest_psd,
     normalize_trace,
 )
 from .approximation import NystromFeatures, RandomFourierFeatures
@@ -54,6 +57,7 @@ from .classical import (
     spectral_mixture_kernel,
 )
 from .combine import product_kernel, sum_kernel
+from .multiple import learn_kernel_weights
 
 _QUANTUM_KERNELS = (
     "separable_kernel",
@@ -75,6 +79,10 @@ _CUSTOM_KERNELS = (
 _REALSV_KERNELS = ("realsv_fidelity_kernel", "realsv_projected_kernel")
 
 __all__ = [
+    "center_gram",
+    "check_gram",
+    "nearest_psd",
+    "learn_kernel_weights",
     "NystromFeatures",
     "RandomFourierFeatures",
     "inverse_multiquadric_kernel",
