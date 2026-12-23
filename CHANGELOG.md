@@ -26,6 +26,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
   and `rational_quadratic` one `length_scale` per feature (all three backends).
 - `sum_kernel` and `product_kernel` combine classical and quantum kernels;
   `median_gamma` chooses `gamma` from the data, also as `SVCCustom(gamma="median")`.
+- Classical kernels (all three backends): `inverse_multiquadric_kernel`,
+  `cauchy_kernel`, `exponential_chi2_kernel`, `arc_cosine_kernel`,
+  `spectral_mixture_kernel`; also as names in `SVCCustom`.
+- `NystromFeatures` (any kernel) and `RandomFourierFeatures` approximate kernels
+  for large data sets.
 - `run_benchmark(feature_scaling=...)`, `n_workers`, `time_limit` and `n_train`, and
   `learning_curve`. Results files are now written in one step.
 - `rank_models` (Friedman and Nemenyi tests across datasets), `holm`, a `p_holm`

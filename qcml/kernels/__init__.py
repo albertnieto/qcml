@@ -31,13 +31,18 @@ from .analysis import (
     model_complexity,
     normalize_trace,
 )
+from .approximation import NystromFeatures, RandomFourierFeatures
 from .bandwidth import median_gamma
 from .classical import (
     anova_kernel,
+    arc_cosine_kernel,
+    cauchy_kernel,
     chi_squared_kernel,
     cosine_kernel,
+    exponential_chi2_kernel,
     gaussian_kernel,
     histogram_intersection_kernel,
+    inverse_multiquadric_kernel,
     laplacian_kernel,
     linear_kernel,
     matern_kernel,
@@ -46,6 +51,7 @@ from .classical import (
     rational_quadratic_kernel,
     rbf_kernel,
     sigmoid_kernel,
+    spectral_mixture_kernel,
 )
 from .combine import product_kernel, sum_kernel
 
@@ -69,6 +75,13 @@ _CUSTOM_KERNELS = (
 _REALSV_KERNELS = ("realsv_fidelity_kernel", "realsv_projected_kernel")
 
 __all__ = [
+    "NystromFeatures",
+    "RandomFourierFeatures",
+    "inverse_multiquadric_kernel",
+    "cauchy_kernel",
+    "exponential_chi2_kernel",
+    "arc_cosine_kernel",
+    "spectral_mixture_kernel",
     "median_gamma",
     "product_kernel",
     "sum_kernel",

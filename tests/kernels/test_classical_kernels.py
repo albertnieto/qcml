@@ -51,7 +51,61 @@ def as_float(value) -> float:
 
 # name, kwargs, inputs, reference value
 _SCALES = np.linspace(0.6, 1.9, len(X))
+_LAG = np.asarray(X) - np.asarray(Y)
+_MIX = {
+    "weights": [0.3, 1.2],
+    "means": np.linspace(0.1, 0.6, 2 * len(X)).reshape(2, len(X)),
+    "variances": np.linspace(0.02, 0.2, 2 * len(X)).reshape(2, len(X)),
+}
 REFERENCE_CASES = [
+    (
+        "inverse_multiquadric_kernel",
+        {"c": 1.5, "beta": 0.8},
+        (X, Y),
+        float((np.linalg.norm(_LAG) ** 2 + 2.25) ** -0.8),
+    ),
+    (
+        "cauchy_kernel",
+        {"length_scale": 1.3},
+        (X, Y),
+        float(
+            gp.RationalQuadratic(length_scale=1.3 / np.sqrt(2), alpha=1.0)([X], [Y])[
+                0, 0
+            ]
+        ),
+    ),
+    (
+        "cauchy_kernel",
+        {"length_scale": _SCALES},
+        (X, Y),
+        float(1.0 / (1.0 + np.sum((_LAG / _SCALES) ** 2))),
+    ),
+    (
+        "exponential_chi2_kernel",
+        {"gamma": 0.7},
+        (POS_X, POS_Y),
+        float(pairwise.chi2_kernel([POS_X], [POS_Y], gamma=0.7)[0, 0]),
+    ),
+    (
+        "spectral_mixture_kernel",
+        _MIX,
+        (X, Y),
+        float(
+            sum(
+                w
+                * np.prod(
+                    np.exp(-2 * np.pi**2 * _LAG**2 * v) * np.cos(2 * np.pi * _LAG * m)
+                )
+                for w, m, v in zip(*_MIX.values(), strict=True)
+            )
+        ),
+    ),
+    (
+        "spectral_mixture_kernel",
+        {},
+        (X, Y),
+        float(pairwise.rbf_kernel([X], [Y], gamma=0.5)[0, 0]),
+    ),
     *[
         (
             "matern_kernel",
@@ -323,3 +377,81 @@ def test_one_gamma_per_feature_can_be_differentiated():
     gradient = jax.grad(kernel)(jax.numpy.array([0.3, 0.8]))
     expected = -((x - y) ** 2) * np.exp(-np.sum([0.3, 0.8] * (x - y) ** 2))
     np.testing.assert_allclose(np.asarray(gradient), expected, rtol=1e-5)
+
+
+@pytest.mark.parametrize("backend", array_backends())
+@pytest.mark.parametrize("degree", [0, 1, 2])
+def test_arc_cosine_matches_its_defining_integral(backend, degree):
+    """k(x, y) = 2 E[step(w.x) step(w.y) (w.x)^n (w.y)^n] with w ~ N(0, I)."""
+    x, y = np.array([0.8, -0.3, 0.5]), np.array([0.2, 0.9, 0.4])
+    w = np.random.default_rng(0).normal(size=(2_000_000, 3))
+    a, b = w @ x, w @ y
+    expected = 2 * np.mean((a > 0) * (b > 0) * a**degree * b**degree)
+    value = kernels.arc_cosine_kernel(
+        to_backend(x, backend), to_backend(y, backend), backend=backend, degree=degree
+    )
+    assert as_float(value) == pytest.approx(expected, rel=0.01)
+
+
+@pytest.mark.parametrize("backend", array_backends())
+def test_arc_cosine_special_cases(backend):
+    x, zero = (to_backend(v, backend) for v in (np.array([3.0, 4.0]), np.zeros(2)))
+    for degree, expected in [(0, 1.0), (1, 25.0), (2, 3 * 625.0)]:
+        value = kernels.arc_cosine_kernel(x, x, backend=backend, degree=degree)
+        assert as_float(value) == pytest.approx(expected, rel=1e-6)
+        value = kernels.arc_cosine_kernel(x, zero, backend=backend, degree=degree)
+        assert as_float(value) == 0.0
+
+
+@pytest.mark.parametrize(
+    ("name", "kwargs"),
+    [
+        ("inverse_multiquadric_kernel", {"c": 0.0}),
+        ("cauchy_kernel", {"length_scale": -1.0}),
+        ("exponential_chi2_kernel", {"gamma": -1.0}),
+        ("arc_cosine_kernel", {"degree": 3}),
+        ("spectral_mixture_kernel", {"weights": [-1.0]}),
+        ("spectral_mixture_kernel", {"means": np.zeros((2, 3))}),
+    ],
+)
+def test_more_kernels_reject_invalid_settings(name, kwargs):
+    with pytest.raises(ValueError, match="must"):
+        getattr(kernels, name)(np.ones(3), np.zeros(3), **kwargs)
+
+
+def test_exponential_chi2_refuses_negative_features():
+    with pytest.raises(ValueError, match="non-negative"):
+        kernels.exponential_chi2_kernel(-np.ones(2), np.ones(2))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "inverse_multiquadric_kernel",
+        "cauchy_kernel",
+        "exponential_chi2_kernel",
+        "arc_cosine_kernel",
+        "spectral_mixture_kernel",
+    ],
+)
+def test_more_kernels_give_positive_semidefinite_matrices(name, rng):
+    A = np.abs(rng.normal(size=(30, 3)))
+    params = {}
+    if name == "spectral_mixture_kernel":
+        params = {
+            "weights": [0.5, 0.5],
+            "means": rng.uniform(size=(2, 3)),
+            "variances": rng.uniform(size=(2, 3)),
+        }
+    K = getattr(kernels, name)(A[:, None, :], A[None, :, :], **params)
+    np.testing.assert_allclose(K, K.T, atol=1e-12)
+    assert np.linalg.eigvalsh(K).min() > -1e-8 * np.abs(K).max()
+
+
+@pytest.mark.parametrize("name", ["arc_cosine_kernel", "cauchy_kernel"])
+def test_more_kernels_have_finite_gradient_at_identical_inputs(name):
+    import jax
+
+    x = jax.numpy.array([0.4, 1.1])
+    grad = jax.grad(lambda a: getattr(kernels, name)(a, x, backend="jax"))(x)
+    assert np.isfinite(np.asarray(grad)).all()

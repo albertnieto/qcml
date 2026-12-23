@@ -109,6 +109,11 @@ k(x, y) = \exp\!\Big(-\gamma \sum_{q}\sum_{P \in \{X,Y,Z\}}
 | `anova_kernel` | \(\big(\sum_i e^{-\sigma (x_i-y_i)^2}\big)^{d}\) | `d`, `sigma` |
 | `chi_squared_kernel` | \(\sum_i 2 x_i y_i/(x_i+y_i+\varepsilon)\) | `eps` |
 | `histogram_intersection_kernel` | \(\sum_i \min(x_i, y_i)\) | |
+| `inverse_multiquadric_kernel` | \((\lVert x-y\rVert^2+c^2)^{-\beta}\) | `c`, `beta` |
+| `cauchy_kernel` | \(1/(1+\lVert x-y\rVert^2/\ell^2)\) | `length_scale` |
+| `exponential_chi2_kernel` | \(\exp(-\gamma\sum_i (x_i-y_i)^2/(x_i+y_i))\), features \(\ge 0\) | `gamma` |
+| `arc_cosine_kernel` | \(\lVert x\rVert^n\lVert y\rVert^n J_n(\theta)/\pi\), \(\theta\) the angle: like a very wide one-layer neural network | `degree` |
+| `spectral_mixture_kernel` | \(\sum_q w_q\prod_p e^{-2\pi^2\tau_p^2 v_{qp}}\cos(2\pi\tau_p\mu_{qp})\), \(\tau=x-y\): for repeating and fading patterns | `weights`, `means`, `variances` |
 
 Every classical kernel takes `backend="numpy"` (default), `"jax"` or `"torch"`
 and returns an array of that backend. A backend is only imported when you ask
@@ -259,4 +264,36 @@ for kernel in (trend_and_local, quantum_and_classical):
 
 Weights must be 0 or more, because a negative weight can give something that is
 not a kernel.
+
+## Large data sets
+
+A kernel method on `n` points builds an `n x n` matrix. At 100 000 points that is
+10 billion numbers. An **approximation** turns each point into `m` numbers (its
+features) whose dot products are close to the kernel. A simple linear model on
+these features then behaves much like the kernel method, and is far faster.
+
+| Method | Works with | How it works |
+| --- | --- | --- |
+| `NystromFeatures` | any kernel, quantum ones too | compares each point with `m` training points |
+| `RandomFourierFeatures` | RBF, Laplacian, Matérn, Cauchy | random waves; does not need the kernel matrix at all |
+
+```python
+from sklearn.pipeline import make_pipeline
+from sklearn.svm import LinearSVC
+from qcml.data import generate_moons
+from qcml.kernels import NystromFeatures, RandomFourierFeatures, iqp_embedding_kernel
+
+X, y = generate_moons(2000, noise=0.2, random_state=0)
+train, test = slice(0, 1500), slice(1500, None)
+for features in (
+    RandomFourierFeatures(gamma="median", n_components=200, random_state=0),
+    NystromFeatures(n_components=50, random_state=0),
+    NystromFeatures(iqp_embedding_kernel, n_components=50, random_state=0),
+):
+    model = make_pipeline(features, LinearSVC()).fit(X[train], y[train])
+    print(type(features).__name__, model.score(X[test], y[test]))
+```
+
+With `m` equal to the number of training points, Nyström gives the exact kernel.
+A small `m` is faster and less accurate; try a few values.
 

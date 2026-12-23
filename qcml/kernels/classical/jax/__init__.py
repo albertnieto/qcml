@@ -13,10 +13,14 @@
 # limitations under the License.
 
 from .anova_kernel import anova_kernel
+from .arc_cosine_kernel import arc_cosine_kernel
+from .cauchy_kernel import cauchy_kernel
 from .chi_squared_kernel import chi_squared_kernel
 from .cosine_kernel import cosine_kernel
+from .exponential_chi2_kernel import exponential_chi2_kernel
 from .gaussian_kernel import gaussian_kernel
 from .histogram_intersection_kernel import histogram_intersection_kernel
+from .inverse_multiquadric_kernel import inverse_multiquadric_kernel
 from .laplacian_kernel import laplacian_kernel
 from .linear_kernel import linear_kernel
 from .matern_kernel import matern_kernel
@@ -25,8 +29,14 @@ from .polynomial_kernel import polynomial_kernel
 from .rational_quadratic_kernel import rational_quadratic_kernel
 from .rbf_kernel import rbf_kernel
 from .sigmoid_kernel import sigmoid_kernel
+from .spectral_mixture_kernel import spectral_mixture_kernel
 
 __all__ = [
+    "inverse_multiquadric_kernel",
+    "cauchy_kernel",
+    "exponential_chi2_kernel",
+    "arc_cosine_kernel",
+    "spectral_mixture_kernel",
     "anova_kernel",
     "chi_squared_kernel",
     "cosine_kernel",

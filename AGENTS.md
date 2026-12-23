@@ -37,7 +37,7 @@ Plain pip works too: `pip install -e . && pip install --group dev` (pip ≥ 25.1
 | Coverage | `pytest --cov=qcml --cov-report=term-missing` |
 | Lint | `ruff check .` |
 | Format | `ruff format .` (check only: `ruff format --check .`) |
-| Doctests (examples in docstrings) | `pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/simulator/circuit.py qcml/utils/circuits.py qcml/utils/kernel.py qcml/bench/grid_search.py qcml/bench/benchmark.py qcml/bench/statistics.py qcml/metrics.py qcml/kernels/custom.py qcml/kernels/analysis.py qcml/kernels/combine.py qcml/kernels/bandwidth.py qcml/data/two_curves.py qcml/data/hidden_manifold.py qcml/data/linearly_separable.py qcml/data/bars_and_stripes.py qcml/data/classical.py qcml/data/spins.py qcml/data/registry.py qcml/data/real.py qcml/data/regression.py qcml/data/quantum.py qcml/models/classical/svc.py` |
+| Doctests (examples in docstrings) | `pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/simulator/circuit.py qcml/utils/circuits.py qcml/utils/kernel.py qcml/bench/grid_search.py qcml/bench/benchmark.py qcml/bench/statistics.py qcml/metrics.py qcml/kernels/custom.py qcml/kernels/analysis.py qcml/kernels/combine.py qcml/kernels/bandwidth.py qcml/kernels/approximation.py qcml/data/two_curves.py qcml/data/hidden_manifold.py qcml/data/linearly_separable.py qcml/data/bars_and_stripes.py qcml/data/classical.py qcml/data/spins.py qcml/data/registry.py qcml/data/real.py qcml/data/regression.py qcml/data/quantum.py qcml/models/classical/svc.py` |
 | Build wheel + sdist | `python -m build && twine check dist/*` |
 | Build the docs (fails on broken links) | `uv pip install -e . --group docs && mkdocs build --strict` |
 | Run the examples | `pytest tests/test_examples.py` (they are marked slow) |
@@ -57,6 +57,7 @@ qcml/
       _backend.py         lazy loader: imports numpy/jax/torch sub-package on demand
       numpy/ jax/ torch/  one implementation per backend, same signature
     combine.py            sums and products of kernels; bandwidth.py: median heuristic
+    approximation.py      Nystrom and random Fourier features for large data
     quantum_kernels.py    quantum kernels (PennyLane + JAX), each with a .gram_matrix fast path
     realsv_backend.py     thin wrapper over realsv.qml (simulator in albertnieto/real-sv-, optional)
   models/

@@ -30,6 +30,11 @@ Each kernel takes `backend="numpy"`, `"jax"` or `"torch"`.
 ::: qcml.kernels.classical.anova_kernel
 ::: qcml.kernels.classical.chi_squared_kernel
 ::: qcml.kernels.classical.histogram_intersection_kernel
+::: qcml.kernels.classical.inverse_multiquadric_kernel
+::: qcml.kernels.classical.cauchy_kernel
+::: qcml.kernels.classical.exponential_chi2_kernel
+::: qcml.kernels.classical.arc_cosine_kernel
+::: qcml.kernels.classical.spectral_mixture_kernel
 
 ## Combining kernels and choosing gamma
 
@@ -37,6 +42,11 @@ Each kernel takes `backend="numpy"`, `"jax"` or `"torch"`.
 ::: qcml.kernels.combine.product_kernel
 ::: qcml.kernels.combine.CombinedKernel
 ::: qcml.kernels.bandwidth.median_gamma
+
+## Approximations for large data
+
+::: qcml.kernels.approximation.NystromFeatures
+::: qcml.kernels.approximation.RandomFourierFeatures
 
 ## Your own quantum kernel
 

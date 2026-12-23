@@ -24,10 +24,14 @@ from sklearn.svm import SVC as SVC_base
 
 from qcml.kernels import (
     anova_kernel,
+    arc_cosine_kernel,
+    cauchy_kernel,
     chi_squared_kernel,
     cosine_kernel,
+    exponential_chi2_kernel,
     gaussian_kernel,
     histogram_intersection_kernel,
+    inverse_multiquadric_kernel,
     laplacian_kernel,
     linear_kernel,
     matern_kernel,
@@ -37,6 +41,7 @@ from qcml.kernels import (
     rational_quadratic_kernel,
     rbf_kernel,
     sigmoid_kernel,
+    spectral_mixture_kernel,
 )
 from qcml.utils.kernel import compute_gram_matrix
 
@@ -44,7 +49,14 @@ _PROBABILITY_DEFAULT = (
     inspect.signature(SVC_base.__init__).parameters["probability"].default
 )
 
+_DISTANCE_KERNELS = ("rbf", "gaussian", "laplacian")
+
 KERNELS = {
+    "inverse_multiquadric": inverse_multiquadric_kernel,
+    "cauchy": cauchy_kernel,
+    "exponential_chi2": exponential_chi2_kernel,
+    "arc_cosine": arc_cosine_kernel,
+    "spectral_mixture": spectral_mixture_kernel,
     "sigmoid": sigmoid_kernel,
     "laplacian": laplacian_kernel,
     "anova": anova_kernel,
@@ -69,8 +81,8 @@ class SVCCustom(ClassifierMixin, BaseEstimator):
 
     The usual SVC settings reach the kernel:
 
-    - ``gamma`` is the ``gamma`` of ``"rbf"``, ``"gaussian"`` and
-      ``"laplacian"``, and the ``alpha`` of ``"sigmoid"``. As in scikit-learn,
+    - ``gamma`` is the ``gamma`` of ``"rbf"``, ``"gaussian"``,
+      ``"exponential_chi2"`` and ``"laplacian"``, and the ``alpha`` of ``"sigmoid"``. As in scikit-learn,
       ``"scale"`` means ``1 / (n_features * X.var())`` and ``"auto"`` means
       ``1 / n_features``, computed on the training data. ``"median"`` uses
       :func:`~qcml.kernels.median_gamma`. For ``"rbf"``, ``"gaussian"`` and
@@ -146,20 +158,20 @@ class SVCCustom(ClassifierMixin, BaseEstimator):
                 return 1.0 / (X.shape[1] * variance) if variance > 0 else 1.0
             if gamma == "auto":
                 return 1.0 / X.shape[1]
-            if gamma == "median" and name != "sigmoid":
+            if gamma == "median" and name in _DISTANCE_KERNELS:
                 metric = "manhattan" if name == "laplacian" else "sqeuclidean"
                 return median_gamma(X, metric=metric)
             raise ValueError(f"gamma={gamma!r} is not available for kernel {name!r}.")
         if np.ndim(gamma) == 0:
             return float(gamma)
-        if name == "sigmoid":
-            raise ValueError("The sigmoid kernel takes one gamma, not one per feature.")
+        if name not in _DISTANCE_KERNELS:
+            raise ValueError(f"The {name} kernel takes one gamma, not one per feature.")
         return np.asarray(gamma, dtype=float)
 
     def _kernel_arguments(self, X):
         name = self.kernel if isinstance(self.kernel, str) else None
         params = {}
-        if name in ("rbf", "gaussian", "laplacian"):
+        if name in (*_DISTANCE_KERNELS, "exponential_chi2"):
             params["gamma"] = self._resolve_gamma(X, name)
         elif name == "sigmoid":
             params.update(alpha=self._resolve_gamma(X, name), c=self.coef0)

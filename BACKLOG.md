@@ -47,10 +47,10 @@ Every kernel works on NumPy, JAX and PyTorch (`AGENTS.md`, rule 2).
 
 - [x] One value of `gamma` per feature (ARD).
 - [x] Add and multiply kernels together.
-- [ ] More kernels: inverse multiquadric, Cauchy, exponential chi-squared,
+- [x] More kernels: inverse multiquadric, Cauchy, exponential chi-squared,
       arc-cosine, spectral mixture.
 - [x] Choose `gamma` from the data (median heuristic).
-- [ ] Faster approximations for large data: Nystrom, random Fourier features.
+- [x] Faster approximations for large data: Nystrom, random Fourier features.
 - [ ] Kernel ridge regression, support vector regression, Gaussian processes.
 - [ ] Learn a weighted mix of kernels (multiple kernel learning).
 - [ ] Check and repair kernel matrices (centring, positive semi-definiteness).
