@@ -21,6 +21,9 @@ def gaussian_kernel(x1, x2, backend="numpy", gamma=1):
 
     ``k(x, y) = exp(-gamma * ||x - y||^2)``
 
+    The same kernel as :func:`rbf_kernel`; only the default ``gamma`` differs
+    (1 here, ``1 / n_features`` there).
+
     Args:
         x1: First input vector with shape ``(n_features,)``.
         x2: Second input vector with shape ``(n_features,)``.

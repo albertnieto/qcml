@@ -8,6 +8,15 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- `gaussian_kernel` now uses the `rbf_kernel` code (same formula). Results and default
+  `gamma` values are unchanged.
+
+### Deprecated
+
+- `qcml.simulator` will be removed in 0.3. Importing it now shows a `FutureWarning`.
+
 ## [0.2.0] - 2026-12-23
 
 This release makes qcml work with current versions of PennyLane, JAX and

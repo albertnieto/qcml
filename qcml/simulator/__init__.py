@@ -12,12 +12,26 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""A small state-vector simulator with NumPy, JAX and PyTorch backends."""
+"""A small state-vector simulator with NumPy, JAX and PyTorch backends.
+
+.. deprecated:: 0.2.1
+    This module will be removed in qcml 0.3. Use PennyLane instead.
+"""
+
+import warnings
 
 from .backend import SUPPORTED_BACKENDS, current_backend, get_backend, set_backend
 from .circuit import QuantumCircuit
 from .gates import GATES
 from .simulator import QuantumSimulator
+
+# FutureWarning, not DeprecationWarning: users see it by default.
+warnings.warn(
+    "qcml.simulator is deprecated and will be removed in qcml 0.3. "
+    "Use PennyLane (https://pennylane.ai) instead.",
+    FutureWarning,
+    stacklevel=2,
+)
 
 __all__ = [
     "GATES",

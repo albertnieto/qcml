@@ -24,7 +24,7 @@ classical one on this dataset?** It gives you, in one package:
   kernel feature maps, with CSV results and resumable checkpoints.
 - **Datasets** — generators for the synthetic benchmarks used in the QML
   literature (two curves, hidden manifold, hyperplanes, bars and stripes, …).
-- **A small state-vector simulator** — for teaching and quick experiments.
+- **A small state-vector simulator** (deprecated, to be removed in 0.3).
 
 ## Installation
 
@@ -155,7 +155,7 @@ sim.measure_all(num_shots=10)  # only 0 (|00>) and 3 (|11>)
 | `qcml.models` | Quantum classifiers: circuit-centric, data re-uploading, dressed quantum circuit, IQP (kernel and variational), projected quantum kernel, quantum Boltzmann machine, quantum kitchen sinks, quantum metric learning, quanvolutional and convolutional networks, separable models, tree tensor network, vanilla QNN, WeiNet, ansatz embedding kernel. Classical baselines: SVC, linear SVC, perceptron, kernel perceptron, MLP, kernel MLP. |
 | `qcml.bench` | `GridSearch`, `ParameterGrid`, `ModelEvaluator`, ready-made kernel grids and checkpoint helpers. |
 | `qcml.data` | Synthetic dataset generators and a CSV loader. |
-| `qcml.simulator` | State-vector simulator with NumPy, JAX and PyTorch backends. |
+| `qcml.simulator` | State-vector simulator. Deprecated: removed in 0.3, use PennyLane. |
 | `qcml.utils` | Gram-matrix computation, kernel feature maps, logging and plotting helpers. |
 
 ## Status

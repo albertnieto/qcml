@@ -209,3 +209,12 @@ def test_set_backend_changes_the_default():
 def test_unknown_backend_raises():
     with pytest.raises(ValueError, match="Unsupported simulator backend"):
         set_backend("cirq")
+
+
+def test_import_warns_about_removal():
+    import importlib
+
+    import qcml.simulator
+
+    with pytest.warns(FutureWarning, match="removed in qcml 0.3"):
+        importlib.reload(qcml.simulator)

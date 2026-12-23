@@ -20,7 +20,7 @@ The package is organised in sub-packages that are imported on demand:
 * :mod:`qcml.models` - scikit-learn compatible quantum and classical classifiers.
 * :mod:`qcml.bench` - grid-search engine, parameter grids and checkpoints.
 * :mod:`qcml.data` - synthetic dataset generators and CSV loaders.
-* :mod:`qcml.simulator` - a small, dependency-light state-vector simulator.
+* :mod:`qcml.simulator` - deprecated state-vector simulator, removed in 0.3.
 """
 
 from importlib.metadata import PackageNotFoundError, version

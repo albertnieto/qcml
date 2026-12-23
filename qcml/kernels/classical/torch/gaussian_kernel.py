@@ -13,13 +13,16 @@
 # limitations under the License.
 
 
-import torch
+from .rbf_kernel import rbf_kernel
 
 
 def gaussian_kernel(x1, x2, gamma=1):
     """Gaussian kernel implemented with PyTorch.
 
     ``k(x, y) = exp(-gamma * ||x - y||^2)``
+
+    The same kernel as :func:`rbf_kernel`; only the default ``gamma`` differs
+    (1 here, ``1 / n_features`` there).
 
     Args:
         x1: First input vector with shape ``(n_features,)``.
@@ -30,4 +33,4 @@ def gaussian_kernel(x1, x2, gamma=1):
         The kernel value. Leading batch dimensions are broadcast, so passing
         arrays of shape ``(..., n_features)`` returns shape ``(...)``.
     """
-    return torch.exp(-gamma * torch.sum((x1 - x2) ** 2, dim=-1))
+    return rbf_kernel(x1, x2, gamma=gamma)

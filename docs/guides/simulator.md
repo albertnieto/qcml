@@ -1,5 +1,10 @@
 # Simulator
 
+!!! warning "Deprecated"
+
+    `qcml.simulator` will be removed in qcml 0.3 and gets no new features. Use
+    [PennyLane](https://pennylane.ai) instead.
+
 `qcml.simulator` is a small state-vector simulator for teaching and quick
 tests. (The kernels and models use PennyLane, not this simulator.)
 

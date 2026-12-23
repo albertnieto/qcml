@@ -149,6 +149,7 @@ markers = [
 filterwarnings = [
     "ignore::DeprecationWarning:pennylane.*",
     "ignore::DeprecationWarning:jax.*",
+    "ignore:qcml.simulator is deprecated:FutureWarning",
 ]
 
 [tool.coverage.run]
