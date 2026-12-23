@@ -37,6 +37,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
   `spectral_mixture_kernel`; also as names in `SVCCustom`.
 - `NystromFeatures` (any kernel) and `RandomFourierFeatures` approximate kernels
   for large data sets.
+- Kernel models: `KernelRidgeCustom`, `SVRCustom`, `GaussianProcessCustom` (with
+  standard deviations) and `MultipleKernelSVC`. `KernelRidge` in
+  `run_benchmark(task="regression")` subtracts the target's mean first.
+- `learn_kernel_weights` (multiple kernel learning by centred alignment),
+  `check_gram`, `nearest_psd` and `center_gram`.
 - `run_benchmark(feature_scaling=...)`, `n_workers`, `time_limit` and `n_train`, and
   `learning_curve`. Results files are now written in one step.
 - `rank_models` (Friedman and Nemenyi tests across datasets), `holm`, a `p_holm`

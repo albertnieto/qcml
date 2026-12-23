@@ -51,9 +51,9 @@ Every kernel works on NumPy, JAX and PyTorch (`AGENTS.md`, rule 2).
       arc-cosine, spectral mixture.
 - [x] Choose `gamma` from the data (median heuristic).
 - [x] Faster approximations for large data: Nystrom, random Fourier features.
-- [ ] Kernel ridge regression, support vector regression, Gaussian processes.
-- [ ] Learn a weighted mix of kernels (multiple kernel learning).
-- [ ] Check and repair kernel matrices (centring, positive semi-definiteness).
+- [x] Kernel ridge regression, support vector regression, Gaussian processes.
+- [x] Learn a weighted mix of kernels (multiple kernel learning).
+- [x] Check and repair kernel matrices (centring, positive semi-definiteness).
 
 ### 5. Quantum kernels
 
