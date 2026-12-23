@@ -178,7 +178,7 @@ def load_openml(
 def load_fashion_mnist(n_samples=None, random_state=None, *, data_home=None):
     """Fashion-MNIST: 70 000 pictures of clothes, 28 x 28 = 784 features, 10 classes.
 
-    Downloaded from OpenML (about 150 MB) on first use. Pixels are 0 to 255.
+    Downloaded from OpenML (a download of about 40 MB) on first use. Pixels are 0 to 255.
 
     Args:
         n_samples (int or None): Take this many, keeping the class proportions.
