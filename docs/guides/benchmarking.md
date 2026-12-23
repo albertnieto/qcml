@@ -137,9 +137,7 @@ def waves(n_samples, random_state):
     return X, np.sin(2 * X[:, 0])
 
 
-results = run_benchmark(
-    ["SVR", "DummyRegressor"], {"waves": waves}, task="regression"
-)
+results = run_benchmark(["SVR", "DummyRegressor"], {"waves": waves}, task="regression")
 print(summarize(results))
 ```
 
