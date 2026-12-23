@@ -119,6 +119,36 @@ them one model is trained per class ("this class or not"), and the class with
 the highest score wins. This takes about as many times longer as there are
 classes.
 
+**Regression.** To predict numbers instead of classes, pass `task="regression"`
+with your own data. The score is R² (1 is perfect, 0 is no better than always
+predicting the average). Models can be named: `SVR`, `KernelRidge`, `Ridge`,
+`RandomForestRegressor`, `KNeighborsRegressor`, `DummyRegressor` (always predicts
+the average), or be any scikit-learn regressor. qcml has no quantum regression
+models yet.
+
+```python
+import numpy as np
+from qcml.bench import run_benchmark, summarize
+
+
+def waves(n_samples, random_state):
+    rng = np.random.default_rng(random_state)
+    X = rng.uniform(-2, 2, size=(n_samples, 1))
+    return X, np.sin(2 * X[:, 0])
+
+
+results = run_benchmark(
+    ["SVR", "DummyRegressor"], {"waves": waves}, task="regression"
+)
+print(summarize(results))
+```
+
+**Nested cross-validation.** By default each seed holds out one test part. With
+`outer_cv=5` the data is cut into 5 parts and each is the test part once, with the
+settings chosen again each time from the other parts. Every point is tested, so
+the score depends less on one lucky or unlucky split. It costs about 5 times
+more.
+
 ## Results on disk
 
 One CSV is written per model and dataset:

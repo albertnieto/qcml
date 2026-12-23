@@ -17,8 +17,8 @@ for the rules every change follows.
 
 - [x] Record each run's setup: library versions, seeds, settings, date.
 - [x] Problems with more than two classes.
-- [ ] Regression (predicting numbers), with regression metrics and baselines.
-- [ ] Nested cross-validation (tune and score on separate data).
+- [x] Regression (predicting numbers), with regression metrics and baselines.
+- [x] Nested cross-validation (tune and score on separate data).
 - [ ] Statistics across many datasets (Friedman and Nemenyi tests) and a
       correction for making many comparisons.
 - [ ] Give every model the same tuning budget, and report it.

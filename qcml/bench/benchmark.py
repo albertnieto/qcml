@@ -20,6 +20,12 @@ Each model then picks its settings by cross-validation on the training part
 only, is refit on the whole training part, and is scored once on the test part.
 The test part is never used to choose anything.
 
+With ``outer_cv=k`` (nested cross-validation) there is no single split: the data
+is cut into ``k`` parts, each part is the test part once, the settings are chosen
+again on the other parts, and the ``k`` scores are averaged.
+
+With ``task="regression"`` the targets are numbers instead of classes.
+
 Example:
     >>> from qcml.bench.benchmark import run_benchmark, summarize
     >>> results = run_benchmark(
@@ -45,13 +51,18 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.base import clone
+from sklearn.base import clone, is_classifier, is_regressor
 from sklearn.exceptions import ConvergenceWarning
-from sklearn.model_selection import GridSearchCV, train_test_split
+from sklearn.model_selection import (
+    GridSearchCV,
+    KFold,
+    StratifiedKFold,
+    train_test_split,
+)
 
 from qcml.bench.multiclass import OneVsRest, needs_one_vs_rest
 from qcml.bench.record import update_record
-from qcml.metrics import compute_metrics
+from qcml.metrics import HIGHER_IS_BETTER, compute_metrics
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +105,31 @@ DEFAULT_GRIDS: dict[str, dict[str, list]] = {
 }
 
 
+#: Grids for the scikit-learn regressors that can be named with
+#: ``task="regression"``.
+REGRESSION_GRIDS: dict[str, dict[str, list]] = {
+    "SVR": {"C": [0.1, 1, 10, 100], "gamma": ["scale", 0.1, 1]},
+    "KernelRidge": {"alpha": [1e-3, 1e-1, 1], "kernel": ["rbf"], "gamma": [0.1, 1]},
+    "Ridge": {"alpha": [1e-3, 1e-1, 1, 10]},
+    "RandomForestRegressor": {"n_estimators": [100], "max_depth": [None, 4]},
+    "KNeighborsRegressor": {"n_neighbors": [3, 5, 11]},
+    "DummyRegressor": {},
+}
+
+
+def _regressor(name: str):
+    from sklearn.dummy import DummyRegressor
+    from sklearn.ensemble import RandomForestRegressor
+    from sklearn.kernel_ridge import KernelRidge
+    from sklearn.linear_model import Ridge
+    from sklearn.neighbors import KNeighborsRegressor
+    from sklearn.svm import SVR
+
+    classes = (SVR, KernelRidge, Ridge, RandomForestRegressor)
+    classes += (KNeighborsRegressor, DummyRegressor)
+    return {c.__name__: c for c in classes}[name]()
+
+
 _COLUMNS = [
     "model",
     "dataset",
@@ -106,23 +142,36 @@ _COLUMNS = [
 ]
 
 
-def _resolve_model(spec) -> tuple[Any, dict[str, list]]:
+def _resolve_model(spec, task: str) -> tuple[Any, dict[str, list]]:
     """Turn ``"SVC"``, ``("SVC", grid)`` or ``(estimator, grid)`` into a pair."""
     import qcml.models as qm
 
     grid = None
     if isinstance(spec, tuple):
         spec, grid = spec
+    regression = task == "regression"
     if isinstance(spec, str):
-        if not hasattr(qm, spec):
-            raise ValueError(f"Unknown model {spec!r}: it is not in qcml.models.")
         name = spec
-        estimator = getattr(qm, spec)()
+        if regression:
+            if name not in REGRESSION_GRIDS:
+                raise ValueError(
+                    f"Unknown model {name!r}. Regression models by name: "
+                    f"{sorted(REGRESSION_GRIDS)}; or pass an estimator."
+                )
+            estimator = _regressor(name)
+        elif hasattr(qm, name):
+            estimator = getattr(qm, name)()
+        else:
+            raise ValueError(f"Unknown model {name!r}: it is not in qcml.models.")
     else:
         name = type(spec).__name__
         estimator = spec
+    if regression and not is_regressor(estimator):
+        raise ValueError(f'{name} is not a regressor, but task="regression".')
+    if not regression and is_regressor(estimator) and not is_classifier(estimator):
+        raise ValueError(f'{name} is a regressor: use task="regression".')
     if grid is None:
-        grid = DEFAULT_GRIDS.get(name, {})
+        grid = (REGRESSION_GRIDS if regression else DEFAULT_GRIDS).get(name, {})
     return estimator, dict(grid)
 
 
@@ -136,25 +185,91 @@ def _encode_labels(X, y, name: str):
     return X, np.where(codes == 0, -1, 1) if len(classes) == 2 else codes
 
 
-def _make_data(label: str, spec, n_samples: int, seed: int):
+def _numeric_target(X, y, name: str):
+    X, y = np.asarray(X), np.asarray(y, dtype=float)
+    if y.ndim != 1 or not np.all(np.isfinite(y)):
+        raise ValueError(f"Dataset {name!r} needs one finite number per sample.")
+    return X, y
+
+
+def _splits(X, y, task: str, seed: int, test_size: float, outer_cv: int | None):
+    """``[(train_index, test_index), ...]`` for one seed."""
+    classification = task == "classification"
+    if outer_cv is None:
+        train, test = train_test_split(
+            np.arange(len(y)),
+            test_size=test_size,
+            random_state=seed,
+            stratify=y if classification else None,
+        )
+        return [(train, test)]
+    folds = StratifiedKFold if classification else KFold
+    return list(folds(outer_cv, shuffle=True, random_state=seed).split(X, y))
+
+
+def _fit_and_score(
+    estimator,
+    grid,
+    X_train,
+    y_train,
+    X_test,
+    y_test,
+    *,
+    task,
+    seed,
+    cv,
+    scoring,
+    n_jobs,
+    metrics,
+) -> dict[str, Any]:
+    """Choose the settings on the training part, then score the test part once."""
+    model = clone(estimator)
+    if "random_state" in model.get_params():
+        model.set_params(random_state=seed)
+    if (
+        task == "classification"
+        and len(np.unique(y_train)) > 2
+        and needs_one_vs_rest(model)
+    ):
+        model = OneVsRest(model)
+        grid = {f"estimator__{k}": v for k, v in grid.items()}
+    search = GridSearchCV(
+        model, grid, cv=cv, scoring=scoring, n_jobs=n_jobs, error_score="raise"
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ConvergenceWarning)
+        search.fit(X_train, y_train)
+    extra = compute_metrics(search.best_estimator_, X_test, y_test, metrics)
+    return {
+        "test_score": float(search.score(X_test, y_test)),
+        "cv_score": float(search.best_score_),
+        "best_params": {
+            k.removeprefix("estimator__"): v for k, v in search.best_params_.items()
+        },
+        **{f"test_{name}": value for name, value in extra.items()},
+    }
+
+
+def _make_data(label: str, spec, n_samples: int, seed: int, task: str):
     """Build ``(X, y)`` from a dataset spec.
 
     A spec is a generator name, ``(name, kwargs)``, a function
     ``f(n_samples, random_state) -> (X, y)``, or fixed arrays ``(X, y)``.
     Fixed arrays are used as they are: the seed only changes the split.
     """
+    prepare = _numeric_target if task == "regression" else _encode_labels
     is_pair = isinstance(spec, tuple) and len(spec) == 2
     if is_pair and not isinstance(spec[0], str) and not callable(spec[0]):
-        return _encode_labels(spec[0], spec[1], label)
+        return prepare(spec[0], spec[1], label)
     if callable(spec):
         X, y = spec(n_samples=n_samples, random_state=seed)
-        return _encode_labels(X, y, label)
+        return prepare(X, y, label)
     name, params = spec if isinstance(spec, tuple) else (spec, DATASETS.get(spec, {}))
     generators = _generators()
     if name not in generators:
         raise ValueError(f"Unknown dataset {name!r}. Choose from {sorted(generators)}.")
     X, y = generators[name](n_samples=n_samples, random_state=seed, **params)
-    return _encode_labels(X, y, name)
+    return prepare(X, y, name)
 
 
 def run_benchmark(
@@ -166,9 +281,11 @@ def run_benchmark(
     cv: int = 3,
     test_size: float = 0.25,
     n_jobs: int | None = None,
-    scoring: str = "accuracy",
+    scoring: str | None = None,
     results_path: str | os.PathLike | None = None,
     metrics: Sequence[str] = (),
+    task: str = "classification",
+    outer_cv: int | None = None,
 ) -> pd.DataFrame:
     """Benchmark models on datasets, one row per (model, dataset, seed).
 
@@ -190,7 +307,8 @@ def run_benchmark(
             training part.
         test_size: Fraction of the data held out for the final score.
         n_jobs: Parallel jobs for the cross-validation (``None``: one).
-        scoring: Any scikit-learn scoring name used for the choice and the final score.
+        scoring: Any scikit-learn scoring name used for the choice and the final
+            score. Default: ``"accuracy"``, or ``"r2"`` for regression.
         metrics: Extra metrics computed on the test part, for example
             ``("balanced_accuracy", "f1", "roc_auc")``. See :mod:`qcml.metrics` for the
             names (any scikit-learn scoring name also works). Each adds a column
@@ -203,6 +321,15 @@ def run_benchmark(
             versions are saved next to it (``<name>.meta.json``); continuing with
             changed settings is an error.
 
+        task: ``"classification"`` (default) or ``"regression"``. Regression
+            takes your own data (arrays or a function) and the models in
+            :data:`REGRESSION_GRIDS` by name, or any scikit-learn regressor.
+        outer_cv: ``None`` (default): one train/test split per seed. A number
+            ``k``: nested cross-validation with ``k`` outer folds (``test_size`` is
+            ignored). ``test_score``, ``cv_score`` and the metrics are averages over
+            the folds, and ``best_params`` lists the choice in each fold. It costs
+            about ``k`` times more.
+
     Returns:
         A table with the columns ``model``, ``dataset``, ``seed``, ``test_score``,
         ``cv_score``, ``best_params`` and ``fit_seconds``. Failed runs are logged,
@@ -212,16 +339,27 @@ def run_benchmark(
         ValueError: For an unknown model or dataset name, or when ``results_path``
             holds runs made with other settings.
     """
+    if task not in ("classification", "regression"):
+        raise ValueError(
+            f"task must be 'classification' or 'regression', got {task!r}."
+        )
+    if scoring is None:
+        scoring = "accuracy" if task == "classification" else "r2"
     if not isinstance(models, Mapping):
         models = {m: m for m in models}
     if not isinstance(datasets, Mapping):
         datasets = {d: d for d in datasets}
-    resolved = {label: _resolve_model(spec) for label, spec in models.items()}
+    resolved = {label: _resolve_model(spec, task) for label, spec in models.items()}
     for ds_spec in datasets.values():  # fail early on a wrong name
         if isinstance(ds_spec, str) or (
             isinstance(ds_spec, tuple) and isinstance(ds_spec[0], str)
         ):
             name = ds_spec if isinstance(ds_spec, str) else ds_spec[0]
+            if task == "regression":
+                raise ValueError(
+                    f"Dataset {name!r} has classes. For regression pass arrays or "
+                    "a function."
+                )
             if name not in _generators():
                 raise ValueError(
                     f"Unknown dataset {name!r}. Choose from {sorted(_generators())}."
@@ -241,6 +379,8 @@ def run_benchmark(
                 "test_size": test_size,
                 "scoring": scoring,
                 "metrics": list(metrics),
+                "task": task,
+                "outer_cv": outer_cv,
             },
         )
 
@@ -261,10 +401,8 @@ def run_benchmark(
             if not pending:
                 continue
             try:
-                X, y = _make_data(ds_label, ds_spec, n_samples, seed)
-                X_train, X_test, y_train, y_test = train_test_split(
-                    X, y, test_size=test_size, random_state=seed, stratify=y
-                )
+                X, y = _make_data(ds_label, ds_spec, n_samples, seed, task)
+                splits = _splits(X, y, task, seed, test_size, outer_cv)
             except ValueError as exc:  # e.g. a generator that cannot make this seed
                 logger.warning("%s (seed %s): no data: %s", ds_label, seed, exc)
                 for label in pending:
@@ -289,37 +427,31 @@ def run_benchmark(
                 row = {"model": label, "dataset": ds_label, "seed": seed}
                 start = time.perf_counter()
                 try:
-                    model = clone(estimator)
-                    if "random_state" in model.get_params():
-                        model.set_params(random_state=seed)
-                    search_grid = grid
-                    if len(np.unique(y_train)) > 2 and needs_one_vs_rest(model):
-                        model = OneVsRest(model)
-                        search_grid = {f"estimator__{k}": v for k, v in grid.items()}
-                    search = GridSearchCV(
-                        model,
-                        search_grid,
-                        cv=cv,
-                        scoring=scoring,
-                        n_jobs=n_jobs,
-                        error_score="raise",
-                    )
-                    with warnings.catch_warnings():
-                        warnings.simplefilter("ignore", ConvergenceWarning)
-                        search.fit(X_train, y_train)
-                    row.update(
-                        test_score=float(search.score(X_test, y_test)),
-                        cv_score=float(search.best_score_),
-                        best_params={
-                            k.removeprefix("estimator__"): v
-                            for k, v in search.best_params_.items()
-                        },
-                        error="",
-                    )
-                    extra = compute_metrics(
-                        search.best_estimator_, X_test, y_test, metrics
-                    )
-                    row.update({f"test_{name}": value for name, value in extra.items()})
+                    folds = [
+                        _fit_and_score(
+                            estimator,
+                            grid,
+                            X[train],
+                            y[train],
+                            X[test],
+                            y[test],
+                            task=task,
+                            seed=seed,
+                            cv=cv,
+                            scoring=scoring,
+                            n_jobs=n_jobs,
+                            metrics=metrics,
+                        )
+                        for train, test in splits
+                    ]
+                    if outer_cv is None:
+                        row.update(folds[0], error="")
+                    else:
+                        best = [fold.pop("best_params") for fold in folds]
+                        mean = {
+                            k: float(np.mean([f[k] for f in folds])) for k in folds[0]
+                        }
+                        row.update(mean, best_params=best, error="")
                 except Exception as exc:  # keep going; report in the table
                     logger.warning(
                         "%s on %s (seed %s) failed: %s", label, ds_label, seed, exc
@@ -356,7 +488,9 @@ def summarize(results: pd.DataFrame, metric: str = "test_score") -> pd.DataFrame
     summary["n_runs"] = grouped["ok"].sum().astype(int)
     summary["n_failed"] = grouped["ok"].count().astype(int) - summary["n_runs"]
     summary["mean_fit_seconds"] = grouped["fit_seconds"].mean()
-    return summary.reset_index()
+    summary = summary.reset_index()
+    summary.attrs["metric"] = metric
+    return summary
 
 
 def compare(results: pd.DataFrame, model_a: str, model_b: str) -> pd.DataFrame:
@@ -423,8 +557,11 @@ def compare(results: pd.DataFrame, model_a: str, model_b: str) -> pd.DataFrame:
 
 def to_markdown(summary: pd.DataFrame, digits: int = 3) -> str:
     """Format :func:`summarize` output as a markdown table: datasets in rows,
-    models in columns, each cell ``mean ± std``. The best mean in each row is bold.
+    models in columns, each cell ``mean ± std``. The best mean in each row is bold
+    (the smallest for metrics where lower is better, such as ``log_loss``).
     """
+    metric = summary.attrs.get("metric", "").removeprefix("test_")
+    higher_is_better = HIGHER_IS_BETTER.get(metric, True)
     models = list(dict.fromkeys(summary["model"]))
     lines = [
         "| dataset | " + " | ".join(models) + " |",
@@ -432,7 +569,7 @@ def to_markdown(summary: pd.DataFrame, digits: int = 3) -> str:
     ]
     for dataset, block in summary.groupby("dataset", sort=False):
         block = block.set_index("model")
-        best = block["mean"].max()
+        best = block["mean"].max() if higher_is_better else block["mean"].min()
         cells = []
         for m in models:
             if m not in block.index or block.loc[m, "n_runs"] == 0:
@@ -463,6 +600,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--n-samples", type=int, default=100)
     parser.add_argument("--cv", type=int, default=3)
     parser.add_argument("--n-jobs", type=int, default=None)
+    parser.add_argument(
+        "--task", choices=["classification", "regression"], default="classification"
+    )
+    parser.add_argument(
+        "--outer-cv", type=int, default=None, help="nested cross-validation folds"
+    )
     parser.add_argument(
         "--metrics",
         nargs="+",
@@ -506,15 +649,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         n_jobs=args.n_jobs,
         results_path=args.output,
         metrics=args.metrics,
+        task=args.task,
+        outer_cv=args.outer_cv,
     )
     table = summarize(results)
     if args.markdown:
         sys.stdout.write(to_markdown(table) + "\n")
         return 1 if table["n_runs"].eq(0).any() else 0
-    table["test accuracy"] = [
+    score = "test accuracy" if args.task == "classification" else "test r2"
+    table[score] = [
         f"{m:.3f} ± {s:.3f}" for m, s in zip(table["mean"], table["std"], strict=True)
     ]
-    cols = ["dataset", "model", "test accuracy", "n_runs", "n_failed"]
+    cols = ["dataset", "model", score, "n_runs", "n_failed"]
     sys.stdout.write(table[cols].to_string(index=False) + "\n")
     for name in args.metrics:
         extra = summarize(results, metric=f"test_{name}")

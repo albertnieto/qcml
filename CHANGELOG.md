@@ -10,6 +10,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `run_benchmark(task="regression")` for predicting numbers, and `outer_cv=k` for
+  nested cross-validation (`--task` and `--outer-cv` on the command line).
 - `run_benchmark` accepts datasets with more than two classes. Models that only handle
   two classes are trained one-vs-rest.
 - `run_benchmark(results_path=...)` saves a run record (`<name>.meta.json`) with the
@@ -19,6 +21,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 - `gaussian_kernel` now uses the `rbf_kernel` code (same formula). Results and default
   `gamma` values are unchanged.
+
+### Fixed
+
+- `to_markdown` marked the largest value as best also for metrics where lower is better
+  (`log_loss`, `brier_score`).
 
 ### Deprecated
 

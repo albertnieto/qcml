@@ -2,9 +2,11 @@
 
 import numpy as np
 import pytest
-from sklearn.linear_model import RidgeClassifier
+from sklearn.linear_model import LogisticRegression, Ridge, RidgeClassifier
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_score
+from sklearn.svm import SVC
 
-from qcml.bench.benchmark import main, run_benchmark, summarize
+from qcml.bench.benchmark import main, run_benchmark, summarize, to_markdown
 
 
 def test_run_benchmark_gives_one_row_per_model_dataset_seed():
@@ -311,3 +313,79 @@ def test_changed_data_arrays_are_refused(tmp_path):
     run_benchmark(datasets={"mine": (X, y)}, **kwargs)
     with pytest.raises(ValueError, match="Dataset 'mine' changed"):
         run_benchmark(datasets={"mine": (X + 1, y)}, **kwargs)
+
+
+def _waves(n_samples, random_state):
+    rng = np.random.default_rng(random_state)
+    X = rng.uniform(-2, 2, size=(n_samples, 1))
+    return X, np.sin(2 * X[:, 0]) + rng.normal(scale=0.05, size=n_samples)
+
+
+def test_regression():
+    results = run_benchmark(
+        ["SVR", "KernelRidge", "DummyRegressor"],
+        {"waves": _waves},
+        seeds=[0],
+        n_samples=80,
+        task="regression",
+        metrics=["neg_mean_absolute_error"],
+    )
+    assert (results["error"] == "").all()
+    score = results.set_index("model")["test_score"]
+    assert score["SVR"] > 0.9
+    assert score["KernelRidge"] > 0.9
+    assert score["DummyRegressor"] < 0.1
+    assert (results["test_neg_mean_absolute_error"] <= 0).all()
+
+
+def test_regression_refuses_classifiers_and_class_datasets():
+    with pytest.raises(ValueError, match="Unknown model"):
+        run_benchmark(["SVC"], {"w": _waves}, task="regression")
+    with pytest.raises(ValueError, match="not a regressor"):
+        run_benchmark({"m": RidgeClassifier()}, {"w": _waves}, task="regression")
+    with pytest.raises(ValueError, match="has classes"):
+        run_benchmark(["SVR"], ["two_curves"], task="regression")
+    with pytest.raises(ValueError, match="is a regressor"):
+        run_benchmark({"m": Ridge()}, ["two_curves"])
+    with pytest.raises(ValueError, match="task must be"):
+        run_benchmark(["SVC"], ["two_curves"], task="ranking")
+
+
+def test_nested_cross_validation_matches_scikit_learn():
+    X, y = _three_blobs(60, 0)
+    y = np.where(y == 0, -1, 1)
+    grid = {"C": [0.01, 1.0]}
+    results = run_benchmark(
+        {"SVC": ("SVC", grid)},
+        {"mine": (X, y)},
+        seeds=[5],
+        cv=3,
+        outer_cv=4,
+        metrics=["f1"],
+    )
+    expected = cross_val_score(
+        GridSearchCV(SVC(random_state=5), grid, cv=3, scoring="accuracy"),
+        X,
+        y,
+        cv=StratifiedKFold(4, shuffle=True, random_state=5),
+    )
+    assert results["test_score"].iloc[0] == pytest.approx(expected.mean())
+    assert len(results["best_params"].iloc[0]) == 4
+    assert 0 <= results["test_f1"].iloc[0] <= 1
+
+
+def test_markdown_marks_the_smallest_value_for_loss_metrics():
+    results = run_benchmark(
+        {
+            "good": (LogisticRegression(), {"C": [10]}),
+            "bad": (LogisticRegression(), {"C": [1e-4]}),
+        },
+        ["linearly_separable"],
+        seeds=[0],
+        n_samples=60,
+        cv=2,
+        metrics=["log_loss"],
+    )
+    table = summarize(results, metric="test_log_loss")
+    best = table.loc[table["mean"].idxmin(), "mean"]
+    assert f"**{best:.3f}" in to_markdown(table)
