@@ -35,6 +35,12 @@ from qcml.data.classical import (
 from qcml.data.hidden_manifold import generate_hidden_manifold_model
 from qcml.data.hyperplanes import generate_hyperplanes_parity
 from qcml.data.linearly_separable import generate_linearly_separable
+from qcml.data.quantum import (
+    generate_adhoc,
+    generate_discrete_log,
+    generate_engineered,
+    generate_ising_phases,
+)
 from qcml.data.real import load_breast_cancer, load_digits, load_iris, load_wine
 from qcml.data.regression import (
     generate_friedman1,
@@ -154,6 +160,26 @@ REGISTRY: dict[str, DatasetInfo] = {
         load_breast_cancer, 30, 2, "UCI", "malignant or benign tumour", size=569
     ),
     "digits": DatasetInfo(load_digits, 64, 10, "UCI", "handwritten digit", size=1797),
+    "adhoc": DatasetInfo(
+        generate_adhoc, 2, 2, "Havlíček et al. 2019",
+        "sign of a measurement after a quantum feature map",
+        {"n_features": 2, "gap": 0.3},
+    ),
+    "discrete_log": DatasetInfo(
+        generate_discrete_log, 13, 2, "Liu et al. 2021",
+        "which half the discrete logarithm of a number falls in",
+        {"p": 8191, "generator": 17},
+    ),
+    "engineered": DatasetInfo(
+        generate_engineered, 4, 2, "Huang et al. 2021",
+        "labels made to favour the projected quantum kernel",
+        {"n_features": 4},
+    ),
+    "ising_phases": DatasetInfo(
+        generate_ising_phases, 12, 2, "Pfeuty 1979",
+        "ordered or disordered ground state of a spin chain",
+        {"n_spins": 6},
+    ),
 }  # fmt: skip
 
 REGRESSION_REGISTRY: dict[str, DatasetInfo] = {

@@ -29,6 +29,14 @@ from qcml.data.hidden_manifold import generate_hidden_manifold_model
 from qcml.data.hyperplanes import generate_hyperplanes_parity
 from qcml.data.linearly_separable import generate_linearly_separable
 from qcml.data.load_data import get_dataset
+from qcml.data.quantum import (
+    discrete_log_kernel,
+    engineered_labels,
+    generate_adhoc,
+    generate_discrete_log,
+    generate_engineered,
+    generate_ising_phases,
+)
 from qcml.data.real import (
     load_breast_cancer,
     load_digits,
@@ -50,6 +58,12 @@ from qcml.data.spins import generate_8blobs, generate_ising, generate_spin_blobs
 from qcml.data.two_curves import generate_two_curves
 
 __all__ = [
+    "discrete_log_kernel",
+    "engineered_labels",
+    "generate_adhoc",
+    "generate_discrete_log",
+    "generate_engineered",
+    "generate_ising_phases",
     "generate_8blobs",
     "generate_bars_and_stripes",
     "generate_blobs",

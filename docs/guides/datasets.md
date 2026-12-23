@@ -133,6 +133,43 @@ Data with missing values or with text features is refused with an error.
 | `friedman1`, `friedman2`, `friedman3` | Friedman's three standard non-linear problems |
 | `diabetes` | 442 real patients, 10 measurements |
 
+## Datasets from quantum papers
+
+These were proposed to study when a quantum model can beat a classical one. All
+of them are computed on your ordinary computer, so a good score of a quantum
+model here is **not** by itself a quantum advantage.
+
+| Name | What it is | What to keep in mind |
+| --- | --- | --- |
+| `adhoc` | Points labelled by a measurement after a quantum feature map (Havlíček et al. 2019) | Made so that this feature map separates it |
+| `discrete_log` | Bits of a number; the class depends on its discrete logarithm (Liu et al. 2021) | Hard for classical methods only for huge primes; the default is small |
+| `engineered` | Labels built to separate a quantum kernel from classical ones (Huang et al. 2021) | The gap is only against the classical kernels used to build it |
+| `ising_phases` | Measurements of a chain of spins; is it ordered? | A realistic physics task, not designed to be hard |
+
+A *feature map* turns a data point into a quantum state. A *discrete logarithm*
+is the power you have to raise a fixed number to, to get `x` when counting modulo
+a prime.
+
+For `discrete_log`, `discrete_log_kernel` simulates the quantum kernel of the
+paper. Compare it with an ordinary kernel on the same bits:
+
+```python
+from sklearn.svm import SVC
+
+from qcml.data import discrete_log_kernel, generate_discrete_log
+
+X, y = generate_discrete_log(400, random_state=0)
+train, test = slice(0, 200), slice(200, None)
+for model in (SVC(kernel=discrete_log_kernel), SVC()):
+    model.fit(X[train], y[train])
+    print(model.score(X[test], y[test]))
+```
+
+To build the `engineered` data for your own pair of kernels, use
+`engineered_labels(K_classical, K_quantum)`. It also returns `g`, the *geometric
+difference*: how differently the two kernels see the data. Near 1 there is nothing
+for the quantum kernel to gain.
+
 ## A difficulty sweep
 
 ```python

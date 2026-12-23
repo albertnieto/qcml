@@ -16,6 +16,12 @@
 ::: qcml.data.generate_blobs
 ::: qcml.data.generate_gaussian_quantiles
 ::: qcml.data.list_datasets
+::: qcml.data.discrete_log_kernel
+::: qcml.data.engineered_labels
+::: qcml.data.generate_adhoc
+::: qcml.data.generate_discrete_log
+::: qcml.data.generate_engineered
+::: qcml.data.generate_ising_phases
 ::: qcml.data.generate_friedman1
 ::: qcml.data.generate_friedman2
 ::: qcml.data.generate_friedman3
