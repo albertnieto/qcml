@@ -1,12 +1,16 @@
 """Tests for the end-to-end benchmark runner."""
 
 import numpy as np
+import pandas as pd
 import pytest
-from sklearn.linear_model import LogisticRegression, Ridge, RidgeClassifier
+from scipy.stats import friedmanchisquare
+from sklearn.linear_model import Ridge, RidgeClassifier
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_score
+from sklearn.naive_bayes import GaussianNB
 from sklearn.svm import SVC
 
 from qcml.bench.benchmark import main, run_benchmark, summarize, to_markdown
+from qcml.bench.statistics import holm, rank_models
 
 
 def test_run_benchmark_gives_one_row_per_model_dataset_seed():
@@ -377,8 +381,8 @@ def test_nested_cross_validation_matches_scikit_learn():
 def test_markdown_marks_the_smallest_value_for_loss_metrics():
     results = run_benchmark(
         {
-            "good": (LogisticRegression(), {"C": [10]}),
-            "bad": (LogisticRegression(), {"C": [1e-4]}),
+            "good": (GaussianNB(), {"var_smoothing": [1e-9]}),
+            "bad": (GaussianNB(), {"var_smoothing": [100.0]}),
         },
         ["linearly_separable"],
         seeds=[0],
@@ -389,3 +393,78 @@ def test_markdown_marks_the_smallest_value_for_loss_metrics():
     table = summarize(results, metric="test_log_loss")
     best = table.loc[table["mean"].idxmin(), "mean"]
     assert f"**{best:.3f}" in to_markdown(table)
+
+
+def _fake_results(scores):
+    """``scores[model]`` is one score per dataset."""
+    rows = [
+        {"model": m, "dataset": f"d{i}", "seed": 0, "test_score": s, "error": ""}
+        for m, values in scores.items()
+        for i, s in enumerate(values)
+    ]
+    return pd.DataFrame(rows)
+
+
+@pytest.mark.parametrize(("k", "q"), [(3, 2.343), (5, 2.728), (10, 3.164)])
+def test_critical_difference_matches_demsar_table(k, q):
+    rng = np.random.default_rng(0)
+    results = _fake_results({f"m{i}": rng.random(12) for i in range(k)})
+    ranking = rank_models(results)
+    expected = q * np.sqrt(k * (k + 1) / (6 * 12))
+    assert ranking.critical_difference == pytest.approx(expected, abs=2e-3)
+
+
+def test_rank_models():
+    base = np.linspace(0.5, 0.7, 12)
+    results = _fake_results({"low": base, "high": base + 0.2, "mid": base + 0.1})
+    ranking = rank_models(results)
+    assert ranking.ranks.to_dict() == {"high": 1.0, "mid": 2.0, "low": 3.0}
+    assert list(ranking.ranks.index) == ["high", "mid", "low"]
+    assert ranking.friedman_p == pytest.approx(
+        friedmanchisquare(base, base + 1, base + 2).pvalue
+    )
+    assert ranking.nemenyi_p.loc["high", "low"] < 0.001
+    assert ranking.nemenyi_p.loc["high", "high"] == pytest.approx(1.0)
+    # a metric where lower is better turns the order around
+    loss = results.rename(columns={"test_score": "test_log_loss"})
+    assert list(rank_models(loss, metric="test_log_loss").ranks.index)[0] == "low"
+    assert rank_models(_fake_results(dict.fromkeys("abc", base))).friedman_p == 1.0
+    with pytest.raises(ValueError, match="at least 3 models"):
+        rank_models(_fake_results({"a": base, "b": base}))
+
+
+def test_rank_models_leaves_out_unfinished_datasets():
+    base = np.linspace(0.5, 0.7, 4)
+    results = _fake_results({"a": base, "b": base + 0.1, "c": base + 0.2})
+    results.loc[0, ["test_score", "error"]] = [np.nan, "boom"]
+    assert rank_models(results).n_datasets == 3
+
+
+def test_holm():
+    np.testing.assert_allclose(holm([0.01, 0.04, 0.03]), [0.03, 0.06, 0.06])
+    np.testing.assert_allclose(holm([0.6, np.nan, 0.7]), [1.0, np.nan, 1.0])
+
+
+def test_budget_limits_the_settings_tried():
+    kwargs = {
+        "models": {
+            "many": ("SVC", {"C": [0.1, 1, 10], "gamma": [0.1, 1]}),
+            "one": ("SVC", {"C": [1]}),
+        },
+        "datasets": ["two_curves"],
+        "seeds": [0, 1],
+        "n_samples": 60,
+        "cv": 2,
+    }
+    full = run_benchmark(**kwargs)
+    limited = run_benchmark(**kwargs, budget=2)
+    again = run_benchmark(**kwargs, budget=2)
+    assert full.groupby("model")["n_settings"].max().to_dict() == {"many": 6, "one": 1}
+    assert limited.groupby("model")["n_settings"].max().to_dict() == {
+        "many": 2,
+        "one": 1,
+    }
+    assert limited["best_params"].tolist() == again["best_params"].tolist()
+    assert set(summarize(limited)["n_settings"]) == {1, 2}
+    with pytest.raises(ValueError, match="budget"):
+        run_benchmark(**kwargs, budget=0)

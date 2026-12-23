@@ -4,6 +4,8 @@
 ::: qcml.bench.multiclass.OneVsRest
 ::: qcml.bench.summarize
 ::: qcml.bench.compare
+::: qcml.bench.rank_models
+::: qcml.bench.statistics.holm
 ::: qcml.bench.to_markdown
 ::: qcml.bench.GridSearch
     options:

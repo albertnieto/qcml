@@ -19,9 +19,9 @@ for the rules every change follows.
 - [x] Problems with more than two classes.
 - [x] Regression (predicting numbers), with regression metrics and baselines.
 - [x] Nested cross-validation (tune and score on separate data).
-- [ ] Statistics across many datasets (Friedman and Nemenyi tests) and a
+- [x] Statistics across many datasets (Friedman and Nemenyi tests) and a
       correction for making many comparisons.
-- [ ] Give every model the same tuning budget, and report it.
+- [x] Give every model the same tuning budget, and report it.
 - [ ] Feature scaling as a setting to tune (very important for quantum models).
 - [ ] Time limit per run; run in parallel; resume safely after a crash.
 - [ ] Learning curves (score against number of training samples).

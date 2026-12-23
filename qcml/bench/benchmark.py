@@ -56,12 +56,14 @@ from sklearn.exceptions import ConvergenceWarning
 from sklearn.model_selection import (
     GridSearchCV,
     KFold,
+    ParameterGrid,
     StratifiedKFold,
     train_test_split,
 )
 
 from qcml.bench.multiclass import OneVsRest, needs_one_vs_rest
 from qcml.bench.record import update_record
+from qcml.bench.statistics import holm, rank_models
 from qcml.metrics import HIGHER_IS_BETTER, compute_metrics
 
 logger = logging.getLogger(__name__)
@@ -137,6 +139,7 @@ _COLUMNS = [
     "test_score",
     "cv_score",
     "best_params",
+    "n_settings",
     "error",
     "fit_seconds",
 ]
@@ -221,8 +224,16 @@ def _fit_and_score(
     scoring,
     n_jobs,
     metrics,
+    budget,
 ) -> dict[str, Any]:
     """Choose the settings on the training part, then score the test part once."""
+    combinations = list(ParameterGrid(grid))
+    if budget is not None and len(combinations) > budget:
+        chosen = np.random.default_rng(seed).choice(
+            len(combinations), budget, replace=False
+        )
+        combinations = [combinations[i] for i in sorted(chosen)]
+    prefix = ""
     model = clone(estimator)
     if "random_state" in model.get_params():
         model.set_params(random_state=seed)
@@ -232,9 +243,15 @@ def _fit_and_score(
         and needs_one_vs_rest(model)
     ):
         model = OneVsRest(model)
-        grid = {f"estimator__{k}": v for k, v in grid.items()}
+        prefix = "estimator__"
+    candidates = [{prefix + k: [v] for k, v in c.items()} for c in combinations]
     search = GridSearchCV(
-        model, grid, cv=cv, scoring=scoring, n_jobs=n_jobs, error_score="raise"
+        model,
+        candidates,
+        cv=cv,
+        scoring=scoring,
+        n_jobs=n_jobs,
+        error_score="raise",
     )
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", ConvergenceWarning)
@@ -243,6 +260,7 @@ def _fit_and_score(
     return {
         "test_score": float(search.score(X_test, y_test)),
         "cv_score": float(search.best_score_),
+        "n_settings": len(candidates),
         "best_params": {
             k.removeprefix("estimator__"): v for k, v in search.best_params_.items()
         },
@@ -286,6 +304,7 @@ def run_benchmark(
     metrics: Sequence[str] = (),
     task: str = "classification",
     outer_cv: int | None = None,
+    budget: int | None = None,
 ) -> pd.DataFrame:
     """Benchmark models on datasets, one row per (model, dataset, seed).
 
@@ -330,9 +349,14 @@ def run_benchmark(
             the folds, and ``best_params`` lists the choice in each fold. It costs
             about ``k`` times more.
 
+        budget: The most combinations of settings each model may try. A larger grid
+            is sampled at random (the same way for the same seed), so no model wins
+            only because it had more attempts. ``None``: try the whole grid. The
+            column ``n_settings`` shows how many each run tried.
+
     Returns:
         A table with the columns ``model``, ``dataset``, ``seed``, ``test_score``,
-        ``cv_score``, ``best_params`` and ``fit_seconds``. Failed runs are logged,
+        ``cv_score``, ``best_params``, ``n_settings`` and ``fit_seconds``. Failed runs are logged,
         kept in the table with ``NaN`` scores and the error text in ``error``.
 
     Raises:
@@ -343,6 +367,8 @@ def run_benchmark(
         raise ValueError(
             f"task must be 'classification' or 'regression', got {task!r}."
         )
+    if budget is not None and budget < 1:
+        raise ValueError(f"budget must be at least 1, got {budget}.")
     if scoring is None:
         scoring = "accuracy" if task == "classification" else "r2"
     if not isinstance(models, Mapping):
@@ -381,6 +407,7 @@ def run_benchmark(
                 "metrics": list(metrics),
                 "task": task,
                 "outer_cv": outer_cv,
+                "budget": budget,
             },
         )
 
@@ -441,6 +468,7 @@ def run_benchmark(
                             scoring=scoring,
                             n_jobs=n_jobs,
                             metrics=metrics,
+                            budget=budget,
                         )
                         for train, test in splits
                     ]
@@ -451,6 +479,7 @@ def run_benchmark(
                         mean = {
                             k: float(np.mean([f[k] for f in folds])) for k in folds[0]
                         }
+                        mean["n_settings"] = folds[0]["n_settings"]
                         row.update(mean, best_params=best, error="")
                 except Exception as exc:  # keep going; report in the table
                     logger.warning(
@@ -488,6 +517,8 @@ def summarize(results: pd.DataFrame, metric: str = "test_score") -> pd.DataFrame
     summary["n_runs"] = grouped["ok"].sum().astype(int)
     summary["n_failed"] = grouped["ok"].count().astype(int) - summary["n_runs"]
     summary["mean_fit_seconds"] = grouped["fit_seconds"].mean()
+    if "n_settings" in results:
+        summary["n_settings"] = grouped["n_settings"].max()
     summary = summary.reset_index()
     summary.attrs["metric"] = metric
     return summary
@@ -502,7 +533,9 @@ def compare(results: pd.DataFrame, model_a: str, model_b: str) -> pd.DataFrame:
     and ``p_value`` of the two-sided Wilcoxon signed-rank test (``NaN`` when all
     differences are zero or there are fewer than 2 pairs). With ``n`` pairs the
     smallest possible p-value is ``2 / 2**n``, so you need at least 6 seeds to
-    reach 0.05.
+    reach 0.05. ``p_holm`` is ``p_value`` corrected (Holm) for testing several
+    datasets at once. To compare three or more models over many datasets, use
+    :func:`~qcml.bench.statistics.rank_models`.
 
     Args:
         results: The table returned by :func:`run_benchmark`.
@@ -541,7 +574,7 @@ def compare(results: pd.DataFrame, model_a: str, model_b: str) -> pd.DataFrame:
                 "p_value": p_value,
             }
         )
-    return pd.DataFrame(
+    table = pd.DataFrame(
         rows,
         columns=[
             "dataset",
@@ -553,6 +586,8 @@ def compare(results: pd.DataFrame, model_a: str, model_b: str) -> pd.DataFrame:
             "p_value",
         ],
     )
+    table["p_holm"] = holm(table["p_value"])
+    return table
 
 
 def to_markdown(summary: pd.DataFrame, digits: int = 3) -> str:
@@ -604,6 +639,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--task", choices=["classification", "regression"], default="classification"
     )
     parser.add_argument(
+        "--budget", type=int, default=None, help="most settings each model may try"
+    )
+    parser.add_argument(
+        "--rank",
+        action="store_true",
+        help="also rank 3 or more models over all datasets (Friedman, Nemenyi)",
+    )
+    parser.add_argument(
         "--outer-cv", type=int, default=None, help="nested cross-validation folds"
     )
     parser.add_argument(
@@ -651,6 +694,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         metrics=args.metrics,
         task=args.task,
         outer_cv=args.outer_cv,
+        budget=args.budget,
     )
     table = summarize(results)
     if args.markdown:
@@ -671,6 +715,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stdout.write(
             "\n" + extra[["dataset", "model", name]].to_string(index=False) + "\n"
         )
+    if args.rank:
+        try:
+            ranking = rank_models(results)
+        except ValueError as exc:  # too few models or complete datasets
+            sys.stdout.write(f"\nNo ranking: {exc}\n")
+        else:
+            sys.stdout.write(
+                f"\nAverage rank over {ranking.n_datasets} datasets (1 is best)\n"
+                f"{ranking.ranks.to_string()}\n"
+                f"Friedman p-value: {ranking.friedman_p:.4f}\n"
+                f"Critical difference (alpha {ranking.alpha}): "
+                f"{ranking.critical_difference:.2f}\n"
+            )
     if args.compare:
         sys.stdout.write(compare(results, *args.compare).to_string(index=False) + "\n")
     return 1 if table["n_runs"].eq(0).any() else 0

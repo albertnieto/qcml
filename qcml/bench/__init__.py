@@ -33,11 +33,13 @@ from .grids.kernel_grid import (
 from .grids.transformation_grid import get_kernel_transform
 from .model_evaluator import ModelEvaluator
 from .parameter_grid import ParameterGrid
+from .statistics import rank_models
 
 __all__ = [
     "run_benchmark",
     "summarize",
     "compare",
+    "rank_models",
     "to_markdown",
     "GridSearch",
     "ModelEvaluator",

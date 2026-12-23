@@ -10,6 +10,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `rank_models` (Friedman and Nemenyi tests across datasets), `holm`, a `p_holm`
+  column in `compare`, and `--rank` on the command line.
+- `run_benchmark(budget=n)` gives every model at most `n` settings to try; the new
+  `n_settings` column shows how many were tried.
 - `run_benchmark(task="regression")` for predicting numbers, and `outer_cv=k` for
   nested cross-validation (`--task` and `--outer-cv` on the command line).
 - `run_benchmark` accepts datasets with more than two classes. Models that only handle

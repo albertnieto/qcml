@@ -147,6 +147,36 @@ settings chosen again each time from the other parts. Every point is tested, so
 the score depends less on one lucky or unlucky split. It costs about 5 times
 more.
 
+**Equal tuning.** A model that tries 50 settings has more chances to look good than
+one that tries 4. `budget=8` lets every model try at most 8, picked at random from
+its grid. The `n_settings` column shows how many each one tried.
+
+## Comparing models across datasets
+
+`compare(results, "A", "B")` compares two models on each dataset. Its `p_value`
+says how surprising the difference would be if the two were equally good (small
+means a real difference is likely). With several datasets, one small value can
+appear by luck; `p_holm` corrects for that.
+
+To compare three or more models over all datasets together, use `rank_models`:
+
+```python
+from qcml.bench import rank_models, run_benchmark
+
+results = run_benchmark(
+    ["SVC", "LinearSVC", "MLPClassifier"],
+    ["linearly_separable", "two_curves", "hidden_manifold", "hyperplanes"],
+    seeds=range(5),
+)
+ranking = rank_models(results)
+print(ranking.ranks)  # average rank, 1 is best
+print(ranking.friedman_p)  # is there any difference at all?
+print(ranking.critical_difference)  # ranks further apart than this differ
+```
+
+Read the pairs only if `friedman_p` is small. These tests are rough with fewer than
+about 10 datasets (qcml warns you).
+
 ## Results on disk
 
 One CSV is written per model and dataset:
