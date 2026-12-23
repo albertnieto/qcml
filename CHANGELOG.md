@@ -8,7 +8,7 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
-## [0.2.0] - unreleased
+## [0.2.0] - 2026-12-23
 
 This release makes qcml work with current versions of PennyLane, JAX and
 scikit-learn, fixes several bugs that produced wrong numbers, and adds a test

@@ -38,6 +38,9 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
+Or on the GitHub website: Releases → Draft a new release → "Choose a tag" → type
+`v0.2.0` and pick "Create new tag on publish" → target `main` → Publish release.
+
 Then check the "Release" workflow on GitHub and the new page on
 <https://pypi.org/project/qcml/>. The workflow also creates the GitHub release; edit it
 and paste the CHANGELOG section as its text. A Zenodo record is created from the GitHub

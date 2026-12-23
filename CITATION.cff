@@ -10,6 +10,7 @@ authors:
     given-names: "Albert"
     orcid: "https://orcid.org/0009-0007-5060-6157"
 version: 0.2.0
+date-released: "2026-12-23"
 doi: 10.5281/zenodo.13632281
 license: Apache-2.0
 repository-code: "https://github.com/albertnieto/qcml"
