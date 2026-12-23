@@ -14,6 +14,9 @@
 
 import torch
 
+from .._backend import is_number
+from ._ard import per_feature
+
 
 def _sq(x1, x2):
     return torch.sum((x1 - x2) ** 2, dim=-1)
@@ -38,14 +41,21 @@ def rational_quadratic_kernel(x1, x2, length_scale=1.0, alpha=1.0):
     Args:
         x1: First input vector with shape ``(n_features,)``.
         x2: Second input vector with shape ``(n_features,)``.
-        length_scale (float): Distance scale, must be positive. Default 1.0.
+        length_scale (float | array): Distance scale, positive: one number, or
+            one per feature. Default 1.0.
         alpha (float): Mixing parameter, must be positive. Default 1.0.
 
     Returns:
         The kernel value. Leading batch dimensions are broadcast, so passing
         arrays of shape ``(..., n_features)`` returns shape ``(...)``.
     """
-    if length_scale <= 0 or alpha <= 0:
-        raise ValueError("length_scale and alpha must be positive.")
-    sq = _sq(x1, x2)
-    return (1.0 + sq / (2.0 * alpha * length_scale**2)) ** (-alpha)
+    if alpha <= 0:
+        raise ValueError("alpha must be positive.")
+    if is_number(length_scale):
+        if length_scale <= 0:
+            raise ValueError("length_scale must be positive.")
+        scaled = _sq(x1, x2) / length_scale**2
+    else:
+        scale = per_feature(x1, length_scale, "length_scale", positive=True)
+        scaled = _sq(x1 / scale, x2 / scale)
+    return (1.0 + scaled / (2.0 * alpha)) ** (-alpha)

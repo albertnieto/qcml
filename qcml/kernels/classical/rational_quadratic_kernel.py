@@ -27,7 +27,7 @@ def rational_quadratic_kernel(x1, x2, length_scale=1.0, alpha=1.0, backend="nump
     Args:
         x1: First input vector with shape ``(n_features,)``.
         x2: Second input vector with shape ``(n_features,)``.
-        length_scale (float): Distance scale, must be positive. Default 1.0.
+        length_scale (float | array): One number, or one per feature.
         alpha (float): Mixing parameter, must be positive. Default 1.0.
         backend (str): Array library: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
 

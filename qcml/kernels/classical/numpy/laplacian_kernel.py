@@ -15,19 +15,27 @@
 
 import numpy as np
 
+from .._backend import is_number
+from ._ard import per_feature
+
 
 def laplacian_kernel(x1, x2, gamma=1):
     """Laplacian kernel implemented with NumPy.
 
-    ``k(x, y) = exp(-gamma * ||x - y||_1)``
+    ``k(x, y) = exp(-gamma * ||x - y||_1)``, or
+    ``exp(-sum_i gamma_i |x_i - y_i|)`` with one ``gamma`` per feature.
 
     Args:
         x1: First input vector with shape ``(n_features,)``.
         x2: Second input vector with shape ``(n_features,)``.
-        gamma (float): Inverse length scale. Must be positive.
+        gamma (float | array): Inverse length scale: one number, or one per
+            feature, each ``>= 0``.
 
     Returns:
         The kernel value. Leading batch dimensions are broadcast, so passing
         arrays of shape ``(..., n_features)`` returns shape ``(...)``.
     """
+    if not is_number(gamma):
+        gamma = per_feature(x1, gamma, "gamma")
+        return np.exp(-np.sum(gamma * np.abs(x1 - x2), axis=-1))
     return np.exp(-gamma * np.sum(np.abs(x1 - x2), axis=-1))

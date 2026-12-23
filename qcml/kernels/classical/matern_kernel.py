@@ -30,7 +30,7 @@ def matern_kernel(x1, x2, length_scale=1.0, nu=1.5, backend="numpy"):
     Args:
         x1: First input vector with shape ``(n_features,)``.
         x2: Second input vector with shape ``(n_features,)``.
-        length_scale (float): Distance scale, must be positive. Default 1.0.
+        length_scale (float | array): One number, or one per feature.
         nu (float): Smoothness, one of 0.5, 1.5 or 2.5. Default 1.5.
         backend (str): Array library: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
 

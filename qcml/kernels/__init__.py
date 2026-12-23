@@ -31,6 +31,7 @@ from .analysis import (
     model_complexity,
     normalize_trace,
 )
+from .bandwidth import median_gamma
 from .classical import (
     anova_kernel,
     chi_squared_kernel,
@@ -46,6 +47,7 @@ from .classical import (
     rbf_kernel,
     sigmoid_kernel,
 )
+from .combine import product_kernel, sum_kernel
 
 _QUANTUM_KERNELS = (
     "separable_kernel",
@@ -67,6 +69,9 @@ _CUSTOM_KERNELS = (
 _REALSV_KERNELS = ("realsv_fidelity_kernel", "realsv_projected_kernel")
 
 __all__ = [
+    "median_gamma",
+    "product_kernel",
+    "sum_kernel",
     "effective_dimension",
     "geometric_difference",
     "kernel_target_alignment",

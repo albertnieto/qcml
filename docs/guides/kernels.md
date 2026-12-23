@@ -185,3 +185,78 @@ The sigmoid kernel is *not* always valid; the others in the table are.
 - V. Havlíček et al., *Nature* 567, 209 (2019), [arXiv:1804.11326](https://arxiv.org/abs/1804.11326)
 - H.-Y. Huang et al., *Nat. Commun.* 12, 2631 (2021), [arXiv:2011.01938](https://arxiv.org/abs/2011.01938)
 - J. Bowles, S. Ahmed, M. Schuld (2024), [arXiv:2403.07059](https://arxiv.org/abs/2403.07059)
+
+## One `gamma` for each feature
+
+`gamma` controls how quickly similarity drops as two points move apart. With one
+number, every feature counts the same. `rbf_kernel`, `gaussian_kernel` and
+`laplacian_kernel` also take one value per feature (called *ARD*, automatic
+relevance determination, when the values are learned). A large value makes a
+feature matter a lot; 0 ignores it. `matern_kernel` and
+`rational_quadratic_kernel` take one `length_scale` per feature instead (larger
+means the feature matters **less**).
+
+```python
+import numpy as np
+from qcml.kernels import rbf_kernel
+
+x, y = np.array([0.0, 0.0]), np.array([1.0, 1.0])
+rbf_kernel(x, y, gamma=np.array([1.0, 0.0]))  # only the first feature counts
+```
+
+## Choosing `gamma` from the data
+
+The *median heuristic* sets `gamma` to one over the middle (median) squared
+distance between training points, so it fits the size of your data:
+
+```python
+import numpy as np
+from qcml.kernels import median_gamma
+from qcml.models.classical.svc import SVCCustom
+
+rng = np.random.default_rng(0)
+X = rng.normal(size=(60, 3)) * [1, 10, 100]  # very different scales
+y = np.where(X[:, 0] + X[:, 1] / 10 > 0, 1, -1)
+
+print(median_gamma(X))  # one value
+print(median_gamma(X, per_feature=True))  # one per feature
+SVCCustom(kernel="rbf", gamma="median").fit(X, y)
+SVCCustom(kernel="rbf", gamma=median_gamma(X, per_feature=True)).fit(X, y)
+```
+
+It is a starting point, not the best value. Compute it on training data only;
+`gamma="median"` does that for you.
+
+## Adding and multiplying kernels
+
+A sum of kernels says two points are similar if **any** part says so. A product
+needs **all** parts to say so. Both are valid kernels again, and the parts can be
+classical or quantum.
+
+```python
+import numpy as np
+from qcml.kernels import (
+    iqp_embedding_kernel,
+    linear_kernel,
+    product_kernel,
+    rbf_kernel,
+    sum_kernel,
+)
+from qcml.models.classical.svc import SVCCustom
+
+# (kernel, settings) fixes the settings of a part
+trend_and_local = sum_kernel(
+    linear_kernel, (rbf_kernel, {"gamma": 2.0}), weights=[0.3, 0.7]
+)
+quantum_and_classical = product_kernel(iqp_embedding_kernel, rbf_kernel)
+
+X = np.random.default_rng(0).uniform(-1, 1, size=(40, 2))
+y = np.where(X[:, 0] * X[:, 1] > 0, 1, -1)
+for kernel in (trend_and_local, quantum_and_classical):
+    model = SVCCustom(kernel=kernel).fit(X, y)
+    print(kernel, (model.predict(X) == y).mean())
+```
+
+Weights must be 0 or more, because a negative weight can give something that is
+not a kernel.
+

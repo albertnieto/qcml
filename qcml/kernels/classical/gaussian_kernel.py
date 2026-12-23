@@ -28,7 +28,7 @@ def gaussian_kernel(x1, x2, backend="numpy", gamma=1):
         x1: First input vector with shape ``(n_features,)``.
         x2: Second input vector with shape ``(n_features,)``.
         backend (str): Array library to use: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
-        gamma (float): Inverse length scale. Must be positive.
+        gamma (float | array): One number, or one per feature.
 
     Returns:
         The kernel value, as an array of the selected backend.

@@ -23,6 +23,7 @@ they are actually used.
 from __future__ import annotations
 
 import importlib
+import numbers
 from types import ModuleType
 
 SUPPORTED_BACKENDS: tuple[str, ...] = ("numpy", "jax", "torch")
@@ -58,3 +59,8 @@ def get_backend(name: str) -> ModuleType:
             f"The {name!r} backend is not available because a required package is "
             f"missing. Install it with: {_INSTALL_HINT[name]}"
         ) from exc
+
+
+def is_number(value) -> bool:
+    """One number (also a zero-dimensional array or tensor), not one per feature."""
+    return isinstance(value, numbers.Number) or getattr(value, "ndim", None) == 0

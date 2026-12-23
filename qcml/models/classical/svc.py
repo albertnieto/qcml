@@ -31,6 +31,7 @@ from qcml.kernels import (
     laplacian_kernel,
     linear_kernel,
     matern_kernel,
+    median_gamma,
     periodic_kernel,
     polynomial_kernel,
     rational_quadratic_kernel,
@@ -71,7 +72,9 @@ class SVCCustom(ClassifierMixin, BaseEstimator):
     - ``gamma`` is the ``gamma`` of ``"rbf"``, ``"gaussian"`` and
       ``"laplacian"``, and the ``alpha`` of ``"sigmoid"``. As in scikit-learn,
       ``"scale"`` means ``1 / (n_features * X.var())`` and ``"auto"`` means
-      ``1 / n_features``, computed on the training data.
+      ``1 / n_features``, computed on the training data. ``"median"`` uses
+      :func:`~qcml.kernels.median_gamma`. For ``"rbf"``, ``"gaussian"`` and
+      ``"laplacian"`` it can also be an array with one value per feature.
     - ``degree`` and ``coef0`` are those of ``"polynomial"``; ``coef0`` is the
       ``c`` of ``"sigmoid"``.
 
@@ -135,21 +138,31 @@ class SVCCustom(ClassifierMixin, BaseEstimator):
         self.random_state = random_state
         self.kernel_params = kernel_params
 
-    def _resolve_gamma(self, X):
-        if self.gamma == "scale":
-            variance = X.var()
-            return 1.0 / (X.shape[1] * variance) if variance > 0 else 1.0
-        if self.gamma == "auto":
-            return 1.0 / X.shape[1]
-        return float(self.gamma)
+    def _resolve_gamma(self, X, name):
+        gamma = self.gamma
+        if isinstance(gamma, str):
+            if gamma == "scale":
+                variance = X.var()
+                return 1.0 / (X.shape[1] * variance) if variance > 0 else 1.0
+            if gamma == "auto":
+                return 1.0 / X.shape[1]
+            if gamma == "median" and name != "sigmoid":
+                metric = "manhattan" if name == "laplacian" else "sqeuclidean"
+                return median_gamma(X, metric=metric)
+            raise ValueError(f"gamma={gamma!r} is not available for kernel {name!r}.")
+        if np.ndim(gamma) == 0:
+            return float(gamma)
+        if name == "sigmoid":
+            raise ValueError("The sigmoid kernel takes one gamma, not one per feature.")
+        return np.asarray(gamma, dtype=float)
 
     def _kernel_arguments(self, X):
         name = self.kernel if isinstance(self.kernel, str) else None
         params = {}
         if name in ("rbf", "gaussian", "laplacian"):
-            params["gamma"] = self._resolve_gamma(X)
+            params["gamma"] = self._resolve_gamma(X, name)
         elif name == "sigmoid":
-            params.update(alpha=self._resolve_gamma(X), c=self.coef0)
+            params.update(alpha=self._resolve_gamma(X, name), c=self.coef0)
         elif name == "polynomial":
             params.update(degree=self.degree, coef0=self.coef0)
         params.update(self.kernel_params or {})

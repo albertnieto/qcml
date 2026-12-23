@@ -16,6 +16,9 @@ import math
 
 import numpy as np
 
+from .._backend import is_number
+from ._ard import per_feature
+
 
 def _sq(x1, x2):
     return np.sum((x1 - x2) ** 2, axis=-1)
@@ -40,7 +43,8 @@ def matern_kernel(x1, x2, length_scale=1.0, nu=1.5):
     Args:
         x1: First input vector with shape ``(n_features,)``.
         x2: Second input vector with shape ``(n_features,)``.
-        length_scale (float): Distance scale, must be positive. Default 1.0.
+        length_scale (float | array): Distance scale, positive: one number, or
+            one per feature. Default 1.0.
         nu (float): Smoothness, one of 0.5, 1.5 or 2.5. Default 1.5.
 
     Returns:
@@ -49,9 +53,13 @@ def matern_kernel(x1, x2, length_scale=1.0, nu=1.5):
     """
     if nu not in (0.5, 1.5, 2.5):
         raise ValueError(f"nu must be 0.5, 1.5 or 2.5, got {nu}.")
-    if length_scale <= 0:
-        raise ValueError(f"length_scale must be positive, got {length_scale}.")
-    d = _dist(x1, x2) / length_scale
+    if is_number(length_scale):
+        if length_scale <= 0:
+            raise ValueError(f"length_scale must be positive, got {length_scale}.")
+        d = _dist(x1, x2) / length_scale
+    else:
+        scale = per_feature(x1, length_scale, "length_scale", positive=True)
+        d = _dist(x1 / scale, x2 / scale)
     if nu == 0.5:
         return np.exp(-d)
     if nu == 1.5:

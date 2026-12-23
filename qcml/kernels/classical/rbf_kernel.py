@@ -25,7 +25,8 @@ def rbf_kernel(x1, x2, backend="numpy", gamma=None):
         x1: First input vector with shape ``(n_features,)``.
         x2: Second input vector with shape ``(n_features,)``.
         backend (str): Array library to use: ``"numpy"`` (default), ``"jax"`` or ``"torch"``.
-        gamma (float | None): Inverse length scale. When ``None`` it defaults to ``1 / n_features``, the same default as scikit-learn.
+        gamma (float | array | None): Inverse length scale: one number, or one
+            per feature (ARD), each ``>= 0``. ``None``: ``1 / n_features``.
 
     Returns:
         The kernel value, as an array of the selected backend.

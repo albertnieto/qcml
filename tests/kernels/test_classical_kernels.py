@@ -50,7 +50,42 @@ def as_float(value) -> float:
 
 
 # name, kwargs, inputs, reference value
+_SCALES = np.linspace(0.6, 1.9, len(X))
 REFERENCE_CASES = [
+    *[
+        (
+            "matern_kernel",
+            {"length_scale": _SCALES, "nu": nu},
+            (X, Y),
+            float(gp.Matern(length_scale=_SCALES, nu=nu)([X], [Y])[0, 0]),
+        )
+        for nu in (0.5, 1.5, 2.5)
+    ],
+    *[
+        (
+            name,
+            {"gamma": 0.5 / _SCALES**2},
+            (X, Y),
+            float(gp.RBF(length_scale=_SCALES)([X], [Y])[0, 0]),
+        )
+        for name in ("rbf_kernel", "gaussian_kernel")
+    ],
+    (
+        "laplacian_kernel",
+        {"gamma": _SCALES},
+        (X, Y),
+        float(np.exp(-np.sum(_SCALES * np.abs(np.asarray(X) - np.asarray(Y))))),
+    ),
+    (
+        "rational_quadratic_kernel",
+        {"length_scale": _SCALES, "alpha": 0.7},
+        (X, Y),
+        float(
+            gp.RationalQuadratic(length_scale=1.0, alpha=0.7)(
+                [np.asarray(X) / _SCALES], [np.asarray(Y) / _SCALES]
+            )[0, 0]
+        ),
+    ),
     *[
         (
             "matern_kernel",
@@ -256,3 +291,35 @@ def test_svc_custom_accepts_new_kernel_names(kernel):
     params = {"periodicity": 10.0} if kernel == "periodic" else {}
     model = SVCCustom(kernel=kernel, kernel_params=params).fit(X, y)
     assert model.score(X, y) > 0.8
+
+
+@pytest.mark.parametrize("backend", array_backends())
+@pytest.mark.parametrize(
+    ("name", "parameter"),
+    [
+        ("rbf_kernel", "gamma"),
+        ("laplacian_kernel", "gamma"),
+        ("matern_kernel", "length_scale"),
+        ("rational_quadratic_kernel", "length_scale"),
+    ],
+)
+def test_one_value_per_feature_is_checked(backend, name, parameter):
+    a, b = (to_backend(v, backend) for v in (X, Y))
+    fn = getattr(kernels, name)
+    with pytest.raises(ValueError, match="shape"):
+        fn(a, b, backend=backend, **{parameter: [1.0, 2.0]})
+    with pytest.raises(ValueError, match="must be"):
+        fn(a, b, backend=backend, **{parameter: [-1.0] * len(X)})
+
+
+def test_one_gamma_per_feature_can_be_differentiated():
+    import jax
+
+    x, y = np.array([0.1, 0.4]), np.array([0.5, -0.2])
+
+    def kernel(gamma):
+        return kernels.rbf_kernel(x, y, backend="jax", gamma=gamma)
+
+    gradient = jax.grad(kernel)(jax.numpy.array([0.3, 0.8]))
+    expected = -((x - y) ** 2) * np.exp(-np.sum([0.3, 0.8] * (x - y) ** 2))
+    np.testing.assert_allclose(np.asarray(gradient), expected, rtol=1e-5)

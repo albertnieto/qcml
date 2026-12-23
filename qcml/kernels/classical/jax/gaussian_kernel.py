@@ -27,7 +27,8 @@ def gaussian_kernel(x1, x2, gamma=1):
     Args:
         x1: First input vector with shape ``(n_features,)``.
         x2: Second input vector with shape ``(n_features,)``.
-        gamma (float): Inverse length scale. Must be positive.
+        gamma (float | array): Inverse length scale: one number, or one per
+            feature.
 
     Returns:
         The kernel value. Leading batch dimensions are broadcast, so passing
