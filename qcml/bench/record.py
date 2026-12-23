@@ -131,4 +131,6 @@ def update_record(results_path, settings: dict) -> None:
                 now["packages"],
             )
         record["sessions"].append(session)
-    path.write_text(json.dumps(record, indent=2) + "\n")
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(record, indent=2) + "\n")
+    temporary.replace(path)

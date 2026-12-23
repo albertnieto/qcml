@@ -151,6 +151,53 @@ more.
 one that tries 4. `budget=8` lets every model try at most 8, picked at random from
 its grid. The `n_settings` column shows how many each one tried.
 
+**Feature scaling.** Models can behave very differently when the features are
+large or small, and quantum models especially, because features are often used
+as rotation angles. `feature_scaling` makes the scaling one more setting that
+cross-validation chooses, fitted on training data only:
+
+```python
+from qcml.bench import run_benchmark
+
+results = run_benchmark(
+    ["SVC"], ["two_curves"], seeds=[0], feature_scaling=["none", "standard", "angle"]
+)
+print(results["best_params"])
+```
+
+`standard` gives mean 0 and variance 1, `minmax` the range 0 to 1, `angle` the range
+0 to π. It multiplies the number of settings, so think about `budget` too.
+
+## Long runs
+
+- `n_workers=4` runs 4 (model, dataset, seed) runs at the same time.
+- `time_limit=600` stops a run after 10 minutes and marks it as failed. It is tried
+  again when you continue from `results_path`.
+- The results file is replaced in one step after each run, so a crash does not leave
+  a half-written file. Run the same command again to continue.
+
+Both options run the models in separate processes. In a script, define your own
+model classes in an importable file or in the script itself.
+
+## Learning curves
+
+A learning curve shows the score for different numbers of training samples:
+
+```python
+from qcml.bench import learning_curve, summarize, to_markdown
+
+results = learning_curve(
+    ["SVC", "LinearSVC"],
+    ["two_curves"],
+    train_sizes=[20, 40, 75],
+    seeds=range(5),
+)
+print(to_markdown(summarize(results)))
+```
+
+The test samples are the same for every size. `n_samples` (default 100) with
+`test_size` (default 0.25) sets how many training samples there are at most.
+
 ## Comparing models across datasets
 
 `compare(results, "A", "B")` compares two models on each dataset. Its `p_value`

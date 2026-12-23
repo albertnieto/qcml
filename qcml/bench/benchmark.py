@@ -47,6 +47,7 @@ import sys
 import time
 import warnings
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -60,15 +61,27 @@ from sklearn.model_selection import (
     StratifiedKFold,
     train_test_split,
 )
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
 from qcml.bench.multiclass import OneVsRest, needs_one_vs_rest
 from qcml.bench.record import update_record
 from qcml.bench.statistics import holm, rank_models
+from qcml.bench.workers import run_in_workers
 from qcml.metrics import HIGHER_IS_BETTER, compute_metrics
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["DATASETS", "run_benchmark", "summarize", "compare", "to_markdown", "main"]
+__all__ = [
+    "DATASETS",
+    "FEATURE_SCALINGS",
+    "run_benchmark",
+    "learning_curve",
+    "summarize",
+    "compare",
+    "to_markdown",
+    "main",
+]
 
 
 def _generators() -> dict[str, Any]:
@@ -130,6 +143,41 @@ def _regressor(name: str):
     classes = (SVR, KernelRidge, Ridge, RandomForestRegressor)
     classes += (KNeighborsRegressor, DummyRegressor)
     return {c.__name__: c for c in classes}[name]()
+
+
+#: Names for the ``feature_scaling`` setting. The scaler is fitted on training
+#: data only: ``standard`` gives mean 0 and variance 1, ``minmax`` the range
+#: [0, 1] and ``angle`` the range [0, pi] (useful for rotation angles).
+FEATURE_SCALINGS = {
+    "none": "passthrough",
+    "standard": StandardScaler(),
+    "minmax": MinMaxScaler(),
+    "angle": MinMaxScaler(feature_range=(0.0, np.pi)),
+}
+
+
+def _scaler(value):
+    """The transformer for a ``feature_scaling`` value (a name or a transformer)."""
+    if isinstance(value, str):
+        if value not in FEATURE_SCALINGS:
+            raise ValueError(
+                f"Unknown feature_scaling {value!r}. Choose from "
+                f"{sorted(FEATURE_SCALINGS)} or pass a transformer."
+            )
+        value = FEATURE_SCALINGS[value]
+    return value if isinstance(value, str) else clone(value)
+
+
+def _nested_order(index, y, seed: int, classification: bool) -> np.ndarray:
+    """A random order whose first ``n`` entries keep the class proportions."""
+    index = np.random.default_rng(seed).permutation(index)
+    if not classification:
+        return index
+    position = np.empty(len(index))
+    for label in np.unique(y[index]):
+        members = np.flatnonzero(y[index] == label)
+        position[members] = (np.arange(len(members)) + 0.5) / len(members)
+    return index[np.argsort(position, kind="stable")]
 
 
 _COLUMNS = [
@@ -195,7 +243,9 @@ def _numeric_target(X, y, name: str):
     return X, y
 
 
-def _splits(X, y, task: str, seed: int, test_size: float, outer_cv: int | None):
+def _splits(
+    X, y, task: str, seed: int, test_size: float, outer_cv: int | None, n_train
+):
     """``[(train_index, test_index), ...]`` for one seed."""
     classification = task == "classification"
     if outer_cv is None:
@@ -205,9 +255,20 @@ def _splits(X, y, task: str, seed: int, test_size: float, outer_cv: int | None):
             random_state=seed,
             stratify=y if classification else None,
         )
-        return [(train, test)]
-    folds = StratifiedKFold if classification else KFold
-    return list(folds(outer_cv, shuffle=True, random_state=seed).split(X, y))
+        splits = [(train, test)]
+    else:
+        folds = StratifiedKFold if classification else KFold
+        splitter = folds(outer_cv, shuffle=True, random_state=seed)
+        splits = list(splitter.split(X, y))
+    if n_train is None:
+        return splits
+    smallest = min(len(train) for train, _ in splits)
+    if n_train > smallest:
+        raise ValueError(f"n_train={n_train}, but only {smallest} training samples.")
+    return [
+        (_nested_order(train, y, seed, classification)[:n_train], test)
+        for train, test in splits
+    ]
 
 
 def _fit_and_score(
@@ -225,6 +286,7 @@ def _fit_and_score(
     n_jobs,
     metrics,
     budget,
+    nested,
 ) -> dict[str, Any]:
     """Choose the settings on the training part, then score the test part once."""
     combinations = list(ParameterGrid(grid))
@@ -244,7 +306,18 @@ def _fit_and_score(
     ):
         model = OneVsRest(model)
         prefix = "estimator__"
-    candidates = [{prefix + k: [v] for k, v in c.items()} for c in combinations]
+    scaled = any("feature_scaling" in c for c in combinations)
+    if scaled:
+        model = Pipeline([("scale", "passthrough"), ("model", model)])
+        prefix = "model__" + prefix
+    candidates = []
+    for combination in combinations:
+        candidate = {
+            prefix + k: [v] for k, v in combination.items() if k != "feature_scaling"
+        }
+        if scaled:
+            candidate["scale"] = [_scaler(combination.get("feature_scaling", "none"))]
+        candidates.append(candidate)
     search = GridSearchCV(
         model,
         candidates,
@@ -261,11 +334,48 @@ def _fit_and_score(
         "test_score": float(search.score(X_test, y_test)),
         "cv_score": float(search.best_score_),
         "n_settings": len(candidates),
-        "best_params": {
-            k.removeprefix("estimator__"): v for k, v in search.best_params_.items()
-        },
+        "best_params": combinations[search.best_index_],
         **{f"test_{name}": value for name, value in extra.items()},
     }
+
+
+def _run_one(estimator, grid, X, y, splits, options) -> dict[str, Any]:
+    """All outer splits of one (model, dataset, seed). Errors are returned."""
+    start = time.perf_counter()
+    try:
+        folds = [
+            _fit_and_score(
+                estimator, grid, X[train], y[train], X[test], y[test], **options
+            )
+            for train, test in splits
+        ]
+        if len(folds) == 1 and not options["nested"]:
+            out = dict(folds[0], error="")
+        else:
+            best = [fold.pop("best_params") for fold in folds]
+            mean = {k: float(np.mean([f[k] for f in folds])) for k in folds[0]}
+            mean["n_settings"] = folds[0]["n_settings"]
+            out = dict(mean, best_params=best, error="")
+    except Exception as exc:  # keep going; report in the table
+        out = _failed(str(exc))
+    out["fit_seconds"] = time.perf_counter() - start
+    return out
+
+
+def _failed(message: str) -> dict[str, Any]:
+    return {
+        "test_score": np.nan,
+        "cv_score": np.nan,
+        "best_params": {},
+        "error": message,
+    }
+
+
+def _save(rows: list, path) -> None:
+    """Write the table so that a crash never leaves half a file."""
+    temporary = f"{path}.tmp"
+    pd.DataFrame(rows).to_csv(temporary, index=False)
+    os.replace(temporary, path)
 
 
 def _make_data(label: str, spec, n_samples: int, seed: int, task: str):
@@ -305,6 +415,10 @@ def run_benchmark(
     task: str = "classification",
     outer_cv: int | None = None,
     budget: int | None = None,
+    feature_scaling: str | Sequence[str] | None = None,
+    n_train: int | None = None,
+    n_workers: int | None = None,
+    time_limit: float | None = None,
 ) -> pd.DataFrame:
     """Benchmark models on datasets, one row per (model, dataset, seed).
 
@@ -354,6 +468,21 @@ def run_benchmark(
             only because it had more attempts. ``None``: try the whole grid. The
             column ``n_settings`` shows how many each run tried.
 
+        feature_scaling: Ways to scale the features, offered to every model as one
+            more setting chosen by cross-validation: names from
+            :data:`FEATURE_SCALINGS` or scikit-learn transformers. A model's grid
+            may also have its own ``"feature_scaling"`` list. ``None``: the data is
+            used as it is.
+        n_train: Train on only this many samples of the training part. The test
+            part stays the same, and a larger ``n_train`` contains the smaller
+            ones. See :func:`learning_curve`.
+        n_workers: Run this many (model, dataset, seed) runs at the same time, each
+            in its own process.
+        time_limit: Seconds allowed for one run (the whole search for one model,
+            dataset and seed). A slower run is stopped and reported as failed; it
+            is tried again when you continue from ``results_path``. Runs then
+            happen in separate processes.
+
     Returns:
         A table with the columns ``model``, ``dataset``, ``seed``, ``test_score``,
         ``cv_score``, ``best_params``, ``n_settings`` and ``fit_seconds``. Failed runs are logged,
@@ -369,6 +498,8 @@ def run_benchmark(
         )
     if budget is not None and budget < 1:
         raise ValueError(f"budget must be at least 1, got {budget}.")
+    if n_workers is not None and n_workers < 1:
+        raise ValueError(f"n_workers must be at least 1, got {n_workers}.")
     if scoring is None:
         scoring = "accuracy" if task == "classification" else "r2"
     if not isinstance(models, Mapping):
@@ -376,6 +507,13 @@ def run_benchmark(
     if not isinstance(datasets, Mapping):
         datasets = {d: d for d in datasets}
     resolved = {label: _resolve_model(spec, task) for label, spec in models.items()}
+    if isinstance(feature_scaling, str):
+        feature_scaling = [feature_scaling]
+    for _, grid in resolved.values():
+        if feature_scaling is not None:
+            grid.setdefault("feature_scaling", list(feature_scaling))
+        for value in grid.get("feature_scaling", []):
+            _scaler(value)  # fail early on a wrong name
     for ds_spec in datasets.values():  # fail early on a wrong name
         if isinstance(ds_spec, str) or (
             isinstance(ds_spec, tuple) and isinstance(ds_spec[0], str)
@@ -408,6 +546,7 @@ def run_benchmark(
                 "task": task,
                 "outer_cv": outer_cv,
                 "budget": budget,
+                "n_train": n_train,
             },
         )
 
@@ -422,84 +561,125 @@ def run_benchmark(
         rows = previous.to_dict("records")
         done = {(r["model"], r["dataset"], int(r["seed"])) for r in rows}
         logger.info("Resuming: %d runs already done", len(done))
-    for ds_label, ds_spec in datasets.items():
-        for seed in seeds:
-            pending = [m for m in resolved if (m, ds_label, int(seed)) not in done]
-            if not pending:
-                continue
-            try:
-                X, y = _make_data(ds_label, ds_spec, n_samples, seed, task)
-                splits = _splits(X, y, task, seed, test_size, outer_cv)
-            except ValueError as exc:  # e.g. a generator that cannot make this seed
-                logger.warning("%s (seed %s): no data: %s", ds_label, seed, exc)
-                for label in pending:
-                    rows.append(
-                        {
-                            "model": label,
-                            "dataset": ds_label,
-                            "seed": seed,
-                            "test_score": np.nan,
-                            "cv_score": np.nan,
-                            "best_params": {},
-                            "error": f"data generation failed: {exc}",
-                            "fit_seconds": 0.0,
-                        }
-                    )
-                if results_path is not None:
-                    pd.DataFrame(rows).to_csv(results_path, index=False)
-                continue
-            for label, (estimator, grid) in resolved.items():
-                if (label, ds_label, int(seed)) in done:
+
+    def tasks():
+        for ds_label, ds_spec in datasets.items():
+            for seed in seeds:
+                pending = [m for m in resolved if (m, ds_label, int(seed)) not in done]
+                if not pending:
                     continue
-                row = {"model": label, "dataset": ds_label, "seed": seed}
-                start = time.perf_counter()
                 try:
-                    folds = [
-                        _fit_and_score(
-                            estimator,
-                            grid,
-                            X[train],
-                            y[train],
-                            X[test],
-                            y[test],
-                            task=task,
-                            seed=seed,
-                            cv=cv,
-                            scoring=scoring,
-                            n_jobs=n_jobs,
-                            metrics=metrics,
-                            budget=budget,
-                        )
-                        for train, test in splits
-                    ]
-                    if outer_cv is None:
-                        row.update(folds[0], error="")
-                    else:
-                        best = [fold.pop("best_params") for fold in folds]
-                        mean = {
-                            k: float(np.mean([f[k] for f in folds])) for k in folds[0]
-                        }
-                        mean["n_settings"] = folds[0]["n_settings"]
-                        row.update(mean, best_params=best, error="")
-                except Exception as exc:  # keep going; report in the table
-                    logger.warning(
-                        "%s on %s (seed %s) failed: %s", label, ds_label, seed, exc
+                    X, y = _make_data(ds_label, ds_spec, n_samples, seed, task)
+                    splits = _splits(X, y, task, seed, test_size, outer_cv, n_train)
+                except ValueError as exc:  # e.g. a generator that fails on this seed
+                    logger.warning("%s (seed %s): no data: %s", ds_label, seed, exc)
+                    for label in pending:
+                        failed = _failed(f"data generation failed: {exc}")
+                        key = {"model": label, "dataset": ds_label, "seed": seed}
+                        rows.append({**key, **failed, "fit_seconds": 0.0})
+                    if results_path is not None:
+                        _save(rows, results_path)
+                    continue
+                options = {
+                    "task": task,
+                    "seed": seed,
+                    "cv": cv,
+                    "scoring": scoring,
+                    "n_jobs": n_jobs,
+                    "metrics": metrics,
+                    "budget": budget,
+                    "nested": outer_cv is not None,
+                }
+                for label in pending:
+                    estimator, grid = resolved[label]
+                    yield (
+                        (label, ds_label, seed),
+                        (estimator, grid, X, y, splits, options),
                     )
-                    row.update(
-                        test_score=np.nan,
-                        cv_score=np.nan,
-                        best_params={},
-                        error=str(exc),
-                    )
-                row["fit_seconds"] = time.perf_counter() - start
-                rows.append(row)
-                if results_path is not None:
-                    pd.DataFrame(rows).to_csv(results_path, index=False)
-                logger.info(
-                    "%s / %s / seed %s: %s", label, ds_label, seed, row["test_score"]
+
+    def finish(key, out):
+        label, ds_label, seed = key
+        if out["error"]:
+            logger.warning(
+                "%s on %s (seed %s) failed: %s", label, ds_label, seed, out["error"]
+            )
+        rows.append({"model": label, "dataset": ds_label, "seed": seed, **out})
+        if results_path is not None:
+            _save(rows, results_path)
+        logger.info("%s / %s / seed %s: %s", label, ds_label, seed, out["test_score"])
+
+    if n_workers is None and time_limit is None:
+        for key, arguments in tasks():
+            finish(key, _run_one(*arguments))
+    else:
+        for key, out, message in run_in_workers(
+            _run_one, tasks(), n_workers or 1, time_limit
+        ):
+            if out is None:
+                out = {**_failed(message), "fit_seconds": float(time_limit or np.nan)}
+            finish(key, out)
+        # Runs finish in any order: put the table back in the usual one.
+        order = [list(datasets), [int(s) for s in seeds], list(resolved)]
+        rows.sort(
+            key=lambda r: tuple(
+                values.index(value) if value in values else len(values)
+                for values, value in zip(
+                    order, (r["dataset"], int(r["seed"]), r["model"]), strict=True
                 )
+            )
+        )
+        if results_path is not None:
+            _save(rows, results_path)
     extra = [f"test_{name}" for name in metrics]
     return pd.DataFrame(rows, columns=_COLUMNS + extra)
+
+
+def learning_curve(
+    models,
+    datasets,
+    train_sizes: Sequence[int],
+    *,
+    results_path: str | os.PathLike | None = None,
+    **kwargs,
+) -> pd.DataFrame:
+    """How the score changes with the number of training samples.
+
+    :func:`run_benchmark` is run once per size with ``n_train`` set. For a seed,
+    every size is scored on the same test part, and each training set contains
+    the smaller ones.
+
+    Args:
+        models: As in :func:`run_benchmark`.
+        datasets: As in :func:`run_benchmark`.
+        train_sizes: Numbers of training samples. The largest must fit in the
+            training part, which ``n_samples`` and ``test_size`` set.
+        results_path: ``runs.csv`` saves size 20 in ``runs.n20.csv``, and so on.
+        **kwargs: Other arguments of :func:`run_benchmark`.
+
+    Returns:
+        The tables of :func:`run_benchmark`, one after another, with a column
+        ``n_train``. :func:`summarize` and :func:`to_markdown` keep the sizes
+        apart.
+    """
+    tables = []
+    for size in train_sizes:
+        path = None
+        if results_path is not None:
+            path = Path(results_path).with_suffix(f".n{size}.csv")
+        table = run_benchmark(
+            models, datasets, n_train=size, results_path=path, **kwargs
+        )
+        table.insert(2, "n_train", size)
+        tables.append(table)
+    return pd.concat(tables, ignore_index=True)
+
+
+def _one_size(results: pd.DataFrame) -> None:
+    if "n_train" in results and results["n_train"].nunique() > 1:
+        raise ValueError(
+            "These results have several training sizes. Select one first, for "
+            'example results[results["n_train"] == 40].'
+        )
 
 
 def summarize(results: pd.DataFrame, metric: str = "test_score") -> pd.DataFrame:
@@ -511,7 +691,10 @@ def summarize(results: pd.DataFrame, metric: str = "test_score") -> pd.DataFrame
     ``n_failed``.
     """
     ok = results["error"].eq("")
-    grouped = results.assign(ok=ok).groupby(["dataset", "model"], sort=False)
+    keys = ["dataset", "n_train", "model"]
+    if "n_train" not in results:
+        keys.remove("n_train")
+    grouped = results.assign(ok=ok).groupby(keys, sort=False)
     summary = grouped[metric].agg(mean="mean", std="std")
     summary["std"] = summary["std"].fillna(0.0)
     summary["n_runs"] = grouped["ok"].sum().astype(int)
@@ -550,6 +733,7 @@ def compare(results: pd.DataFrame, model_a: str, model_b: str) -> pd.DataFrame:
     """
     from scipy.stats import wilcoxon
 
+    _one_size(results)
     for name in (model_a, model_b):
         if name not in set(results["model"]):
             raise ValueError(f"Model {name!r} is not in the results.")
@@ -598,11 +782,12 @@ def to_markdown(summary: pd.DataFrame, digits: int = 3) -> str:
     metric = summary.attrs.get("metric", "").removeprefix("test_")
     higher_is_better = HIGHER_IS_BETTER.get(metric, True)
     models = list(dict.fromkeys(summary["model"]))
+    keys = ["dataset", "n_train"] if "n_train" in summary else ["dataset"]
     lines = [
-        "| dataset | " + " | ".join(models) + " |",
-        "|---|" + "---|" * len(models),
+        "| " + " | ".join(keys + models) + " |",
+        "|" + "---|" * (len(keys) + len(models)),
     ]
-    for dataset, block in summary.groupby("dataset", sort=False):
+    for group, block in summary.groupby(keys, sort=False):
         block = block.set_index("model")
         best = block["mean"].max() if higher_is_better else block["mean"].min()
         cells = []
@@ -614,7 +799,7 @@ def to_markdown(summary: pd.DataFrame, digits: int = 3) -> str:
                 f"{block.loc[m, 'mean']:.{digits}f} ± {block.loc[m, 'std']:.{digits}f}"
             )
             cells.append(f"**{text}**" if block.loc[m, "mean"] == best else text)
-        lines.append(f"| {dataset} | " + " | ".join(cells) + " |")
+        lines.append("| " + " | ".join([str(g) for g in group] + cells) + " |")
     return "\n".join(lines)
 
 
@@ -637,6 +822,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--n-jobs", type=int, default=None)
     parser.add_argument(
         "--task", choices=["classification", "regression"], default="classification"
+    )
+    parser.add_argument(
+        "--feature-scaling",
+        nargs="+",
+        choices=sorted(FEATURE_SCALINGS),
+        default=None,
+        help="scalings each model may choose from",
+    )
+    parser.add_argument(
+        "--n-workers", type=int, default=None, help="runs at the same time"
+    )
+    parser.add_argument(
+        "--time-limit", type=float, default=None, help="seconds allowed for one run"
     )
     parser.add_argument(
         "--budget", type=int, default=None, help="most settings each model may try"
@@ -695,6 +893,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         task=args.task,
         outer_cv=args.outer_cv,
         budget=args.budget,
+        feature_scaling=args.feature_scaling,
+        n_workers=args.n_workers,
+        time_limit=args.time_limit,
     )
     table = summarize(results)
     if args.markdown:

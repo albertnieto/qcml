@@ -1,6 +1,7 @@
 # qcml.bench
 
 ::: qcml.bench.run_benchmark
+::: qcml.bench.learning_curve
 ::: qcml.bench.multiclass.OneVsRest
 ::: qcml.bench.summarize
 ::: qcml.bench.compare

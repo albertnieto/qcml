@@ -12,7 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .benchmark import compare, run_benchmark, summarize, to_markdown
+from .benchmark import (
+    compare,
+    learning_curve,
+    run_benchmark,
+    summarize,
+    to_markdown,
+)
 from .checkpoint import (
     delete_checkpoints,
     get_highest_batch_checkpoint,
@@ -37,6 +43,7 @@ from .statistics import rank_models
 
 __all__ = [
     "run_benchmark",
+    "learning_curve",
     "summarize",
     "compare",
     "rank_models",

@@ -109,6 +109,8 @@ def rank_models(
     """
     from scipy.stats import friedmanchisquare, studentized_range
 
+    if "n_train" in results and results["n_train"].nunique() > 1:
+        raise ValueError("These results have several training sizes; select one.")
     models = list(dict.fromkeys(results["model"]))
     if len(models) < 3:
         raise ValueError(f"rank_models needs at least 3 models, got {len(models)}.")

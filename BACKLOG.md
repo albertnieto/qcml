@@ -22,9 +22,9 @@ for the rules every change follows.
 - [x] Statistics across many datasets (Friedman and Nemenyi tests) and a
       correction for making many comparisons.
 - [x] Give every model the same tuning budget, and report it.
-- [ ] Feature scaling as a setting to tune (very important for quantum models).
-- [ ] Time limit per run; run in parallel; resume safely after a crash.
-- [ ] Learning curves (score against number of training samples).
+- [x] Feature scaling as a setting to tune (very important for quantum models).
+- [x] Time limit per run; run in parallel; resume safely after a crash.
+- [x] Learning curves (score against number of training samples).
 
 ### 3. Datasets
 

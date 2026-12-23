@@ -10,6 +10,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `run_benchmark(feature_scaling=...)`, `n_workers`, `time_limit` and `n_train`, and
+  `learning_curve`. Results files are now written in one step.
 - `rank_models` (Friedman and Nemenyi tests across datasets), `holm`, a `p_holm`
   column in `compare`, and `--rank` on the command line.
 - `run_benchmark(budget=n)` gives every model at most `n` settings to try; the new

@@ -1,5 +1,7 @@
 """Tests for the end-to-end benchmark runner."""
 
+import time
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -7,9 +9,17 @@ from scipy.stats import friedmanchisquare
 from sklearn.linear_model import Ridge, RidgeClassifier
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_score
 from sklearn.naive_bayes import GaussianNB
+from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
-from qcml.bench.benchmark import main, run_benchmark, summarize, to_markdown
+from qcml.bench.benchmark import (
+    compare,
+    learning_curve,
+    main,
+    run_benchmark,
+    summarize,
+    to_markdown,
+)
 from qcml.bench.statistics import holm, rank_models
 
 
@@ -468,3 +478,116 @@ def test_budget_limits_the_settings_tried():
     assert set(summarize(limited)["n_settings"]) == {1, 2}
     with pytest.raises(ValueError, match="budget"):
         run_benchmark(**kwargs, budget=0)
+
+
+def _stretched(n_samples, random_state):
+    """Two features with very different sizes; only the small one matters."""
+    rng = np.random.default_rng(random_state)
+    X = rng.normal(size=(n_samples, 2)) * [1.0, 1000.0]
+    return X, (X[:, 0] > 0).astype(int)
+
+
+def test_feature_scaling_is_chosen_like_a_setting():
+    kwargs = {
+        "models": {"SVC": ("SVC", {"C": [10], "gamma": [0.5]})},
+        "datasets": {"stretched": _stretched},
+        "seeds": [0],
+        "n_samples": 120,
+        "cv": 3,
+    }
+    plain = run_benchmark(**kwargs)
+    scaled = run_benchmark(**kwargs, feature_scaling=["none", "standard"])
+    assert scaled["n_settings"].iloc[0] == 2
+    assert scaled["best_params"].iloc[0] == {
+        "C": 10,
+        "feature_scaling": "standard",
+        "gamma": 0.5,
+    }
+    assert scaled["test_score"].iloc[0] > plain["test_score"].iloc[0] + 0.2
+    with pytest.raises(ValueError, match="Unknown feature_scaling"):
+        run_benchmark(**kwargs, feature_scaling="nope")
+
+
+def test_scaler_sees_training_data_only():
+    seen = []
+
+    class Spy(StandardScaler):
+        def fit(self, X, y=None):
+            seen.append(len(X))
+            return super().fit(X, y)
+
+    run_benchmark(
+        {"SVC": ("SVC", {"C": [1]})},
+        ["linearly_separable"],
+        seeds=[0],
+        n_samples=80,
+        cv=3,
+        feature_scaling=[Spy()],
+    )
+    assert max(seen) == 60  # the training part, never all 80
+
+
+def test_parallel_runs_give_the_same_table(tmp_path):
+    serial = _small()
+    parallel = _small(n_workers=2, results_path=tmp_path / "runs.csv")
+    columns = ["model", "dataset", "seed", "test_score", "cv_score"]
+    pd.testing.assert_frame_equal(serial[columns], parallel[columns])
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+class _Sleeps(RidgeClassifier):
+    def fit(self, X, y, sample_weight=None):
+        time.sleep(60)
+        return super().fit(X, y)
+
+
+def test_a_slow_run_is_stopped_and_tried_again(tmp_path):
+    out = tmp_path / "runs.csv"
+    models = {"slow": (_Sleeps(), {}), "SVC": ("SVC", {"C": [1]})}
+    kwargs = {"datasets": ["linearly_separable"], "seeds": [0], "cv": 2}
+    started = time.monotonic()
+    results = run_benchmark(models, results_path=out, time_limit=3, **kwargs)
+    assert time.monotonic() - started < 50
+    errors = results.set_index("model")["error"]
+    assert "time limit" in errors["slow"]
+    assert errors["SVC"] == ""
+    again = run_benchmark(models, results_path=out, time_limit=3, **kwargs)
+    assert len(again) == 2  # the failed run was repeated, not added twice
+
+
+def test_learning_curve(tmp_path):
+    results = learning_curve(
+        {"SVC": ("SVC", {"C": [10]}), "Ridge": (RidgeClassifier(), {})},
+        ["two_curves"],
+        [10, 40],
+        seeds=[0, 1],
+        n_samples=80,
+        cv=2,
+        results_path=tmp_path / "runs.csv",
+    )
+    assert results.groupby("n_train").size().to_dict() == {10: 4, 40: 4}
+    assert (tmp_path / "runs.n10.csv").exists()
+    assert (tmp_path / "runs.n40.meta.json").exists()
+    table = summarize(results)
+    assert len(table) == 4
+    text = to_markdown(table)
+    assert text.splitlines()[0] == "| dataset | n_train | SVC | Ridge |"
+    assert len(text.splitlines()) == 4
+    with pytest.raises(ValueError, match="several training sizes"):
+        compare(results, "SVC", "Ridge")
+    compare(results[results["n_train"] == 40], "SVC", "Ridge")
+
+
+def test_training_sets_are_nested_and_keep_both_classes():
+    from qcml.bench.benchmark import _splits
+
+    y = np.repeat([-1, 1], [30, 70])
+    X = np.zeros((100, 1))
+    small, large, full = (
+        _splits(X, y, "classification", 3, 0.25, None, n)[0] for n in (10, 40, None)
+    )
+    assert set(small[0]) <= set(large[0]) <= set(full[0])
+    np.testing.assert_array_equal(small[1], full[1])  # same test part
+    assert np.sum(y[small[0]] == -1) == 3
+    with pytest.raises(ValueError, match="only 75"):
+        _splits(X, y, "classification", 3, 0.25, None, 76)
