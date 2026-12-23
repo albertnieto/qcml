@@ -68,6 +68,7 @@ from qcml.bench.multiclass import OneVsRest, needs_one_vs_rest
 from qcml.bench.record import update_record
 from qcml.bench.statistics import holm, rank_models
 from qcml.bench.workers import run_in_workers
+from qcml.data.registry import REGISTRY
 from qcml.metrics import HIGHER_IS_BETTER, compute_metrics
 
 logger = logging.getLogger(__name__)
@@ -85,23 +86,13 @@ __all__ = [
 
 
 def _generators() -> dict[str, Any]:
-    from qcml import data
-
-    return {
-        "linearly_separable": data.generate_linearly_separable,
-        "two_curves": data.generate_two_curves,
-        "hidden_manifold": data.generate_hidden_manifold_model,
-        "hyperplanes": data.generate_hyperplanes_parity,
-    }
+    return {name: info.generator for name, info in REGISTRY.items()}
 
 
 #: Names accepted for ``datasets``, with the generator arguments used when none
-#: are given.
+#: are given. See :func:`qcml.data.list_datasets`.
 DATASETS: dict[str, dict[str, Any]] = {
-    "linearly_separable": {"n_features": 2, "margin": 0.1},
-    "two_curves": {"n_features": 2, "degree": 3, "offset": 0.1, "noise": 0.01},
-    "hidden_manifold": {"n_features": 4, "manifold_dimension": 2},
-    "hyperplanes": {"n_features": 4, "n_hyperplanes": 3, "dim_hyperplanes": 2},
+    name: dict(info.defaults) for name, info in REGISTRY.items()
 }
 
 #: Small grids used when only a model name is given.

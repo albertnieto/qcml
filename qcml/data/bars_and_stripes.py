@@ -55,11 +55,11 @@ def generate_bars_and_stripes(n_samples, height, width, noise_std, random_state=
 
     for i in range(len(X)):
         if rng.rand() > 0.5:
-            rows = np.where(rng.rand(width) > 0.5)[0]
+            rows = np.where(rng.rand(height) > 0.5)[0]
             X[i, 0, rows, :] = 1.0
             y[i] = -1
         else:
-            columns = np.where(rng.rand(height) > 0.5)[0]
+            columns = np.where(rng.rand(width) > 0.5)[0]
             X[i, 0, :, columns] = 1.0
             y[i] = +1
         X[i, 0] = X[i, 0] + rng.normal(0, noise_std, size=X[i, 0].shape)

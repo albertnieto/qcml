@@ -16,17 +16,39 @@
 """Module containing data generating functions for classification tasks."""
 
 from qcml.data.bars_and_stripes import generate_bars_and_stripes
+from qcml.data.classical import (
+    generate_blobs,
+    generate_checkerboard,
+    generate_circles,
+    generate_gaussian_quantiles,
+    generate_moons,
+    generate_spirals,
+    generate_xor,
+)
 from qcml.data.hidden_manifold import generate_hidden_manifold_model
 from qcml.data.hyperplanes import generate_hyperplanes_parity
 from qcml.data.linearly_separable import generate_linearly_separable
 from qcml.data.load_data import get_dataset
+from qcml.data.registry import list_datasets
+from qcml.data.spins import generate_8blobs, generate_ising, generate_spin_blobs
 from qcml.data.two_curves import generate_two_curves
 
 __all__ = [
+    "generate_8blobs",
     "generate_bars_and_stripes",
+    "generate_blobs",
+    "generate_checkerboard",
+    "generate_circles",
+    "generate_gaussian_quantiles",
     "generate_hidden_manifold_model",
     "generate_hyperplanes_parity",
+    "generate_ising",
     "generate_linearly_separable",
+    "generate_moons",
+    "generate_spin_blobs",
+    "generate_spirals",
     "generate_two_curves",
+    "generate_xor",
     "get_dataset",
+    "list_datasets",
 ]

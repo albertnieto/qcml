@@ -1,8 +1,21 @@
 # Datasets
 
-qcml generates the synthetic datasets used in the quantum machine learning
-benchmark of Bowles, Ahmed and Schuld (2024). Each one has a setting that makes
-the task harder, so you can see where a model starts to fail.
+qcml generates synthetic datasets: the ones used in the quantum machine learning
+benchmark of Bowles, Ahmed and Schuld (2024), classic toy problems, and data made
+of bits. Most have a setting that makes the task harder, so you can see where a
+model starts to fail.
+
+`list_datasets()` shows every dataset that `run_benchmark` accepts by name, with
+its number of features and classes:
+
+```python
+from qcml.bench import run_benchmark, summarize
+from qcml.data import list_datasets
+
+print(list_datasets())
+results = run_benchmark(["SVC"], ["moons", "spirals", "blobs"], seeds=range(3))
+print(summarize(results))
+```
 
 ```python
 from qcml.data import generate_two_curves
@@ -12,8 +25,8 @@ X, y = generate_two_curves(
 )
 ```
 
-All generators return `X` (a NumPy array) and `y` with labels `-1` and `1`,
-and take `random_state`. Without it, NumPy's global random state is used, so
+All generators take `random_state` and return `X` (a NumPy array) and `y`. With
+two classes the labels are `-1` and `1`, with more they are `0, 1, 2, ...`. Without it, NumPy's global random state is used, so
 `np.random.seed(0)` before the call also gives the same data.
 
 !!! warning "Rows are sorted by class"
@@ -41,6 +54,26 @@ Details and sizes:
   `(n_samples, 1, height, width)`. Flatten them for the models:
   `X.reshape(len(X), -1)`. A few images are all-dark and therefore in both
   classes.
+
+## Classic toy problems
+
+| Generator | What the classes are | Difficulty setting |
+| --- | --- | --- |
+| `generate_moons(n_samples, noise)` | Two interleaving half circles | larger `noise` |
+| `generate_circles(n_samples, noise, factor)` | A circle inside a circle | `factor` near 1 |
+| `generate_xor(n_samples, n_features, noise)` | Sign of the product of the features | more features |
+| `generate_spirals(n_samples, turns, noise)` | Two interleaved spirals | more `turns` |
+| `generate_checkerboard(n_samples, n_squares)` | Squares of a board | more `n_squares` |
+| `generate_blobs(n_samples, n_features, n_classes, cluster_std)` | One Gaussian cloud per class | larger `cluster_std` |
+| `generate_gaussian_quantiles(n_samples, n_features, n_classes)` | Shells around the centre of one cloud | more classes |
+
+## Data made of bits
+
+| Generator | What it is |
+| --- | --- |
+| `generate_spin_blobs(n_samples, n_spins, n_blobs, p)` | Bit strings near a few random strings; the class is which one |
+| `generate_8blobs(n_samples, p)` | The same with eight fixed 4 x 4 pictures |
+| `generate_ising(n_samples, J, b, T)` | Samples of an Ising model (a standard model of interacting spins). **No labels**: for models that learn to produce data |
 
 ## A difficulty sweep
 

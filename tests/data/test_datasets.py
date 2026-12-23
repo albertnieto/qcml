@@ -17,16 +17,27 @@
 
 from __future__ import annotations
 
+import itertools
+
 import numpy as np
 import pytest
 
+from qcml.bench import run_benchmark
 from qcml.data import (
+    generate_8blobs,
     generate_bars_and_stripes,
+    generate_checkerboard,
     generate_hidden_manifold_model,
     generate_hyperplanes_parity,
+    generate_ising,
     generate_linearly_separable,
+    generate_spin_blobs,
+    generate_spirals,
     generate_two_curves,
+    generate_xor,
+    list_datasets,
 )
+from qcml.data.registry import REGISTRY
 
 GENERATORS = {
     "two_curves": (generate_two_curves, (20, 3, 3, 0.1, 0.01)),
@@ -87,3 +98,83 @@ def test_impossible_requests_raise_value_error():
         generate_hidden_manifold_model(21, 4, 3)
     with pytest.raises(ValueError, match="margin"):
         generate_linearly_separable(50, 2, margin=1.9, random_state=0)
+
+
+@pytest.mark.parametrize("name", REGISTRY)
+def test_every_registered_dataset_matches_its_description(name):
+    info = REGISTRY[name]
+    X, y = info.generator(n_samples=400, random_state=0, **info.defaults)
+    X2, y2 = info.generator(n_samples=400, random_state=0, **info.defaults)
+    np.testing.assert_array_equal(X, X2)
+    np.testing.assert_array_equal(y, y2)
+    assert X.shape == (400, info.n_features)
+    assert np.isfinite(X).all()
+    expected = [-1, 1] if info.n_classes == 2 else list(range(info.n_classes))
+    assert np.unique(y).tolist() == expected
+    assert not np.array_equal(
+        X, info.generator(400, random_state=1, **info.defaults)[0]
+    )
+
+
+def test_every_registered_dataset_runs_in_the_benchmark():
+    results = run_benchmark(["SVC"], list(REGISTRY), seeds=[0], n_samples=60, cv=2)
+    assert (results["error"] == "").all(), results[["dataset", "error"]]
+    assert list(list_datasets()["name"]) == list(REGISTRY)
+
+
+def test_labelling_rules():
+    X, y = generate_xor(200, n_features=3, random_state=0)
+    np.testing.assert_array_equal(y, np.sign(X.prod(axis=1)))
+    X, y = generate_checkerboard(200, n_squares=4, random_state=0)
+    squares = np.floor((X + 1) * 2).sum(axis=1)
+    np.testing.assert_array_equal(y, np.where(squares % 2 == 0, -1, 1))
+    X, y = generate_spirals(200, turns=2.0, noise=0.0, random_state=0)
+    radius = np.linalg.norm(X, axis=1)
+    angle = 2 * np.pi * 2.0 * radius + np.where(y == 1, np.pi, 0.0)
+    np.testing.assert_allclose(X[:, 0], radius * np.cos(angle), atol=1e-12)
+
+
+@pytest.mark.parametrize(("height", "width"), [(3, 6), (6, 3)])
+def test_bars_and_stripes_images_need_not_be_square(height, width):
+    X, y = generate_bars_and_stripes(200, height, width, 0.0, random_state=0)
+    assert X.shape == (200, 1, height, width)
+    for image, label in zip(X[:, 0], y, strict=True):
+        axis = 1 if label == -1 else 0  # bars: rows constant; stripes: columns
+        assert (image.max(axis=axis) == image.min(axis=axis)).all()
+
+
+def test_spin_blobs():
+    X, y = generate_8blobs(500, p=0.0, random_state=0)
+    assert np.unique(X, axis=0).shape == (8, 16)
+    assert np.unique(np.column_stack([X, y]), axis=0).shape == (8, 17)
+    peaks = [[1, 1, 1, 1], [-1, -1, -1, -1]]
+    X, y = generate_spin_blobs(4000, 4, 2, p=0.2, peak_spins=peaks, random_state=0)
+    # each bit differs from its peak with probability p
+    assert np.mean((y == -1)[:, None] != X) == pytest.approx(0.2, abs=0.02)
+    with pytest.raises(ValueError, match="different peaks"):
+        generate_spin_blobs(5, 2, 5)
+    with pytest.raises(ValueError, match="shape"):
+        generate_spin_blobs(5, 3, 2, peak_spins=peaks)
+
+
+@pytest.mark.parametrize("T", [1.0, 1e6])
+def test_ising_samples_follow_the_exact_distribution(T):
+    J = np.array([[0.0, 1.0, -0.5], [0.0, 0.0, 0.3], [0.2, 0.0, 0.0]])
+    b = np.array([0.4, -0.2, 0.0])
+    states = np.array(list(itertools.product([-1, 1], repeat=3)))
+    symmetric = (J + J.T) / 2
+    energy = -0.5 * np.einsum("ni,ij,nj->n", states, symmetric, states) - states @ b
+    exact = np.exp(-energy / T)
+    exact /= exact.sum()
+    X, y = generate_ising(20000, J, b, T, n_warmup=100, thinning=2, random_state=0)
+    assert y is None
+    index = X @ np.array([4, 2, 1])
+    observed = np.bincount(index, minlength=8) / len(X)
+    np.testing.assert_allclose(observed, exact, atol=0.01)
+
+
+def test_ising_checks_its_input():
+    with pytest.raises(ValueError, match="positive"):
+        generate_ising(5, np.zeros((2, 2)), np.zeros(2), T=0)
+    with pytest.raises(ValueError, match="J must be"):
+        generate_ising(5, np.zeros((3, 3)), np.zeros(2), T=1)

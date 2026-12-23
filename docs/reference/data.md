@@ -5,4 +5,15 @@
 ::: qcml.data.generate_hyperplanes_parity
 ::: qcml.data.generate_linearly_separable
 ::: qcml.data.generate_bars_and_stripes
+::: qcml.data.generate_spin_blobs
+::: qcml.data.generate_8blobs
+::: qcml.data.generate_ising
+::: qcml.data.generate_moons
+::: qcml.data.generate_circles
+::: qcml.data.generate_xor
+::: qcml.data.generate_spirals
+::: qcml.data.generate_checkerboard
+::: qcml.data.generate_blobs
+::: qcml.data.generate_gaussian_quantiles
+::: qcml.data.list_datasets
 ::: qcml.data.get_dataset

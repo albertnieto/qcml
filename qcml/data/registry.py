@@ -1,0 +1,162 @@
+# Copyright 2024 Albert Nieto
+
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+
+#     http://www.apache.org/licenses/LICENSE-2.0
+
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""One list of all datasets: what they are, their size and where they come from."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+import pandas as pd
+
+from qcml.data.bars_and_stripes import generate_bars_and_stripes
+from qcml.data.classical import (
+    generate_blobs,
+    generate_checkerboard,
+    generate_circles,
+    generate_gaussian_quantiles,
+    generate_moons,
+    generate_spirals,
+    generate_xor,
+)
+from qcml.data.hidden_manifold import generate_hidden_manifold_model
+from qcml.data.hyperplanes import generate_hyperplanes_parity
+from qcml.data.linearly_separable import generate_linearly_separable
+from qcml.data.spins import generate_8blobs, generate_spin_blobs
+from qcml.data.two_curves import generate_two_curves
+
+__all__ = ["REGISTRY", "DatasetInfo", "list_datasets"]
+
+
+@dataclass(frozen=True)
+class DatasetInfo:
+    """A dataset that can be named in a benchmark.
+
+    Attributes:
+        generator: ``generator(n_samples=..., random_state=..., **defaults)``
+            returns ``(X, y)`` with flat ``X``.
+        defaults: Arguments used when none are given.
+        n_features: Columns of ``X`` with the defaults.
+        n_classes: Number of classes with the defaults.
+        source: Where the dataset was defined.
+        description: What the classes are.
+    """
+
+    generator: Callable
+    n_features: int
+    n_classes: int
+    source: str
+    description: str
+    defaults: dict[str, Any] = field(default_factory=dict)
+
+
+def _flat_bars_and_stripes(n_samples, random_state=None, **kwargs):
+    X, y = generate_bars_and_stripes(
+        n_samples=n_samples, random_state=random_state, **kwargs
+    )
+    return X.reshape(len(X), -1), y.astype(int)
+
+
+_BOWLES = "Bowles et al. 2024"
+_SKLEARN = "scikit-learn"
+_CLASSIC = "classic toy problem"
+
+REGISTRY: dict[str, DatasetInfo] = {
+    "linearly_separable": DatasetInfo(
+        generate_linearly_separable, 2, 2, _BOWLES,
+        "two halves of a cube split by a flat boundary, with a gap",
+        {"n_features": 2, "margin": 0.1},
+    ),
+    "two_curves": DatasetInfo(
+        generate_two_curves, 2, 2, _BOWLES, "two shifted wavy curves",
+        {"n_features": 2, "degree": 3, "offset": 0.1, "noise": 0.01},
+    ),
+    "hidden_manifold": DatasetInfo(
+        generate_hidden_manifold_model, 4, 2, "Goldt et al. 2020",
+        "labels from a random network on a low-dimensional surface",
+        {"n_features": 4, "manifold_dimension": 2},
+    ),
+    "hyperplanes": DatasetInfo(
+        generate_hyperplanes_parity, 4, 2, _BOWLES,
+        "even or odd number of random boundaries passed",
+        {"n_features": 4, "n_hyperplanes": 3, "dim_hyperplanes": 2},
+    ),
+    "bars_and_stripes": DatasetInfo(
+        _flat_bars_and_stripes, 16, 2, _BOWLES,
+        "noisy 4 x 4 images with horizontal bars or vertical stripes",
+        {"height": 4, "width": 4, "noise_std": 0.5},
+    ),
+    "spin_blobs": DatasetInfo(
+        generate_spin_blobs, 8, 4, "qml-benchmarks",
+        "bit strings near one of a few random strings",
+        {"n_spins": 8, "n_blobs": 4, "p": 0.1},
+    ),
+    "8blobs": DatasetInfo(
+        generate_8blobs, 16, 8, "qml-benchmarks",
+        "noisy copies of eight 4 x 4 pictures", {"p": 0.05},
+    ),
+    "moons": DatasetInfo(
+        generate_moons, 2, 2, _SKLEARN, "two interleaving half circles",
+        {"noise": 0.1},
+    ),
+    "circles": DatasetInfo(
+        generate_circles, 2, 2, _SKLEARN, "a circle inside a circle",
+        {"noise": 0.05, "factor": 0.5},
+    ),
+    "xor": DatasetInfo(
+        generate_xor, 2, 2, _CLASSIC, "sign of the product of the features",
+        {"n_features": 2, "noise": 0.05},
+    ),
+    "spirals": DatasetInfo(
+        generate_spirals, 2, 2, _CLASSIC, "two interleaved spirals",
+        {"turns": 1.5, "noise": 0.02},
+    ),
+    "checkerboard": DatasetInfo(
+        generate_checkerboard, 2, 2, _CLASSIC, "squares of a board",
+        {"n_squares": 3},
+    ),
+    "blobs": DatasetInfo(
+        generate_blobs, 2, 3, _SKLEARN, "one Gaussian cloud per class",
+        {"n_features": 2, "n_classes": 3, "cluster_std": 1.0},
+    ),
+    "gaussian_quantiles": DatasetInfo(
+        generate_gaussian_quantiles, 2, 2, _SKLEARN,
+        "inside or outside a sphere in a Gaussian cloud",
+        {"n_features": 2, "n_classes": 2},
+    ),
+}  # fmt: skip
+
+
+def list_datasets() -> pd.DataFrame:
+    """All datasets that ``run_benchmark`` accepts by name.
+
+    Returns:
+        One row per dataset with ``name``, ``n_features``, ``n_classes``,
+        ``source`` and ``description``. The sizes are those of the default
+        arguments.
+
+    Example:
+        >>> from qcml.data import list_datasets
+        >>> table = list_datasets()
+        >>> int(table.set_index("name").loc["8blobs", "n_classes"])
+        8
+    """
+    columns = ("n_features", "n_classes", "source", "description")
+    rows = [
+        {"name": name, **{c: getattr(info, c) for c in columns}}
+        for name, info in REGISTRY.items()
+    ]
+    return pd.DataFrame(rows, columns=["name", *columns])

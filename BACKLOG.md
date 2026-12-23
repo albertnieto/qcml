@@ -30,9 +30,9 @@ for the rules every change follows.
 
 Every generator takes a seed and has a test and a docs entry.
 
-- [ ] One registry that lists all datasets with their size, classes and source.
-- [ ] From Xanadu's qml-benchmarks: spin blobs, 8 blobs, Ising.
-- [ ] Classical synthetic: moons, circles, XOR, spirals, checkerboard, Gaussian
+- [x] One registry that lists all datasets with their size, classes and source.
+- [x] From Xanadu's qml-benchmarks: spin blobs, 8 blobs, Ising.
+- [x] Classical synthetic: moons, circles, XOR, spirals, checkerboard, Gaussian
       blobs and quantiles.
 - [ ] Small real datasets (scikit-learn: iris, wine, breast cancer, digits).
 - [ ] Larger real datasets through an optional loader (OpenML, Fashion-MNIST).
