@@ -1,3 +1,5 @@
+![QCML: computación cuántica y aprendizaje automático](https://raw.githubusercontent.com/albertnieto/qcml/main/docs/assets/qcml-banner.jpg)
+
 # qcml
 
 **Benchmarking de aprendizaje automático cuántico y clásico, con soporte de primera clase para métodos kernel.**
@@ -16,7 +18,7 @@
 qcml ayuda a responder una pregunta de forma justa: **¿un modelo cuántico
 supera a uno clásico en este conjunto de datos?** En un solo paquete ofrece:
 
-- **Kernels** — 9 kernels clásicos que funcionan con NumPy, JAX o PyTorch, y 5
+- **Kernels** — 18 kernels clásicos que funcionan con NumPy, JAX o PyTorch, y 5
   kernels cuánticos construidos con [PennyLane](https://pennylane.ai).
 - **Modelos** — 24 clasificadores cuánticos (incluidas variantes) y modelos
   clásicos de referencia, todos con la interfaz `fit` / `predict` de

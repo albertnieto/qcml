@@ -5,7 +5,7 @@ classical one on this dataset?**
 
 It is a Python library. It gives you, in one package:
 
-- **Kernels.** 9 classical kernels that run on NumPy, JAX or PyTorch, and 5
+- **Kernels.** 18 classical kernels that run on NumPy, JAX or PyTorch, and 5
   quantum kernels simulated with [PennyLane](https://pennylane.ai). A kernel
   is a function `k(x, y)` that measures how similar two data points are.
 - **Models.** 24 quantum classifiers (most from the benchmark study of Bowles,
