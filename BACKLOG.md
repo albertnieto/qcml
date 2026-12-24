@@ -189,9 +189,9 @@ Planned as 0.6, now part of 0.3. Agent B.
 
 Planned as 0.7, now part of 0.3. Agent A.
 
-- [ ] ADAPT-VQE (builds the circuit step by step).
-- [ ] SSVQE (several energies at once).
-- [ ] Variational imaginary and real time evolution.
+- [x] ADAPT-VQE (builds the circuit step by step).
+- [x] SSVQE (several energies at once).
+- [x] Variational imaginary and real time evolution.
 
 ## 0.3 (continued): spectral methods
 
