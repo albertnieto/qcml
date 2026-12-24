@@ -78,10 +78,12 @@ All optional installs, never required.
 
 ### 7. Models
 
-- [ ] Energy-based models from qml-benchmarks (restricted Boltzmann machine,
+- [x] Energy-based models from qml-benchmarks (restricted Boltzmann machine,
       deep EBM).
-- [ ] Compare our models with Xanadu's repository file by file for later fixes.
-- [ ] More classical baselines (random forest, gradient boosting, logistic
+- [x] Compare our models with Xanadu's repository file by file for later fixes.
+      Checked 2026-12-24: all differences are our fixes (listed in
+      docs/guides/models.md); upstream has nothing we lack.
+- [x] More classical baselines (random forest, gradient boosting, logistic
       regression, k-nearest neighbours), so quantum models face strong opponents.
 
 ## 0.3

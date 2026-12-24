@@ -44,11 +44,13 @@ import warnings
 from collections.abc import Callable, Sequence
 
 import numpy as np
+from scipy.spatial.distance import cdist
 from sklearn import metrics as skm
 
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "maximum_mean_discrepancy",
     "METRICS",
     "DEFAULT_METRICS",
     "HIGHER_IS_BETTER",
@@ -279,3 +281,51 @@ def _sklearn_scorer(name: str, model, X, y) -> float:
     except Exception as exc:
         logger.warning("Metric %r is not available: %s", name, exc)
         return float("nan")
+
+
+def maximum_mean_discrepancy(X, Y, sigma=1.0) -> float:
+    r"""How different two sets of samples are (0 for the same distribution).
+
+    The unbiased estimate of the squared MMD (Gretton et al., 2012) with the
+    Gaussian kernel :math:`k(a, b) = e^{-\|a-b\|^2 / 2\sigma^2}`:
+
+    .. math::
+        \overline{k(x, x')} + \overline{k(y, y')} - 2\,\overline{k(x, y)},
+
+    where the first two means skip each point paired with itself. Because it is
+    unbiased it can be slightly negative.
+
+    Args:
+        X: Samples of shape ``(n, n_features)``, ``n >= 2``.
+        Y: Samples of shape ``(m, n_features)``, ``m >= 2``.
+        sigma: Kernel width, or a list of widths whose estimates are averaged.
+
+    Returns:
+        float: The estimate.
+
+    Raises:
+        ValueError: If a set has fewer than two samples or a width is not
+            positive.
+
+    Example:
+        >>> X = [[0.0], [1.0], [0.0], [1.0]]
+        >>> Y = [[5.0], [6.0], [5.0], [6.0]]
+        >>> maximum_mean_discrepancy(X, Y) > 1
+        True
+    """
+    X, Y = np.asarray(X, dtype=float), np.asarray(Y, dtype=float)
+    sigmas = np.atleast_1d(np.asarray(sigma, dtype=float))
+    if len(X) < 2 or len(Y) < 2:
+        raise ValueError("Each set needs at least two samples.")
+    if np.any(sigmas <= 0):
+        raise ValueError("sigma must be positive.")
+    xx, yy, xy = (cdist(a, b, "sqeuclidean") for a, b in ((X, X), (Y, Y), (X, Y)))
+    values = []
+    for s in sigmas:
+        k_xx, k_yy, k_xy = (np.exp(-d / (2 * s**2)) for d in (xx, yy, xy))
+        values.append(
+            (k_xx.sum() - np.trace(k_xx)) / (len(X) * (len(X) - 1))
+            + (k_yy.sum() - np.trace(k_yy)) / (len(Y) * (len(Y) - 1))
+            - 2 * k_xy.mean()
+        )
+    return float(np.mean(values))
