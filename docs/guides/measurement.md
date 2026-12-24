@@ -1,0 +1,169 @@
+# Measurement, noise and errors
+
+To *measure* a qubit is to read it. The result is `0` or `1`, by chance, and the
+qubit is left in the state that matches the result. This guide is about
+everything that depends on that.
+
+## Measure in the middle of a circuit
+
+A circuit can store a result in a *classical bit* (an ordinary bit) and use it
+later.
+
+```python
+from qcml.backends import get_backend
+from qcml.circuits import Circuit
+
+circuit = Circuit(
+    2,
+    [
+        ("h", (0,)),
+        ("measure", (0,), 0),  # read qubit 0 into classical bit 0
+        ("if", (), ("bit", 0), [("x", (1,))], []),  # if it was 1, flip qubit 1
+    ],
+)
+backend = get_backend("pennylane")
+print(backend.probabilities(circuit))  # 0.5 for 00 and 0.5 for 11
+print(backend.bit_probabilities(circuit))  # {'0': 0.5, '1': 0.5}
+```
+
+| Entry | Meaning |
+| --- | --- |
+| `("measure", (q,), bit)` | read qubit `q` into classical bit `bit` |
+| `("reset", (q,))` | put qubit `q` back to `0` |
+| `("set", (), bit, expression)` | compute a classical bit |
+| `("if", (), expression, then, else)` | run one of two lists of gates |
+| `("while", (), expression, gates)` | repeat while the expression is not 0 |
+
+An expression is written as nested tuples: `("bit", 0)` is bit 0, `("bits", (0,
+1))` is the whole number made of bits 0 and 1 (bit 0 is the lowest),
+`("const", 3)` is a number, and `("==", a, b)`, `("!", a)` and so on combine
+them.
+
+Such a circuit has no *state vector* (one list of numbers that describes all
+qubits), because the results are random. `probabilities`, `expectation` and
+`sample` give the average over all results, and `density_matrix` gives the full
+description of that average.
+
+The same circuits can be written in OpenQASM 3 with `if`, `else`, `while`,
+`switch` and `reset`, see [Circuits and backends](circuits.md#openqasm-3).
+
+## Noise
+
+Real quantum computers make errors. A `NoiseModel` adds them to the simulation.
+
+```python
+from qcml.noise import NoiseModel
+
+noise = NoiseModel(
+    depolarizing=0.01,  # after each gate, a random error with this chance
+    amplitude_damping=0.02,  # a 1 falls to 0 with this chance
+    readout=0.03,  # a measurement reports the wrong bit with this chance
+)
+bell = Circuit(2, [("h", (0,)), ("cx", (0, 1))])
+print(backend.expectation(bell, [("ZZ", 1.0)], noise=noise))  # less than 1
+```
+
+Readout errors change what is measured (`probabilities`, `sample`, and
+`expectation` with `shots`). They do not change an exact `expectation`.
+
+## A limited number of runs
+
+A real computer gives single results, and averages come from repeating the
+circuit. Each repetition is a *shot*. Pass `shots` to estimate a value that way:
+
+```python
+observable = [("ZZ", 1.0), ("XX", 0.5), ("ZI", 0.2)]
+print(backend.expectation(bell, observable, shots=1000, seed=0))
+```
+
+Words that can be read in the same run are grouped, so `ZZ` and `ZI` share their
+shots:
+
+```python
+from qcml.measurement import group_qubit_wise
+
+print([basis for basis, _ in group_qubit_wise(observable)])  # ['ZZ', 'XX']
+```
+
+The algorithms accept the same settings:
+
+```python
+from qcml.algorithms import hardware_efficient, vqe
+
+hamiltonian = [("ZI", 1.0), ("IZ", 0.4), ("XX", 0.5)]
+ansatz = hardware_efficient(2, layers=1, rotations=("ry",))
+noisy = vqe(hamiltonian, ansatz, noise=NoiseModel(depolarizing=0.01))
+sampled = vqe(hamiltonian, ansatz, shots=2000, max_iterations=200)
+```
+
+`vqd` takes `noise` and `shots` too. `qaoa` takes `noise` and `cost_shots` (its
+`shots` is the number of final samples).
+
+## Reducing errors
+
+*Error mitigation* corrects results afterwards. It gives a better estimate, not
+an exact value.
+
+**Zero-noise extrapolation** runs the circuit with more noise on purpose (each
+gate is undone and redone), then extends the trend back to no noise:
+
+```python
+from qcml.mitigation import zero_noise_extrapolation
+
+noise = NoiseModel(depolarizing=0.02)
+
+
+def run(circuit):
+    return backend.expectation(circuit, [("ZZ", 1.0)], noise=noise)
+
+
+print(run(bell))  # 0.947
+print(zero_noise_extrapolation(run, bell))  # closer to 1
+```
+
+**Readout correction** undoes a known readout error:
+
+```python
+from qcml.mitigation import correct_readout
+
+measured = backend.probabilities(bell, noise=NoiseModel(readout=0.08))
+print(correct_readout(measured, 0.08))  # 0.5, 0, 0, 0.5
+```
+
+## Classical shadows
+
+Measure every qubit in a random direction, many times. The records can estimate
+many quantities afterwards, without new runs.
+
+```python
+from qcml.shadows import classical_shadows, estimate_pauli, reduced_density_matrix
+
+shadows = classical_shadows(backend.state(bell), shots=20000, seed=0)[0]
+print(estimate_pauli(shadows, "ZZ"))  # close to 1
+print(estimate_pauli(shadows, "YY"))  # close to -1
+print(reduced_density_matrix(shadows, [0]))  # the state of qubit 0 alone
+```
+
+The error grows fast with the number of letters that are not `I`, so shadows suit
+quantities on a few qubits. The shadow kernel uses the same records.
+
+## Tomography
+
+*State tomography* rebuilds the whole state from measurements. The number of
+runs grows very fast with the number of qubits, so it stops at 6.
+
+```python
+from qcml.tomography import fidelity, state_tomography
+
+rho = state_tomography(backend, bell, shots=2000, seed=0)
+print(fidelity(rho, backend.state(bell)))  # close to 1
+```
+
+## Limits
+
+- Circuits with measurement or noise are simulated by qcml's own code with a
+  *density matrix*, at most 12 qubits. PennyLane and Qiskit are not used for this
+  part, so all backends give the same numbers.
+- A `while` loop may run at most 1000 times.
+- A value set by a measurement can choose what happens, but cannot be an angle.
+- A parameter inside an `if` or `while` block has no gradient.

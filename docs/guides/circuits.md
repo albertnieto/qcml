@@ -130,23 +130,29 @@ loaded = from_openqasm3(program)
 assert loaded.n_params == 1
 ```
 
-What can be read today:
+What can be read:
 
 - gates and gate definitions, `ctrl`, `negctrl`, `inv`, `pow`;
-- constants, arithmetic and casts, `for` loops over fixed ranges, `def`
-  subroutines without measurement;
+- constants, arithmetic, bit operations (`&`, `|`, `^`, `~`, `<<`, `>>`), bit
+  strings, casts and arrays with one index;
+- `for` loops, `def` subroutines (also ones that measure or return a value);
 - parts of registers (`q[0:2]`, `q[{0, 2}]`), `let` names and `$0` qubits;
 - `input` values, which become parameters (they can only be scaled and shifted);
-- measurements at the end, which are dropped.
+- `measure` and `reset`, and `if`, `else`, `while` and `switch` that depend on a
+  result (see [Measurement](measurement.md)).
+
+Measurements at the very end are dropped when nothing before them depends on a
+measurement, so such a program is an ordinary circuit.
 
 As the OpenQASM rules say, dividing two whole numbers gives a whole number: `1 / 2`
 is `0`, so write `1.0 / 2`.
 
-Anything else raises `ValueError` with the line number. Bit operations (`&`, `|`,
-`<<`), arrays of numbers and `def` subroutines that return a value are not read
-yet (planned for version 0.5). `if`, `while`, `reset`
-and measurements in the middle are planned for version 0.5; pulse and timing
-statements for version 0.9.
+Not read, with a `ValueError` that names the line:
+
+- a measured value used as an angle, an index or a variable that is not a bit;
+- `break`, `continue`, `end`, `extern`, `complex` and arrays with several
+  indices;
+- pulse and timing statements (planned for version 0.9).
 
 `unitary` and `amplitudes` cannot be written to OpenQASM yet.
 

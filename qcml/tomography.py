@@ -69,11 +69,13 @@ def state_tomography(
         seed: Seed of the simulated runs.
 
     Raises:
-        ValueError: With more than 6 qubits.
+        ValueError: With more than 6 qubits, or a bad number of shots.
     """
     n = circuit.n_qubits
     if n > _MAX_QUBITS:
         raise ValueError(f"tomography of {n} qubits is too large (limit {_MAX_QUBITS})")
+    if shots is not None and (int(shots) != shots or shots < 1):
+        raise ValueError(f"shots must be a positive integer, got {shots!r}")
     sums: dict[str, float] = {}
     counts: dict[str, int] = {}
     for number, basis in enumerate(product("XYZ", repeat=n)):

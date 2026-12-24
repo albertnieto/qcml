@@ -186,3 +186,9 @@ def test_fidelity():
     assert fidelity(np.eye(2) / 2, np.eye(2) / 2) == pytest.approx(1)
     with pytest.raises(ValueError, match="qubits"):
         state_tomography(backend(), Circuit(7, []))
+
+
+@pytest.mark.parametrize("shots", [0, -5, 2.5])
+def test_tomography_refuses_bad_shots(shots):
+    with pytest.raises(ValueError, match="shots"):
+        state_tomography(backend(), BELL, shots=shots)

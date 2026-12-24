@@ -24,6 +24,9 @@ classical one on this dataset?** It gives you, in one package:
 - **Algorithms** — VQE, QAOA and VQD with several optimizers, spin models and
   graph problems
   ([guide](https://albertnieto.github.io/qcml/guides/algorithms/)).
+- **Measurement and noise** — mid-circuit measurement, noise, a limited number
+  of runs, classical shadows, error mitigation and tomography
+  ([guide](https://albertnieto.github.io/qcml/guides/measurement/)).
 - **Kernels** — 18 classical kernels that run on NumPy, JAX or PyTorch, and 11
   quantum kernels built with [PennyLane](https://pennylane.ai).
 - **Models** — 24 quantum classifiers (including variants) plus classical

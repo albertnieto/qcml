@@ -145,19 +145,21 @@ version numbers stay as they are.
 
 Done when each one matches the exact answer on small problems and has a guide.
 
-## 0.5: measurement (getting information out of a circuit)
+## 0.3 (continued): measurement (getting information out of a circuit)
 
-- [ ] Group measurements that can be taken together.
-- [ ] Classical shadows: one shared implementation, also used by the shadow
+Planned as 0.5, now part of 0.3 ([design](design/0.3-measurement.md)).
+
+- [x] Group measurements that can be taken together.
+- [x] Classical shadows: one shared implementation, also used by the shadow
       kernel.
-- [ ] Finite shots and noise for all algorithms (today only kernels have them).
-- [ ] Mid-circuit measurement and reset on every backend, and OpenQASM 3 `if`,
+- [x] Finite shots and noise for all algorithms (today only kernels have them).
+- [x] Mid-circuit measurement and reset on every backend, and OpenQASM 3 `if`,
       `while` and `reset`.
-- [ ] Error mitigation: reduce the effect of noise (from papers; not seen in
+- [x] Error mitigation: reduce the effect of noise (from papers; not seen in
       openQARP).
-- [ ] Tomography: rebuild a state from measurements (from papers; not seen in
+- [x] Tomography: rebuild a state from measurements (from papers; not seen in
       openQARP).
-- [ ] The rest of OpenQASM 3 that a simulator can compute: bit operations,
+- [x] The rest of OpenQASM 3 that a simulator can compute: bit operations,
       arrays of numbers, bit strings and `def` subroutines that return a value.
 
 ## 0.6: algorithms without a training loop
