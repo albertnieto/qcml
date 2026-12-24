@@ -1,0 +1,149 @@
+# Circuits and backends
+
+A **circuit** is a list of operations, called **gates**, on **qubits** (the
+quantum version of bits). In qcml you can describe a circuit without saying which
+library runs it. The library that runs it is the **backend**.
+
+The kernels and models of qcml do not use this yet. They move to it in version
+1.0, and their results do not change in this version.
+
+## Describe a circuit
+
+A gate is written as `(name, qubits, values...)`. `Parameter(0)` means "the first
+number I will give when the circuit runs".
+
+```python
+from qcml.circuits import Circuit, Parameter
+
+circuit = Circuit(2, [("h", (0,)), ("ry", (1,), Parameter(0)), ("cx", (0, 1))])
+```
+
+You can also call gates one by one. Values come first, qubits last:
+
+```python
+from qcml.circuits import Parameter, record
+
+
+def build(ops, angle):
+    ops.h(0)
+    ops.ry(angle, 1)
+    ops.cx(0, 1)
+
+
+same = record(build, n_qubits=2)(Parameter(0))
+assert same == circuit
+```
+
+## Run it
+
+```python
+from qcml.backends import get_backend
+
+backend = get_backend("pennylane")  # or "qiskit"
+
+state = backend.state(circuit, [0.3])
+probabilities = backend.probabilities(circuit, [0.3], qubits=[0])
+energy = backend.expectation(circuit, [("ZZ", 1.0), ("XI", 0.5)], [0.3])
+bits = backend.sample(circuit, [0.3], shots=10, seed=0)
+```
+
+- `state` is the full list of complex numbers that describes the qubits.
+- `probabilities` is the chance of each result when the chosen qubits are
+  measured.
+- `expectation` is the average value of a measurement, here described by *Pauli
+  words*: one letter (`I`, `X`, `Y` or `Z`) per qubit, with a weight.
+- `sample` simulates single measurements. Each row is one result.
+
+**Order:** qubit 0 is the most significant bit and the leftmost letter of a Pauli
+word. Every backend gives the same order.
+
+To run the circuit for many values at once, give one row per run:
+
+```python
+import numpy as np
+
+many = backend.state(circuit, np.array([[0.1], [0.2], [0.3]]))
+assert many.shape == (3, 4)
+```
+
+The Qiskit backend needs `pip install "qcml[qiskit]"`.
+
+## Training with gradients
+
+The PennyLane backend works inside JAX, so you can compile it and ask for
+gradients (how the result changes when a value changes):
+
+```python
+import jax
+import jax.numpy as jnp
+
+
+def loss(params):
+    return backend.expectation(circuit, [("ZZ", 1.0)], params)
+
+
+value, gradient = jax.jit(jax.value_and_grad(loss))(jnp.array([0.3]))
+```
+
+The Qiskit backend returns numbers only, without gradients.
+
+## Gates
+
+| Gates | Values |
+| --- | --- |
+| `h x y z s t` | none |
+| `rx ry rz p` | one angle |
+| `u` | three angles |
+| `cx cz swap ccx` | none |
+| `crz cp` | one angle |
+| `cu` | three angles |
+| `rxx ryy rzz` | one angle |
+| `gphase` (no qubits) | one angle |
+| `pauli_rot` | an angle and a word such as `"XYZ"` |
+| `unitary` | a matrix |
+| `amplitudes` (first gate only) | the start state |
+| `controlled` | number of control qubits, gate name, its values |
+
+A rotation by angle `t` about `P` is `exp(-i t P / 2)`.
+
+## OpenQASM 3
+
+[OpenQASM](https://openqasm.com) is a text format for circuits that many tools
+read.
+
+```python
+from qcml.circuits import from_openqasm3, to_openqasm3
+
+text = to_openqasm3(circuit.bind([0.3]))  # fill in the values first
+print(text)
+
+program = """
+OPENQASM 3.0;
+include "stdgates.inc";
+input float theta;
+qubit[3] q;
+h q[0];
+for int i in [0:1] { cx q[i], q[i + 1]; }
+ry(2 * theta) q[2];
+"""
+loaded = from_openqasm3(program)
+assert loaded.n_params == 1
+```
+
+What can be read today:
+
+- gates and gate definitions, `ctrl`, `negctrl`, `inv`, `pow`;
+- constants and arithmetic, `for` loops over fixed ranges, `def` subroutines
+  without measurement;
+- `input` values, which become parameters (they can only be scaled and shifted);
+- measurements at the end, which are dropped.
+
+Anything else raises `ValueError` with the line number. `if`, `while`, `reset`
+and measurements in the middle are planned for version 0.5; pulse and timing
+statements for version 0.9.
+
+`unitary` and `amplitudes` cannot be written to OpenQASM yet.
+
+Files written by Qiskit may describe a state that differs from Qiskit's own by a
+single overall factor of size 1 (the *global phase*). Measurement results are the
+same.
