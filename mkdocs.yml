@@ -46,6 +46,7 @@ nav:
       - Metrics: guides/metrics.md
       - The realsv backend: guides/realsv.md
       - Datasets: guides/datasets.md
+      - Image networks: guides/image-networks.md
       - Simulator: guides/simulator.md
       - Reproducibility: guides/reproducibility.md
       - Troubleshooting: guides/troubleshooting.md
@@ -56,6 +57,7 @@ nav:
       - qcml.models: reference/models.md
       - qcml.bench: reference/bench.md
       - qcml.data: reference/data.md
+      - qcml.circuits and qcml.nn: reference/nn.md
       - qcml.simulator: reference/simulator.md
       - qcml.utils: reference/utils.md
   - Changelog: changelog.md
