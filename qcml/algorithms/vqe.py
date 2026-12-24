@@ -21,10 +21,16 @@ from dataclasses import dataclass
 import numpy as np
 
 from qcml.algorithms.ansatz import hardware_efficient
-from qcml.algorithms.common import as_backend, as_pauli_sum, best_of, start_points
+from qcml.algorithms.common import (
+    as_backend,
+    as_pauli_sum,
+    best_of,
+    settings,
+    start_points,
+)
 from qcml.backends import Backend
-from qcml.backends.base import expectation_of_state
 from qcml.circuits import Circuit
+from qcml.noise import NoiseModel
 
 
 @dataclass
@@ -53,13 +59,15 @@ def vqe(
     ansatz: Circuit | None = None,
     *,
     backend: str | Backend = "pennylane",
-    method: str = "L-BFGS-B",
+    method: str | None = None,
     initial_params=None,
     n_starts: int = 3,
     seed: int = 0,
     max_iterations: int = 200,
-    tol: float = 1e-9,
+    tol: float | None = None,
     learning_rate: float = 0.1,
+    noise: NoiseModel | None = None,
+    shots: int | None = None,
 ) -> VQEResult:
     """Lowest energy of ``hamiltonian`` over the states the ansatz can make.
 
@@ -73,13 +81,18 @@ def vqe(
         ansatz: Circuit with parameters (default:
             :func:`~qcml.algorithms.hardware_efficient`).
         backend: Name or :class:`~qcml.backends.Backend`.
-        method: Optimizer, see :func:`qcml.optim.minimize`.
+        method: Optimizer, see :func:`qcml.optim.minimize` (default:
+            ``"L-BFGS-B"``, or ``"COBYLA"`` with ``shots``).
         initial_params: Start here only, instead of ``n_starts`` random points.
         n_starts: Number of random start points.
         seed: Seed of the start points.
         max_iterations: Iteration limit per start.
-        tol: Stop when an iteration improves by less than this.
+        tol: Stop when an iteration improves by less than this (default:
+            ``1e-9``, or ``1e-3`` with ``shots``).
         learning_rate: For ``"gradient_descent"``.
+        noise: Errors to add while simulating.
+        shots: Estimate the energy from this many runs per group of words; the
+            reported energy is then measured again with new random numbers.
 
     Raises:
         ValueError: If the ansatz and the Hamiltonian have different sizes.
@@ -96,18 +109,26 @@ def vqe(
     ansatz = hardware_efficient(n) if ansatz is None else ansatz
     if ansatz.n_qubits != n:
         raise ValueError(f"the ansatz has {ansatz.n_qubits} qubits, not {n}")
+    backend = as_backend(backend)
+    method, tol = settings(method, tol, shots)
     best = best_of(
-        as_backend(backend),
         ansatz,
-        lambda state: expectation_of_state(state, hamiltonian, n),
+        backend.expectation_objective(ansatz, hamiltonian, noise, shots, seed),
         start_points(ansatz.n_params, initial_params, n_starts, seed),
         method,
         max_iterations=max_iterations,
         tol=tol,
         learning_rate=learning_rate,
     )
+    energy = best.value
+    if shots:  # the lowest of many noisy values is too low: measure once more
+        energy = float(
+            backend.expectation(
+                ansatz.bind(best.x), hamiltonian, None, noise, shots, seed + 1
+            )
+        )
     return VQEResult(
-        energy=best.value,
+        energy=energy,
         params=best.x,
         circuit=ansatz.bind(best.x),
         history=best.history,

@@ -20,10 +20,16 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from qcml.algorithms.common import as_backend, as_pauli_sum, best_of, start_points
+from qcml.algorithms.common import (
+    as_backend,
+    as_pauli_sum,
+    best_of,
+    settings,
+    start_points,
+)
 from qcml.backends import Backend
-from qcml.backends.base import expectation_of_state
 from qcml.circuits import Circuit, Parameter
+from qcml.noise import NoiseModel
 from qcml.operators import PauliSum
 
 
@@ -90,14 +96,16 @@ def qaoa(
     layers: int = 2,
     *,
     backend: str | Backend = "pennylane",
-    method: str = "L-BFGS-B",
+    method: str | None = None,
     initial_params=None,
     n_starts: int = 3,
     seed: int = 0,
     shots: int = 1000,
     max_iterations: int = 200,
-    tol: float = 1e-9,
+    tol: float | None = None,
     learning_rate: float = 0.01,
+    noise: NoiseModel | None = None,
+    cost_shots: int | None = None,
 ) -> QAOAResult:
     """Search for a cheap answer to a problem with a diagonal cost.
 
@@ -115,6 +123,9 @@ def qaoa(
         max_iterations: Iteration limit per start.
         tol: Stop when an iteration improves by less than this.
         learning_rate: For ``"gradient_descent"``.
+        noise: Errors to add while simulating.
+        cost_shots: Estimate the average cost from this many runs while
+            optimizing (default: exact).
 
     Example:
         >>> from qcml.algorithms import qaoa
@@ -131,26 +142,32 @@ def qaoa(
         steps = (np.arange(layers) + 0.5) / layers
         starts[0] = np.concatenate([0.5 * steps, -0.5 * (1 - steps)])
     backend = as_backend(backend)
+    method, tol = settings(method, tol, cost_shots)
     best = best_of(
-        backend,
         circuit,
-        lambda state: expectation_of_state(state, cost, cost.n_qubits),
+        backend.expectation_objective(circuit, cost, noise, cost_shots, seed),
         starts,
         method,
         max_iterations=max_iterations,
         tol=tol,
         learning_rate=learning_rate,
     )
+    energy = best.value
+    if cost_shots:
+        bound = circuit.bind(best.x)
+        energy = float(
+            backend.expectation(bound, cost, None, noise, cost_shots, seed + 1)
+        )
     bound = circuit.bind(best.x)
-    bits = backend.sample(bound, shots=shots, seed=seed)
+    bits = backend.sample(bound, shots=shots, seed=seed, noise=noise)
     indices = bits @ (1 << np.arange(cost.n_qubits - 1, -1, -1))
     cheapest = int(np.argmin(values[indices]))
     return QAOAResult(
-        energy=best.value,
+        energy=energy,
         params=best.x,
         best_bits=bits[cheapest],
         best_cost=float(values[indices[cheapest]]),
-        probabilities=np.asarray(backend.probabilities(bound)),
+        probabilities=np.asarray(backend.probabilities(bound, noise=noise)),
         circuit=bound,
         history=best.history,
         converged=best.converged,
