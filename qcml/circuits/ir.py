@@ -160,6 +160,13 @@ def _check_values(name: str, qubits: tuple, values: tuple) -> None:
         _check_values(inner, qubits[n_controls:], tuple(rest))
 
 
+def _same(a, b) -> bool:
+    """``a == b`` for gate parts, which may hold arrays."""
+    if isinstance(a, str | tuple | Parameter) or isinstance(b, str | Parameter):
+        return type(a) is type(b) and a == b
+    return np.array_equal(np.asarray(a), np.asarray(b))
+
+
 def _negated(value):
     return -np.asarray(value) if isinstance(value, list | tuple) else -value
 
@@ -187,7 +194,7 @@ def _inverse(name: str, qubits: tuple, values: tuple) -> tuple:
     raise ValueError(f"{name!r} has no inverse")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Circuit:
     """A quantum circuit on ``n_qubits`` qubits, starting from ``|0...0>``.
 
@@ -228,6 +235,21 @@ class Circuit:
             _check_values(name, qubits, tuple(values))
             checked.append((name, qubits, *values))
         object.__setattr__(self, "gates", tuple(checked))
+
+    def __eq__(self, other) -> bool:
+        if not isinstance(other, Circuit):
+            return NotImplemented
+        return (
+            self.n_qubits == other.n_qubits
+            and len(self.gates) == len(other.gates)
+            and all(
+                len(a) == len(b) and all(map(_same, a, b))
+                for a, b in zip(self.gates, other.gates, strict=True)
+            )
+        )
+
+    def __hash__(self) -> int:
+        return hash((self.n_qubits, tuple(gate[:2] for gate in self.gates)))
 
     @property
     def n_params(self) -> int:

@@ -170,6 +170,7 @@ def _fail(line: int, message: str):
 # Reading: statements
 # --------------------------------------------------------------------------- #
 
+_MAX_GATES = 1_000_000  # a short program must not be able to fill the memory
 _TYPES = frozenset({"int", "uint", "float", "angle", "bool"})
 _NEEDS_MEASUREMENT = "needs mid-circuit measurement, planned for qcml 0.5"
 _HARDWARE = "is a hardware pulse or timing statement, planned for qcml 0.9"
@@ -655,6 +656,8 @@ def _power(line: int, gates: list, k) -> list:
     if isinstance(k, Parameter):
         _fail(line, "pow needs a fixed number")
     if float(k).is_integer():
+        if len(gates) * abs(k) > _MAX_GATES:
+            _fail(line, f"pow({k}) makes too many gates (limit {_MAX_GATES})")
         base = gates if k >= 0 else _inverted(gates)
         return base * abs(int(k))
     if len(gates) > 1:
@@ -806,6 +809,8 @@ class _Reader:
             values = self.span(line, parts, scope)
         else:
             values = [self.evaluate(line, p, scope) for p in parts]
+        if len(values) > _MAX_GATES:
+            _fail(line, f"the loop runs too many times (limit {_MAX_GATES})")
         for value in values:
             scope[variable] = _cast(line, kind, value)
             self.run(body, scope)
@@ -869,6 +874,8 @@ class _Reader:
                         flips = [("x", (c,)) for c in controls]
                         gates = flips + gates + flips
             self.gates.extend(gates)
+            if len(self.gates) > _MAX_GATES:
+                _fail(line, f"the program makes too many gates (limit {_MAX_GATES})")
 
     def expand(self, line, name, values, wires) -> list:
         """The qcml gates of one gate call, without modifiers."""
