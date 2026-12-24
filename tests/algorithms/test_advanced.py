@@ -152,3 +152,19 @@ def test_time_evolution_mistakes(kwargs, message):
     args = {"initial_params": [0.1], "time": 1.0, "steps": 2} | kwargs
     with pytest.raises(ValueError, match=message):
         variational_imaginary_time([("Z", 1.0)], ansatz, **args)
+
+
+@pytest.mark.parametrize(
+    "terms",
+    [
+        [("Y", 1.0), ("Z", 0.5)],
+        [("XY", 0.7), ("ZI", 0.4), ("IZ", -0.3), ("XX", 0.5)],
+    ],
+)
+def test_adapt_default_pool_handles_complex_hamiltonians(terms):
+    hamiltonian = PauliSum(terms)
+    n = hamiltonian.n_qubits
+    # A tilted start: from all zeros the method can stop at a higher level.
+    start = Circuit(n, [("ry", (q,), 0.7) for q in range(n)])
+    result = adapt_vqe(hamiltonian, initial=start)
+    assert result.energy == pytest.approx(hamiltonian.ground_energy(), abs=1e-5)
