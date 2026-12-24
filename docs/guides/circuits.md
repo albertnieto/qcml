@@ -154,6 +154,8 @@ Not read, with a `ValueError` that names the line:
 - a measured value used as an angle, an index or a variable that is not a bit;
 - `break`, `continue`, `end`, `extern`, `complex` and arrays with several
   indices;
+- programs with more than 100,000 qubits or bits, or numbers too large to be
+  meant, so that a text file cannot fill the memory.
 - `stretch` and boxes with a set duration. `delay`, `barrier` and `box` are
   read; pulse calibrations are read by `qcml.pulse.read_openpulse` (see
   [Preparing for hardware](hardware.md)).
