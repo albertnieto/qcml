@@ -8,6 +8,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-24
+
 ### Added
 
 - `qcml.circuits`: encodings, ansatze, measurements and amplitude orderings by
@@ -436,5 +438,6 @@ suite, CI and contributor documentation.
 
 Last release of the 0.1 series on PyPI.
 
-[Unreleased]: https://github.com/albertnieto/qcml/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/albertnieto/qcml/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/albertnieto/qcml/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/albertnieto/qcml/compare/v.0.1.0-alpha...HEAD
