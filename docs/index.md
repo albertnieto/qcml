@@ -34,6 +34,7 @@ It is a Python library. It gives you, in one package:
 | choose a kernel or understand what one computes | [Kernels](guides/kernels.md) |
 | describe a circuit and run it on a backend | [Circuits and backends](guides/circuits.md) |
 | find the lowest energy or split a graph | [Variational algorithms](guides/algorithms.md) |
+| simulate time evolution, read phases or search | [Time evolution, phases and search](guides/quantum-algorithms.md) |
 | measure, add noise and reduce errors | [Measurement and noise](guides/measurement.md) |
 | find the right model and its main settings | [Models](guides/models.md) |
 | run large, fair, resumable comparisons | [Benchmarking](guides/benchmarking.md) |

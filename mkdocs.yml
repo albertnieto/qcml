@@ -41,6 +41,7 @@ nav:
       - Models: guides/models.md
       - Circuits and backends: guides/circuits.md
       - Variational algorithms: guides/algorithms.md
+      - Time evolution, phases and search: guides/quantum-algorithms.md
       - Measurement and noise: guides/measurement.md
       - Benchmarking: guides/benchmarking.md
       - Compare models: guides/compare-models.md

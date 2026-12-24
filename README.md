@@ -24,6 +24,8 @@ classical one on this dataset?** It gives you, in one package:
 - **Algorithms** — VQE, QAOA and VQD with several optimizers, spin models and
   graph problems
   ([guide](https://albertnieto.github.io/qcml/guides/algorithms/)).
+  Time evolution, phase estimation, Grover search and amplitude estimation
+  ([guide](https://albertnieto.github.io/qcml/guides/quantum-algorithms/)).
 - **Measurement and noise** — mid-circuit measurement, noise, a limited number
   of runs, classical shadows, error mitigation and tomography
   ([guide](https://albertnieto.github.io/qcml/guides/measurement/)).
