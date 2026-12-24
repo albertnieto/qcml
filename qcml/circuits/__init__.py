@@ -27,6 +27,7 @@ no quantum library.
 from importlib import import_module
 
 from qcml.circuits.ir import GATES, Circuit, Parameter
+from qcml.circuits.openqasm import from_openqasm3, to_openqasm3
 from qcml.circuits.recording import record
 
 _LAZY = {
@@ -40,7 +41,15 @@ _LAZY = {
     "amplitude_order": "orderings",
 }
 
-__all__ = ["GATES", "Circuit", "Parameter", "record", *sorted(_LAZY)]
+__all__ = [
+    "GATES",
+    "Circuit",
+    "Parameter",
+    "from_openqasm3",
+    "record",
+    "to_openqasm3",
+    *sorted(_LAZY),
+]
 
 
 def __getattr__(name: str):
