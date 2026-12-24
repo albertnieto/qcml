@@ -324,3 +324,10 @@ def test_a_pulse_that_needs_too_many_steps_is_refused():
     schedule.play(Frame("f", "d0", 5.0e9), constant(1.0, 1.0))  # one second
     with pytest.raises(ValueError, match="steps"):
         schedule.unitary(device)
+
+
+@pytest.mark.parametrize("statement", ["defcal x $0 { }", "cal { }"])
+def test_calibrations_inside_a_block_are_refused(statement):
+    program = f'OPENQASM 3.0; defcalgrammar "openpulse"; box {{ {statement} }}'
+    with pytest.raises(ValueError, match="cannot be used here"):
+        read_openpulse(program)
