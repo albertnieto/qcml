@@ -132,13 +132,16 @@ The rest of 0.3 and the later versions follow. 0.2.1 above is finished first.
 
 Done when the same circuit gives the same numbers on both backends.
 
-## 0.4: variational algorithms (a classical optimizer tunes a circuit)
+## 0.3 (continued): variational algorithms (a classical optimizer tunes a circuit)
 
-- [ ] Shared optimizers: gradient descent, SciPy optimizers, Rotosolve.
-- [ ] Problem descriptions: sums of Pauli operators, spin models, graph problems.
-- [ ] VQE (lowest energy of a system).
-- [ ] QAOA (choose-the-best problems, such as splitting a graph).
-- [ ] VQD (energies above the lowest one).
+Planned as 0.4, now part of 0.3 ([design](design/0.3-algorithms.md)). The later
+version numbers stay as they are.
+
+- [x] Shared optimizers: gradient descent, SciPy optimizers, Rotosolve.
+- [x] Problem descriptions: sums of Pauli operators, spin models, graph problems.
+- [x] VQE (lowest energy of a system).
+- [x] QAOA (choose-the-best problems, such as splitting a graph).
+- [x] VQD (energies above the lowest one).
 
 Done when each one matches the exact answer on small problems and has a guide.
 

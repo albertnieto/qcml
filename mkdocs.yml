@@ -40,6 +40,7 @@ nav:
       - Kernels: guides/kernels.md
       - Models: guides/models.md
       - Circuits and backends: guides/circuits.md
+      - Variational algorithms: guides/algorithms.md
       - Benchmarking: guides/benchmarking.md
       - Compare models: guides/compare-models.md
       - Compare kernels: guides/kernel-analysis.md
@@ -59,6 +60,7 @@ nav:
       - qcml.bench: reference/bench.md
       - qcml.data: reference/data.md
       - qcml.circuits and qcml.backends: reference/circuits.md
+      - qcml.algorithms and problems: reference/algorithms.md
       - qcml.circuits and qcml.nn: reference/nn.md
       - qcml.simulator: reference/simulator.md
       - qcml.utils: reference/utils.md

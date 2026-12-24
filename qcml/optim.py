@@ -1,0 +1,217 @@
+# Copyright 2026 Albert Nieto
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Minimize a function of real numbers."""
+
+from __future__ import annotations
+
+import warnings
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+import numpy as np
+from scipy.optimize import minimize as scipy_minimize
+from sklearn.exceptions import ConvergenceWarning
+
+from qcml.circuits import Circuit, Parameter
+
+__all__ = ["OptimizeResult", "check_rotosolve", "minimize"]
+
+_SCIPY_WITHOUT_GRADIENT = ("Nelder-Mead", "Powell", "COBYLA", "COBYQA")
+_SCIPY_WITH_GRADIENT = (
+    "CG",
+    "BFGS",
+    "Newton-CG",
+    "L-BFGS-B",
+    "TNC",
+    "SLSQP",
+    "trust-constr",
+)
+
+
+@dataclass
+class OptimizeResult:
+    """What :func:`minimize` found.
+
+    Attributes:
+        x: The best point that was tried.
+        value: The function there.
+        history: The best value so far after each call of the function.
+        n_evaluations: How often the function was called.
+        converged: Whether the method finished before its iteration limit.
+    """
+
+    x: np.ndarray
+    value: float
+    history: list[float] = field(default_factory=list)
+    n_evaluations: int = 0
+    converged: bool = False
+
+
+class _Tracked:
+    """Calls ``fun`` and remembers the best point."""
+
+    def __init__(self, fun: Callable) -> None:
+        self.fun = fun
+        self.x, self.value, self.history = None, np.inf, []
+
+    def __call__(self, x) -> float:
+        x = np.array(x, dtype=float)
+        value = float(self.fun(x))
+        if value < self.value or self.x is None:
+            self.x, self.value = x, value
+        self.history.append(self.value)
+        return value
+
+    def result(self, converged: bool) -> OptimizeResult:
+        return OptimizeResult(
+            self.x, self.value, self.history, len(self.history), bool(converged)
+        )
+
+
+def check_rotosolve(circuit: Circuit) -> None:
+    """Raise if Rotosolve would give wrong answers for ``circuit``.
+
+    Rotosolve needs the result to be a single sine wave in each parameter: the
+    parameter is used once, with scale 1 or -1, in a gate without controls.
+
+    Raises:
+        ValueError: If that is not so.
+    """
+    seen = set()
+    for gate in circuit.gates:
+        for value in gate[2:]:
+            if not isinstance(value, Parameter) or value.scale == 0:
+                continue
+            if (
+                value.index in seen
+                or abs(value.scale) != 1
+                or gate[0] in ("crz", "cu", "controlled")
+            ):
+                raise ValueError(
+                    "rotosolve needs each parameter once, with scale 1 or -1, in a "
+                    f"gate without controls; parameter {value.index} is not"
+                )
+            seen.add(value.index)
+
+
+def _rotosolve(f: _Tracked, x: np.ndarray, max_iterations: int, tol: float) -> bool:
+    previous = f(x)
+    for _ in range(max_iterations):
+        for d in range(len(x)):
+            step = np.zeros(len(x))
+            step[d] = np.pi / 2
+            here, plus, minus = f(x), f(x + step), f(x - step)
+            # f = a sin(x_d + b) + c, so the lowest point follows from three values
+            x[d] -= np.pi / 2 + np.arctan2(2 * here - plus - minus, plus - minus)
+            x[d] = (x[d] + np.pi) % (2 * np.pi) - np.pi
+        value = f(x)
+        if previous - value < tol:
+            return True
+        previous = value
+    return False
+
+
+def _gradient_descent(
+    f: _Tracked, jac, x, max_iterations: int, tol: float, rate: float
+) -> bool:
+    value = f(x)
+    for _ in range(max_iterations):
+        gradient = np.asarray(jac(x), dtype=float)
+        if np.max(np.abs(gradient), initial=0.0) < 1e-6:
+            return True
+        candidate = x - rate * gradient
+        new = f(candidate)
+        if new > value:  # the step was too long
+            rate /= 2
+            continue
+        flat = value - new < tol and np.max(np.abs(gradient)) < 1e-3
+        x, value = candidate, new
+        if flat:
+            return True
+    return False
+
+
+def minimize(
+    fun: Callable,
+    x0,
+    *,
+    method: str = "L-BFGS-B",
+    jac: Callable | None = None,
+    max_iterations: int = 200,
+    tol: float = 1e-9,
+    learning_rate: float = 0.1,
+    warn: bool = True,
+) -> OptimizeResult:
+    """Find a low point of ``fun``.
+
+    Args:
+        fun: ``fun(x) -> float``.
+        x0: Start point.
+        method: ``"gradient_descent"``, ``"rotosolve"`` (only for functions that
+            are a sine wave in each variable) or a SciPy method such as
+            ``"L-BFGS-B"``, ``"BFGS"``, ``"COBYLA"`` or ``"Nelder-Mead"``.
+        jac: ``jac(x)`` returns the gradient. Needed by gradient descent; SciPy
+            estimates it if missing.
+        max_iterations: Iteration limit.
+        tol: Stop when an iteration improves by less than this.
+        learning_rate: First step size of gradient descent; it is halved after a
+            step that goes up.
+        warn: Raise a ``ConvergenceWarning`` if the limit was reached.
+
+    Returns:
+        An :class:`OptimizeResult`.
+
+    Raises:
+        ValueError: For an unknown method or a missing gradient.
+
+    Example:
+        >>> from qcml.optim import minimize
+        >>> result = minimize(lambda x: float((x[0] - 3) ** 2), [0.0])
+        >>> round(float(result.x[0]), 4)
+        3.0
+    """
+    x = np.array(x0, dtype=float)
+    f = _Tracked(fun)
+    if not len(x):
+        f(x)
+        return f.result(True)
+    if method == "rotosolve":
+        converged = _rotosolve(f, x, max_iterations, tol)
+    elif method == "gradient_descent":
+        if jac is None:
+            raise ValueError("gradient_descent needs a gradient: give jac")
+        converged = _gradient_descent(f, jac, x, max_iterations, tol, learning_rate)
+    elif method in _SCIPY_WITH_GRADIENT + _SCIPY_WITHOUT_GRADIENT:
+        found = scipy_minimize(
+            f,
+            x,
+            method=method,
+            jac=jac if method in _SCIPY_WITH_GRADIENT else None,
+            tol=tol,
+            options={"maxiter": max_iterations},
+        )
+        converged = found.success
+        if not converged and jac is not None:
+            # A line search can give up although the point is already flat.
+            converged = np.max(np.abs(jac(f.x))) < 1e-6
+    else:
+        raise ValueError(f"unknown method {method!r}")
+    if warn and not converged:
+        warnings.warn(
+            f"{method} did not converge in {max_iterations} iterations",
+            ConvergenceWarning,
+            stacklevel=2,
+        )
+    return f.result(converged)

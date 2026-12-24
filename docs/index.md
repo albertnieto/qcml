@@ -9,6 +9,8 @@ It is a Python library. It gives you, in one package:
 
 - **Circuits.** Describe a circuit once and run it on PennyLane or Qiskit, or
   read and write it as OpenQASM 3.
+- **Algorithms.** VQE, QAOA and VQD (find low energies or good answers by
+  adjusting a circuit), with spin models and graph problems.
 - **Kernels.** 18 classical kernels that run on NumPy, JAX or PyTorch, and 11
   quantum kernels simulated with [PennyLane](https://pennylane.ai). A kernel
   is a function `k(x, y)` that measures how similar two data points are.
@@ -31,6 +33,7 @@ It is a Python library. It gives you, in one package:
 | compare quantum and classical models on your data, step by step | [Tutorial: your first benchmark](tutorials/first-benchmark.md) |
 | choose a kernel or understand what one computes | [Kernels](guides/kernels.md) |
 | describe a circuit and run it on a backend | [Circuits and backends](guides/circuits.md) |
+| find the lowest energy or split a graph | [Variational algorithms](guides/algorithms.md) |
 | find the right model and its main settings | [Models](guides/models.md) |
 | run large, fair, resumable comparisons | [Benchmarking](guides/benchmarking.md) |
 | get the same numbers every time | [Reproducibility](guides/reproducibility.md) |

@@ -21,9 +21,10 @@ from __future__ import annotations
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 import pennylane as qml
 
-from qcml.backends.base import Backend
+from qcml.backends.base import Backend, Objective
 from qcml.circuits import Circuit
 
 jax.config.update("jax_enable_x64", True)
@@ -98,3 +99,20 @@ class PennyLaneBackend(Backend):
         if params.ndim == 2 and state.ndim == 1:
             state = jnp.broadcast_to(state, (params.shape[0], state.shape[0]))
         return state
+
+    def objective(self, circuit: Circuit, of_state) -> Objective:
+        """See :meth:`Backend.objective`. Compiled, with gradients from JAX."""
+
+        def cost(params):
+            return of_state(self.state(circuit, params))
+
+        value = jax.jit(cost)
+        value_and_grad = jax.jit(jax.value_and_grad(cost))
+
+        def both(params) -> tuple[float, np.ndarray]:
+            result, gradient = value_and_grad(jnp.asarray(params, dtype=float))
+            return float(result), np.asarray(gradient)
+
+        return Objective(
+            lambda params: float(value(jnp.asarray(params, dtype=float))), both
+        )
