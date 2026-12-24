@@ -287,3 +287,77 @@ def test_cu_matches_measure_then_condition():
     )
     probs = get_backend("pennylane").probabilities(circuit, qubits=[1, 2])
     np.testing.assert_allclose(probs, measured(), atol=1e-12)
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_controlled_general_gates_and_amplitude_order(backend):
+    matrix, _ = np.linalg.qr(random_start(4, 1).reshape(4, 4))
+    check(
+        backend,
+        ("controlled", (1, 3, 0), 1, "unitary", matrix),
+        controlled(matrix),
+    )
+    check(
+        backend,
+        ("controlled", (2, 0, 3, 1), 2, "pauli_rot", 0.7, "XZ"),
+        controlled(rot(kron(X, Z), 0.7), 2),
+    )
+    psi = random_start(2, 4)
+    state = get_backend(backend).state(Circuit(3, [("amplitudes", (2, 0), psi)]))
+    np.testing.assert_allclose(state, embed_start(psi, (2, 0), 3), atol=1e-12)
+
+
+def embed_start(psi, qubits, n):
+    """``psi`` on ``qubits`` with the other qubits in ``|0>``."""
+    rest = [q for q in range(n) if q not in qubits]
+    order = [*qubits, *rest]
+    zero = np.eye(2 ** len(rest))[0]
+    vector = np.kron(psi, zero).reshape((2,) * n)
+    return vector.transpose([order.index(q) for q in range(n)]).ravel()
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_batched_gate_values(backend):
+    """A value may itself be a batch, not only the parameters."""
+    b = get_backend(backend)
+    angles = np.array([0.1, 1.2, 2.3])
+    starts = np.stack([random_start(1, seed) for seed in range(3)])
+    matrices = np.stack([rot(X, a) for a in angles])
+    circuit = Circuit(
+        2,
+        [
+            ("amplitudes", (0,), starts),
+            ("ry", (1,), angles),
+            ("unitary", (1,), matrices),
+            ("controlled", (0, 1), 1, "p", angles),
+        ],
+    )
+    batched = np.asarray(b.state(circuit))
+    assert batched.shape == (3, 4)
+    for i, angle in enumerate(angles):
+        one = Circuit(
+            2,
+            [
+                ("amplitudes", (0,), starts[i]),
+                ("ry", (1,), angle),
+                ("unitary", (1,), matrices[i]),
+                ("controlled", (0, 1), 1, "p", angle),
+            ],
+        )
+        np.testing.assert_allclose(batched[i], b.state(one), atol=1e-12)
+    body = Circuit(2, circuit.gates[1:])
+    round_trip = Circuit(2, [*circuit.gates, *body.inverse().gates])
+    start_only = Circuit(2, circuit.gates[:1])
+    np.testing.assert_allclose(b.state(round_trip), b.state(start_only), atol=1e-12)
+
+
+def test_jax_values_inside_a_compiled_function():
+    b = get_backend("pennylane")
+
+    @jax.jit
+    def run(x, matrix):
+        return b.state(Circuit(1, [("amplitudes", (0,), x), ("unitary", (0,), matrix)]))
+
+    np.testing.assert_allclose(
+        run(jnp.array([0.6, 0.8]), jnp.asarray(X, dtype=complex)), [0.8, 0.6]
+    )

@@ -88,13 +88,41 @@ class Parameter:
         return self.scale * picked + self.offset
 
 
+# How many axes one value of a gate has; more axes mean a batch of values.
+_VALUE_NDIM = {"unitary": 2, "amplitudes": 1}
+
+
+def batch_size(name: str, values: tuple) -> int | None:
+    """How many circuits the values of one gate stand for, or ``None``."""
+    if name == "controlled":
+        return batch_size(values[1], values[2:])
+    if name == "pauli_rot":
+        values = values[:1]
+    for value in values:
+        if np.ndim(value) > _VALUE_NDIM.get(name, 0):
+            return len(value)
+    return None
+
+
+def _numbers(value) -> np.ndarray | None:
+    """``value`` as a NumPy array, or ``None`` inside ``jax.jit`` and friends."""
+    try:
+        return np.asarray(value)
+    except TypeError:  # a JAX tracer has a shape but no numbers yet
+        return None
+
+
 def _check_matrix(matrix, n_qubits: int) -> None:
-    matrix = np.asarray(matrix)
+    numbers = _numbers(matrix)
+    shape = np.shape(matrix) if numbers is None else numbers.shape
     dim = 2**n_qubits
-    if matrix.shape != (dim, dim) or not np.allclose(
-        matrix @ matrix.conj().T, np.eye(dim), atol=1e-8
+    error = ValueError(f"the matrix on {n_qubits} qubits is not unitary")
+    if len(shape) not in (2, 3) or shape[-2:] != (dim, dim):
+        raise error
+    if numbers is not None and not np.allclose(
+        numbers @ numbers.conj().swapaxes(-1, -2), np.eye(dim), atol=1e-8
     ):
-        raise ValueError(f"the matrix on {n_qubits} qubits is not unitary")
+        raise error
 
 
 def _check_values(name: str, qubits: tuple, values: tuple) -> None:
@@ -110,9 +138,15 @@ def _check_values(name: str, qubits: tuple, values: tuple) -> None:
     elif name == "unitary":
         _check_matrix(values[0], len(qubits))
     elif name == "amplitudes":
-        vector = np.asarray(values[0])
-        if vector.shape != (2 ** len(qubits),) or not np.isclose(
-            np.linalg.norm(vector), 1.0, atol=1e-8
+        numbers = _numbers(values[0])
+        shape = np.shape(values[0]) if numbers is None else numbers.shape
+        if (
+            len(shape) not in (1, 2)
+            or shape[-1] != 2 ** len(qubits)
+            or (
+                numbers is not None
+                and not np.allclose(np.linalg.norm(numbers, axis=-1), 1.0, atol=1e-8)
+            )
         ):
             raise ValueError(
                 f"amplitudes on {len(qubits)} qubits must be a normalised vector"
@@ -143,7 +177,9 @@ def _inverse(name: str, qubits: tuple, values: tuple) -> tuple:
     if name == "pauli_rot":
         return (name, qubits, _negated(values[0]), values[1])
     if name == "unitary":
-        return (name, qubits, np.asarray(values[0]).conj().T)
+        matrix = values[0]
+        matrix = matrix if hasattr(matrix, "shape") else np.asarray(matrix)
+        return (name, qubits, matrix.conj().swapaxes(-1, -2))
     if name == "controlled":
         n_controls, inner, *rest = values
         inner_name, _, *inverted = _inverse(inner, qubits[n_controls:], tuple(rest))
