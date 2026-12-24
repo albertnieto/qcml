@@ -19,6 +19,7 @@ import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.kernels.quantum_kernels import (
     default_projected_gamma,
     projected_quantum_features,
@@ -187,7 +188,9 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
             self.classifier, C=self.C, random_state=int(rng.integers(100_000))
         )
         start = time.time()
-        self.classifier_.fit(self._kernel_from_features(self.features_train_), y)
+        kernel_matrix = self._kernel_from_features(self.features_train_)
+        _warn_if_concentrated(kernel_matrix)
+        self.classifier_.fit(kernel_matrix, y)
         self.training_time_ = time.time() - start
         return self
 

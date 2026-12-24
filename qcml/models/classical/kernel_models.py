@@ -100,7 +100,7 @@ class KernelRidgeCustom(_KernelModel, RegressorMixin, BaseEstimator):
         self._prepare_kernel(X)
         self.intercept_ = y.mean(axis=0) if self.fit_intercept else 0.0
         self.ridge_ = KernelRidge(alpha=self.alpha, kernel="precomputed")
-        self.ridge_.fit(self._gram(X, X), y - self.intercept_)
+        self.ridge_.fit(self._training_gram(X), y - self.intercept_)
         return self
 
     def predict(self, X):
@@ -160,7 +160,7 @@ class SVRCustom(_KernelModel, RegressorMixin, BaseEstimator):
             tol=self.tol,
             max_iter=self.max_iter,
         )
-        self.svr_.fit(self._gram(X, X), y)
+        self.svr_.fit(self._training_gram(X), y)
         return self
 
     def predict(self, X):
@@ -229,7 +229,7 @@ class GaussianProcessCustom(_KernelModel, RegressorMixin, BaseEstimator):
             raise ValueError("noise and signal_variance must be positive.")
         self._prepare_kernel(X)
         self.intercept_ = float(y.mean()) if self.fit_intercept else 0.0
-        K = self.signal_variance * self._gram(X, X).astype(float)
+        K = self.signal_variance * self._training_gram(X).astype(float)
         K[np.diag_indices_from(K)] += self.noise
         try:
             self.cholesky_ = cholesky(K, lower=True)

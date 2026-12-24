@@ -23,6 +23,7 @@ import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.kernels.quantum_kernels import separable_kernel
 from qcml.utils.model import chunk_vmapped_fn, make_kernel_classifier, train
 
@@ -366,6 +367,7 @@ class SeparableKernelClassifier(ClassifierMixin, BaseEstimator):
 
         self.params_ = {"x_train": X}
         kernel_matrix = self.precompute_kernel(X, X)
+        _warn_if_concentrated(kernel_matrix)
 
         start = time.time()
         self.classifier_.fit(kernel_matrix, y)

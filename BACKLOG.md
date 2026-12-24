@@ -57,14 +57,14 @@ Every kernel works on NumPy, JAX and PyTorch (`AGENTS.md`, rule 2).
 
 ### 5. Quantum kernels
 
-- [ ] More feature maps: Z, ZZ, Pauli, hardware-efficient.
-- [ ] Data scale ("bandwidth") as a normal setting of every quantum kernel.
+- [x] More feature maps: Z, ZZ, Pauli, hardware-efficient.
+- [x] Data scale ("bandwidth") as a normal setting of every quantum kernel.
 - [ ] Projected kernels with different measurements and qubit groups.
 - [ ] Covariant kernels (Glick et al.).
 - [ ] Kernel from classical shadows (Huang et al. 2020; used in an openQARP
       example).
 - [ ] Simulated measurement shots and hardware noise.
-- [ ] Warn when kernel values become almost all equal (exponential concentration).
+- [x] Warn when kernel values become almost all equal (exponential concentration).
 
 ### 6. Other libraries
 

@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import pickle
+import warnings
 
 import numpy as np
 import pytest
@@ -28,9 +29,11 @@ from sklearn.model_selection import cross_val_score
 from sklearn.svm import SVR
 
 from qcml.kernels import (
+    KernelConcentrationWarning,
     center_gram,
     check_gram,
     iqp_embedding_kernel,
+    kernel_concentration,
     learn_kernel_weights,
     linear_kernel,
     nearest_psd,
@@ -41,6 +44,7 @@ from qcml.models.classical import (
     GaussianProcessCustom,
     KernelRidgeCustom,
     MultipleKernelSVC,
+    SVCCustom,
     SVRCustom,
 )
 from qcml.utils.kernel import compute_gram_matrix
@@ -208,3 +212,21 @@ def test_center_gram_matches_explicit_features(rng):
     np.testing.assert_allclose(
         center_gram(Z @ X.T, X @ X.T), (Z - mean) @ (X - mean).T, atol=1e-12
     )
+
+
+def test_concentration_warning(rng):
+    X = rng.normal(size=(20, 3))
+    y = np.where(X[:, 0] > 0, 1, -1)
+    # a huge gamma makes every pair of different points look unalike
+    with pytest.warns(KernelConcentrationWarning):
+        SVCCustom(gamma=1e4).fit(X, y)
+    with pytest.warns(KernelConcentrationWarning):
+        KernelRidgeCustom(gamma=1e-9).fit(X, y)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", KernelConcentrationWarning)
+        SVCCustom(gamma=0.5).fit(X, y)
+    # normalised first: a kernel times a constant is the same kernel
+    K = pairwise.rbf_kernel(X)
+    assert kernel_concentration(1e-6 * K) == pytest.approx(kernel_concentration(K))
+    with pytest.raises(ValueError, match="3 x 3"):
+        kernel_concentration(np.eye(2))

@@ -25,10 +25,12 @@ import importlib
 from typing import Any
 
 from .analysis import (
+    KernelConcentrationWarning,
     center_gram,
     check_gram,
     effective_dimension,
     geometric_difference,
+    kernel_concentration,
     kernel_target_alignment,
     model_complexity,
     nearest_psd,
@@ -67,6 +69,10 @@ _QUANTUM_KERNELS = (
     "amplitude_embedding_kernel",
     "projected_quantum_features",
     "default_projected_gamma",
+    "pauli_feature_map_kernel",
+    "z_feature_map_kernel",
+    "zz_feature_map_kernel",
+    "hardware_efficient_kernel",
 )
 
 _CUSTOM_KERNELS = (
@@ -79,6 +85,8 @@ _CUSTOM_KERNELS = (
 _REALSV_KERNELS = ("realsv_fidelity_kernel", "realsv_projected_kernel")
 
 __all__ = [
+    "KernelConcentrationWarning",
+    "kernel_concentration",
     "center_gram",
     "check_gram",
     "nearest_psd",

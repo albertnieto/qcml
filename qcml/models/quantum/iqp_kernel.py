@@ -20,6 +20,7 @@ import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.kernels.quantum_kernels import iqp_embedding_kernel
 from qcml.utils.model import make_kernel_classifier
 
@@ -162,6 +163,7 @@ class IQPKernelClassifier(ClassifierMixin, BaseEstimator):
 
         self.params_ = {"x_train": X}
         kernel_matrix = self.precompute_kernel(X, X)
+        _warn_if_concentrated(kernel_matrix)
 
         start = time.time()
         self.classifier_.fit(kernel_matrix, y)

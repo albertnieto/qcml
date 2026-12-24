@@ -38,6 +38,11 @@ CASES = [
     (qk.angle_embedding_kernel, {}),
     (qk.angle_embedding_kernel, {"rotation": "X"}),
     (qk.amplitude_embedding_kernel, {}),
+    (qk.pauli_feature_map_kernel, {"paulis": ("X", "YZ"), "repeats": 1}),
+    (qk.z_feature_map_kernel, {}),
+    (qk.zz_feature_map_kernel, {"entanglement": "linear", "scale": 0.5}),
+    (qk.hardware_efficient_kernel, {}),
+    (qk.hardware_efficient_kernel, {"entangler": "CZ", "entanglement": "circular"}),
 ]
 IDS = [
     f.__name__ + ("-" + "-".join(map(str, k.values())) if k else "") for f, k in CASES
@@ -330,3 +335,111 @@ def test_iqp_kernel_one_qubit_matches_state_overlap():
     expected = (1 + bloch(x) @ bloch(y)) / 2
     got = qk.iqp_embedding_kernel(np.array([x]), np.array([y]), repeats=2)
     assert float(got) == pytest.approx(float(expected))
+
+
+@pytest.mark.parametrize("entanglement", ["full", "linear", "circular"])
+@pytest.mark.parametrize(
+    "paulis", [("Z",), ("Z", "ZZ"), ("X", "XY"), ("Y", "YZ", "ZX"), ("XYZ",)]
+)
+def test_pauli_feature_map_matches_qiskit(data, paulis, entanglement):
+    library = pytest.importorskip("qiskit.circuit.library")
+    from qiskit.quantum_info import Statevector
+
+    X, Y = data
+    circuit = library.pauli_feature_map(
+        3, reps=2, paulis=list(paulis), entanglement=entanglement
+    )
+    A, B = (
+        np.array([Statevector(circuit.assign_parameters(x)).data for x in M])
+        for M in (X, Y)
+    )
+    got = qk.pauli_feature_map_kernel.gram_matrix(
+        X, Y, paulis=paulis, entanglement=entanglement
+    )
+    np.testing.assert_allclose(got, np.abs(A @ B.conj().T) ** 2, atol=1e-10)
+
+
+@pytest.mark.parametrize("entangler", ["CNOT", "CZ"])
+@pytest.mark.parametrize("entanglement", ["linear", "circular", "full"])
+def test_hardware_efficient_kernel_matches_pennylane(data, entangler, entanglement):
+    X, Y = data
+    n = 3
+    pairs = {
+        "linear": [(0, 1), (1, 2)],
+        "circular": [(2, 0), (0, 1), (1, 2)],
+        "full": [(0, 1), (0, 2), (1, 2)],
+    }[entanglement]
+    gate = {"CNOT": qml.CNOT, "CZ": qml.CZ}[entangler]
+
+    @qml.qnode(qml.device("default.qubit", wires=n))
+    def state(x):
+        for _ in range(2):
+            for i in range(n):
+                qml.RX(x[i], wires=i)
+                qml.RZ(x[i], wires=i)
+            for pair in pairs:
+                gate(wires=pair)
+        return qml.state()
+
+    A, B = (np.array([state(x) for x in M]) for M in (X, Y))
+    got = qk.hardware_efficient_kernel.gram_matrix(
+        X, Y, rotations=("X", "Z"), entangler=entangler, entanglement=entanglement
+    )
+    np.testing.assert_allclose(got, np.abs(A @ B.conj().T) ** 2, atol=1e-12)
+
+
+def test_zz_feature_map_is_the_havlicek_map(data):
+    X, Y = data
+    np.testing.assert_allclose(
+        qk.zz_feature_map_kernel.gram_matrix(X, Y),
+        qk.iqp_embedding_kernel.gram_matrix(X, Y, repeats=2, feature_map="havlicek"),
+        atol=1e-12,
+    )
+
+
+def test_z_feature_map_closed_form(data):
+    X, Y = data
+    expected = np.prod(np.cos(X[:, None, :] - Y[None, :, :]) ** 2, axis=-1)
+    got = qk.z_feature_map_kernel.gram_matrix(X, Y, repeats=1)
+    np.testing.assert_allclose(got, expected, atol=1e-12)
+
+
+@pytest.mark.parametrize(
+    ("kernel", "params"),
+    [case for case in CASES if case[0] is not qk.amplitude_embedding_kernel],
+    ids=[i for i in IDS if not i.startswith("amplitude")],
+)
+def test_scale_multiplies_the_data(data, kernel, params):
+    X, Y = data
+    params = {k: v for k, v in params.items() if k != "scale"}
+    np.testing.assert_allclose(
+        kernel.gram_matrix(X, Y, scale=0.3, **params),
+        kernel.gram_matrix(0.3 * X, 0.3 * Y, **params),
+        atol=1e-12,
+    )
+    if kernel is not qk.projected_quantum_kernel:
+        assert kernel(X[0], Y[0], scale=0.3, **params) == pytest.approx(
+            float(kernel(0.3 * X[0], 0.3 * Y[0], **params))
+        )
+
+
+@pytest.mark.parametrize(
+    ("kernel", "params", "message"),
+    [
+        (qk.pauli_feature_map_kernel, {"paulis": ("ZI",)}, "only X, Y and Z"),
+        (qk.pauli_feature_map_kernel, {"paulis": ("ZZZZ",)}, "at least 4"),
+        (qk.zz_feature_map_kernel, {"entanglement": "ring"}, "entanglement"),
+        (qk.hardware_efficient_kernel, {"rotations": ()}, "rotations"),
+        (qk.hardware_efficient_kernel, {"entangler": "SWAP"}, "entangler"),
+    ],
+)
+def test_bad_circuit_settings(data, kernel, params, message):
+    X, _ = data
+    with pytest.raises(ValueError, match=message):
+        kernel.gram_matrix(X, X, **params)
+
+
+def test_one_feature_hardware_efficient(data):
+    X = data[0][:, :1]
+    K = qk.hardware_efficient_kernel.gram_matrix(X, X, rotations=("Y",), layers=1)
+    np.testing.assert_allclose(K, np.cos((X - X.T) / 2) ** 2, atol=1e-12)
