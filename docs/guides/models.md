@@ -150,7 +150,7 @@ samples = model.sample(1000, num_steps=500)
 
 # how many new samples are real bars or stripes pictures?
 real = {tuple(row) for row in X}
-print(np.mean([tuple(row) in real for row in samples]))  # about 0.75
+print(np.mean([tuple(row) in real for row in samples]))  # about 0.86
 print(len(real) / 2**9)  # random bits: about 0.03
 ```
 
