@@ -268,7 +268,8 @@ class Backend(ABC):
             noise: Errors to add.
             shots: Estimate from this many simulated runs per group of words
                 (see :func:`qcml.measurement.group_qubit_wise`) instead of
-                computing the exact value.
+                computing the exact value. The gates that turn a measurement to X
+                or Y also suffer ``noise``, as on real hardware.
             seed: Seed of the simulated runs.
 
         Raises:

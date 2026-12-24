@@ -21,10 +21,23 @@ from dataclasses import dataclass
 import numpy as np
 
 from qcml.algorithms.ansatz import hardware_efficient
-from qcml.algorithms.common import as_backend, as_pauli_sum, best_of, start_points
+from qcml.algorithms.common import (
+    as_backend,
+    as_pauli_sum,
+    best_of,
+    settings,
+    start_points,
+)
 from qcml.backends import Backend
-from qcml.backends.base import _array_module, expectation_of_state
+from qcml.backends.base import (
+    Objective,
+    _array_module,
+    _one_set,
+    expectation_of_state,
+    shift_gradient,
+)
 from qcml.circuits import Circuit
+from qcml.noise import NoiseModel
 
 
 @dataclass
@@ -52,18 +65,22 @@ def vqd(
     *,
     beta: float | None = None,
     backend: str | Backend = "pennylane",
-    method: str = "L-BFGS-B",
+    method: str | None = None,
     n_starts: int = 3,
     seed: int = 0,
     max_iterations: int = 500,
-    tol: float = 1e-10,
+    tol: float | None = None,
     learning_rate: float = 0.1,
+    noise: NoiseModel | None = None,
+    shots: int | None = None,
 ) -> VQDResult:
     """The ``k`` lowest energy levels, one after the other.
 
     Level ``j`` minimizes ``<psi|H|psi> + beta * sum_{i<j} |<psi_i|psi>|^2``: the
-    penalty pushes it away from the states already found. The overlaps are
-    computed from state vectors.
+    penalty pushes it away from the states already found. Without noise or shots
+    the overlaps are computed from state vectors. Otherwise an overlap is the
+    chance of reading all zeros after the circuit followed by the inverse of the
+    earlier one, as on real hardware.
 
     Args:
         hamiltonian: A :class:`~qcml.operators.PauliSum` or ``(word,
@@ -80,6 +97,8 @@ def vqd(
         max_iterations: Iteration limit per start.
         tol: Stop when an iteration improves by less than this.
         learning_rate: For ``"gradient_descent"``.
+        noise: Errors to add while simulating.
+        shots: Estimate energies and overlaps from this many runs.
 
     Raises:
         ValueError: If ``k`` does not fit or the sizes differ.
@@ -100,21 +119,23 @@ def vqd(
     if beta is None:
         beta = 2 * sum(abs(c) for word, c in hamiltonian if set(word) != {"I"}) + 1
     backend = as_backend(backend)
+    exact = noise is None and shots is None and not ansatz.is_dynamic
+    method, tol = settings(method, tol, shots)
+    if tol == 1e-9:
+        tol = 1e-10
     found: list[np.ndarray] = []
+    undo: list[tuple] = []  # the inverse gates of the levels found so far
     energies, params, circuits, converged = [], [], [], True
     for level in range(k):
-
-        def penalised(state, earlier=tuple(found)):
-            xp = _array_module(state)
-            total = expectation_of_state(state, hamiltonian, n)
-            for other in earlier:
-                total = total + beta * xp.abs(xp.vdot(other, state)) ** 2
-            return total
-
+        if exact:
+            objective = _exact(backend, ansatz, hamiltonian, beta, tuple(found))
+        else:
+            objective = _measured(
+                backend, ansatz, hamiltonian, beta, tuple(undo), noise, shots, seed
+            )
         best = best_of(
-            backend,
             ansatz,
-            penalised,
+            objective,
             start_points(ansatz.n_params, None, n_starts, seed + level),
             method,
             max_iterations=max_iterations,
@@ -122,10 +143,56 @@ def vqd(
             learning_rate=learning_rate,
         )
         circuit = ansatz.bind(best.x)
-        state = np.asarray(backend.state(circuit))
-        found.append(state)
-        energies.append(float(expectation_of_state(state, hamiltonian, n)))
+        if exact:
+            found.append(np.asarray(backend.state(circuit)))
+        elif level + 1 < k:
+            undo.append(circuit.inverse().gates)
+        energy = backend.expectation(circuit, hamiltonian, None, noise, shots, seed + 1)
+        energies.append(float(energy))
         params.append(best.x)
         circuits.append(circuit)
         converged = converged and best.converged
     return VQDResult(np.array(energies), params, circuits, converged)
+
+
+def _exact(backend, ansatz, hamiltonian, beta, found) -> Objective:
+    """Energy plus penalties, from state vectors."""
+
+    def penalised(state):
+        xp = _array_module(state)
+        total = expectation_of_state(state, hamiltonian, hamiltonian.n_qubits)
+        for other in found:
+            total = total + beta * xp.abs(xp.vdot(other, state)) ** 2
+        return total
+
+    return backend.objective(ansatz, penalised)
+
+
+def _measured(
+    backend, ansatz, hamiltonian, beta, undo, noise, shots, seed
+) -> Objective:
+    """Energy plus penalties as they would be measured."""
+    n = ansatz.n_qubits
+
+    def overlap(bound: Circuit, inverse: tuple, number: int) -> float:
+        both = Circuit(n, [*bound.gates, *inverse])
+        chance = float(backend.probabilities(both, noise=noise)[0])
+        if shots is None:
+            return chance
+        rng = np.random.default_rng([seed, number])
+        return rng.binomial(shots, min(max(chance, 0.0), 1.0)) / shots
+
+    def measure(bound: Circuit) -> float:
+        total = float(backend.expectation(bound, hamiltonian, None, noise, shots, seed))
+        for number, inverse in enumerate(undo):
+            total += beta * overlap(bound, inverse, number)
+        return total
+
+    def value(params) -> float:
+        return measure(ansatz.bind(_one_set(ansatz, params)))
+
+    def value_and_grad(params):
+        params = _one_set(ansatz, params)
+        return value(params), shift_gradient(measure, ansatz, params)
+
+    return Objective(value, value_and_grad)

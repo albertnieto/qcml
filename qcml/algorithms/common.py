@@ -23,6 +23,7 @@ import numpy as np
 from sklearn.exceptions import ConvergenceWarning
 
 from qcml.backends import Backend, get_backend
+from qcml.backends.base import Objective
 from qcml.circuits import Circuit
 from qcml.operators import PauliSum
 from qcml.optim import OptimizeResult, check_rotosolve, minimize
@@ -57,18 +58,25 @@ def start_points(
     return [rng.uniform(-scale, scale, n_params) for _ in range(n_starts)]
 
 
+def settings(method: str | None, tol: float | None, shots: int | None):
+    """Defaults: estimated costs are jumpy, so they need no gradient."""
+    if method is None:
+        method = "COBYLA" if shots else "L-BFGS-B"
+    if tol is None:
+        tol = 1e-3 if shots else 1e-9
+    return method, tol
+
+
 def best_of(
-    backend: Backend,
     circuit: Circuit,
-    of_state,
+    objective: Objective,
     starts: Sequence[np.ndarray],
     method: str,
     **options,
 ) -> OptimizeResult:
-    """Minimize ``of_state`` of the circuit from every start; keep the best."""
+    """Minimize the objective of ``circuit`` from every start; keep the best."""
     if method == "rotosolve":
         check_rotosolve(circuit)
-    objective = backend.objective(circuit, of_state)
     last: dict = {}
 
     def both(x):

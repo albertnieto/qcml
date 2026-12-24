@@ -40,6 +40,8 @@ import warnings
 
 import numpy as np
 
+from qcml.shadows import classical_shadows
+
 __all__ = [
     "normalize_trace",
     "kernel_target_alignment",
@@ -531,67 +533,6 @@ for _basis in range(3):
         [5.0, -4.0],
         [-4.0, 5.0],
     ]
-# rotations that turn a measurement of X, Y or Z into a computational one
-_BASIS_CHANGES = np.array(
-    [
-        np.array([[1, 1], [1, -1]]) / np.sqrt(2),
-        np.array([[1, -1j], [1, 1j]]) / np.sqrt(2),
-        np.eye(2),
-    ]
-)
-
-
-def classical_shadows(states, shots: int, seed=0) -> np.ndarray:
-    """Simulate random Pauli measurements of quantum states (Huang et al., 2020).
-
-    For every shot each qubit is measured in a random basis (X, Y or Z). The
-    record of bases and results is a *classical shadow*: a small description of
-    the state from which many of its properties can be estimated.
-
-    Args:
-        states: State vectors, shape ``(n_states, 2**n_qubits)``, qubit 0 the
-            most significant bit.
-        shots: Number of measurements of each state.
-        seed: Seed, or a list with one seed per state.
-
-    Returns:
-        ndarray: Integers of shape ``(n_states, shots, n_qubits)``. The value is
-        ``2 * basis + result`` with basis 0, 1, 2 for X, Y, Z and result 0 for
-        the eigenvalue +1, 1 for -1. These are also the states
-        ``|+>, |->, |i>, |-i>, |0>, |1>`` the qubit is left in. Measurements
-        from a real device in this form work with :func:`shadow_gram`.
-
-    Raises:
-        ValueError: If the states are not normalised vectors of length ``2**n``.
-    """
-    states = np.atleast_2d(np.asarray(states, dtype=complex))
-    n_qubits = states.shape[1].bit_length() - 1
-    if states.shape[1] != 2**n_qubits or n_qubits < 1:
-        raise ValueError("Each state needs length 2**n_qubits.")
-    if not np.allclose(np.linalg.norm(states, axis=1), 1.0, atol=1e-6):
-        raise ValueError("The states must have norm 1.")
-    if int(shots) != shots or shots < 1:
-        raise ValueError(f"shots must be a positive integer, got {shots!r}.")
-    shots = int(shots)
-    seeds = seed if isinstance(seed, list) else [(seed, i) for i in range(len(states))]
-    if len(seeds) != len(states):
-        raise ValueError("Pass one seed per state.")
-    out = np.empty((len(states), shots, n_qubits), dtype=np.int8)
-    index = np.arange(2**n_qubits)
-    for row, (state, one_seed) in enumerate(zip(states, seeds, strict=True)):
-        rng = np.random.default_rng(one_seed)
-        bases = rng.integers(3, size=(shots, n_qubits))
-        psi = np.broadcast_to(state, (shots, len(state)))
-        for q in range(n_qubits):
-            gates = _BASIS_CHANGES[bases[:, q]]
-            psi = np.einsum("tab,tibj->tiaj", gates, psi.reshape(shots, 2**q, 2, -1))
-            psi = psi.reshape(shots, -1)
-        cumulative = np.cumsum(np.abs(psi) ** 2, axis=1)
-        draw = rng.random(shots) * cumulative[:, -1]
-        outcome = (cumulative <= draw[:, None]).sum(axis=1)
-        bits = (index[outcome, None] >> np.arange(n_qubits - 1, -1, -1)) & 1
-        out[row] = 2 * bases + bits
-    return out
 
 
 def _shadow_encodings(S):
