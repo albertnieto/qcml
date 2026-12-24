@@ -103,6 +103,8 @@ The Qiskit backend returns numbers only, without gradients.
 | `unitary` | a matrix |
 | `amplitudes` (first gate only) | the start state |
 | `controlled` | number of control qubits, gate name, its values |
+| `delay` (any number of qubits) | a time in seconds |
+| `barrier` (any number of qubits) | none |
 
 A rotation by angle `t` about `P` is `exp(-i t P / 2)`.
 
@@ -152,7 +154,9 @@ Not read, with a `ValueError` that names the line:
 - a measured value used as an angle, an index or a variable that is not a bit;
 - `break`, `continue`, `end`, `extern`, `complex` and arrays with several
   indices;
-- pulse and timing statements (planned for version 0.9).
+- `stretch` and boxes with a set duration. `delay`, `barrier` and `box` are
+  read; pulse calibrations are read by `qcml.pulse.read_openpulse` (see
+  [Preparing for hardware](hardware.md)).
 
 `unitary` and `amplitudes` cannot be written to OpenQASM yet.
 
