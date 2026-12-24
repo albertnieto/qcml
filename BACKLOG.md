@@ -197,10 +197,10 @@ Planned as 0.7, now part of 0.3. Agent A.
 
 Planned as 0.8, now part of 0.3. Agent B.
 
-- [ ] Block encoding: put a matrix inside a circuit.
-- [ ] Qubitization.
-- [ ] Quantum singular value transformation (QSVT).
-- [ ] Quantum walks (from papers; not seen in openQARP).
+- [x] Block encoding: put a matrix inside a circuit.
+- [x] Qubitization.
+- [x] Quantum singular value transformation (QSVT).
+- [x] Quantum walks (from papers; not seen in openQARP).
 
 ## 0.3 (continued): preparing circuits for hardware
 

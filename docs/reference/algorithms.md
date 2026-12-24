@@ -32,3 +32,13 @@
 ::: qcml.algorithms.ssvqe
 ::: qcml.algorithms.variational_imaginary_time
 ::: qcml.algorithms.variational_real_time
+::: qcml.algorithms.block_encode
+::: qcml.algorithms.BlockEncoding
+::: qcml.algorithms.qubitization_walk
+::: qcml.algorithms.qsp_phases
+::: qcml.algorithms.qsvt_circuit
+::: qcml.algorithms.continuous_walk
+::: qcml.algorithms.coined_walk_circuit
+::: qcml.algorithms.coined_walk
+::: qcml.algorithms.szegedy_walk_circuit
+::: qcml.algorithms.WalkResult

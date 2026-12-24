@@ -35,6 +35,7 @@ It is a Python library. It gives you, in one package:
 | describe a circuit and run it on a backend | [Circuits and backends](guides/circuits.md) |
 | find the lowest energy or split a graph | [Variational algorithms](guides/algorithms.md) |
 | simulate time evolution, read phases or search | [Time evolution, phases and search](guides/quantum-algorithms.md) |
+| apply a polynomial to a matrix or run a quantum walk | [Block encoding, QSVT and walks](guides/spectral.md) |
 | measure, add noise and reduce errors | [Measurement and noise](guides/measurement.md) |
 | find the right model and its main settings | [Models](guides/models.md) |
 | run large, fair, resumable comparisons | [Benchmarking](guides/benchmarking.md) |
