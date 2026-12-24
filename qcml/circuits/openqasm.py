@@ -36,7 +36,26 @@ __all__ = ["from_openqasm3", "to_openqasm3"]
 # Writing
 # --------------------------------------------------------------------------- #
 
-_PLAIN = frozenset("h x y z s t rx ry rz p cx cz swap ccx crz cp".split())
+_PLAIN = frozenset(
+    [
+        "h",
+        "x",
+        "y",
+        "z",
+        "s",
+        "t",
+        "rx",
+        "ry",
+        "rz",
+        "p",
+        "cx",
+        "cz",
+        "swap",
+        "ccx",
+        "crz",
+        "cp",
+    ]
+)
 
 
 def _number(value) -> str:
@@ -496,14 +515,14 @@ def _arithmetic(line: int, operator: str, a, b):
 
 # name -> (number of values, number of qubits)
 _STANDARD = {
-    **dict.fromkeys("x y z h s sdg t tdg sx id".split(), (0, 1)),
-    **dict.fromkeys("p rx ry rz phase u1".split(), (1, 1)),
+    **dict.fromkeys(["x", "y", "z", "h", "s", "sdg", "t", "tdg", "sx", "id"], (0, 1)),
+    **dict.fromkeys(["p", "rx", "ry", "rz", "phase", "u1"], (1, 1)),
     "u2": (2, 1),
     "u3": (3, 1),
-    **dict.fromkeys("cx CX cy cz ch swap".split(), (0, 2)),
-    **dict.fromkeys("cp cphase crx cry crz".split(), (1, 2)),
+    **dict.fromkeys(["cx", "CX", "cy", "cz", "ch", "swap"], (0, 2)),
+    **dict.fromkeys(["cp", "cphase", "crx", "cry", "crz"], (1, 2)),
     "cu": (4, 2),
-    **dict.fromkeys("ccx cswap".split(), (0, 3)),
+    **dict.fromkeys(["ccx", "cswap"], (0, 3)),
 }
 _BUILT_IN = {"U": (3, 1), "gphase": (1, 0)}
 
