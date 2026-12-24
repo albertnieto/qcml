@@ -58,7 +58,9 @@ def preparation_matrix(amplitudes) -> np.ndarray:
     """
     target = np.asarray(amplitudes, dtype=float)
     mirror = -target
-    mirror[0] += 1
+    # 1 - target[0] loses digits when target[0] is close to 1.
+    others = target[1:] @ target[1:]
+    mirror[0] = others / (1 + target[0]) if target[0] > 0 else 1 - target[0]
     length = mirror @ mirror
     identity = np.eye(len(target))
     if length < 1e-30:

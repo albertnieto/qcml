@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from qcml.algorithms import block_encode, phase_estimation, qubitization_walk
+from qcml.algorithms.block_encoding import preparation_matrix
 from qcml.operators import PauliSum
 
 HAMILTONIAN = PauliSum([("ZZ", 0.7), ("XI", -0.5), ("IY", 0.3), ("II", -0.2)])
@@ -108,3 +109,11 @@ def test_walk_has_the_energies_in_its_phases():
 def test_walk_needs_an_encoding_that_is_its_own_inverse():
     with pytest.raises(ValueError, match="inverse"):
         qubitization_walk(block_encode(random_matrix(2)))
+
+
+@pytest.mark.parametrize("angle", [1e-8, 3e-8, 1e-4, 1.0])
+def test_preparation_matrix_is_exact_near_the_first_state(angle):
+    amplitudes = np.array([np.cos(angle), np.sin(angle)])
+    matrix = preparation_matrix(amplitudes)
+    np.testing.assert_allclose(matrix[:, 0], amplitudes, rtol=0, atol=1e-14)
+    np.testing.assert_allclose(matrix @ matrix, np.eye(2), atol=1e-14)
