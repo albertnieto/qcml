@@ -105,6 +105,11 @@ The rest of 0.3 and the later versions follow. 0.2.1 above is finished first.
 - realsv becomes the default backend in 1.0. All other backends, NumPy
   included, are then optional. Nothing before 1.0 may require realsv, because it
   is not public yet.
+- Algorithms exist twice on purpose. qcml has them in Python, readable and
+  able to run on any backend. realsv has its own fast versions in Rust. We may
+  start the Python version from realsv or openQARP code. When both have an
+  algorithm, a test checks that they give the same results (run only where
+  realsv is installed).
 - A folder is created only when it has code in it.
 - Every method is checked against a known exact answer or the formula in its
   paper. Moving old code must not change any result.
