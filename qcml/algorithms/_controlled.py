@@ -52,6 +52,9 @@ def controlled(gates, controls) -> list[tuple]:
         return list(gates)
     out = []
     for name, qubits, *values in gates:
+        if name in ("delay", "barrier"):  # change no state: nothing to control
+            out.append((name, qubits, *values))
+            continue
         extra = controls
         if name == "controlled":
             count, name, *values = values
