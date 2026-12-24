@@ -164,6 +164,7 @@ def test_language_features():
     for i in range(2):
         gates += [("ry", (i,), 2 * (PI / 4 + i)), ("cx", (i, i + 1))]
     gates += [("rz", (i,), np.sin(PI / 4) ** 2) for i in (2, 0)] + [("h", (2,))]
+    gates += [("barrier", (0, 1, 2))]
     assert_same(text, 3, gates)
 
 
@@ -285,9 +286,7 @@ def test_reads_what_qiskit_writes():
 @pytest.mark.parametrize(
     ("statement", "message"),
     [
-        ("defcal x $0 {}", "0.9"),
-        ("delay[10ns] q[0];", "0.9"),
-        ("box { x q[0]; }", "0.9"),
+        ("defcal x $0 {}", "read_openpulse"),
         ("extern f(int) -> int;", "not supported"),
         ('include "other.inc";', "stdgates"),
         ("nope q[0];", "unknown gate"),

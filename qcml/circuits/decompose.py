@@ -225,7 +225,7 @@ def _decompose(gates) -> list:
         if name in ("if", "while"):
             blocks = [tuple(_decompose(block)) for block in values[1:]]
             out.append((name, qubits, values[0], *blocks))
-        elif name in ("measure", "reset", "set", "delay"):
+        elif name in ("measure", "reset", "set", "delay", "barrier"):
             out.append((name, qubits, *values))
         elif name == "amplitudes":
             out += _prepare(values[0], qubits)
@@ -253,7 +253,7 @@ def _prepare(state, qubits) -> list:
 def decompose(circuit: Circuit) -> Circuit:
     """The same circuit using only ``rz``, ``ry``, ``cx`` and ``gphase``.
 
-    Measurement, reset, classical steps and delays stay; the blocks of ``if`` and
+    Measurement, reset, classical steps, delays and barriers stay; the blocks of ``if`` and
     ``while`` are rewritten too. The gate count is not the smallest possible; see
     :func:`qcml.circuits.simplify.simplify` to remove some.
 

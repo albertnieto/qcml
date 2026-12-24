@@ -72,6 +72,8 @@ def _rotation(angle: float, word: str) -> np.ndarray:
 
 def _append(qc: QuantumCircuit, name: str, qubits: tuple, *values) -> None:
     """Add one gate; ``qubits`` are positions in ``qc`` in qcml's order."""
+    if name in ("delay", "barrier"):
+        return  # no effect on an ideal state
     wires = [qc.num_qubits - 1 - q for q in qubits]
     if name in _SAME_NAME:
         getattr(qc, name)(*(float(v) for v in values), *wires)

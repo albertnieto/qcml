@@ -57,6 +57,8 @@ _ANGLES = {
 
 def _apply(name: str, qubits: tuple, *values) -> None:
     wires = list(qubits)
+    if name in ("delay", "barrier"):
+        return  # no effect on an ideal state
     if name in _FIXED:
         _FIXED[name](wires=wires)
     elif name in _ANGLES:

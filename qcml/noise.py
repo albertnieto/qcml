@@ -21,6 +21,13 @@ from dataclasses import dataclass
 import numpy as np
 
 
+def _damping(probability: float) -> list[np.ndarray]:
+    return [
+        np.array([[1, 0], [0, np.sqrt(1 - probability)]]),
+        np.array([[0, np.sqrt(probability)], [0, 0]]),
+    ]
+
+
 @dataclass(frozen=True)
 class NoiseModel:
     """Errors added while simulating.
@@ -35,15 +42,22 @@ class NoiseModel:
         amplitude_damping: Probability that an excited qubit (``1``) falls to
             ``0``.
         readout: Probability that a measurement reports the wrong bit.
+        t1: Time in seconds in which an excited qubit mostly decays (relaxation).
+        t2: Time in which a superposition mostly loses its phase (at most
+            ``2 * t1``; default ``2 * t1``). ``t1`` and ``t2`` act only during
+            ``delay``; gates take no time in this model.
 
     Raises:
-        ValueError: If a probability is outside ``[0, 1]``.
+        ValueError: If a probability is outside ``[0, 1]`` or a time does not
+            fit.
     """
 
     depolarizing: float = 0.0
     two_qubit_depolarizing: float | None = None
     amplitude_damping: float = 0.0
     readout: float = 0.0
+    t1: float | None = None
+    t2: float | None = None
 
     def __post_init__(self) -> None:
         for name in (
@@ -55,6 +69,26 @@ class NoiseModel:
             value = getattr(self, name)
             if value is not None and not 0 <= value <= 1:
                 raise ValueError(f"{name} must be between 0 and 1, got {value}")
+        for name in ("t1", "t2"):
+            value = getattr(self, name)
+            if value is not None and not value > 0:
+                raise ValueError(f"{name} must be a positive time, got {value}")
+        if self.t1 is not None and self.t2 is not None and self.t2 > 2 * self.t1:
+            raise ValueError("t2 cannot be longer than 2 * t1")
+
+    def delay_channels(self, duration: float) -> list[list[np.ndarray]]:
+        """Kraus matrices for one qubit that waits ``duration`` seconds."""
+        out = []
+        decay = 0.0 if self.t1 is None else duration / self.t1
+        if decay:
+            out.append(_damping(1 - np.exp(-decay)))
+        if self.t2 is not None:
+            # Damping already shrinks the phase by exp(-t / (2 t1)).
+            flip = (1 - np.exp(-(duration / self.t2 - decay / 2))) / 2
+            out.append(
+                [np.sqrt(1 - flip) * np.eye(2), np.sqrt(flip) * np.diag([1, -1])]
+            )
+        return out
 
     def channels(self, n_qubits: int) -> list[list[np.ndarray]]:
         """Error channels, as Kraus matrices, for each qubit of a gate."""
@@ -70,11 +104,5 @@ class NoiseModel:
                 [np.sqrt(1 - p) * np.eye(2)] + [np.sqrt(p / 3) * m for m in (x, y, z)]
             )
         if self.amplitude_damping:
-            g = self.amplitude_damping
-            out.append(
-                [
-                    np.array([[1, 0], [0, np.sqrt(1 - g)]]),
-                    np.array([[0, np.sqrt(g)], [0, 0]]),
-                ]
-            )
+            out.append(_damping(self.amplitude_damping))
         return out

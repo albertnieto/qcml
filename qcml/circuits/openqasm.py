@@ -134,6 +134,10 @@ def _statements(gates, indent: str = "") -> list[str]:
             out.append(f"{indent}c[{values[0]}] = measure q[{qubits[0]}];")
         elif name == "reset":
             out.append(f"{indent}reset q[{qubits[0]}];")
+        elif name in ("delay", "barrier"):
+            operands = ", ".join(f"q[{q}]" for q in qubits)
+            call = f"delay[{float(values[0])!r}s]" if name == "delay" else name
+            out.append(f"{indent}{call} {operands};")
         elif name == "set":
             out.append(f"{indent}c[{values[0]}] = {_expression(values[1])};")
         elif name in ("if", "while"):
@@ -218,7 +222,8 @@ def _fail(line: int, message: str):
 _MAX_ROUNDS = 10_000  # of a loop unrolled while reading
 _MAX_GATES = 1_000_000  # a short program must not be able to fill the memory
 _TYPES = frozenset({"int", "uint", "float", "angle", "bool"})
-_HARDWARE = "is a hardware pulse or timing statement, planned for qcml 0.9"
+_PULSE = "describes pulses; read the program with qcml.pulse.read_openpulse"
+_UNITS = {"ns": 1e-9, "us": 1e-6, "\u00b5s": 1e-6, "ms": 1e-3, "s": 1.0}
 _ASSIGN = ("=", "+=", "-=", "*=", "/=", "&=", "|=", "^=", "<<=", ">>=")
 # Weakest binding first.
 _OPERATORS = (
@@ -234,12 +239,18 @@ _OPERATORS = (
     ("*", "/", "%"),
 )
 _REFUSED = {
+    **dict.fromkeys(["defcal", "defcalgrammar", "cal"], _PULSE),
     **dict.fromkeys(
-        ["defcal", "defcalgrammar", "cal", "delay", "box", "duration", "stretch"],
-        _HARDWARE,
-    ),
-    **dict.fromkeys(
-        ["extern", "complex", "output", "pragma", "break", "continue", "end"],
+        [
+            "extern",
+            "complex",
+            "output",
+            "pragma",
+            "break",
+            "continue",
+            "end",
+            "stretch",
+        ],
         "is not supported",
     ),
 }
@@ -314,6 +325,14 @@ class _Parser:
             names.append(self.name())
         return names
 
+    def operands(self) -> list:
+        """Qubits up to the ``;``; none means all qubits."""
+        operands = []
+        while not self.accept(";"):
+            operands.append(self.expression())
+            self.accept(",")
+        return operands
+
     def statement(self) -> tuple:
         line, word = self.line, self.peek()
         if word in _REFUSED:
@@ -378,7 +397,7 @@ class _Parser:
                 self.accept(",")
             self.take(";")
             return (line, "array", name, kind, length, values)
-        if word == "const" or word in _TYPES:
+        if word == "const" or word in _TYPES or word == "duration":
             constant = self.accept("const")
             kind = self.take()
             self.size()
@@ -403,10 +422,16 @@ class _Parser:
             self.take(";")
             return (line, "input", name)
         if self.accept("barrier"):
-            while self.peek() != ";":
-                self.take()
-            self.take(";")
-            return (line, "nothing")
+            return (line, "barrier", self.operands())
+        if self.accept("delay"):
+            self.take("[")
+            length = self.expression()
+            self.take("]")
+            return (line, "delay", length, self.operands())
+        if self.accept("box"):
+            if self.peek() == "[":
+                _fail(line, "a box with a set duration is not supported")
+            return (line, "box", self.block())
         if self.accept("measure"):
             operand = self.expression()
             target = self.expression() if self.accept("->") else None
@@ -554,7 +579,14 @@ class _Parser:
                 _fail(line, f"not a bit string: {text}")
             return ("number", int(bits.replace("_", ""), 2))
         if kind == "number":
-            return ("number", float(text) if re.search(r"[.eE]", text) else int(text))
+            value = float(text) if re.search(r"[.eE]", text) else int(text)
+            unit = self.peek()
+            if unit == "dt" or unit in _UNITS:
+                self.take()
+                if unit == "dt":
+                    return ("dt", value)
+                return ("number", _Duration(value * _UNITS[unit]))
+            return ("number", value)
         if kind != "name":
             _fail(line, f"expected a value, found {text!r}")
         if text in _TYPES and self.peek() == "[":
@@ -651,8 +683,29 @@ def _arithmetic(line: int, operator: str, a, b):
     _fail(line, "a parameter can only be scaled and shifted")
 
 
+def _durations(line: int, operator: str, a, b):
+    both = isinstance(a, _Duration) and isinstance(b, _Duration)
+    plain = b if isinstance(a, _Duration) else a
+    scaled = not both and isinstance(plain, int | float)
+    if operator in ("+", "-") and both:
+        return _Duration(a + b if operator == "+" else a - b)
+    if operator == "*" and scaled:
+        return _Duration(float(a) * float(b))
+    if operator == "/" and both:
+        return float(a) / float(b)
+    if operator == "/" and scaled and isinstance(a, _Duration):
+        return _Duration(float(a) / b)
+    _fail(line, f"a duration cannot be used with {operator!r} like this")
+
+
 def _cast(line: int, kind: str, value):
     """``value`` as the OpenQASM type ``kind``; the type decides how ``/`` works."""
+    if kind == "duration":
+        if not isinstance(value, _Duration):
+            _fail(line, "expected a duration such as 100ns")
+        return value
+    if isinstance(value, _Duration):
+        _fail(line, "a duration cannot be used as a number")
     if isinstance(value, Parameter):
         if kind not in ("float", "angle"):
             _fail(line, f"an input parameter cannot become {kind!r}")
@@ -789,6 +842,10 @@ def _power(line: int, gates: list, k) -> list:
 # --------------------------------------------------------------------------- #
 
 
+class _Duration(float):
+    """A time in seconds."""
+
+
 @dataclass
 class _Bits:
     """A bit register: which classical bits of the circuit it holds."""
@@ -829,6 +886,7 @@ class _Reader:
         self.standard = False
         self.depth = 0
         self.constants: dict = {}
+        self.dt: float | None = None
         self.n_bits = 0
         # Names that existed outside the current measurement-dependent block.
         self.outside: set | None = None
@@ -838,6 +896,10 @@ class _Reader:
         kind = node[0]
         if kind == "number":
             return node[1]
+        if kind == "dt":
+            if self.dt is None:
+                _fail(line, "the unit dt needs from_openqasm3(..., dt=seconds)")
+            return _Duration(node[1] * self.dt)
         if kind == "name":
             name = node[1]
             if name in scope:
@@ -873,6 +935,8 @@ class _Reader:
         return self.combine(line, kind, a, b)
 
     def combine(self, line: int, operator: str, a, b):
+        if isinstance(a, _Duration) or isinstance(b, _Duration):
+            return _durations(line, operator, a, b)
         if isinstance(a, _Runtime) or isinstance(b, _Runtime):
             if isinstance(a, Parameter) or isinstance(b, Parameter):
                 _fail(line, "an input parameter cannot meet a measurement result")
@@ -1070,6 +1134,27 @@ class _Reader:
         bits = None if target is None else self.target_bits(line, scope, target)
         self.measure(line, scope, operand, bits)
 
+    def wires(self, line, scope, operands) -> tuple:
+        if not operands:
+            count = self.n_qubits or self.physical
+            return tuple(range(count))
+        qubits = [q for o in operands for q in self.qubits(line, o, scope)]
+        return tuple(dict.fromkeys(qubits))
+
+    def do_barrier(self, line, scope, operands) -> None:
+        self.gates.append(("barrier", self.wires(line, scope, operands)))
+
+    def do_delay(self, line, scope, length, operands) -> None:
+        duration = self.number(line, length, scope)
+        if not isinstance(duration, _Duration) or duration < 0:
+            _fail(line, "delay needs a duration of 0 or more, such as 100ns")
+        self.gates.append(("delay", self.wires(line, scope, operands), float(duration)))
+
+    def do_box(self, line, scope, body) -> None:
+        self.do_barrier(line, scope, [])
+        self.run(body, dict(scope))
+        self.do_barrier(line, scope, [])
+
     def do_reset(self, line, scope, operand) -> None:
         for q in self.qubits(line, operand, scope):
             self.gates.append(("reset", (q,)))
@@ -1228,6 +1313,8 @@ class _Reader:
             self.call_subroutine(line, scope, name, arguments + operands)
             return
         values = [self.number(line, a, scope) for a in arguments]
+        if any(isinstance(v, _Duration) for v in values):
+            _fail(line, "a duration cannot be used as an angle")
         if name in _BUILT_IN:
             n_values, n_qubits = _BUILT_IN[name]
         elif name in self.definitions:
@@ -1293,7 +1380,8 @@ class _Reader:
         self.gates, self.definitions = [], visible
         try:
             self.run(body, local)
-            if any(gate[0] in DYNAMIC for gate in self.gates):
+            self.gates = [g for g in self.gates if g[0] != "barrier"]
+            if any(gate[0] in DYNAMIC or gate[0] == "delay" for gate in self.gates):
                 _fail(line, f"gate {name!r} may only hold gates")
             return self.gates
         finally:
@@ -1326,7 +1414,7 @@ class _Reader:
         return None
 
 
-def from_openqasm3(text: str) -> Circuit:
+def from_openqasm3(text: str, dt: float | None = None) -> Circuit:
     """Read an OpenQASM 3 program into a :class:`Circuit`.
 
     ``input`` values become :class:`Parameter` objects in the order declared.
@@ -1335,6 +1423,7 @@ def from_openqasm3(text: str) -> Circuit:
 
     Args:
         text: The program.
+        dt: Length in seconds of the time unit ``dt``, if the program uses it.
 
     Returns:
         The circuit; its gates contain no definitions or modifiers, and loops only
@@ -1351,16 +1440,17 @@ def from_openqasm3(text: str) -> Circuit:
         (('h', (0,)), ('cx', (0, 1)))
     """
     reader = _Reader()
+    reader.dt = dt
     reader.run(_Parser(text).program(), {})
     n_qubits = reader.n_qubits or reader.physical
     if not n_qubits:
         raise ValueError("the program declares no qubit")
     gates = reader.gates
     end = len(gates)
-    while end and gates[end - 1][0] in ("measure", "set"):
+    while end and gates[end - 1][0] in ("measure", "set", "barrier"):
         end -= 1
     if not any(gate[0] in DYNAMIC for gate in gates[:end]):
-        gates = gates[:end]
+        gates = gates[:end] + [g for g in gates[end:] if g[0] == "barrier"]
     circuit = Circuit(n_qubits, gates)
     if circuit.n_params < reader.n_inputs:
         # A declared input that no gate uses still takes a place in ``params``.

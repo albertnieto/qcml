@@ -157,7 +157,6 @@ def test_classical_language(body, angle):
         ("while (true) x q[0];", "loop"),
         ("for int i in [0:3] { break; }", "not supported"),
         ("end;", "not supported"),
-        ("delay[10ns] q[0];", "0.9"),
         ("array[int, 2] a = {1}; ", "2 values"),
         ("array[int, 2] a = {1, 2}; rx(a[5]) q[0];", "out of range"),
     ],

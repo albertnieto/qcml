@@ -125,8 +125,8 @@ def cut_expectation(
     programs: tuple[list, list] = ([], [])
     angles: list[float] = []
     for name, qubits, *values in gates:
-        if name == "gphase":
-            continue  # a global phase changes no expectation value
+        if name in ("gphase", "delay", "barrier"):
+            continue  # these change no expectation value without noise
         sides = {side[q] for q in qubits}
         if len(sides) == 1:
             piece = sides.pop()

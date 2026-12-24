@@ -21,6 +21,9 @@ Besides gates, a circuit may measure and react to the result. These entries are
 called *dynamic*: ``("measure", (q,), bit)``, ``("reset", (q,))``,
 ``("set", (), bit, expression)``, ``("if", (), expression, then, else)`` and
 ``("while", (), expression, body)``, see :mod:`qcml.circuits.classical`.
+``("delay", qubits, seconds)`` and ``("barrier", qubits)`` change no state; a
+delay loses information when there is noise, and both keep gates from being
+merged across them.
 """
 
 from __future__ import annotations
@@ -63,6 +66,8 @@ GATES: dict[str, tuple[int | None, int | None]] = {
     "unitary": (None, 1),
     "amplitudes": (None, 1),
     "controlled": (None, None),
+    "delay": (None, 1),
+    "barrier": (None, 0),
     "measure": (1, 1),
     "reset": (1, 0),
     "set": (0, 2),
@@ -203,6 +208,11 @@ def _check_values(name: str, qubits: tuple, values: tuple) -> None:
             raise ValueError(
                 f"amplitudes on {len(qubits)} qubits must be a normalised vector"
             )
+    elif name in ("delay", "barrier"):
+        if not qubits:
+            raise ValueError(f"{name!r} needs at least one qubit")
+        if name == "delay" and not values[0] >= 0:
+            raise ValueError(f"delay needs a duration of 0 or more, got {values[0]!r}")
     elif name == "measure":
         if int(values[0]) != values[0] or values[0] < 0:
             raise ValueError(f"the classical bit must be 0 or more, got {values[0]!r}")
@@ -213,7 +223,13 @@ def _check_values(name: str, qubits: tuple, values: tuple) -> None:
         bits_used(values[0])
     elif name == "controlled":
         n_controls, inner, *rest = values
-        if inner not in GATES or inner in ("controlled", "amplitudes", *DYNAMIC):
+        if inner not in GATES or inner in (
+            "controlled",
+            "amplitudes",
+            "delay",
+            "barrier",
+            *DYNAMIC,
+        ):
             raise ValueError(f"unknown gate to control: {inner!r}")
         if not 1 <= n_controls <= len(qubits):
             raise ValueError("'controlled' needs at least one control qubit")
@@ -239,7 +255,7 @@ def _negated(value):
 
 
 def _inverse(name: str, qubits: tuple, values: tuple) -> tuple:
-    if name in _SELF_INVERSE:
+    if name in _SELF_INVERSE or name in ("delay", "barrier"):
         return (name, qubits, *values)
     if name in _NEGATE:
         return (name, qubits, _negated(values[0]))
