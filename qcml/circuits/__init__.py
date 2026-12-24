@@ -12,25 +12,39 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Building blocks of parameterised quantum circuits, chosen by name.
+"""Quantum circuits: a backend-free description, and named building blocks.
 
-A circuit has three parts: an *encoding* that loads the data into the qubits, an
-*ansatz* with trainable weights, and a *measurement* that reads numbers out.
-The functions only place PennyLane operations, so they work inside any QNode.
+:class:`Circuit` describes a circuit as a list of gates that any backend in
+:mod:`qcml.backends` can run.
+
+The named building blocks have three parts: an *encoding* that loads the data into
+the qubits, an *ansatz* with trainable weights, and a *measurement* that reads
+numbers out. Those functions only place PennyLane operations, so they work inside
+any QNode. They are imported when first used, so that describing a circuit needs
+no quantum library.
 """
 
-from qcml.circuits.ansatze import ANSATZE, get_ansatz
-from qcml.circuits.encodings import ENCODINGS, get_encoding
-from qcml.circuits.measurements import MEASUREMENTS, pauli_string_observables
-from qcml.circuits.orderings import ORDERINGS, amplitude_order
+from importlib import import_module
 
-__all__ = [
-    "ANSATZE",
-    "ENCODINGS",
-    "MEASUREMENTS",
-    "ORDERINGS",
-    "amplitude_order",
-    "get_ansatz",
-    "get_encoding",
-    "pauli_string_observables",
-]
+from qcml.circuits.ir import GATES, Circuit, Parameter
+
+_LAZY = {
+    "ANSATZE": "ansatze",
+    "get_ansatz": "ansatze",
+    "ENCODINGS": "encodings",
+    "get_encoding": "encodings",
+    "MEASUREMENTS": "measurements",
+    "pauli_string_observables": "measurements",
+    "ORDERINGS": "orderings",
+    "amplitude_order": "orderings",
+}
+
+__all__ = ["GATES", "Circuit", "Parameter", *sorted(_LAZY)]
+
+
+def __getattr__(name: str):
+    if name in _LAZY:
+        value = getattr(import_module(f"{__name__}.{_LAZY[name]}"), name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
