@@ -9,7 +9,8 @@ the project is built, tested or organised.
 `qcml` is the **Quantum Computational Methods Library**, in Python. Its main use
 is **benchmarking quantum vs. classical machine learning**, focused on kernel
 methods. It provides backend-free circuits (run on PennyLane or Qiskit, read and
-written as OpenQASM 3), classical kernels
+written as OpenQASM 3), variational algorithms (VQE, QAOA, VQD), classical
+kernels
 (NumPy / JAX / PyTorch), quantum kernels (PennyLane + JAX), scikit-learn
 compatible quantum and classical classifiers, a grid-search benchmark engine,
 synthetic dataset generators and a small state-vector simulator. It is public,
@@ -39,7 +40,7 @@ Plain pip works too: `pip install -e . && pip install --group dev` (pip ≥ 25.1
 | Coverage | `pytest --cov=qcml --cov-report=term-missing` |
 | Lint | `ruff check .` |
 | Format | `ruff format .` (check only: `ruff format --check .`) |
-| Doctests (examples in docstrings) | `pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/simulator/circuit.py qcml/utils/circuits.py qcml/utils/kernel.py qcml/bench/grid_search.py qcml/bench/benchmark.py qcml/bench/statistics.py qcml/metrics.py qcml/kernels/custom.py qcml/kernels/analysis.py qcml/kernels/combine.py qcml/kernels/bandwidth.py qcml/kernels/approximation.py qcml/kernels/multiple.py qcml/kernels/qiskit_kernels.py qcml/models/classical/kernel_models.py qcml/data/two_curves.py qcml/data/hidden_manifold.py qcml/data/linearly_separable.py qcml/data/bars_and_stripes.py qcml/data/classical.py qcml/data/spins.py qcml/data/registry.py qcml/data/real.py qcml/data/regression.py qcml/data/quantum.py qcml/models/classical/svc.py qcml/models/generative.py qcml/circuits/ir.py qcml/circuits/recording.py qcml/circuits/openqasm.py qcml/backends/__init__.py` |
+| Doctests (examples in docstrings) | `pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/simulator/circuit.py qcml/utils/circuits.py qcml/utils/kernel.py qcml/bench/grid_search.py qcml/bench/benchmark.py qcml/bench/statistics.py qcml/metrics.py qcml/kernels/custom.py qcml/kernels/analysis.py qcml/kernels/combine.py qcml/kernels/bandwidth.py qcml/kernels/approximation.py qcml/kernels/multiple.py qcml/kernels/qiskit_kernels.py qcml/models/classical/kernel_models.py qcml/data/two_curves.py qcml/data/hidden_manifold.py qcml/data/linearly_separable.py qcml/data/bars_and_stripes.py qcml/data/classical.py qcml/data/spins.py qcml/data/registry.py qcml/data/real.py qcml/data/regression.py qcml/data/quantum.py qcml/models/classical/svc.py qcml/models/generative.py qcml/circuits/ir.py qcml/circuits/recording.py qcml/circuits/openqasm.py qcml/backends/__init__.py qcml/operators.py qcml/problems.py qcml/optim.py qcml/algorithms/ansatz.py qcml/algorithms/vqe.py qcml/algorithms/qaoa.py qcml/algorithms/vqd.py` |
 | Build wheel + sdist | `python -m build && twine check dist/*` |
 | Build the docs (fails on broken links) | `uv pip install -e . --group docs && mkdocs build --strict` |
 | Run the examples | `pytest tests/test_examples.py` (they are marked slow) |
@@ -58,6 +59,9 @@ qcml/
                           and ansatze (loaded only when used)
   backends/               base.py (shared tasks) + one file per backend
   qml/                    re-exports qcml.kernels and qcml.models
+  algorithms/             vqe.py, qaoa.py, vqd.py, ansatz.py (use the backend interface only)
+  operators.py            PauliSum; problems.py: spin and graph problems
+  optim.py                optimizers (gradients come from Backend.objective)
   kernels/
     classical/            one file per kernel = dispatcher with `backend=` arg
       _backend.py         lazy loader: imports numpy/jax/torch sub-package on demand

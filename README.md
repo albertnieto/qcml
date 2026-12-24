@@ -21,6 +21,9 @@ classical one on this dataset?** It gives you, in one package:
 - **Circuits** — describe a circuit once and run it with PennyLane or Qiskit;
   read and write OpenQASM 3
   ([guide](https://albertnieto.github.io/qcml/guides/circuits/)).
+- **Algorithms** — VQE, QAOA and VQD with several optimizers, spin models and
+  graph problems
+  ([guide](https://albertnieto.github.io/qcml/guides/algorithms/)).
 - **Kernels** — 18 classical kernels that run on NumPy, JAX or PyTorch, and 11
   quantum kernels built with [PennyLane](https://pennylane.ai).
 - **Models** — 24 quantum classifiers (including variants) plus classical

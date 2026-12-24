@@ -18,6 +18,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - `from_openqasm3` and `to_openqasm3`, with our own reader for everything that
   does not depend on a measurement result.
 - `qcml.qml`: another name for `qcml.kernels` and `qcml.models`.
+- `qcml.algorithms`: VQE, QAOA and VQD, plus a `hardware_efficient` ansatz.
+- `qcml.operators.PauliSum` and `qcml.problems` (spin models, MaxCut, QUBO,
+  independent set).
+- `qcml.optim.minimize`: gradient descent, Rotosolve and SciPy optimizers.
+- `Backend.objective` and `Backend.gradient`: gradients on every backend.
 
 ### Changed
 
