@@ -1,6 +1,7 @@
 """Tests for the end-to-end benchmark runner."""
 
 import time
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -591,3 +592,18 @@ def test_training_sets_are_nested_and_keep_both_classes():
     assert np.sum(y[small[0]] == -1) == 3
     with pytest.raises(ValueError, match="only 75"):
         _splits(X, y, "classification", 3, 0.25, None, 76)
+
+
+def test_classical_baselines_can_be_named():
+    """Strong classical opponents run by name, without warnings from old options."""
+    from qcml.bench.benchmark import CLASSICAL_BASELINES
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        results = run_benchmark(
+            list(CLASSICAL_BASELINES), ["two_curves"], seeds=[0], n_samples=60
+        )
+    assert list(results["model"]) == list(CLASSICAL_BASELINES)
+    assert results["error"].isna().all() or (results["error"] == "").all()
+    # two_curves is not linear, so logistic regression stays low
+    assert results["test_score"].max() > 0.7

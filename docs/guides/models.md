@@ -105,10 +105,84 @@ the quantum part was not what made the model work.
 | `PerceptronCustom`, `KernelPerceptron` | Perceptrons that accept any two labels |
 | `KernelMLPClassifier` | Neural network with kernel layers (`"k"`, `"ck"`) |
 
+The benchmark also accepts four strong scikit-learn classifiers by name, each
+with a small search grid: `LogisticRegression`, `KNeighborsClassifier`,
+`RandomForestClassifier` and `GradientBoostingClassifier`.
+
+```python
+from qcml.bench import run_benchmark
+
+results = run_benchmark(
+    ["SVC", "RandomForestClassifier", "GradientBoostingClassifier"],
+    ["two_curves"],
+    seeds=[0],
+    n_samples=100,
+)
+print(results[["model", "test_score"]])
+```
+
 !!! tip "Always include a classical baseline"
     A quantum result only means something next to a well-tuned classical
     model on the same data. Give both a fair grid, as in the
     [tutorial](../tutorials/first-benchmark.md).
+
+## Generative models
+
+A *generative* model learns what the data looks like and then makes new samples.
+It needs no labels, so it is not a classifier and the benchmark does not run it.
+qcml has two classical ones, both for data made of zeros and ones:
+
+| Model | What it is |
+| --- | --- |
+| `RestrictedBoltzmannMachine` | scikit-learn's `BernoulliRBM`, plus sampling and exact probabilities |
+| `DeepEBM` | a small neural network gives each bit string a score (its *energy*; lower means more likely) |
+
+```python
+import numpy as np
+from qcml.data import generate_bars_and_stripes
+from qcml.models.generative import RestrictedBoltzmannMachine
+
+images, _ = generate_bars_and_stripes(400, 3, 3, noise_std=0.0, random_state=0)
+X = (images.reshape(len(images), -1) > 0).astype(int)
+
+model = RestrictedBoltzmannMachine(16, learning_rate=0.05, n_iter=200).fit(X)
+samples = model.sample(1000, num_steps=500)
+
+# how many new samples are real bars or stripes pictures?
+real = {tuple(row) for row in X}
+print(np.mean([tuple(row) in real for row in samples]))  # about 0.75
+print(len(real) / 2**9)  # random bits: about 0.03
+```
+
+So the model learned which pictures are real. It is much weaker at learning *how
+often* each one appears. To measure that, use
+`qcml.metrics.maximum_mean_discrepancy(data, samples)`: it is near 0 when two
+sets of samples come from the same distribution, and grows when they differ.
+In this example it is worse than for random bits, because the model draws some
+pictures far too often. Always tune the settings and check both numbers.
+
+With at most 20 bits, `model.probabilities()` gives the exact probability of
+every bit string. If a model has clearly separate favourites, sampling can take
+very many steps to move between them.
+
+## Differences from XanaduAI/qml-benchmarks
+
+The quantum models started from
+[qml-benchmarks](https://github.com/XanaduAI/qml-benchmarks). qcml keeps the
+circuits and training, except where the original did not match its paper or
+crashed. Numbers from these models can differ from the original:
+
+| Model | What qcml does differently |
+| --- | --- |
+| Data re-uploading (all variants) | one rotation `Rot(theta + w * x)` per layer, as in the paper, not two |
+| `DataReuploadingClassifierNoCost` | the cost matches how it predicts (cross entropy) |
+| `ProjectedQuantumKernel` | the bandwidth comes from the training data only |
+| `QuantumMetricLearner` | compares different points of a class, not each point with itself |
+| `QuantumBoltzmannMachine` | every pair of qubits has its own weight |
+| `WeiNet` | uses all nine shift operators |
+| `QuanvolutionalNeuralNetwork` | every filter gets its own random circuit |
+| `CircuitCentricClassifier`, `TreeTensorClassifier` | probabilities stay between 0 and 1 |
+| All | labels are checked, seeds make fits repeatable, not converging is a warning |
 
 ## Common settings of variational models
 

@@ -88,3 +88,7 @@ See [Models](../guides/models.md) for an overview.
 ::: qcml.models.KernelMLPClassifier
     options:
       members: [fit, predict]
+
+## Generative models
+
+::: qcml.models.generative

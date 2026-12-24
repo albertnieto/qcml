@@ -40,6 +40,14 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - Quantum kernels: `pauli_feature_map_kernel`, `z_feature_map_kernel` and
   `zz_feature_map_kernel` (same circuits as Qiskit, checked in the tests) and
   `hardware_efficient_kernel`.
+- `qcml.models.generative`: `RestrictedBoltzmannMachine` and `DeepEBM`,
+  energy-based generative models from qml-benchmarks, and
+  `qcml.metrics.maximum_mean_discrepancy` to score their samples. Unlike the
+  original, sampling is seeded without reusing random keys, `fit` returns the
+  model, and exact probabilities are computed directly.
+- The benchmark accepts `LogisticRegression`, `KNeighborsClassifier`,
+  `RandomForestClassifier` and `GradientBoostingClassifier` by name.
+- `qcml.utils.model.train` accepts `convergence_interval=None` (run every step).
 - `qiskit_fidelity_kernel`, `qiskit_projected_kernel` and `qiskit_states`: your
   own Qiskit circuit as a kernel (optional extra `qcml[qiskit]`).
 - `covariant_kernel` (Glick et al.) and the `labeling_cosets` dataset made for
