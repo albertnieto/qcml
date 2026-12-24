@@ -13,6 +13,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - `qcml.algorithms`: time evolution (`trotter_circuit`, `qdrift_circuit`),
   standard and iterative phase estimation, `qft`, Grover and amplitude
   amplification, and amplitude estimation.
+- `qcml.algorithms`: block encoding (`block_encode`), qubitization, quantum
+  singular value transformation (`qsp_phases`, `qsvt_circuit`), and continuous,
+  coined and Szegedy quantum walks.
 - `qcml.circuits.Circuit` and `Parameter`: describe a circuit without choosing a
   backend; `record` builds one from gate calls.
 - `qcml.backends`: run a circuit with PennyLane (works with `jax.jit`, `vmap` and

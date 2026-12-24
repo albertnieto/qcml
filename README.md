@@ -26,6 +26,8 @@ classical one on this dataset?** It gives you, in one package:
   ([guide](https://albertnieto.github.io/qcml/guides/algorithms/)).
   Time evolution, phase estimation, Grover search and amplitude estimation
   ([guide](https://albertnieto.github.io/qcml/guides/quantum-algorithms/)).
+  Block encoding, qubitization, QSVT and quantum walks
+  ([guide](https://albertnieto.github.io/qcml/guides/spectral/)).
 - **Measurement and noise** — mid-circuit measurement, noise, a limited number
   of runs, classical shadows, error mitigation and tomography
   ([guide](https://albertnieto.github.io/qcml/guides/measurement/)).
