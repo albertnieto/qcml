@@ -25,6 +25,7 @@ While the version is below 1.0, minor versions may contain breaking changes.
   (zero-noise extrapolation, readout correction) and `qcml.tomography`.
 - `qcml.qml`: another name for `qcml.kernels` and `qcml.models`.
 - `qcml.algorithms`: VQE, QAOA and VQD, plus a `hardware_efficient` ansatz.
+- ADAPT-VQE, SSVQE and variational real and imaginary time evolution.
 - `qcml.operators.PauliSum` and `qcml.problems` (spin models, MaxCut, QUBO,
   independent set).
 - `qcml.optim.minimize`: gradient descent, Rotosolve and SciPy optimizers.

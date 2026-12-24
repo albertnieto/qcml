@@ -14,18 +14,33 @@
 
 """Quantum algorithms, written against the backend interface of qcml."""
 
+from qcml.algorithms.adapt import AdaptVQEResult, adapt_vqe, qubit_pool
 from qcml.algorithms.ansatz import hardware_efficient
 from qcml.algorithms.qaoa import QAOAResult, qaoa, qaoa_circuit
+from qcml.algorithms.ssvqe import SSVQEResult, ssvqe
+from qcml.algorithms.variational_time import (
+    EvolutionResult,
+    variational_imaginary_time,
+    variational_real_time,
+)
 from qcml.algorithms.vqd import VQDResult, vqd
 from qcml.algorithms.vqe import VQEResult, vqe
 
 __all__ = [
+    "AdaptVQEResult",
+    "EvolutionResult",
     "QAOAResult",
+    "SSVQEResult",
     "VQDResult",
     "VQEResult",
+    "adapt_vqe",
     "hardware_efficient",
     "qaoa",
     "qaoa_circuit",
+    "qubit_pool",
+    "ssvqe",
+    "variational_imaginary_time",
+    "variational_real_time",
     "vqd",
     "vqe",
 ]
