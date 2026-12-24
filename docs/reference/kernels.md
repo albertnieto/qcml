@@ -47,6 +47,11 @@ Each kernel takes `backend="numpy"`, `"jax"` or `"torch"`.
 ::: qcml.kernels.combine.CombinedKernel
 ::: qcml.kernels.bandwidth.median_gamma
 
+## Shots and noise
+
+::: qcml.kernels.analysis.sample_kernel
+::: qcml.kernels.analysis.depolarize_kernel
+
 ## Concentration check
 
 ::: qcml.kernels.analysis.kernel_concentration
@@ -73,6 +78,7 @@ Each kernel takes `backend="numpy"`, `"jax"` or `"torch"`.
     options:
       members:
         - fidelity_kernel
+        - noisy_fidelity_kernel
         - projected_kernel
         - pauli_observables
         - train_kernel_alignment

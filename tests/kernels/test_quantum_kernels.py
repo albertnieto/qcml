@@ -32,6 +32,7 @@ CASES = [
     (qk.separable_kernel, {"encoding_layers": 3}),
     (qk.projected_quantum_kernel, {}),
     (qk.projected_quantum_kernel, {"embedding": "IQP"}),
+    (qk.projected_quantum_kernel, {"paulis": "XZ", "subsystem": 2}),
     (qk.iqp_embedding_kernel, {}),
     (qk.iqp_embedding_kernel, {"repeats": 2}),
     (qk.iqp_embedding_kernel, {"repeats": 2, "feature_map": "havlicek"}),
@@ -443,3 +444,59 @@ def test_one_feature_hardware_efficient(data):
     X = data[0][:, :1]
     K = qk.hardware_efficient_kernel.gram_matrix(X, X, rotations=("Y",), layers=1)
     np.testing.assert_allclose(K, np.cos((X - X.T) / 2) ** 2, atol=1e-12)
+
+
+def _reduced(state, keep, n):
+    """Reduced density matrix of the qubits ``keep`` (qubit 0 most significant)."""
+    psi = np.moveaxis(state.reshape((2,) * n), keep, range(len(keep)))
+    psi = psi.reshape(2 ** len(keep), -1)
+    return psi @ psi.conj().T
+
+
+@pytest.mark.parametrize(
+    ("subsystem", "groups", "pairs"),
+    [
+        (1, "linear", [(0,), (1,), (2,)]),
+        (2, "linear", [(0, 1), (1, 2)]),
+        (2, "circular", [(2, 0), (0, 1), (1, 2)]),
+        (2, "full", [(0, 1), (0, 2), (1, 2)]),
+        (3, "linear", [(0, 1, 2)]),
+    ],
+)
+def test_projected_kernel_compares_reduced_states(data, subsystem, groups, pairs):
+    X, _ = data
+
+    @qml.qnode(qml.device("default.qubit", wires=3))
+    def state(x):
+        qml.IQPEmbedding(x, wires=range(3), n_repeats=2)
+        return qml.state()
+
+    states = [np.asarray(state(x)) for x in X]
+    reduced = [[_reduced(s, list(g), 3) for g in pairs] for s in states]
+    distance = np.array(
+        [
+            [sum(np.sum(np.abs(a - b) ** 2) for a, b in zip(r, s, strict=True))
+             for s in reduced]
+            for r in reduced
+        ]
+    )  # fmt: skip
+    got = qk.projected_quantum_kernel.gram_matrix(
+        X, X, embedding="IQP", gamma=0.4, subsystem=subsystem, groups=groups
+    )
+    np.testing.assert_allclose(got, np.exp(-0.4 * 2**subsystem * distance), atol=1e-12)
+
+
+def test_projected_features_with_fewer_measurements(data):
+    X, _ = data
+    full = qk.projected_quantum_features(X)
+    only_z = qk.projected_quantum_features(X, paulis="Z")
+    np.testing.assert_allclose(only_z, full[:, 8:], atol=1e-12)  # 4 qubits
+    for settings in (
+        {"paulis": "XX"},
+        {"paulis": "XA"},
+        {"subsystem": 0},
+        {"subsystem": 5},
+        {"subsystem": 2, "groups": "ring"},
+    ):
+        with pytest.raises(ValueError, match="paulis|subsystem|entanglement"):
+            qk.projected_quantum_features(X, **settings)

@@ -71,6 +71,7 @@ jax.config.update("jax_enable_x64", True)
 
 __all__ = [
     "fidelity_kernel",
+    "noisy_fidelity_kernel",
     "projected_kernel",
     "pauli_observables",
     "train_kernel_alignment",
@@ -194,6 +195,132 @@ def fidelity_kernel(
         states1 = _map_in_chunks(lambda chunk: fn(chunk, p), X1)
         states2 = _map_in_chunks(lambda chunk: fn(chunk, p), X2)
         return _fidelity_gram(states1, states2)
+
+    def kernel(x1, x2, params=None):
+        return gram(jnp.atleast_2d(x1), jnp.atleast_2d(x2), params)[0, 0]
+
+    return _with_gram(kernel, gram)
+
+
+def _gates(operation) -> list:
+    """``operation`` as a list of gates: templates and large gates are split."""
+    is_template = not type(operation).__module__.startswith("pennylane.ops")
+    if (is_template or len(operation.wires) > 2) and operation.has_decomposition:
+        return [g for part in operation.decomposition() for g in _gates(part)]
+    return [operation]
+
+
+def noisy_fidelity_kernel(
+    embedding: Callable,
+    n_qubits: int | None = None,
+    single_qubit_error: float = 0.0,
+    two_qubit_error: float = 0.0,
+    readout_error: float = 0.0,
+) -> Callable:
+    r"""The fidelity kernel of your circuit on a **noisy** simulated device.
+
+    The overlap circuit :math:`U(x)` then :math:`U(x')^\dagger` is simulated
+    with a density matrix (PennyLane ``default.mixed``), and the kernel is the
+    probability of reading all zeros:
+
+    * after every gate, each qubit it touched gets depolarising noise
+      (``qml.DepolarizingChannel``) with the one- or two-qubit error;
+    * before reading, each qubit's bit is flipped with ``readout_error``.
+
+    Every pair of points is one simulation, so this is much slower than
+    :func:`fidelity_kernel` and meant for small problems. With noise the result
+    is no longer exactly a kernel: ``k(x, x) < 1`` and the matrix may need
+    :func:`~qcml.kernels.analysis.nearest_psd`. For a finite number of
+    measurements pass the matrix to
+    :func:`~qcml.kernels.analysis.sample_kernel`.
+
+    Args:
+        embedding: ``embedding(x, wires)`` or ``embedding(x, wires, params)``,
+            as for :func:`fidelity_kernel`. PennyLane templates are split into
+            their gates.
+        n_qubits: Number of qubits. By default one per feature.
+        single_qubit_error: Error probability after a one-qubit gate.
+        two_qubit_error: Error probability (per qubit) after a two-qubit gate.
+        readout_error: Probability of reading a qubit wrongly.
+
+    Returns:
+        A kernel ``k(x1, x2, params=None)`` with
+        ``k.gram_matrix(X1, X2, params=None)``. If ``X1`` equals ``X2`` each
+        pair is simulated once and the matrix is symmetric.
+
+    Raises:
+        ValueError: If an error rate is outside ``[0, 1]`` or ``embedding`` has
+            the wrong signature.
+
+    Example:
+        >>> import numpy as np
+        >>> import pennylane as qml
+        >>> def circuit(x, wires):
+        ...     qml.AngleEmbedding(x, wires=wires, rotation="Y")
+        >>> kernel = noisy_fidelity_kernel(circuit, readout_error=0.1)
+        >>> round(float(kernel(np.array([0.4]), np.array([0.4]))), 6)
+        0.9
+    """
+    needs_params = _check_embedding(embedding)
+    errors = (single_qubit_error, two_qubit_error, readout_error)
+    if not all(0 <= e <= 1 for e in errors):
+        raise ValueError(f"Error probabilities must be between 0 and 1, got {errors}.")
+    cache: dict[int, Callable] = {}
+
+    def probability_fn(n: int) -> Callable:
+        if n not in cache:
+            wires = list(range(n))
+            dev = qml.device("default.mixed", wires=n)
+
+            def gates(x, params):
+                with qml.queuing.QueuingManager.stop_recording():
+                    tape = qml.tape.make_qscript(_apply)(embedding, x, wires, params)
+                    return [g for op in tape.operations for g in _gates(op)]
+
+            def run(gate):
+                qml.apply(gate)
+                error = two_qubit_error if len(gate.wires) > 1 else single_qubit_error
+                if error:
+                    for w in gate.wires:
+                        qml.DepolarizingChannel(error, wires=w)
+
+            @qml.qnode(dev, interface="jax")
+            def overlap(x1, x2, params):
+                for gate in gates(x1, params):
+                    run(gate)
+                for gate in reversed(gates(x2, params)):
+                    with qml.queuing.QueuingManager.stop_recording():
+                        inverse = qml.adjoint(gate, lazy=False)
+                    run(inverse)
+                if readout_error:
+                    for w in wires:
+                        qml.BitFlip(readout_error, wires=w)
+                return qml.probs(wires=wires)
+
+            cache[n] = jax.jit(
+                jax.vmap(lambda a, b, p: overlap(a, b, p)[0], in_axes=(0, 0, None))
+            )
+        return cache[n]
+
+    def gram(X1, X2, params=None):
+        _check_params(needs_params, params)
+        X1, X2 = _as_matrix(X1), _as_matrix(X2)
+        if X1.shape[1] != X2.shape[1]:
+            raise ValueError("X1 and X2 must have the same number of features.")
+        d = X1.shape[1]
+        fn = probability_fn(_n_qubits(n_qubits, d))
+        p = None if params is None else jnp.asarray(params, dtype=jnp.float64)
+        symmetric = X1.shape == X2.shape and bool(jnp.array_equal(X1, X2))
+        if symmetric:
+            rows, cols = np.triu_indices(len(X1))
+        else:
+            rows, cols = (i.ravel() for i in np.indices((len(X1), len(X2))))
+        pairs = jnp.concatenate([X1[rows], X2[cols]], axis=1)
+        values = _map_in_chunks(lambda c: fn(c[:, :d], c[:, d:], p), pairs)
+        K = jnp.zeros((len(X1), len(X2))).at[rows, cols].set(values)
+        if symmetric:
+            K = K.at[cols, rows].set(values)
+        return K
 
     def kernel(x1, x2, params=None):
         return gram(jnp.atleast_2d(x1), jnp.atleast_2d(x2), params)[0, 0]
