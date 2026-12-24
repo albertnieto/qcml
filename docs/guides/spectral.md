@@ -27,8 +27,16 @@ print(block_encode(matrix).alpha)  # the largest singular value
 ```
 
 A `PauliSum` is encoded as a weighted mix of its words. A matrix needs only one
-extra qubit, but uses one large `unitary` gate, so it is for simulation and not
-yet for hardware.
+extra qubit, but uses one large `unitary` gate. Real computers only have small
+gates; `decompose` rewrites the circuit in them (see
+[Preparing for hardware](hardware.md)):
+
+```python
+from qcml.circuits.decompose import decompose
+
+small_gates = decompose(block_encode(matrix).circuit)
+print(sorted({gate[0] for gate in small_gates.gates}))  # only small gates
+```
 
 ## Qubitization
 
