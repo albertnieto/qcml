@@ -18,6 +18,24 @@
 qcml ayuda a responder una pregunta de forma justa: **¿un modelo cuántico
 supera a uno clásico en este conjunto de datos?** En un solo paquete ofrece:
 
+- **Circuitos** — describe un circuito una vez y ejecútalo con PennyLane o
+  Qiskit; lee y escribe OpenQASM 3
+  ([guía](https://albertnieto.github.io/qcml/guides/circuits/)).
+- **Algoritmos**
+  - VQE, ADAPT-VQE, SSVQE, VQD, QAOA y evolución temporal variacional, con
+    modelos de espines y problemas de grafos
+    ([guía](https://albertnieto.github.io/qcml/guides/algorithms/)).
+  - Evolución temporal, estimación de fase, búsqueda de Grover y estimación de
+    amplitud
+    ([guía](https://albertnieto.github.io/qcml/guides/quantum-algorithms/)).
+  - Codificación en bloques, qubitización, QSVT y caminatas cuánticas
+    ([guía](https://albertnieto.github.io/qcml/guides/spectral/)).
+- **Preparación para hardware** — reescribe circuitos con puertas pequeñas,
+  simplifícalos, cuenta los recursos, córtalos en dos y simula pulsos
+  ([guía](https://albertnieto.github.io/qcml/guides/hardware/)).
+- **Medidas y ruido** — medidas en mitad del circuito, ruido, un número
+  limitado de ejecuciones, sombras clásicas, mitigación de errores y tomografía
+  ([guía](https://albertnieto.github.io/qcml/guides/measurement/)).
 - **Kernels** — 18 kernels clásicos que funcionan con NumPy, JAX o PyTorch, y 11
   kernels cuánticos construidos con [PennyLane](https://pennylane.ai).
 - **Modelos** — 24 clasificadores cuánticos (incluidas variantes) y modelos
@@ -29,8 +47,7 @@ supera a uno clásico en este conjunto de datos?** En un solo paquete ofrece:
 - **Conjuntos de datos** — generadores de los benchmarks sintéticos usados en
   la literatura de QML (two curves, hidden manifold, hyperplanes, bars and
   stripes, …).
-- **Un pequeño simulador de vector de estado** — para docencia y experimentos
-  rápidos.
+- **Un pequeño simulador de vector de estado** (obsoleto, se eliminará en 1.0).
 
 ## Instalación
 

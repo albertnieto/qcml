@@ -9,8 +9,11 @@ It is a Python library. It gives you, in one package:
 
 - **Circuits.** Describe a circuit once and run it on PennyLane or Qiskit, or
   read and write it as OpenQASM 3.
-- **Algorithms.** VQE, QAOA and VQD (find low energies or good answers by
-  adjusting a circuit), with spin models and graph problems.
+- **Algorithms.** Methods that adjust a circuit to find low energies or good
+  answers (VQE, QAOA and others), and methods that need no adjusting: time
+  evolution, phase estimation, search, QSVT and quantum walks.
+- **Preparing for hardware.** Rewrite a circuit in small gates, simplify it and
+  count what it needs.
 - **Kernels.** 18 classical kernels that run on NumPy, JAX or PyTorch, and 11
   quantum kernels simulated with [PennyLane](https://pennylane.ai). A kernel
   is a function `k(x, y)` that measures how similar two data points are.
