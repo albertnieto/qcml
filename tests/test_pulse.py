@@ -244,3 +244,56 @@ def test_openpulse_mistakes(body, message):
     text = 'OPENQASM 3.0; include "stdgates.inc"; defcalgrammar "openpulse";\n' + body
     with pytest.raises(ValueError, match=message):
         read_openpulse(text).schedule()
+
+
+@pytest.mark.parametrize(
+    ("body", "nanoseconds"),
+    [
+        ("x $0; delay[5ns] $1; x $1;", 25),
+        ("delay[50ns] $1; x $1;", 70),
+        ("x $0; barrier $0, $1; x $1;", 40),
+        ("x $0; barrier; x $1;", 40),
+        ("x $0; delay[30ns] $1;", 30),
+    ],
+)
+def test_waiting_counts_on_qubits_without_pulses_yet(body, nanoseconds):
+    header = """OPENQASM 3.0; include "stdgates.inc"; defcalgrammar "openpulse";
+    cal { extern port d0; extern port d1;
+          frame a = newframe(d0, 5.0e9, 0); frame b = newframe(d1, 5.0e9, 0); }
+    defcal x $0 { play(a, constant(1.0, 20ns)); }
+    defcal x $1 { play(b, constant(1.0, 20ns)); }
+    """
+    schedule = read_openpulse(header + body).schedule()
+    assert schedule.duration == pytest.approx(nanoseconds * 1e-9)
+    schedule.unitary(Device([5.0e9, 5.0e9], drives={"d0": 0, "d1": 1}))
+
+
+@pytest.mark.parametrize("shifted", ["a", "b"])
+def test_frames_of_one_qubit_must_be_shifted_together(shifted):
+    device = Device([5.0e9], drives={"d0": 0})
+    frames = {name: Frame(name, "d0", 5.0e9) for name in ("a", "b")}
+    schedule = Schedule()
+    for frame in frames.values():
+        schedule.play(frame, constant(1.0, 10e-9))
+    schedule.shift_phase(frames[shifted], 1.0)
+    with pytest.raises(ValueError, match="phase shifts"):
+        schedule.unitary(device)
+
+
+@pytest.mark.parametrize(
+    ("make", "message"),
+    [
+        (lambda: Device([5.0e9], drives={"d0": 1}), "qubit"),
+        (lambda: Device([5.0e9], drives={}, couplers={"c": ((0, 7), "ZX")}), "qubit"),
+        (lambda: Device([5.0e9, 5.0e9], {}, {"c": ((0, 1), "ZXZ")}), "Pauli word"),
+        (lambda: Device([5.0e9], drives={"d0": 0}, rabi_rate=-1.0), "rabi_rate"),
+        (lambda: gaussian(1.0, 10e-9, 0.0), "sigma"),
+        (lambda: drag(1.0, 10e-9, -1e-9, 0.0), "sigma"),
+        (lambda: gaussian_square(1.0, 10e-9, 20e-9, 1e-9), "square_width"),
+        (lambda: Schedule().unitary(Device([5.0e9], drives={}), dt=0), "dt"),
+        (lambda: Schedule().unitary(Device([5.0e9], drives={}), dt=-1e-9), "dt"),
+    ],
+)
+def test_bad_pulse_values_are_refused(make, message):
+    with pytest.raises(ValueError, match=message):
+        make()

@@ -211,9 +211,8 @@ class PulseProgram:
                 operands = rest[-1]
                 qubits = self._reader.wires(line, self._scope, operands)
                 frames = self._frames_of(used, qubits)
-                if kind == "barrier":
-                    schedule.barrier(*frames)
-                else:
+                schedule.barrier(*frames)  # start when the qubits are free
+                if kind == "delay":
                     length = self._number(line, rest[0], self._scope)
                     schedule.delay(float(length), *frames)
             else:
@@ -227,9 +226,14 @@ class PulseProgram:
         return value
 
     def _frames_of(self, used: dict, qubits) -> list[Frame]:
-        """Frames that gates on these qubits have used so far."""
+        """Frames that gates on these qubits have used so far.
+
+        Each qubit also has a frame without a port that only keeps its time, so
+        that waiting counts before the first pulse.
+        """
         names = sorted({name for q in qubits for name in used.get(q, ())})
-        return [self._frames[name] for name in names]
+        idle = [Frame(f"${q}", "", 0.0) for q in qubits]
+        return [self._frames[name] for name in names] + idle
 
     def _find(self, line, name: str, values: list, wires: list) -> _Calibration:
         best, best_score = None, None
@@ -275,10 +279,10 @@ class PulseProgram:
             elif kind in ("delay", "barrier"):
                 own.update(t for t in rest[-1] if t in self._frames)
         # A calibration starts when its frames and its qubits are free.
-        earlier = {f.name for f in self._frames_of(used, wires)}
+        earlier = self._frames_of(used, wires)
         for q in wires:
             used.setdefault(q, set()).update(own)
-        schedule.barrier(*(self._frames[n] for n in sorted(own | earlier)))
+        schedule.barrier(*earlier, *(self._frames[n] for n in sorted(own)))
 
         local = dict(zip(calibration.qubits, wires, strict=True))
 
