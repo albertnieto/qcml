@@ -14,6 +14,9 @@
 
 """Decomposition, simplification, unitary synthesis and resource counts."""
 
+import subprocess
+import sys
+
 import numpy as np
 import pytest
 from scipy.stats import unitary_group
@@ -230,3 +233,16 @@ def test_resources():
         "gphase": 1,
     }
     assert (out.depth, out.multi_qubit_gates, out.t_count, out.n_params) == (4, 2, 2, 1)
+
+
+def test_tools_are_importable_from_the_package():
+    # In a new interpreter, so no earlier import of a submodule changes the result.
+    code = (
+        "from qcml.circuits import decompose, resources, simplify, synthesize\n"
+        "assert all(map(callable, (decompose, resources, simplify, synthesize)))\n"
+        "import qcml.circuits.synthesis\n"
+        "from qcml.circuits.decompose import multiplexed\n"
+        "from qcml import circuits\n"
+        "assert callable(circuits.decompose) and callable(circuits.simplify)\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)

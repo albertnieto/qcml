@@ -10,10 +10,7 @@ controlled by *pulses*: short signals. This guide covers each step.
 does exactly the same.
 
 ```python
-from qcml.circuits import Circuit
-from qcml.circuits.decompose import decompose
-from qcml.circuits.resources import resources
-from qcml.circuits.simplify import simplify
+from qcml.circuits import Circuit, decompose, resources, simplify
 
 circuit = Circuit(3, [("h", (0,)), ("ccx", (0, 1, 2)), ("swap", (1, 2))])
 rewritten = simplify(decompose(circuit))  # simplify removes needless gates
@@ -33,7 +30,7 @@ A gate is described by a table of complex numbers, a *unitary matrix*.
 ```python
 import numpy as np
 
-from qcml.circuits.synthesis import synthesize
+from qcml.circuits import synthesize
 
 swap = np.eye(4)[[0, 2, 1, 3]]
 print(resources(synthesize(swap)).counts)
