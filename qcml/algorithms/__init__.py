@@ -14,6 +14,7 @@
 
 """Quantum algorithms, written against the backend interface of qcml."""
 
+from qcml.algorithms.adapt import AdaptVQEResult, adapt_vqe, qubit_pool
 from qcml.algorithms.amplitude import (
     AmplificationResult,
     AmplitudeEstimationResult,
@@ -32,17 +33,27 @@ from qcml.algorithms.phase_estimation import (
     qft,
 )
 from qcml.algorithms.qaoa import QAOAResult, qaoa, qaoa_circuit
+from qcml.algorithms.ssvqe import SSVQEResult, ssvqe
 from qcml.algorithms.time_evolution import qdrift_circuit, trotter_circuit
+from qcml.algorithms.variational_time import (
+    EvolutionResult,
+    variational_imaginary_time,
+    variational_real_time,
+)
 from qcml.algorithms.vqd import VQDResult, vqd
 from qcml.algorithms.vqe import VQEResult, vqe
 
 __all__ = [
+    "AdaptVQEResult",
     "AmplificationResult",
     "AmplitudeEstimationResult",
+    "EvolutionResult",
     "PhaseEstimationResult",
     "QAOAResult",
+    "SSVQEResult",
     "VQDResult",
     "VQEResult",
+    "adapt_vqe",
     "amplitude_amplification",
     "amplitude_amplification_circuit",
     "amplitude_estimation",
@@ -52,11 +63,15 @@ __all__ = [
     "phase_estimation",
     "phase_estimation_circuit",
     "phase_oracle",
-    "qdrift_circuit",
-    "qft",
-    "trotter_circuit",
     "qaoa",
     "qaoa_circuit",
+    "qdrift_circuit",
+    "qft",
+    "qubit_pool",
+    "ssvqe",
+    "trotter_circuit",
+    "variational_imaginary_time",
+    "variational_real_time",
     "vqd",
     "vqe",
 ]

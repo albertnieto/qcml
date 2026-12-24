@@ -123,3 +123,55 @@ found = minimize(
 )
 gradient = backend.gradient(ansatz, [("ZZ", 1.0)], found.x)
 ```
+
+## Growing the circuit: ADAPT-VQE
+
+VQE uses a circuit you choose. ADAPT-VQE builds one instead: it adds, one at a
+time, the operation that would lower the energy fastest.
+
+```python
+from qcml.algorithms import adapt_vqe
+from qcml.problems import transverse_field_ising
+
+chain = transverse_field_ising(3)
+grown = adapt_vqe(chain)
+print(grown.operators)  # the Pauli words it chose
+print(grown.energy, chain.ground_energy())
+```
+
+A *Pauli word* such as `"XY"` names a rotation on those qubits. The default list
+to choose from suits Hamiltonians with real numbers only; give `pool=` for
+others.
+
+## Several levels at once: SSVQE
+
+VQD finds levels one after the other. SSVQE finds them together: one circuit acts
+on several different start states.
+
+```python
+from qcml.algorithms import ssvqe
+
+levels = ssvqe([("ZI", 1.0), ("IZ", 0.4), ("XX", 0.5)], k=3)
+print(levels.energies)
+```
+
+## Following time with a circuit
+
+The *Schroedinger equation* says how a quantum state changes in time. These two
+functions change the values of a circuit so that its state follows it.
+
+- `variational_real_time` follows the real change in time.
+- `variational_imaginary_time` uses time multiplied by `i`. This is not
+  something nature does, but the state moves towards the lowest energy.
+
+```python
+from qcml.algorithms import variational_imaginary_time
+from qcml.circuits import Circuit, Parameter
+
+one = Circuit(1, [("ry", (0,), Parameter(0))])
+path = variational_imaginary_time([("Z", 1.0)], one, [1.5], time=3.0, steps=60)
+print(path.energies[0], path.energies[-1])  # goes down towards -1
+```
+
+Both need the full state, so they work only in simulation. The result is only as
+good as what the circuit can express.
