@@ -88,7 +88,7 @@ All optional installs, never required.
 
 ## 0.3
 
-- [ ] Change the `qcml.simulator` warning: it is removed in 1.0, not in 0.3,
+- [x] Change the `qcml.simulator` warning: it is removed in 1.0, not in 0.3,
       because its replacement (realsv) is not public yet.
 
 The rest of 0.3 and the later versions follow. 0.2.1 above is finished first.

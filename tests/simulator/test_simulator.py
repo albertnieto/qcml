@@ -216,5 +216,5 @@ def test_import_warns_about_removal():
 
     import qcml.simulator
 
-    with pytest.warns(FutureWarning, match="removed in qcml 0.3"):
+    with pytest.warns(FutureWarning, match="removed in qcml 1.0"):
         importlib.reload(qcml.simulator)
