@@ -86,8 +86,8 @@ All optional installs, never required.
 
 ## 0.3
 
-- [ ] Remove `qcml.simulator`. Do this only after realsv is public, so users have
-      a replacement.
+- [ ] Change the `qcml.simulator` warning: it is removed in 1.0, not in 0.3,
+      because its replacement (realsv) is not public yet.
 
 The rest of 0.3 and the later versions follow. 0.2.1 above is finished first.
 
@@ -102,6 +102,9 @@ The rest of 0.3 and the later versions follow. 0.2.1 above is finished first.
   dependency. We may read it and copy or adapt its code (Apache 2.0). A copied
   file keeps its copyright header, says what we changed, and we pass on the
   notices in its `NOTICE` file.
+- realsv becomes the default backend in 1.0. All other backends, NumPy
+  included, are then optional. Nothing before 1.0 may require realsv, because it
+  is not public yet.
 - A folder is created only when it has code in it.
 - Every method is checked against a known exact answer or the formula in its
   paper. Moving old code must not change any result.
@@ -162,13 +165,18 @@ Done when each one matches the exact answer on small problems and has a guide.
 ## 0.9: preparing circuits for hardware
 
 - [ ] Gate decomposition and circuit simplification.
-- [ ] Qubit routing (SABRE). openQARP's version is in C++, so we write our own.
 - [ ] Unitary synthesis.
 - [ ] Circuit cutting.
 - [ ] Resource estimation: count qubits, gates and depth.
 
-## 1.0: stable library
+## 1.0: realsv and a stable library
 
+Starts only when realsv is public.
+
+- [ ] Qubit routing (SABRE), written in realsv, not in qcml.
+- [ ] realsv is the default backend.
+- [ ] PennyLane, Qiskit and NumPy become optional backends.
+- [ ] Remove `qcml.simulator`.
 - [ ] Move the existing kernels and models to the backend interface.
 - [ ] One benchmark engine for models and algorithms.
 - [ ] Fix the public names; from here on, breaking them needs a new major
