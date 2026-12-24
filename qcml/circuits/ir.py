@@ -246,7 +246,7 @@ class Circuit:
             params = np.zeros(0)
         elif not hasattr(params, "shape"):
             params = np.asarray(params, dtype=float)
-        if params.ndim not in (1, 2) or params.shape[-1] < self.n_params:
+        if params.ndim not in (1, 2) or params.shape[-1] != self.n_params:
             raise ValueError(
                 f"the circuit needs {self.n_params} parameter(s), "
                 f"got shape {params.shape}"

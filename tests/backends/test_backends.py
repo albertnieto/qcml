@@ -206,9 +206,10 @@ def test_batches_keep_their_axis(backend):
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
-def test_too_few_parameters(backend):
+@pytest.mark.parametrize("values", [[0.1], [0.1, 0.2, 0.3]])
+def test_wrong_number_of_parameters(backend, values):
     with pytest.raises(ValueError, match="2 parameter"):
-        get_backend(backend).state(PARAMETRIC, [0.1])
+        get_backend(backend).state(PARAMETRIC, values)
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
