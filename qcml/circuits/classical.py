@@ -92,5 +92,9 @@ def evaluate(expression, bits: Sequence[int]):
     if kind == "bits":
         return sum(bits[i] << position for position, i in enumerate(rest[0]))
     if kind in BINARY:
-        return BINARY[kind](evaluate(rest[0], bits), evaluate(rest[1], bits))
+        a, b = evaluate(rest[0], bits), evaluate(rest[1], bits)
+        try:
+            return BINARY[kind](a, b)
+        except ZeroDivisionError:
+            raise ValueError("division by zero in a classical expression") from None
     return UNARY[kind](evaluate(rest[0], bits))

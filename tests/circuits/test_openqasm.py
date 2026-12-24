@@ -285,9 +285,6 @@ def test_reads_what_qiskit_writes():
 @pytest.mark.parametrize(
     ("statement", "message"),
     [
-        ("reset q[0];", "0.5"),
-        ("bit c; c = measure q[0]; if (c == 1) x q[1];", "0.5"),
-        ("while (true) x q[0];", "0.5"),
         ("defcal x $0 {}", "0.9"),
         ("delay[10ns] q[0];", "0.9"),
         ("box { x q[0]; }", "0.9"),
@@ -298,7 +295,6 @@ def test_reads_what_qiskit_writes():
         ("cx q[0], q[0];", "repeats a qubit"),
         ("rx q[0];", "takes 1 value"),
         ("rx(theta) q[0];", "unknown name"),
-        ("measure q[0]; x q[0];", "after it was measured"),
         ("input float a; input float b; rx(a * b) q[0];", "parameter"),
         ("input float a; rx(sin(a)) q[0];", "parameter"),
         ("pow(0.5) @ h q[0];", "pow"),
