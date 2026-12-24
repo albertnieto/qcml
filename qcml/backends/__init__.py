@@ -49,5 +49,12 @@ def get_backend(name: str = "pennylane") -> Backend:
     """
     if name not in _CLASSES:
         raise ValueError(f"unknown backend {name!r}; choose one of {BACKENDS}")
-    module = import_module(f"{__name__}.{name}")
+    try:
+        module = import_module(f"{__name__}.{name}")
+    except ImportError as error:
+        if name != "qiskit":
+            raise
+        raise ImportError(
+            f"the Qiskit backend needs Qiskit: pip install 'qcml[qiskit]' ({error})"
+        ) from error
     return getattr(module, _CLASSES[name])()

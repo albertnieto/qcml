@@ -14,6 +14,8 @@
 
 """Every backend must give the same states as the exact gate matrices."""
 
+import sys
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -414,3 +416,12 @@ def test_gate_list_matches_the_existing_qcnn_circuits(backend, name):
     np.testing.assert_allclose(
         get_backend(backend).probabilities(circuit, qubits=keep), run(), atol=1e-10
     )
+
+
+def test_a_missing_backend_library_says_how_to_install_it(monkeypatch):
+    monkeypatch.setitem(sys.modules, "qiskit", None)  # makes "import qiskit" fail
+    for name in [m for m in sys.modules if m.startswith("qiskit.")]:
+        monkeypatch.setitem(sys.modules, name, None)
+    monkeypatch.delitem(sys.modules, "qcml.backends.qiskit", raising=False)
+    with pytest.raises(ImportError, match=r"pip install 'qcml\[qiskit\]'"):
+        get_backend("qiskit")
