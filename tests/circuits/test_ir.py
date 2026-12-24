@@ -37,7 +37,7 @@ def test_scaled_parameter_binds_to_scale_times_value_plus_offset():
 
 
 @pytest.mark.parametrize(
-    "gates, message",
+    ("gates", "message"),
     [
         ([("nope", (0,))], "unknown gate"),
         ([("cx", (0,))], "acts on 2 qubits"),
