@@ -40,6 +40,7 @@ from qcml.data.quantum import (
     generate_discrete_log,
     generate_engineered,
     generate_ising_phases,
+    generate_labeling_cosets,
 )
 from qcml.data.real import load_breast_cancer, load_digits, load_iris, load_wine
 from qcml.data.regression import (
@@ -179,6 +180,11 @@ REGISTRY: dict[str, DatasetInfo] = {
         generate_ising_phases, 12, 2, "Pfeuty 1979",
         "ordered or disordered ground state of a spin chain",
         {"n_spins": 6},
+    ),
+    "labeling_cosets": DatasetInfo(
+        generate_labeling_cosets, 4, 2, "Glick et al. 2021",
+        "which of two cosets a set of qubit rotations belongs to",
+        {"n_features": 4},
     ),
 }  # fmt: skip
 

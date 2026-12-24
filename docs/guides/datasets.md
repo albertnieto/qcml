@@ -144,6 +144,7 @@ model here is **not** by itself a quantum advantage.
 | `adhoc` | Points labelled by a measurement after a quantum feature map (Havlíček et al. 2019) | Made so that this feature map separates it |
 | `discrete_log` | Bits of a number; the class depends on its discrete logarithm (Liu et al. 2021) | Hard for classical methods only for huge primes; the default is small |
 | `engineered` | Labels built to separate a quantum kernel from classical ones (Huang et al. 2021) | The gap is only against the classical kernels used to build it |
+| `labeling_cosets` | Rotations of qubits, in two hidden families (Glick et al. 2021) | Made for `covariant_kernel`, which knows the families' symmetry |
 | `ising_phases` | Measurements of a chain of spins; is it ordered? | A realistic physics task, not designed to be hard |
 
 A *feature map* turns a data point into a quantum state. A *discrete logarithm*

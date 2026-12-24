@@ -53,6 +53,8 @@ __all__ = [
     "KernelConcentrationWarning",
     "sample_kernel",
     "depolarize_kernel",
+    "classical_shadows",
+    "shadow_gram",
 ]
 
 _TOL = 1e-12
@@ -514,3 +516,178 @@ def depolarize_kernel(K, noise: float, n_qubits: int) -> np.ndarray:
     if n_qubits < 1:
         raise ValueError("n_qubits must be at least 1.")
     return (1 - noise) * K + noise / 2**n_qubits
+
+
+# --------------------------------------------------------------------------- #
+# Classical shadows
+# --------------------------------------------------------------------------- #
+
+# Snapshot codes 0..5: basis (X, Y, Z) times 2 plus the outcome bit.
+# tr(sigma sigma') with sigma = 3|s><s| - 1: 5 for equal states, -4 for the two
+# opposite states of one basis, 1/2 for states of different bases.
+_SHADOW_TRACES = np.full((6, 6), 0.5)
+for _basis in range(3):
+    _SHADOW_TRACES[2 * _basis : 2 * _basis + 2, 2 * _basis : 2 * _basis + 2] = [
+        [5.0, -4.0],
+        [-4.0, 5.0],
+    ]
+# rotations that turn a measurement of X, Y or Z into a computational one
+_BASIS_CHANGES = np.array(
+    [
+        np.array([[1, 1], [1, -1]]) / np.sqrt(2),
+        np.array([[1, -1j], [1, 1j]]) / np.sqrt(2),
+        np.eye(2),
+    ]
+)
+
+
+def classical_shadows(states, shots: int, seed=0) -> np.ndarray:
+    """Simulate random Pauli measurements of quantum states (Huang et al., 2020).
+
+    For every shot each qubit is measured in a random basis (X, Y or Z). The
+    record of bases and results is a *classical shadow*: a small description of
+    the state from which many of its properties can be estimated.
+
+    Args:
+        states: State vectors, shape ``(n_states, 2**n_qubits)``, qubit 0 the
+            most significant bit.
+        shots: Number of measurements of each state.
+        seed: Seed, or a list with one seed per state.
+
+    Returns:
+        ndarray: Integers of shape ``(n_states, shots, n_qubits)``. The value is
+        ``2 * basis + result`` with basis 0, 1, 2 for X, Y, Z and result 0 for
+        the eigenvalue +1, 1 for -1. These are also the states
+        ``|+>, |->, |i>, |-i>, |0>, |1>`` the qubit is left in. Measurements
+        from a real device in this form work with :func:`shadow_gram`.
+
+    Raises:
+        ValueError: If the states are not normalised vectors of length ``2**n``.
+    """
+    states = np.atleast_2d(np.asarray(states, dtype=complex))
+    n_qubits = states.shape[1].bit_length() - 1
+    if states.shape[1] != 2**n_qubits or n_qubits < 1:
+        raise ValueError("Each state needs length 2**n_qubits.")
+    if not np.allclose(np.linalg.norm(states, axis=1), 1.0, atol=1e-6):
+        raise ValueError("The states must have norm 1.")
+    if int(shots) != shots or shots < 1:
+        raise ValueError(f"shots must be a positive integer, got {shots!r}.")
+    shots = int(shots)
+    seeds = seed if isinstance(seed, list) else [(seed, i) for i in range(len(states))]
+    if len(seeds) != len(states):
+        raise ValueError("Pass one seed per state.")
+    out = np.empty((len(states), shots, n_qubits), dtype=np.int8)
+    index = np.arange(2**n_qubits)
+    for row, (state, one_seed) in enumerate(zip(states, seeds, strict=True)):
+        rng = np.random.default_rng(one_seed)
+        bases = rng.integers(3, size=(shots, n_qubits))
+        psi = np.broadcast_to(state, (shots, len(state)))
+        for q in range(n_qubits):
+            gates = _BASIS_CHANGES[bases[:, q]]
+            psi = np.einsum("tab,tibj->tiaj", gates, psi.reshape(shots, 2**q, 2, -1))
+            psi = psi.reshape(shots, -1)
+        cumulative = np.cumsum(np.abs(psi) ** 2, axis=1)
+        draw = rng.random(shots) * cumulative[:, -1]
+        outcome = (cumulative <= draw[:, None]).sum(axis=1)
+        bits = (index[outcome, None] >> np.arange(n_qubits - 1, -1, -1)) & 1
+        out[row] = 2 * bases + bits
+    return out
+
+
+def _shadow_encodings(S):
+    """Two matrices whose products give the summed traces of shot pairs.
+
+    ``left1[t] @ right2[u]`` is ``sum_i tr(sigma_i^(t) sigma_i^(u))``; a matrix
+    product is much faster than looking up every pair of snapshots.
+    """
+    one_hot = np.eye(6, dtype=np.float32)[S]  # (shots, n_qubits, 6)
+    right = one_hot @ _SHADOW_TRACES.astype(np.float32)
+    return one_hot.reshape(len(S), -1), right.reshape(len(S), -1)
+
+
+def _shadow_log(first, second, n_qubits, gamma, tau, skip_diagonal=False) -> float:
+    """``log k`` of two encoded shadows."""
+    traces = (first[0] @ second[1].T).astype(float) / n_qubits
+    values = np.exp(gamma * traces)
+    if skip_diagonal:
+        t = len(values)
+        return tau * (values.sum() - np.trace(values)) / (t * (t - 1))
+    return tau * values.mean()
+
+
+def shadow_gram(
+    shadows1,
+    shadows2,
+    gamma: float = 1.0,
+    tau: float = 1.0,
+    exclude_self_pairs: bool = False,
+) -> np.ndarray:
+    r"""The shadow kernel between measured quantum states (Huang et al., 2022).
+
+    With :math:`\sigma^{(t)}_i = 3|s^{(t)}_i\rangle\langle s^{(t)}_i| - I`, the
+    state left by shot ``t`` on qubit ``i``, and ``T`` shots,
+
+    .. math::
+        k(S, \tilde S) = \exp\Big(\frac{\tau}{T^2}\sum_{t,t'=1}^{T}
+        \exp\Big(\frac{\gamma}{n}\sum_{i=1}^{n}
+        \mathrm{tr}\big(\sigma^{(t)}_i \tilde\sigma^{(t')}_i\big)\Big)\Big),
+
+    then normalised to :math:`k(S,S) = 1` (Eq. D17). It compares all reduced
+    states and their powers at once, and its cost grows only linearly with the
+    number of qubits.
+
+    Args:
+        shadows1: ``(n1, shots, n_qubits)`` from :func:`classical_shadows` or
+            from a device.
+        shadows2: ``(n2, shots, n_qubits)``.
+        gamma: Weight of the number of qubits compared together.
+        tau: Weight of higher powers.
+        exclude_self_pairs: For a state compared with itself, leave out the
+            pairs ``t = t'`` (Eq. D16), as in the paper's experiments. They can
+            dominate when there are few shots. The result is then no longer
+            exactly a kernel: values can exceed 1.
+
+    Returns:
+        ndarray: Shape ``(n1, n2)``.
+
+    Raises:
+        ValueError: For mismatched shapes or codes outside 0..5.
+
+    Example:
+        >>> import numpy as np
+        >>> zero, one = [1.0, 0.0], [0.0, 1.0]
+        >>> S = classical_shadows(np.array([zero, one]), shots=200)
+        >>> K = shadow_gram(S, S)
+        >>> bool(np.isclose(K[0, 0], 1) and K[0, 1] < 0.8)
+        True
+    """
+    S1, S2 = np.asarray(shadows1), np.asarray(shadows2)
+    if S1.ndim != 3 or S2.ndim != 3 or S1.shape[1:] != S2.shape[1:]:
+        raise ValueError("Both need shape (n_states, shots, n_qubits), same shots.")
+    for S in (S1, S2):
+        if not np.issubdtype(S.dtype, np.integer) or S.min() < 0 or S.max() > 5:
+            raise ValueError("Snapshots are integers from 0 to 5.")
+    if exclude_self_pairs and S1.shape[1] < 2:
+        raise ValueError("exclude_self_pairs needs at least 2 shots.")
+
+    n = S1.shape[2]
+    E1 = [_shadow_encodings(s) for s in S1]
+    E2 = [_shadow_encodings(s) for s in S2]
+
+    def norms(E):
+        return np.array(
+            [_shadow_log(e, e, n, gamma, tau, exclude_self_pairs) for e in E]
+        )
+
+    n1, n2 = norms(E1), norms(E2)
+    symmetric = S1.shape == S2.shape and np.array_equal(S1, S2)
+    K = np.empty((len(S1), len(S2)))
+    for i, a in enumerate(S1):
+        for j, b in enumerate(S2):
+            if symmetric and j < i:
+                K[i, j] = K[j, i]
+                continue
+            same = exclude_self_pairs and np.array_equal(a, b)
+            value = n1[i] if same else _shadow_log(E1[i], E2[j], n, gamma, tau)
+            K[i, j] = np.exp(value - (n1[i] + n2[j]) / 2)
+    return K

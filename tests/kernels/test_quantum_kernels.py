@@ -500,3 +500,51 @@ def test_projected_features_with_fewer_measurements(data):
     ):
         with pytest.raises(ValueError, match="paulis|subsystem|entanglement"):
             qk.projected_quantum_features(X, **settings)
+
+
+@pytest.mark.parametrize(
+    ("edges", "angle"), [(None, np.pi / 2), ([(0, 2), (1, 2)], 0.7)]
+)
+def test_covariant_kernel_matches_pennylane(rng, edges, angle):
+    X = rng.uniform(-3, 3, (4, 6))
+
+    @qml.qnode(qml.device("default.qubit", wires=3))
+    def state(x):
+        for q in range(3):
+            qml.RY(angle, wires=q)
+        for pair in edges or [(0, 1), (1, 2)]:
+            qml.CZ(wires=pair)
+        for q in range(3):
+            qml.RZ(x[2 * q + 1], wires=q)
+            qml.RX(x[2 * q], wires=q)
+        return qml.state()
+
+    S = np.array([state(x) for x in X])
+    got = qk.covariant_kernel.gram_matrix(X, X, edges=edges, fiducial_angle=angle)
+    np.testing.assert_allclose(got, np.abs(S @ S.conj().T) ** 2, atol=1e-12)
+    assert float(
+        qk.covariant_kernel(X[0], X[1], edges=edges, fiducial_angle=angle)
+    ) == pytest.approx(float(got[0, 1]))
+
+
+@pytest.mark.parametrize("edges", [None, [(0, 1), (0, 2), (1, 2)]])
+def test_covariant_kernel_solves_labeling_cosets(edges):
+    from qcml.data import generate_labeling_cosets
+
+    X, y = generate_labeling_cosets(40, 6, noise=0.0, edges=edges, random_state=1)
+    K = np.asarray(qk.covariant_kernel.gram_matrix(X, X, edges=edges))
+    same = y[:, None] == y[None, :]
+    np.testing.assert_allclose(K[same], 1.0, atol=1e-12)  # one state per coset
+    assert np.ptp(K[~same]) < 1e-12
+    assert K[~same].max() < 0.9
+    assert len(np.unique(X.round(8), axis=0)) > 10  # the angles themselves differ
+
+
+def test_covariant_kernel_input_validation(rng):
+    with pytest.raises(ValueError, match="two features"):
+        qk.covariant_kernel.gram_matrix(
+            rng.normal(size=(2, 3)), rng.normal(size=(2, 3))
+        )
+    X = rng.normal(size=(2, 4))
+    with pytest.raises(ValueError, match="Edge"):
+        qk.covariant_kernel.gram_matrix(X, X, edges=[(0, 2)])

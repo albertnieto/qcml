@@ -22,6 +22,7 @@
 ::: qcml.data.generate_discrete_log
 ::: qcml.data.generate_engineered
 ::: qcml.data.generate_ising_phases
+::: qcml.data.generate_labeling_cosets
 ::: qcml.data.generate_friedman1
 ::: qcml.data.generate_friedman2
 ::: qcml.data.generate_friedman3

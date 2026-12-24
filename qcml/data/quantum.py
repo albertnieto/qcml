@@ -40,6 +40,7 @@ __all__ = [
     "engineered_labels",
     "generate_engineered",
     "generate_ising_phases",
+    "generate_labeling_cosets",
 ]
 
 _MAX_QUBITS = 10
@@ -444,3 +445,55 @@ def generate_ising_phases(
         X[k] = np.concatenate([x_mean, (ground**2) @ zz])
         y[k] = 1 if delta > 0 else -1
     return X, y
+
+
+def generate_labeling_cosets(
+    n_samples, n_features=4, noise=0.1, edges=None, random_state=None
+):
+    r"""Glick et al.'s "labeling cosets with error" problem.
+
+    A data point is a rotation of every qubit, written as two angles per qubit
+    (:math:`R_X(x_{2q}) R_Z(x_{2q+1})`). Two random rotations ``c+`` and ``c-``
+    are drawn. A sample of class ±1 is ``c±`` followed by a random element of the
+    **graph-stabiliser group** (products of :math:`X_q \prod_{k \sim q} Z_k`),
+    plus a little Gaussian noise on the angles. Those elements do not change the
+    graph state, so :func:`~qcml.kernels.quantum_kernels.covariant_kernel` sees
+    all points of a class as (almost) one, while the raw angles look scattered.
+
+    Args:
+        n_samples (int): Number of samples.
+        n_features (int): Twice the number of qubits.
+        noise (float): Standard deviation of the noise on each angle (the paper
+            uses a variance of 0.01, i.e. 0.1).
+        edges: Edges of the graph. Default: a chain, as in ``covariant_kernel``.
+        random_state: Seed or ``RandomState``.
+
+    Returns:
+        ``(X, y)`` with labels -1 and 1.
+
+    Raises:
+        ValueError: If ``n_features`` is odd.
+
+    Reference:
+        arXiv:2105.03406, Appendix C.
+    """
+    if n_features < 2 or n_features % 2:
+        raise ValueError("n_features must be even: two angles per qubit.")
+    rng = check_random_state(random_state)
+    n_qubits = n_features // 2
+    if edges is None:
+        edges = [(q, q + 1) for q in range(n_qubits - 1)]
+    adjacency = np.zeros((n_qubits, n_qubits), dtype=int)
+    for a, b in edges:
+        adjacency[a, b] = adjacency[b, a] = 1
+    representatives = rng.uniform(-np.pi / 2, np.pi / 2, size=(2, n_features))
+    y = rng.permutation(np.arange(n_samples) % 2)
+    X = representatives[y]
+    # a random product of generators: X on qubit q, Z on its neighbours
+    x_part = rng.randint(2, size=(n_samples, n_qubits))
+    z_part = (x_part @ adjacency) % 2
+    # RX(a) RZ(b) X^x Z^z = RX(a + pi x) RZ((-1)^x b + pi z), up to a phase
+    X[:, 0::2] += np.pi * x_part
+    X[:, 1::2] = X[:, 1::2] * (1 - 2 * x_part) + np.pi * z_part
+    X += noise * rng.normal(size=X.shape)
+    return X, 2 * y - 1

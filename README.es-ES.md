@@ -18,7 +18,7 @@
 qcml ayuda a responder una pregunta de forma justa: **¿un modelo cuántico
 supera a uno clásico en este conjunto de datos?** En un solo paquete ofrece:
 
-- **Kernels** — 18 kernels clásicos que funcionan con NumPy, JAX o PyTorch, y 5
+- **Kernels** — 18 kernels clásicos que funcionan con NumPy, JAX o PyTorch, y 11
   kernels cuánticos construidos con [PennyLane](https://pennylane.ai).
 - **Modelos** — 24 clasificadores cuánticos (incluidas variantes) y modelos
   clásicos de referencia, todos con la interfaz `fit` / `predict` de
@@ -152,7 +152,7 @@ sim.measure_all(num_shots=10)  # solo 0 (|00>) y 3 (|11>)
 
 | Módulo | Contenido |
 | --- | --- |
-| `qcml.kernels` | Kernels clásicos (lineal, polinómico, sigmoide, RBF, gaussiano, laplaciano, ANOVA, chi-cuadrado, intersección de histogramas) y cuánticos (kernels de fidelidad IQP, de ángulo y de amplitud, kernel cuántico proyectado, kernel separable). |
+| `qcml.kernels` | Kernels clásicos (lineal, polinómico, sigmoide, RBF, gaussiano, laplaciano, ANOVA, chi-cuadrado, intersección de histogramas) y cuánticos (kernels de fidelidad IQP, de ángulo y de amplitud, kernel cuántico proyectado, kernel separable, mapas de Pauli, eficiente en hardware, covariante y de sombras clásicas). |
 | `qcml.models` | Clasificadores cuánticos de la literatura y modelos clásicos de referencia (SVC, SVC lineal, perceptrón, perceptrón kernel, MLP, MLP kernel). |
 | `qcml.bench` | `GridSearch`, `ParameterGrid`, `ModelEvaluator`, rejillas de kernels predefinidas y utilidades de checkpoints. |
 | `qcml.data` | Generadores de datos sintéticos y un cargador de CSV. |

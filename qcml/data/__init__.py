@@ -36,6 +36,7 @@ from qcml.data.quantum import (
     generate_discrete_log,
     generate_engineered,
     generate_ising_phases,
+    generate_labeling_cosets,
 )
 from qcml.data.real import (
     load_breast_cancer,
@@ -62,6 +63,7 @@ __all__ = [
     "engineered_labels",
     "generate_adhoc",
     "generate_discrete_log",
+    "generate_labeling_cosets",
     "generate_engineered",
     "generate_ising_phases",
     "generate_8blobs",

@@ -40,8 +40,8 @@ Fidelity kernels
     ``[0, 1]`` and satisfy ``k(x, x) = 1``.
 
     :func:`pauli_feature_map_kernel` (with :func:`z_feature_map_kernel` and
-    :func:`zz_feature_map_kernel`) and :func:`hardware_efficient_kernel` are
-    further fidelity kernels.
+    :func:`zz_feature_map_kernel`), :func:`hardware_efficient_kernel` and
+    :func:`covariant_kernel` are further fidelity kernels.
 
 Data scale (bandwidth)
     Kernels that use the data as rotation angles take ``scale``: the data are
@@ -85,6 +85,7 @@ __all__ = [
     "DEFAULT_DEVICE",
     "amplitude_embedding_kernel",
     "angle_embedding_kernel",
+    "covariant_kernel",
     "default_projected_gamma",
     "hardware_efficient_kernel",
     "iqp_embedding_kernel",
@@ -819,6 +820,103 @@ def hardware_efficient_kernel(
         entangler=entangler,
         entanglement=entanglement,
         scale=scale,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Covariant kernel
+# --------------------------------------------------------------------------- #
+
+
+@functools.lru_cache(maxsize=32)
+def _covariant_states_fn(n_qubits: int, edges: tuple, fiducial_angle: float):
+    index = np.arange(2**n_qubits)
+    bits = [(index >> (n_qubits - 1 - q)) & 1 for q in range(n_qubits)]
+    cz = np.ones(2**n_qubits)
+    for a, b in edges:
+        if a == b or not (0 <= a < n_qubits and 0 <= b < n_qubits):
+            raise ValueError(
+                f"Edge {(a, b)} needs two different qubits below {n_qubits}."
+            )
+        cz = cz * (1 - 2 * (bits[a] & bits[b]))
+    fiducial = jnp.zeros(2**n_qubits, dtype=jnp.complex128).at[0].set(1.0)
+    for q in range(n_qubits):
+        fiducial = _one_qubit(fiducial, _ry(fiducial_angle), q, n_qubits)
+    fiducial = jnp.asarray(cz) * fiducial
+
+    def state(x):
+        psi = fiducial
+        for q in range(n_qubits):
+            # D = RX(x_2q) RZ(x_2q+1): the RZ acts first
+            psi = _one_qubit(psi, _rz(x[2 * q + 1]), q, n_qubits)
+            psi = _one_qubit(psi, _rx(x[2 * q]), q, n_qubits)
+        return psi
+
+    return jax.jit(jax.vmap(state))
+
+
+def _covariant_gram(X1, X2, edges=None, fiducial_angle: float = np.pi / 2):
+    X1, X2 = _as_matrix(X1), _as_matrix(X2)
+    if X1.shape[1] % 2 or X1.shape[1] != X2.shape[1]:
+        raise ValueError(
+            "covariant_kernel needs two features (rotation angles) per qubit."
+        )
+    n_qubits = X1.shape[1] // 2
+    if edges is None:
+        edges = [(q, q + 1) for q in range(n_qubits - 1)]
+    states_fn = _covariant_states_fn(
+        n_qubits, tuple(map(tuple, edges)), float(fiducial_angle)
+    )
+    return _fidelity_gram(_map_in_chunks(states_fn, X1), _map_in_chunks(states_fn, X2))
+
+
+@_with_gram_matrix(_covariant_gram)
+def covariant_kernel(x1, x2, edges=None, fiducial_angle: float = np.pi / 2):
+    r"""Covariant quantum kernel for data made of qubit rotations (Glick et al.).
+
+    A covariant kernel is for data that are elements of a **group** (here:
+    rotations of each qubit). The data point acts on a fixed *fiducial state*
+    :math:`|\psi\rangle`:
+
+    .. math::
+        k(x, x') = |\langle\psi| D_x^\dagger D_{x'} |\psi\rangle|^2,
+        \qquad D_x = \bigotimes_{q} R_X(x_{2q})\, R_Z(x_{2q+1}),
+
+    with :math:`|\psi\rangle = \prod_{(a,b)\in E} CZ_{ab} \prod_q R_Y(\lambda)
+    |0\rangle` (Eq. 5 of the paper). At :math:`\lambda = \pi/2` it is the graph
+    state of the edges ``E``. ``x`` holds two angles per qubit, as made by
+    :func:`~qcml.data.generate_labeling_cosets`.
+
+    It is **not** a general-purpose kernel: use it when your features really are
+    these rotation angles. For another group, write its circuit and use
+    :func:`~qcml.kernels.custom.fidelity_kernel`. To learn ``fiducial_angle``
+    from data, compare values with
+    :func:`~qcml.kernels.analysis.kernel_target_alignment`.
+
+    Args:
+        x1: First input, shape ``(2 * n_qubits,)``.
+        x2: Second input, shape ``(2 * n_qubits,)``.
+        edges: Pairs of qubits joined by a CZ gate. Default: a chain.
+        fiducial_angle: :math:`\lambda`.
+
+    Returns:
+        A scalar in ``[0, 1]``.
+
+    Raises:
+        ValueError: For an odd number of features or a bad edge.
+
+    Reference:
+        J. R. Glick et al., "Covariant quantum kernels for data with group
+        structure", arXiv:2105.03406.
+
+    Example:
+        >>> import numpy as np
+        >>> x = np.array([0.1, 0.2, 0.3, 0.4])
+        >>> round(float(covariant_kernel(x, x)), 6)
+        1.0
+    """
+    return _pairwise(
+        _covariant_gram, x1, x2, edges=edges, fiducial_angle=fiducial_angle
     )
 
 

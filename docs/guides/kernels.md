@@ -280,6 +280,7 @@ A quantum kernel first turns each data point into a quantum state with a circuit
 | `hardware_efficient_kernel` | only gates that today's chips offer |
 | `iqp_embedding_kernel` | the IQP circuit |
 | `amplitude_embedding_kernel` | the features are the state itself |
+| `covariant_kernel` | features are rotation angles with a known symmetry (see below) |
 
 ```python
 import numpy as np
@@ -311,7 +312,8 @@ for scale in (0.1, 0.5, 1.0, 3.0):
     print(scale, accuracy)  # 0.67, 0.81, 0.81, 0.61
 ```
 
-`amplitude_embedding_kernel` has no `scale`, because it normalises each point.
+`amplitude_embedding_kernel` has no `scale`, because it normalises each point,
+and `covariant_kernel` has none, because its features must stay exact angles.
 
 ## When a kernel becomes useless
 
@@ -385,6 +387,50 @@ print(np.diag(kernel.gram_matrix(X, X)))  # below 1 because of the noise
 
 Both tools are for **fidelity** kernels (values that are probabilities), not for
 the projected kernel.
+
+## Covariant kernel: data with a symmetry
+
+Some data has a known *symmetry*: certain changes to a point do not change what
+it means. A kernel built around that symmetry can see through those changes.
+`covariant_kernel` (Glick et al. 2021) does this when each pair of features is a
+rotation of one qubit. It comes with a matching test problem:
+
+```python
+from qcml.data import generate_labeling_cosets
+from qcml.kernels import covariant_kernel
+from qcml.models.classical import SVCCustom
+
+X, y = generate_labeling_cosets(200, 8, random_state=0)
+for kernel in (covariant_kernel, "rbf"):
+    print(SVCCustom(kernel=kernel).fit(X[:100], y[:100]).score(X[100:], y[100:]))
+```
+
+This is a problem made for this kernel. On ordinary features it has no special
+advantage.
+
+## Shadow kernel: comparing measured states
+
+On a real device you cannot see a quantum state, only measurement results. A
+*classical shadow* is the record of many measurements, each in a randomly chosen
+direction. The shadow kernel (Huang et al. 2022) compares two such records.
+
+```python
+import numpy as np
+import pennylane as qml
+from qcml.kernels import shadow_kernel
+
+
+def circuit(x, wires):
+    qml.IQPEmbedding(x, wires=wires)
+
+
+X = np.random.default_rng(0).uniform(-1, 1, size=(20, 3))
+K = shadow_kernel(circuit, shots=200, seed=0).gram_matrix(X, X)
+```
+
+If you have measurements from a device, use `shadow_gram` on them directly. More
+`shots` give less random values but take longer (the time grows with shots
+squared).
 
 ## Regression and error bars
 

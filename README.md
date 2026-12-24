@@ -18,7 +18,7 @@
 qcml helps you answer one question fairly: **does a quantum model beat a
 classical one on this dataset?** It gives you, in one package:
 
-- **Kernels** — 18 classical kernels that run on NumPy, JAX or PyTorch, and 5
+- **Kernels** — 18 classical kernels that run on NumPy, JAX or PyTorch, and 11
   quantum kernels built with [PennyLane](https://pennylane.ai).
 - **Models** — 24 quantum classifiers (including variants) plus classical
   baselines, all with the scikit-learn `fit` / `predict` interface.

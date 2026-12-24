@@ -50,6 +50,7 @@ Example:
 
 from __future__ import annotations
 
+import hashlib
 import inspect
 from collections.abc import Callable, Sequence
 
@@ -58,6 +59,7 @@ import jax.numpy as jnp
 import numpy as np
 import pennylane as qml
 
+from qcml.kernels.analysis import classical_shadows, shadow_gram
 from qcml.kernels.quantum_kernels import (
     DEFAULT_DEVICE,
     _as_matrix,
@@ -72,6 +74,7 @@ jax.config.update("jax_enable_x64", True)
 __all__ = [
     "fidelity_kernel",
     "noisy_fidelity_kernel",
+    "shadow_kernel",
     "projected_kernel",
     "pauli_observables",
     "train_kernel_alignment",
@@ -321,6 +324,96 @@ def noisy_fidelity_kernel(
         if symmetric:
             K = K.at[cols, rows].set(values)
         return K
+
+    def kernel(x1, x2, params=None):
+        return gram(jnp.atleast_2d(x1), jnp.atleast_2d(x2), params)[0, 0]
+
+    return _with_gram(kernel, gram)
+
+
+def shadow_kernel(
+    embedding: Callable,
+    shots: int = 200,
+    gamma: float = 1.0,
+    tau: float = 1.0,
+    seed: int = 0,
+    n_qubits: int | None = None,
+    dev_type: str = DEFAULT_DEVICE,
+    exclude_self_pairs: bool = False,
+) -> Callable:
+    r"""The shadow kernel of your circuit's states, with simulated measurements.
+
+    Each data point is turned into a state by ``embedding``, the state is
+    measured ``shots`` times in random bases
+    (:func:`~qcml.kernels.analysis.classical_shadows`), and the records are
+    compared with :func:`~qcml.kernels.analysis.shadow_gram`. The kernel is
+    random because the measurements are, but seeded: a point always gets the
+    same measurements, so train and test values agree.
+
+    For states you measured yourself, call ``shadow_gram`` directly.
+
+    Args:
+        embedding: ``embedding(x, wires)`` or ``embedding(x, wires, params)``,
+            as for :func:`fidelity_kernel`.
+        shots: Measurements per data point.
+        gamma: See ``shadow_gram``.
+        tau: See ``shadow_gram``.
+        seed: Seed of the random measurements.
+        n_qubits: Number of qubits. By default one per feature.
+        dev_type: PennyLane device used to simulate the states.
+        exclude_self_pairs: See ``shadow_gram``.
+
+    Returns:
+        A kernel ``k(x1, x2, params=None)`` with
+        ``k.gram_matrix(X1, X2, params=None)``.
+
+    Raises:
+        ValueError: If ``embedding`` has the wrong signature.
+
+    Example:
+        >>> import numpy as np
+        >>> import pennylane as qml
+        >>> def circuit(x, wires):
+        ...     qml.AngleEmbedding(x, wires=wires)
+        >>> kernel = shadow_kernel(circuit, shots=100)
+        >>> round(float(kernel(np.array([0.3, 0.4]), np.array([0.3, 0.4]))), 6)
+        1.0
+    """
+    needs_params = _check_embedding(embedding)
+    cache: dict[int, Callable] = {}
+
+    def states_fn(n: int) -> Callable:
+        if n not in cache:
+            dev = qml.device(dev_type, wires=n)
+
+            @qml.qnode(dev, interface="jax")
+            def state(x, params):
+                _apply(embedding, x, list(range(n)), params)
+                return qml.state()
+
+            cache[n] = jax.jit(jax.vmap(state, in_axes=(0, None)))
+        return cache[n]
+
+    def shadows(X, params):
+        fn = states_fn(_n_qubits(n_qubits, X.shape[1]))
+        states = np.asarray(_map_in_chunks(lambda chunk: fn(chunk, params), X))
+        seeds = [
+            [seed, *np.frombuffer(hashlib.sha256(row.tobytes()).digest(), "<u4")]
+            for row in np.asarray(X)
+        ]
+        return classical_shadows(states, shots, seeds)
+
+    def gram(X1, X2, params=None):
+        _check_params(needs_params, params)
+        X1, X2 = _as_matrix(X1), _as_matrix(X2)
+        if X1.shape[1] != X2.shape[1]:
+            raise ValueError("X1 and X2 must have the same number of features.")
+        p = None if params is None else jnp.asarray(params, dtype=jnp.float64)
+        S1 = shadows(X1, p)
+        S2 = S1 if jnp.array_equal(X1, X2) else shadows(X2, p)
+        return jnp.asarray(
+            shadow_gram(S1, S2, gamma, tau, exclude_self_pairs=exclude_self_pairs)
+        )
 
     def kernel(x1, x2, params=None):
         return gram(jnp.atleast_2d(x1), jnp.atleast_2d(x2), params)[0, 0]
