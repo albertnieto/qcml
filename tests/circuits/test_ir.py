@@ -76,3 +76,15 @@ def test_import_loads_no_quantum_library():
     )
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert out.stdout.strip() == "[]", out.stdout + out.stderr
+
+
+def test_circuits_with_matrices_can_be_compared():
+    def make(amplitude):
+        return Circuit(
+            1, [("amplitudes", (0,), amplitude), ("unitary", (0,), np.eye(2))]
+        )
+
+    assert make([1, 0]) == make(np.array([1.0, 0.0]))
+    assert make([1, 0]) != make([0, 1])
+    assert Circuit(1, [("x", (0,))]) != Circuit(2, [("x", (0,))])
+    assert Circuit(1) != "circuit"

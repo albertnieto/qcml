@@ -212,6 +212,8 @@ def test_easy_to_get_wrong(text, gates):
         ("gate g a { gphase(3); rz(3) a; } pow(0.5) @ g q[0];", "several"),
         ("float a = 1; gate g x { rx(a) x; } g q[0];", "unknown name"),
         ("x $0;", "physical"),
+        ("pow(1000000000) @ x q[0];", "too many"),
+        ("for int i in [0:1000000000] x q[0];", "too many"),
         ("x q[1:5];", "out of range"),
     ],
 )

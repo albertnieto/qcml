@@ -21,7 +21,7 @@ import pennylane as qml
 import pytest
 
 from qcml.backends import get_backend
-from qcml.circuits import Circuit, Parameter
+from qcml.circuits import Circuit, Parameter, get_ansatz
 
 BACKENDS = ("pennylane", "qiskit")
 
@@ -361,4 +361,56 @@ def test_jax_values_inside_a_compiled_function():
 
     np.testing.assert_allclose(
         run(jnp.array([0.6, 0.8]), jnp.asarray(X, dtype=complex)), [0.8, 0.6]
+    )
+
+
+def as_gate_list(ops):
+    """PennyLane operations as qcml gates; "measure, then rotate" becomes ``cu``."""
+    gates = []
+    for op in ops:
+        name = type(op).__name__
+        wires = tuple(op.wires.tolist())
+        if name == "MidMeasure":
+            continue
+        if name == "Conditional":
+            (control,) = op.meas_val.measurements[0].wires.tolist()
+            target = op.base.wires.tolist()[0]
+            gates.append(("cu", (control, target), *op.base.data))
+        elif name in ("ArbitraryUnitary", "QubitUnitary"):
+            gates.append(("unitary", wires, np.asarray(qml.matrix(op))))
+        elif name == "RY":
+            gates.append(("ry", wires, op.data[0]))
+        elif name == "CZ":
+            gates.append(("cz", wires))
+        elif name == "U3":
+            gates.append(("u", wires, *op.data))
+        else:
+            gates.extend(as_gate_list(op.decomposition()))
+    return gates
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.parametrize("name", ["qcnn", "one_kernel", "two_kernels"])
+def test_gate_list_matches_the_existing_qcnn_circuits(backend, name):
+    ansatz = get_ansatz(name)
+    n = 4
+    rng = np.random.default_rng(1)
+    weights = rng.uniform(-3, 3, ansatz.shape(n, layers=2))
+    keep = ansatz.keep(n, layers=2)
+    angles = rng.uniform(-3, 3, n)
+
+    def today():
+        for wire, angle in enumerate(angles):
+            qml.RY(angle, wires=wire)
+        ansatz.apply(weights, range(n), layers=2)
+
+    @qml.qnode(qml.device("default.qubit", wires=n))
+    def run():
+        today()
+        return qml.probs(wires=keep)
+
+    tape = qml.tape.make_qscript(today)()
+    circuit = Circuit(n, as_gate_list(tape.operations))
+    np.testing.assert_allclose(
+        get_backend(backend).probabilities(circuit, qubits=keep), run(), atol=1e-10
     )
