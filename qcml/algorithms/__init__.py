@@ -25,6 +25,7 @@ from qcml.algorithms.amplitude import (
     phase_oracle,
 )
 from qcml.algorithms.ansatz import hardware_efficient
+from qcml.algorithms.block_encoding import BlockEncoding, block_encode
 from qcml.algorithms.phase_estimation import (
     PhaseEstimationResult,
     iterative_phase_estimation_circuit,
@@ -33,6 +34,8 @@ from qcml.algorithms.phase_estimation import (
     qft,
 )
 from qcml.algorithms.qaoa import QAOAResult, qaoa, qaoa_circuit
+from qcml.algorithms.qsvt import qsp_phases, qsvt_circuit
+from qcml.algorithms.qubitization import qubitization_walk
 from qcml.algorithms.ssvqe import SSVQEResult, ssvqe
 from qcml.algorithms.time_evolution import qdrift_circuit, trotter_circuit
 from qcml.algorithms.variational_time import (
@@ -42,21 +45,34 @@ from qcml.algorithms.variational_time import (
 )
 from qcml.algorithms.vqd import VQDResult, vqd
 from qcml.algorithms.vqe import VQEResult, vqe
+from qcml.algorithms.walks import (
+    WalkResult,
+    coined_walk,
+    coined_walk_circuit,
+    continuous_walk,
+    szegedy_walk_circuit,
+)
 
 __all__ = [
     "AdaptVQEResult",
     "AmplificationResult",
     "AmplitudeEstimationResult",
+    "BlockEncoding",
     "EvolutionResult",
     "PhaseEstimationResult",
     "QAOAResult",
     "SSVQEResult",
     "VQDResult",
     "VQEResult",
+    "WalkResult",
     "adapt_vqe",
     "amplitude_amplification",
     "amplitude_amplification_circuit",
     "amplitude_estimation",
+    "block_encode",
+    "coined_walk",
+    "coined_walk_circuit",
+    "continuous_walk",
     "grover",
     "hardware_efficient",
     "iterative_phase_estimation_circuit",
@@ -67,8 +83,12 @@ __all__ = [
     "qaoa_circuit",
     "qdrift_circuit",
     "qft",
+    "qsp_phases",
+    "qsvt_circuit",
     "qubit_pool",
+    "qubitization_walk",
     "ssvqe",
+    "szegedy_walk_circuit",
     "trotter_circuit",
     "variational_imaginary_time",
     "variational_real_time",

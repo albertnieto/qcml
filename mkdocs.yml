@@ -42,6 +42,7 @@ nav:
       - Circuits and backends: guides/circuits.md
       - Variational algorithms: guides/algorithms.md
       - Time evolution, phases and search: guides/quantum-algorithms.md
+      - Block encoding, QSVT and walks: guides/spectral.md
       - Measurement and noise: guides/measurement.md
       - Preparing for hardware: guides/hardware.md
       - Benchmarking: guides/benchmarking.md
