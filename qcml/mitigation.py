@@ -53,7 +53,8 @@ def zero_noise_extrapolation(
 
     Runs folded circuits and extends the trend back to noise scale 0 (Temme,
     Bravyi and Gambetta, 2017; folding: Giurgica-Tiron et al., 2020). It is an
-    estimate, not an exact result.
+    estimate, not an exact result: folding multiplies the errors only roughly by
+    the scale, because not every error changes the value equally.
 
     Args:
         run: ``run(circuit) -> value``, for example a noisy expectation value.
