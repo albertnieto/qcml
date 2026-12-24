@@ -88,3 +88,88 @@ All optional installs, never required.
 
 - [ ] Remove `qcml.simulator`. Do this only after realsv is public, so users have
       a replacement.
+
+The rest of 0.3 and the later versions follow. 0.2.1 above is finished first.
+
+## Rules from 0.3 on
+
+- qcml means "Quantum Computational Methods Library". The package name stays
+  `qcml`.
+- The algorithms are qcml's own code. A third-party quantum library is used only
+  as a **backend**: the library that runs a circuit (PennyLane, Qiskit, realsv).
+  Math libraries (NumPy, SciPy, JAX, scikit-learn) stay as they are.
+- [openQARP](https://github.com/OpenQARP/openqarp) is a reference, never a
+  dependency. We may read it and copy or adapt its code (Apache 2.0). A copied
+  file keeps its copyright header, says what we changed, and we pass on the
+  notices in its `NOTICE` file.
+- A folder is created only when it has code in it.
+- Every method is checked against a known exact answer or the formula in its
+  paper. Moving old code must not change any result.
+
+## 0.3 (continued): new base
+
+- [ ] New description in the README, docs and `pyproject.toml`.
+- [ ] Our own way to describe a circuit and what to measure, independent of any
+      backend.
+- [ ] One backend interface, with PennyLane as the first backend.
+- [ ] A second backend (Qiskit), to prove the interface is not tied to
+      PennyLane.
+- [ ] New folders `qcml.qml`, `qcml.algorithms` and `qcml.backends`. Old imports
+      keep working.
+
+Done when the same circuit gives the same numbers on both backends.
+
+## 0.4: variational algorithms (a classical optimizer tunes a circuit)
+
+- [ ] Shared optimizers: gradient descent, SciPy optimizers, Rotosolve.
+- [ ] Problem descriptions: sums of Pauli operators, spin models, graph problems.
+- [ ] VQE (lowest energy of a system).
+- [ ] QAOA (choose-the-best problems, such as splitting a graph).
+- [ ] VQD (energies above the lowest one).
+
+Done when each one matches the exact answer on small problems and has a guide.
+
+## 0.5: measurement (getting information out of a circuit)
+
+- [ ] Group measurements that can be taken together.
+- [ ] Classical shadows: one shared implementation, also used by the shadow
+      kernel.
+- [ ] Finite shots and noise for all algorithms (today only kernels have them).
+- [ ] Error mitigation: reduce the effect of noise (from papers; not seen in
+      openQARP).
+- [ ] Tomography: rebuild a state from measurements (from papers; not seen in
+      openQARP).
+
+## 0.6: algorithms without a training loop
+
+- [ ] Time evolution: Trotter and qDRIFT.
+- [ ] Quantum phase estimation, standard and iterative.
+- [ ] Amplitude amplification (including Grover) and amplitude estimation.
+
+## 0.7: advanced variational algorithms
+
+- [ ] ADAPT-VQE (builds the circuit step by step).
+- [ ] SSVQE (several energies at once).
+- [ ] Variational imaginary and real time evolution.
+
+## 0.8: spectral methods
+
+- [ ] Block encoding: put a matrix inside a circuit.
+- [ ] Qubitization.
+- [ ] Quantum singular value transformation (QSVT).
+- [ ] Quantum walks (from papers; not seen in openQARP).
+
+## 0.9: preparing circuits for hardware
+
+- [ ] Gate decomposition and circuit simplification.
+- [ ] Qubit routing (SABRE). openQARP's version is in C++, so we write our own.
+- [ ] Unitary synthesis.
+- [ ] Circuit cutting.
+- [ ] Resource estimation: count qubits, gates and depth.
+
+## 1.0: stable library
+
+- [ ] Move the existing kernels and models to the backend interface.
+- [ ] One benchmark engine for models and algorithms.
+- [ ] Fix the public names; from here on, breaking them needs a new major
+      version.
