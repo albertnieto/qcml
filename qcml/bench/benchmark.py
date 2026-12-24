@@ -54,6 +54,7 @@ import numpy as np
 import pandas as pd
 from sklearn.base import clone, is_classifier, is_regressor
 from sklearn.exceptions import ConvergenceWarning
+from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import (
     GridSearchCV,
     KFold,
@@ -115,6 +116,46 @@ DEFAULT_GRIDS: dict[str, dict[str, list]] = {
     "RealSVVariationalClassifier": {"n_layers": [2, 4], "learning_rate": [0.05, 0.1]},
     "MLPClassifier": {"hidden_layer_sizes": [(16,), (32, 16)], "alpha": [1e-4, 1e-2]},
 }
+
+
+#: scikit-learn classifiers that can be named like the models in
+#: ``qcml.models``, so quantum models face strong classical opponents.
+CLASSICAL_BASELINES = (
+    "LogisticRegression",
+    "KNeighborsClassifier",
+    "RandomForestClassifier",
+    "GradientBoostingClassifier",
+)
+
+DEFAULT_GRIDS.update(
+    {
+        # scikit-learn 1.10 replaced C by alpha = 1 / C
+        "LogisticRegression": (
+            {"alpha": [10, 1, 0.1, 0.01]}
+            if "alpha" in LogisticRegression().get_params()
+            else {"C": [0.1, 1, 10, 100]}
+        ),
+        "KNeighborsClassifier": {"n_neighbors": [3, 5, 11]},
+        "RandomForestClassifier": {"n_estimators": [100], "max_depth": [None, 4]},
+        "GradientBoostingClassifier": {
+            "learning_rate": [0.05, 0.2],
+            "max_depth": [2, 3],
+        },
+    }
+)
+
+
+def _baseline(name: str):
+    from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+    from sklearn.neighbors import KNeighborsClassifier
+
+    classes = (
+        LogisticRegression,
+        KNeighborsClassifier,
+        RandomForestClassifier,
+        GradientBoostingClassifier,
+    )
+    return {c.__name__: c for c in classes}[name]()
 
 
 #: Grids for the scikit-learn regressors that can be named with
@@ -210,10 +251,15 @@ def _resolve_model(spec, task: str) -> tuple[Any, dict[str, list]]:
                     f"{sorted(REGRESSION_GRIDS)}; or pass an estimator."
                 )
             estimator = _regressor(name)
+        elif name in CLASSICAL_BASELINES:
+            estimator = _baseline(name)
         elif hasattr(qm, name):
             estimator = getattr(qm, name)()
         else:
-            raise ValueError(f"Unknown model {name!r}: it is not in qcml.models.")
+            raise ValueError(
+                f"Unknown model {name!r}: it is not in qcml.models or one of "
+                f"{list(CLASSICAL_BASELINES)}."
+            )
     else:
         name = type(spec).__name__
         estimator = spec

@@ -63,6 +63,7 @@ def train(
         random_key_generator (jax.random.PRNGKey): JAX key generator object for pseudo-randomness generation.
         convergence_interval (int, optional): Number of optimization steps over which to decide convergence. Larger
             values give a higher confidence that the model has converged but may increase training time.
+            ``None`` runs exactly ``model.max_steps`` steps without a warning.
         batch_size (int, optional): Batch size. Defaults to ``model.batch_size``.
         batch_fn (Callable, optional): ``batch_fn(X, y, key, batch_size)`` returning
             ``(X_batch, y_batch)``. Defaults to :func:`get_batch`, which draws the
@@ -123,7 +124,7 @@ def train(
             break
 
         # decide convergence
-        if step > 2 * convergence_interval:
+        if convergence_interval is not None and step > 2 * convergence_interval:
             # get means of last two intervals and standard deviation of last interval
 
             average1 = np.mean(loss_history[-convergence_interval:])
@@ -141,10 +142,11 @@ def train(
 
     end = time.time()
     loss_history = np.array(loss_history)
-    model.loss_history_ = loss_history / np.max(np.abs(loss_history))
+    scale = np.max(np.abs(loss_history))
+    model.loss_history_ = loss_history / (scale if scale > 0 else 1.0)
     model.training_time_ = end - start
 
-    if not converged:
+    if not converged and convergence_interval is not None:
         logger.debug("Loss history of the non-converged run: %s", loss_history)
         warnings.warn(
             f"Model {model.__class__.__name__} has not converged after "
