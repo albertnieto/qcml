@@ -162,26 +162,49 @@ Planned as 0.5, now part of 0.3 ([design](design/0.3-measurement.md)).
 - [x] The rest of OpenQASM 3 that a simulator can compute: bit operations,
       arrays of numbers, bit strings and `def` subroutines that return a value.
 
-## 0.6: algorithms without a training loop
+## Two agents working at the same time
+
+Everything up to 1.0 is now part of 0.3. The work is split so that the two agents
+change different files.
+
+- **Agent A** (advanced variational algorithms and hardware preparation) owns
+  `qcml/circuits/`, `qcml/backends/` and `qcml/optim.py`.
+- **Agent B** (algorithms without a training loop, and spectral methods) adds new
+  files under `qcml/algorithms/`. If it needs a change in a file of Agent A, it
+  says what it needs instead of making the change.
+- Each agent works on its own branch. Before merging into `main`: merge `main`
+  into the branch, and the GitHub tests must pass.
+- Files both change (`CHANGELOG.md`, `BACKLOG.md`, docs index, `mkdocs.yml`,
+  the doctest lists): only add your own lines.
+
+## 0.3 (continued): algorithms without a training loop
+
+Planned as 0.6, now part of 0.3. Agent B.
 
 - [ ] Time evolution: Trotter and qDRIFT.
 - [ ] Quantum phase estimation, standard and iterative.
 - [ ] Amplitude amplification (including Grover) and amplitude estimation.
 
-## 0.7: advanced variational algorithms
+## 0.3 (continued): advanced variational algorithms
+
+Planned as 0.7, now part of 0.3. Agent A.
 
 - [ ] ADAPT-VQE (builds the circuit step by step).
 - [ ] SSVQE (several energies at once).
 - [ ] Variational imaginary and real time evolution.
 
-## 0.8: spectral methods
+## 0.3 (continued): spectral methods
+
+Planned as 0.8, now part of 0.3. Agent B.
 
 - [ ] Block encoding: put a matrix inside a circuit.
 - [ ] Qubitization.
 - [ ] Quantum singular value transformation (QSVT).
 - [ ] Quantum walks (from papers; not seen in openQARP).
 
-## 0.9: preparing circuits for hardware
+## 0.3 (continued): preparing circuits for hardware
+
+Planned as 0.9, now part of 0.3. Agent A.
 
 - [ ] Gate decomposition and circuit simplification.
 - [ ] Unitary synthesis.
