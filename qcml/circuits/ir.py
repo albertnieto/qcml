@@ -16,6 +16,11 @@
 
 A gate is a tuple ``(name, qubits, *values)``. Qubit 0 is the most significant
 bit of a basis state, and a rotation by ``t`` about ``P`` is ``exp(-i t P / 2)``.
+
+Besides gates, a circuit may measure and react to the result. These entries are
+called *dynamic*: ``("measure", (q,), bit)``, ``("reset", (q,))``,
+``("set", (), bit, expression)``, ``("if", (), expression, then, else)`` and
+``("while", (), expression, body)``, see :mod:`qcml.circuits.classical`.
 """
 
 from __future__ import annotations
@@ -25,6 +30,8 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+
+from qcml.circuits.classical import bits_used
 
 __all__ = ["GATES", "Circuit", "Parameter"]
 
@@ -56,7 +63,13 @@ GATES: dict[str, tuple[int | None, int | None]] = {
     "unitary": (None, 1),
     "amplitudes": (None, 1),
     "controlled": (None, None),
+    "measure": (1, 1),
+    "reset": (1, 0),
+    "set": (0, 2),
+    "if": (0, 3),
+    "while": (0, 2),
 }
+DYNAMIC = frozenset({"measure", "reset", "set", "if", "while"})
 
 _SELF_INVERSE = frozenset({"h", "x", "y", "z", "cx", "cz", "swap", "ccx"})
 _NEGATE = frozenset({"rx", "ry", "rz", "p", "crz", "cp", "rxx", "ryy", "rzz", "gphase"})
@@ -102,6 +115,45 @@ def batch_size(name: str, values: tuple) -> int | None:
         if np.ndim(value) > _VALUE_NDIM.get(name, 0):
             return len(value)
     return None
+
+
+def _row(gate: tuple, i: int) -> tuple:
+    """Gate number ``i`` of a batch: batched values are indexed, others kept."""
+    name, qubits, *values = gate
+    if name in ("if", "while"):
+        blocks = [tuple(_row(g, i) for g in block) for block in values[1:]]
+        return (name, qubits, values[0], *blocks)
+    if name in DYNAMIC or batch_size(name, tuple(values)) is None:
+        return gate
+    inner, start = (values[1], 2) if name == "controlled" else (name, 0)
+    for k in range(start, len(values)):
+        if batch_size(inner, (values[k],)) is not None:
+            values[k] = values[k][i]
+    return (name, qubits, *values)
+
+
+def rows(gates: list, params) -> tuple[list[list], bool]:
+    """Resolved gates split into one list per batch row.
+
+    Returns:
+        The lists, and whether there is a batch at all.
+
+    Raises:
+        ValueError: If two batches have different sizes.
+    """
+    sizes = {
+        batch_size(gate[0], tuple(gate[2:]))
+        for gate in walk(gates)
+        if gate[0] not in DYNAMIC
+    }
+    sizes.discard(None)
+    if np.ndim(params) == 2:
+        sizes.add(len(params))
+    if not sizes:
+        return [gates], False
+    if len(sizes) > 1:
+        raise ValueError(f"batches of different sizes: {sorted(sizes)}")
+    return [[_row(g, i) for g in gates] for i in range(sizes.pop())], True
 
 
 def _numbers(value) -> np.ndarray | None:
@@ -151,9 +203,17 @@ def _check_values(name: str, qubits: tuple, values: tuple) -> None:
             raise ValueError(
                 f"amplitudes on {len(qubits)} qubits must be a normalised vector"
             )
+    elif name == "measure":
+        if int(values[0]) != values[0] or values[0] < 0:
+            raise ValueError(f"the classical bit must be 0 or more, got {values[0]!r}")
+    elif name == "set":
+        bits_used(("bit", values[0]))
+        bits_used(values[1])
+    elif name in ("if", "while"):
+        bits_used(values[0])
     elif name == "controlled":
         n_controls, inner, *rest = values
-        if inner not in GATES or inner in ("controlled", "amplitudes"):
+        if inner not in GATES or inner in ("controlled", "amplitudes", *DYNAMIC):
             raise ValueError(f"unknown gate to control: {inner!r}")
         if not 1 <= n_controls <= len(qubits):
             raise ValueError("'controlled' needs at least one control qubit")
@@ -162,7 +222,14 @@ def _check_values(name: str, qubits: tuple, values: tuple) -> None:
 
 def _same(a, b) -> bool:
     """``a == b`` for gate parts, which may hold arrays."""
-    if isinstance(a, str | tuple | Parameter) or isinstance(b, str | Parameter):
+    if isinstance(a, tuple) or isinstance(b, tuple):
+        return (
+            isinstance(a, tuple)
+            and isinstance(b, tuple)
+            and len(a) == len(b)
+            and all(map(_same, a, b))
+        )
+    if isinstance(a, str | Parameter) or isinstance(b, str | Parameter):
         return type(a) is type(b) and a == b
     return np.array_equal(np.asarray(a), np.asarray(b))
 
@@ -194,6 +261,50 @@ def _inverse(name: str, qubits: tuple, values: tuple) -> tuple:
     raise ValueError(f"{name!r} has no inverse")
 
 
+def _checked(gates, n_qubits: int, top: bool) -> tuple:
+    """The gates, checked and with blocks of ``if`` and ``while`` as tuples."""
+    checked = []
+    for position, gate in enumerate(gates):
+        name, qubits, *values = gate
+        if name not in GATES:
+            raise ValueError(f"unknown gate {name!r}")
+        qubits = tuple(int(q) for q in qubits)
+        if len(set(qubits)) != len(qubits):
+            raise ValueError(f"{name!r} repeats a qubit: {qubits}")
+        if any(q < 0 or q >= n_qubits for q in qubits):
+            raise ValueError(f"{name!r} uses qubits {qubits} outside 0..{n_qubits - 1}")
+        if name == "amplitudes" and (position or not top):
+            raise ValueError("'amplitudes' must be the first gate")
+        _check_values(name, qubits, tuple(values))
+        if name in ("if", "while"):
+            values[1:] = [_checked(block, n_qubits, False) for block in values[1:]]
+        checked.append((name, qubits, *values))
+    return tuple(checked)
+
+
+def walk(gates):
+    """Every gate, also those inside ``if`` and ``while`` blocks."""
+    for gate in gates:
+        yield gate
+        if gate[0] in ("if", "while"):
+            for block in gate[3:]:
+                yield from walk(block)
+
+
+def _resolve(gates, params) -> list:
+    out = []
+    for gate in gates:
+        if gate[0] in ("if", "while"):
+            blocks = [tuple(_resolve(block, params)) for block in gate[3:]]
+            out.append((*gate[:3], *blocks))
+        else:
+            values = (
+                v.value(params) if isinstance(v, Parameter) else v for v in gate[2:]
+            )
+            out.append((gate[0], gate[1], *values))
+    return out
+
+
 @dataclass(frozen=True, eq=False)
 class Circuit:
     """A quantum circuit on ``n_qubits`` qubits, starting from ``|0...0>``.
@@ -218,23 +329,8 @@ class Circuit:
     def __post_init__(self) -> None:
         if self.n_qubits < 1:
             raise ValueError(f"n_qubits must be at least 1, got {self.n_qubits}")
-        checked = []
-        for position, gate in enumerate(self.gates):
-            name, qubits, *values = gate
-            if name not in GATES:
-                raise ValueError(f"unknown gate {name!r}")
-            qubits = tuple(int(q) for q in qubits)
-            if len(set(qubits)) != len(qubits):
-                raise ValueError(f"{name!r} repeats a qubit: {qubits}")
-            if any(q < 0 or q >= self.n_qubits for q in qubits):
-                raise ValueError(
-                    f"{name!r} uses qubits {qubits} outside 0..{self.n_qubits - 1}"
-                )
-            if name == "amplitudes" and position:
-                raise ValueError("'amplitudes' must be the first gate")
-            _check_values(name, qubits, tuple(values))
-            checked.append((name, qubits, *values))
-        object.__setattr__(self, "gates", tuple(checked))
+        checked = _checked(self.gates, self.n_qubits, True)
+        object.__setattr__(self, "gates", checked)
 
     def __eq__(self, other) -> bool:
         if not isinstance(other, Circuit):
@@ -252,10 +348,39 @@ class Circuit:
         return hash((self.n_qubits, tuple(gate[:2] for gate in self.gates)))
 
     @property
+    def is_dynamic(self) -> bool:
+        """Whether the circuit measures, resets or depends on a result."""
+        return any(gate[0] in DYNAMIC for gate in self.gates)
+
+    @property
+    def n_bits(self) -> int:
+        """Number of classical bits."""
+        used = [-1]
+        for gate in walk(self.gates):
+            if gate[0] == "measure":
+                used.append(int(gate[2]))
+            elif gate[0] == "set":
+                used += [gate[2], *bits_used(gate[3])]
+            elif gate[0] in ("if", "while"):
+                used += bits_used(gate[2])
+        return max(used) + 1
+
+    def require_static(self) -> None:
+        """Raise ``ValueError`` if there is no single state vector."""
+        if self.is_dynamic:
+            raise ValueError(
+                "a circuit with measurement has no state vector; use "
+                "density_matrix, probabilities or expectation"
+            )
+
+    @property
     def n_params(self) -> int:
         """How many values the circuit needs to run."""
         indices = [
-            v.index for gate in self.gates for v in gate[2:] if isinstance(v, Parameter)
+            v.index
+            for gate in walk(self.gates)
+            for v in gate[2:]
+            if isinstance(v, Parameter)
         ]
         return max(indices, default=-1) + 1
 
@@ -277,15 +402,7 @@ class Circuit:
 
     def resolved(self, params):
         """The gates with every :class:`Parameter` replaced by its value."""
-        params = self.check_params(params)
-        return [
-            (
-                gate[0],
-                gate[1],
-                *(v.value(params) if isinstance(v, Parameter) else v for v in gate[2:]),
-            )
-            for gate in self.gates
-        ]
+        return _resolve(self.gates, self.check_params(params))
 
     def bind(self, params) -> Circuit:
         """A circuit without parameters, using the values in ``params``."""

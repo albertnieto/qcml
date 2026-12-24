@@ -85,6 +85,7 @@ class PennyLaneBackend(Backend):
 
     def state(self, circuit: Circuit, params=None):
         """See :meth:`Backend.state`."""
+        circuit.require_static()
         params = circuit.check_params(params)
         device = qml.device("default.qubit", wires=circuit.n_qubits)
 
@@ -102,6 +103,7 @@ class PennyLaneBackend(Backend):
 
     def objective(self, circuit: Circuit, of_state) -> Objective:
         """See :meth:`Backend.objective`. Compiled, with gradients from JAX."""
+        circuit.require_static()
 
         def cost(params):
             return of_state(self.state(circuit, params))

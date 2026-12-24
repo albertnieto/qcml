@@ -22,7 +22,11 @@ from typing import NamedTuple
 
 import numpy as np
 
+from qcml.backends import density
 from qcml.circuits import Circuit, Parameter
+from qcml.circuits.ir import rows, walk
+from qcml.measurement import basis_change, group_qubit_wise, signs
+from qcml.noise import NoiseModel
 
 # Gates whose values need four extra runs for the gradient instead of two.
 _CONTROLLED = frozenset({"crz", "cu", "controlled"})
@@ -37,29 +41,91 @@ def _array_module(array):
     return jnp
 
 
+def _check_words(observable, n_qubits: int) -> None:
+    for word, _ in observable:
+        if len(word) != n_qubits or set(word) - set("IXYZ"):
+            raise ValueError(f"Pauli word {word!r} does not fit {n_qubits} qubits")
+
+
+def _pauli_action(word: str) -> tuple[int, np.ndarray]:
+    """``(P v)[i] = phase[i] * v[i ^ flip]`` for the Pauli word ``P``."""
+    n = len(word)
+    index = np.arange(2**n)
+    flip, phase = 0, np.ones(2**n, dtype=complex)
+    for q, letter in enumerate(word):
+        position = n - 1 - q
+        bit = (index >> position) & 1
+        if letter in "XY":
+            flip |= 1 << position
+        if letter == "Y":
+            phase *= np.where(bit, 1j, -1j)
+        elif letter == "Z":
+            phase *= 1 - 2 * bit
+    return flip, phase
+
+
+def _one_set(circuit: Circuit, params) -> np.ndarray:
+    params = np.asarray(circuit.check_params(params), dtype=float)
+    if params.ndim != 1:
+        raise ValueError("an objective takes one set of parameters")
+    return params
+
+
+def shift_gradient(measure: Callable, circuit: Circuit, params) -> np.ndarray:
+    """Gradient of ``measure(circuit with values)`` by the parameter shift rule.
+
+    ``measure`` must be linear in the density matrix: an expectation value, a
+    probability or a squared overlap.
+
+    Raises:
+        ValueError: If a parameter is inside an ``if`` or ``while`` block, where
+            the rule does not hold.
+    """
+    for gate in circuit.gates:
+        if gate[0] in ("if", "while") and any(
+            isinstance(v, Parameter) for inner in walk([gate]) for v in inner[2:]
+        ):
+            raise ValueError("a parameter inside an if or while block has no gradient")
+    params = np.asarray(params, dtype=float)
+    gates = circuit.resolved(params)
+    gradient = np.zeros(len(params))
+
+    def moved(position: int, slot: int, step: float) -> float:
+        gate = list(gates[position])
+        gate[slot] = gate[slot] + step
+        changed = [*gates[:position], tuple(gate), *gates[position + 1 :]]
+        return float(measure(Circuit(circuit.n_qubits, changed)))
+
+    def difference(position: int, slot: int, step: float) -> float:
+        return moved(position, slot, step) - moved(position, slot, -step)
+
+    for position, gate in enumerate(circuit.gates):
+        for slot in range(2, len(gate)):
+            parameter = gate[slot]
+            if not isinstance(parameter, Parameter) or parameter.scale == 0:
+                continue
+            near = difference(position, slot, np.pi / 2)
+            if gate[0] in _CONTROLLED:
+                far = difference(position, slot, 3 * np.pi / 2)
+                root = np.sqrt(2)
+                slope = ((root + 1) * near - (root - 1) * far) / (4 * root)
+            else:
+                slope = near / 2
+            gradient[parameter.index] += parameter.scale * slope
+    return gradient
+
+
 def expectation_of_state(state, observable: Sequence[tuple[str, float]], n_qubits: int):
     """Expectation value of a sum of Pauli words in state vectors.
 
     See :meth:`Backend.expectation` for the arguments.
     """
-    n = n_qubits
-    for word, _ in observable:
-        if len(word) != n or set(word) - set("IXYZ"):
-            raise ValueError(f"Pauli word {word!r} does not fit {n} qubits")
+    _check_words(observable, n_qubits)
     xp = _array_module(state)
-    index = np.arange(2**n)
+    index = np.arange(2**n_qubits)
     total = 0.0
     for word, coefficient in observable:
-        flip, phase = 0, np.ones(2**n, dtype=complex)
-        for q, letter in enumerate(word):
-            position = n - 1 - q
-            bit = (index >> position) & 1
-            if letter in "XY":
-                flip |= 1 << position
-            if letter == "Y":
-                phase *= np.where(bit, 1j, -1j)
-            elif letter == "Z":
-                phase *= 1 - 2 * bit
+        flip, phase = _pauli_action(word)
         # A word of only I and Z is diagonal: nothing has to move.
         moved = phase * (state[..., index ^ flip] if flip else state)
         total = total + coefficient * xp.sum(xp.conj(state) * moved, axis=-1).real
@@ -87,10 +153,75 @@ class Backend(ABC):
     def state(self, circuit: Circuit, params=None):
         """The final state, shape ``(2**n,)`` or ``(batch, 2**n)``."""
 
+    def _branches(
+        self, circuit: Circuit, params, noise: NoiseModel | None
+    ) -> tuple[list[dict], bool]:
+        """Density matrices by bit values, one dict per batch row."""
+        params = circuit.check_params(params)
+        params = np.asarray(params, dtype=float)
+        batch, batched = rows(circuit.resolved(params), params)
+        n = circuit.n_qubits
+        out = []
+        for gates in batch:
+            if gates and gates[0][0] == "amplitudes":
+                start = self.state(Circuit(n, gates[:1]))
+                gates = gates[1:]
+            else:
+                start = np.eye(1, 2**n)[0]
+            out.append(
+                density.simulate(n, circuit.n_bits, gates, np.asarray(start), noise)
+            )
+        return out, batched
+
+    def density_matrix(
+        self, circuit: Circuit, params=None, noise: NoiseModel | None = None
+    ) -> np.ndarray:
+        """The mixed state, averaged over all measurement results.
+
+        Args:
+            circuit: The circuit, with or without measurement.
+            params: As for :meth:`state`.
+            noise: Errors to add.
+
+        Returns:
+            Shape ``(2**n, 2**n)``, or with a batch axis first.
+
+        Raises:
+            ValueError: With more than 12 qubits.
+        """
+        branches, batched = self._branches(circuit, params, noise)
+        rhos = [sum(by_bits.values()) for by_bits in branches]
+        return np.stack(rhos) if batched else rhos[0]
+
+    def bit_probabilities(
+        self, circuit: Circuit, params=None, noise: NoiseModel | None = None
+    ) -> dict[str, float]:
+        """The chance of each set of values of the classical bits at the end.
+
+        Returns:
+            ``{"10": 0.5, ...}``; the leftmost character is classical bit 0.
+
+        Raises:
+            ValueError: For a batch of parameters.
+        """
+        branches, batched = self._branches(circuit, params, noise)
+        if batched:
+            raise ValueError("bit_probabilities takes one set of parameters")
+        return {
+            "".join(map(str, key)): float(np.trace(rho).real)
+            for key, rho in sorted(branches[0].items())
+        }
+
     def probabilities(
-        self, circuit: Circuit, params=None, qubits: Sequence[int] | None = None
+        self,
+        circuit: Circuit,
+        params=None,
+        qubits: Sequence[int] | None = None,
+        noise: NoiseModel | None = None,
     ):
         """Outcome probabilities of ``qubits`` (default: all), in the given order.
+
+        With measurement in the circuit, the average over all results.
 
         Raises:
             ValueError: If a qubit is repeated or outside the circuit.
@@ -99,9 +230,16 @@ class Backend(ABC):
         qubits = list(range(n)) if qubits is None else list(qubits)
         if len(set(qubits)) != len(qubits) or any(not 0 <= q < n for q in qubits):
             raise ValueError(f"qubits {qubits} must be distinct and below {n}")
-        state = self.state(circuit, params)
-        xp = _array_module(state)
-        probs = xp.abs(state) ** 2
+        if noise is None and not circuit.is_dynamic:
+            state = self.state(circuit, params)
+            probs = _array_module(state).abs(state) ** 2
+        else:
+            rho = self.density_matrix(circuit, params, noise)
+            probs = np.clip(np.diagonal(rho, axis1=-2, axis2=-1).real, 0, None)
+            if noise is not None and noise.readout:
+                probs = np.apply_along_axis(
+                    density.flip_probabilities, -1, probs, noise.readout
+                )
         batch = probs.shape[:-1]
         lead = len(batch)
         probs = probs.reshape(batch + (2,) * n)
@@ -116,6 +254,9 @@ class Backend(ABC):
         circuit: Circuit,
         observable: Sequence[tuple[str, float]],
         params=None,
+        noise: NoiseModel | None = None,
+        shots: int | None = None,
+        seed: int = 0,
     ):
         """Expectation value of a sum of Pauli words.
 
@@ -124,12 +265,50 @@ class Backend(ABC):
             observable: Pairs ``(word, coefficient)``; the leftmost letter of a
                 word such as ``"ZIX"`` belongs to qubit 0. Coefficients are real.
             params: Values of the circuit's parameters.
+            noise: Errors to add.
+            shots: Estimate from this many simulated runs per group of words
+                (see :func:`qcml.measurement.group_qubit_wise`) instead of
+                computing the exact value.
+            seed: Seed of the simulated runs.
 
         Raises:
-            ValueError: If a word does not fit the circuit.
+            ValueError: If a word does not fit the circuit, or ``shots`` is not
+                a positive integer.
         """
-        state = self.state(circuit, params)
-        return expectation_of_state(state, observable, circuit.n_qubits)
+        n = circuit.n_qubits
+        observable = list(observable)
+        _check_words(observable, n)
+        if shots is not None:
+            return self._estimate(circuit, observable, params, noise, shots, seed)
+        if noise is None and not circuit.is_dynamic:
+            return expectation_of_state(self.state(circuit, params), observable, n)
+        rho = self.density_matrix(circuit, params, noise)
+        # tr(rho P) is the sum of the expectation values in the columns of rho.
+        total = 0.0
+        index = np.arange(2**n)
+        for word, coefficient in observable:
+            flip, phase = _pauli_action(word)
+            values = phase * rho[..., index ^ flip, index]
+            total = total + coefficient * values.sum(axis=-1).real
+        return total
+
+    def _estimate(self, circuit, observable, params, noise, shots, seed):
+        if int(shots) != shots or shots < 1:
+            raise ValueError(f"shots must be a positive integer, got {shots!r}")
+        total = sum(c for word, c in observable if set(word) <= {"I"})
+        for number, (basis, terms) in enumerate(group_qubit_wise(observable)):
+            rotated = Circuit(circuit.n_qubits, [*circuit.gates, *basis_change(basis)])
+            probs = np.asarray(
+                self.probabilities(rotated, params, noise=noise), dtype=float
+            )
+            rng = np.random.default_rng([seed, number])
+            table = probs.reshape(-1, probs.shape[-1])
+            counts = np.stack(
+                [rng.multinomial(int(shots), p / p.sum()) for p in table]
+            ).reshape(probs.shape)
+            for word, coefficient in terms:
+                total = total + coefficient * (counts @ signs(word)) / shots
+        return total
 
     def objective(self, circuit: Circuit, of_state: Callable) -> Objective:
         """``of_state(final state)`` as a function of the parameters.
@@ -141,43 +320,50 @@ class Backend(ABC):
         of the result take parameters of shape ``(n_params,)``.
         """
 
-        def numbers(params) -> np.ndarray:
-            params = np.asarray(circuit.check_params(params), dtype=float)
-            if params.ndim != 1:
-                raise ValueError("an objective takes one set of parameters")
-            return params
-
         def value(params) -> float:
-            return float(of_state(self.state(circuit, numbers(params))))
+            return float(of_state(self.state(circuit, _one_set(circuit, params))))
 
         def value_and_grad(params) -> tuple[float, np.ndarray]:
-            params = numbers(params)
-            gates = circuit.resolved(params)
-            gradient = np.zeros(len(params))
-
-            def moved(position: int, slot: int, step: float) -> float:
-                gate = list(gates[position])
-                gate[slot] = gate[slot] + step
-                changed = [*gates[:position], tuple(gate), *gates[position + 1 :]]
-                return float(of_state(self.state(Circuit(circuit.n_qubits, changed))))
-
-            def difference(position: int, slot: int, step: float) -> float:
-                return moved(position, slot, step) - moved(position, slot, -step)
-
-            for position, gate in enumerate(circuit.gates):
-                for slot in range(2, len(gate)):
-                    parameter = gate[slot]
-                    if not isinstance(parameter, Parameter) or parameter.scale == 0:
-                        continue
-                    near = difference(position, slot, np.pi / 2)
-                    if gate[0] in _CONTROLLED:
-                        far = difference(position, slot, 3 * np.pi / 2)
-                        root = np.sqrt(2)
-                        slope = ((root + 1) * near - (root - 1) * far) / (4 * root)
-                    else:
-                        slope = near / 2
-                    gradient[parameter.index] += parameter.scale * slope
+            params = _one_set(circuit, params)
+            gradient = shift_gradient(
+                lambda bound: float(of_state(self.state(bound))), circuit, params
+            )
             return value(params), gradient
+
+        return Objective(value, value_and_grad)
+
+    def expectation_objective(
+        self,
+        circuit: Circuit,
+        observable: Sequence[tuple[str, float]],
+        noise: NoiseModel | None = None,
+        shots: int | None = None,
+        seed: int = 0,
+    ) -> Objective:
+        """:meth:`expectation` as a function of the parameters, with gradient.
+
+        Arguments as for :meth:`expectation`. With ``shots``, the gradient is
+        estimated from the same simulated runs and so is noisy.
+        """
+        observable = list(observable)
+        n = circuit.n_qubits
+        _check_words(observable, n)
+        if noise is None and shots is None and not circuit.is_dynamic:
+
+            def energy(state):
+                return expectation_of_state(state, observable, n)
+
+            return self.objective(circuit, energy)
+
+        def measure(bound: Circuit) -> float:
+            return float(self.expectation(bound, observable, None, noise, shots, seed))
+
+        def value(params) -> float:
+            return measure(circuit.bind(_one_set(circuit, params)))
+
+        def value_and_grad(params) -> tuple[float, np.ndarray]:
+            params = _one_set(circuit, params)
+            return value(params), shift_gradient(measure, circuit, params)
 
         return Objective(value, value_and_grad)
 
@@ -186,6 +372,7 @@ class Backend(ABC):
         circuit: Circuit,
         observable: Sequence[tuple[str, float]],
         params=None,
+        noise: NoiseModel | None = None,
     ) -> np.ndarray:
         """How :meth:`expectation` changes with each parameter.
 
@@ -193,15 +380,21 @@ class Backend(ABC):
             circuit: The circuit.
             observable: As for :meth:`expectation`.
             params: Shape ``(n_params,)``.
+            noise: Errors to add.
+
+        Raises:
+            ValueError: If a parameter is inside an ``if`` or ``while`` block.
         """
-
-        def energy(state):
-            return expectation_of_state(state, observable, circuit.n_qubits)
-
-        return self.objective(circuit, energy).value_and_grad(params)[1]
+        objective = self.expectation_objective(circuit, observable, noise)
+        return objective.value_and_grad(params)[1]
 
     def sample(
-        self, circuit: Circuit, params=None, shots: int = 1024, seed: int = 0
+        self,
+        circuit: Circuit,
+        params=None,
+        shots: int = 1024,
+        seed: int = 0,
+        noise: NoiseModel | None = None,
     ) -> np.ndarray:
         """Simulated measurements of every qubit.
 
@@ -214,7 +407,9 @@ class Backend(ABC):
         """
         if int(shots) != shots or shots < 1:
             raise ValueError(f"shots must be a positive integer, got {shots!r}")
-        probs = np.asarray(self.probabilities(circuit, params), dtype=float)
+        probs = np.asarray(
+            self.probabilities(circuit, params, noise=noise), dtype=float
+        )
         rng = np.random.default_rng(seed)
         rows = probs.reshape(-1, probs.shape[-1])
         outcomes = np.stack(
