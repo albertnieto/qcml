@@ -14,10 +14,13 @@
 
 """Write a :class:`Circuit` as OpenQASM 3 text, and read such text back.
 
-The reader expands gate definitions, modifiers, fixed ``for`` loops and
-subroutines into plain gates. Statements that need a measurement result, hardware
-timing or code outside the program are refused with a ``ValueError`` naming the
-line. Qubit ``q[i]`` of the first register is qcml's qubit ``i``.
+The reader expands gate definitions, modifiers, loops with a fixed count and
+subroutines into plain gates. What depends on a measurement result becomes
+``if`` and ``while`` entries of the circuit. A measured value cannot set an
+angle, an index or a non-bit variable. Hardware timing and code outside the
+program are refused with a ``ValueError`` naming the line. Qubit ``q[i]`` of the
+first register is qcml's qubit ``i``, and bit ``c[i]`` of the first bit register
+is classical bit ``i``.
 """
 
 from __future__ import annotations
@@ -25,10 +28,12 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 import numpy as np
 
-from qcml.circuits.ir import Circuit, Parameter, _inverse
+from qcml.circuits.classical import BINARY
+from qcml.circuits.ir import DYNAMIC, Circuit, Parameter, _inverse
 
 __all__ = ["from_openqasm3", "to_openqasm3"]
 
@@ -106,6 +111,46 @@ def _lines(name: str, qubits: tuple, values: tuple) -> list[tuple[str, tuple]]:
     raise ValueError(f"{name!r} cannot be written as OpenQASM yet")
 
 
+def _expression(node) -> str:
+    """A classical expression of a circuit as OpenQASM."""
+    kind, *rest = node
+    if kind == "const":
+        return str(int(rest[0])) if float(rest[0]).is_integer() else repr(rest[0])
+    if kind == "bit":
+        return f"c[{rest[0]}]"
+    if kind == "bits":
+        parts = [f"int(c[{i}]) << {k}" for k, i in enumerate(rest[0])]
+        return f"({' | '.join(parts)})"
+    if len(rest) == 2:
+        return f"({_expression(rest[0])} {kind} {_expression(rest[1])})"
+    name = {"neg": "-"}.get(kind, kind)
+    return f"{name}({_expression(rest[0])})"
+
+
+def _statements(gates, indent: str = "") -> list[str]:
+    out = []
+    for name, qubits, *values in gates:
+        if name == "measure":
+            out.append(f"{indent}c[{values[0]}] = measure q[{qubits[0]}];")
+        elif name == "reset":
+            out.append(f"{indent}reset q[{qubits[0]}];")
+        elif name == "set":
+            out.append(f"{indent}c[{values[0]}] = {_expression(values[1])};")
+        elif name in ("if", "while"):
+            out.append(f"{indent}{name} ({_expression(values[0])}) {{")
+            out += _statements(values[1], indent + "  ")
+            if name == "if" and values[2]:
+                out.append(f"{indent}}} else {{")
+                out += _statements(values[2], indent + "  ")
+            out.append(f"{indent}}}")
+        else:
+            for call, targets in _lines(name, qubits, tuple(values)):
+                operands = ", ".join(f"q[{q}]" for q in targets)
+                line = f"{call} {operands}" if operands else call
+                out.append(f"{indent}{line};")
+    return out
+
+
 def to_openqasm3(circuit: Circuit) -> str:
     """``circuit`` as OpenQASM 3 text using the standard gate library.
 
@@ -131,10 +176,9 @@ def to_openqasm3(circuit: Circuit) -> str:
         'include "stdgates.inc";',
         f"qubit[{circuit.n_qubits}] q;",
     ]
-    for name, qubits, *values in circuit.gates:
-        for call, targets in _lines(name, qubits, tuple(values)):
-            operands = ", ".join(f"q[{q}]" for q in targets)
-            out.append(f"{call} {operands};" if operands else f"{call};")
+    if circuit.n_bits:
+        out.append(f"bit[{circuit.n_bits}] c;")
+    out += _statements(circuit.gates)
     return "\n".join(out) + "\n"
 
 
@@ -147,7 +191,8 @@ _TOKEN = re.compile(
     |(?P<number>(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?)
     |(?P<name>\$\d+|[^\W\d]\w*)
     |(?P<string>"[^"\n]*")
-    |(?P<symbol>->|\*\*|\+\+|\+=|-=|\*=|/=|==|!=|<=|>=|.)""",
+    |(?P<symbol>->|<<=|>>=|\*\*|\+\+|&&|\|\||<<|>>|\+=|-=|\*=|/=|&=|\|=|\^=
+                |==|!=|<=|>=|.)""",
     re.DOTALL | re.VERBOSE,
 )
 
@@ -170,18 +215,31 @@ def _fail(line: int, message: str):
 # Reading: statements
 # --------------------------------------------------------------------------- #
 
+_MAX_ROUNDS = 10_000  # of a loop unrolled while reading
 _MAX_GATES = 1_000_000  # a short program must not be able to fill the memory
 _TYPES = frozenset({"int", "uint", "float", "angle", "bool"})
-_NEEDS_MEASUREMENT = "needs mid-circuit measurement, planned for qcml 0.5"
 _HARDWARE = "is a hardware pulse or timing statement, planned for qcml 0.9"
+_ASSIGN = ("=", "+=", "-=", "*=", "/=", "&=", "|=", "^=", "<<=", ">>=")
+# Weakest binding first.
+_OPERATORS = (
+    ("||",),
+    ("&&",),
+    ("|",),
+    ("^",),
+    ("&",),
+    ("==", "!="),
+    ("<", "<=", ">", ">="),
+    ("<<", ">>"),
+    ("+", "-"),
+    ("*", "/", "%"),
+)
 _REFUSED = {
-    **dict.fromkeys(["if", "else", "while", "reset", "switch"], _NEEDS_MEASUREMENT),
     **dict.fromkeys(
         ["defcal", "defcalgrammar", "cal", "delay", "box", "duration", "stretch"],
         _HARDWARE,
     ),
     **dict.fromkeys(
-        ["extern", "return", "array", "complex", "output", "pragma"],
+        ["extern", "complex", "output", "pragma", "break", "continue", "end"],
         "is not supported",
     ),
 }
@@ -273,23 +331,62 @@ class _Parser:
             return (line, "qubits", name, size)
         if word in ("bit", "creg"):
             self.take()
-            self.size()
-            self.name()
-            self.size()
+            size = self.size()
+            name = self.name()
+            if word == "creg":
+                size = self.size()
             value = self.value() if self.accept("=") else None
             self.take(";")
-            if value and value[0] == "measure":
-                return (line, "measure", value[1])
-            return (line, "nothing")
+            return (line, "bits", name, size, value)
+        if self.accept("if"):
+            self.take("(")
+            condition = self.expression()
+            self.take(")")
+            then = self.block()
+            other = self.block() if self.accept("else") else []
+            return (line, "if", condition, then, other)
+        if self.accept("while"):
+            self.take("(")
+            condition = self.expression()
+            self.take(")")
+            return (line, "while", condition, self.block())
+        if self.accept("switch"):
+            return self.switch(line)
+        if self.accept("reset"):
+            operand = self.expression()
+            self.take(";")
+            return (line, "reset", operand)
+        if self.accept("return"):
+            value = None if self.peek() == ";" else self.value()
+            self.take(";")
+            return (line, "return", value)
+        if self.accept("array"):
+            self.take("[")
+            kind = self.take()
+            self.size()
+            self.take(",")
+            length = self.expression()
+            if self.peek() == ",":
+                _fail(line, "arrays with several dimensions are not supported")
+            self.take("]")
+            name = self.name()
+            self.take("=")
+            self.take("{")
+            values = []
+            while not self.accept("}"):
+                values.append(self.expression())
+                self.accept(",")
+            self.take(";")
+            return (line, "array", name, kind, length, values)
         if word == "const" or word in _TYPES:
-            operator = "const" if self.accept("const") else "declare"
+            constant = self.accept("const")
             kind = self.take()
             self.size()
             name = self.name()
             self.take("=")
             value = self.value()
             self.take(";")
-            return (line, "assign", name, operator, value, kind)
+            return (line, "declare", name, constant, value, kind)
         if self.accept("let"):
             name = self.name()
             self.take("=")
@@ -312,10 +409,9 @@ class _Parser:
             return (line, "nothing")
         if self.accept("measure"):
             operand = self.expression()
-            if self.accept("->"):
-                self.expression()
+            target = self.expression() if self.accept("->") else None
             self.take(";")
-            return (line, "measure", operand)
+            return (line, "measure", operand, target)
         if self.accept("gate"):
             name = self.name()
             params = []
@@ -348,9 +444,27 @@ class _Parser:
                 _fail(line, f"unsupported argument type {kind!r}")
             arguments.append((kind, self.name(), size))
             self.accept(",")
-        if self.peek() != "{":
-            _fail(line, "a subroutine with a return value is not supported")
+        if self.accept("->"):
+            self.take()  # the returned type
+            self.size()
         return (line, "def", name, arguments, self.block())
+
+    def switch(self, line: int) -> tuple:
+        self.take("(")
+        subject = self.expression()
+        self.take(")")
+        self.take("{")
+        cases, default = [], []
+        while not self.accept("}"):
+            if self.accept("default"):
+                default = self.block()
+                continue
+            self.take("case")
+            labels = [self.expression()]
+            while self.accept(","):
+                labels.append(self.expression())
+            cases.append((labels, self.block()))
+        return (line, "switch", subject, cases, default)
 
     def iterable(self):
         if self.accept("{"):
@@ -359,7 +473,8 @@ class _Parser:
                 values.append(self.expression())
             self.take("}")
             return ("set", values)
-        self.take("[")
+        if not self.accept("["):
+            return ("values", self.expression())  # an array
         parts = [self.expression()]
         while self.accept(":"):
             parts.append(self.expression())
@@ -379,14 +494,16 @@ class _Parser:
             self.take("@")
             modifiers.append((kind, argument))
         name = self.name()
-        if not modifiers and self.peek() in ("[", "=", "+=", "-=", "*=", "/="):
-            self.size()
+        if not modifiers and self.peek() in ("[", *_ASSIGN):
+            target = ("name", name)
+            if self.accept("["):
+                target = ("index", name, self.index())
             operator = self.take()
+            if operator not in _ASSIGN:
+                _fail(line, f"expected '=', found {operator!r}")
             value = self.value()
             self.take(";")
-            if value[0] == "measure":
-                return (line, "measure", value[1])
-            return (line, "assign", name, operator, value, None)
+            return (line, "assign", target, operator, value)
         arguments = []
         if self.accept("("):
             while not self.accept(")"):
@@ -405,21 +522,18 @@ class _Parser:
         return self.expression()
 
     # Expressions, from weakest to strongest binding.
-    def expression(self):
-        left = self.term()
-        while self.peek() in ("+", "-"):
-            left = (self.take(), left, self.term())
-        return left
-
-    def term(self):
-        left = self.unary()
-        while self.peek() in ("*", "/", "%"):
-            left = (self.take(), left, self.unary())
+    def expression(self, level: int = 0):
+        if level == len(_OPERATORS):
+            return self.unary()
+        left = self.expression(level + 1)
+        while self.peek() in _OPERATORS[level]:
+            left = (self.take(), left, self.expression(level + 1))
         return left
 
     def unary(self):
-        if self.accept("-"):
-            return ("negate", self.unary())
+        if self.peek() in ("-", "!", "~"):
+            operator = self.take()
+            return ({"-": "negate"}.get(operator, operator), self.unary())
         base = self.primary()
         if self.accept("**"):
             return ("**", base, self.unary())
@@ -434,6 +548,11 @@ class _Parser:
             self.take()
         kind, text, line = self.tokens[self.position]
         self.position += 1
+        if kind == "string":
+            bits = text.strip('"')
+            if not bits or set(bits) - {"0", "1", "_"}:
+                _fail(line, f"not a bit string: {text}")
+            return ("number", int(bits.replace("_", ""), 2))
         if kind == "number":
             return ("number", float(text) if re.search(r"[.eE]", text) else int(text))
         if kind != "name":
@@ -670,6 +789,36 @@ def _power(line: int, gates: list, k) -> list:
 # --------------------------------------------------------------------------- #
 
 
+@dataclass
+class _Bits:
+    """A bit register: which classical bits of the circuit it holds."""
+
+    indices: list[int]
+
+
+@dataclass
+class _Array:
+    values: list
+    kind: str
+
+
+@dataclass
+class _Runtime:
+    """A value known only when the circuit runs: it depends on a measurement."""
+
+    expression: tuple
+    width: int | None = None  # of a bit register; None for a whole number
+
+
+class _Return(Exception):
+    def __init__(self, value) -> None:
+        self.value = value
+
+
+def _as_expression(value) -> tuple:
+    return value.expression if isinstance(value, _Runtime) else ("const", value)
+
+
 class _Reader:
     def __init__(self) -> None:
         self.gates: list[tuple] = []
@@ -678,9 +827,11 @@ class _Reader:
         self.definitions: dict[str, tuple] = {}
         self.subroutines: dict[str, tuple] = {}
         self.standard = False
-        self.measured: set[int] = set()
         self.depth = 0
         self.constants: dict = {}
+        self.n_bits = 0
+        # Names that existed outside the current measurement-dependent block.
+        self.outside: set | None = None
         self.physical = 0  # one more than the highest "$n" qubit used
 
     def evaluate(self, line: int, node, scope: dict):
@@ -689,27 +840,124 @@ class _Reader:
             return node[1]
         if kind == "name":
             name = node[1]
-            if name in scope and not isinstance(scope[name], list):
-                return scope[name]
-            if name in _CONSTANTS:
+            if name in scope:
+                value = scope[name]
+                if isinstance(value, _Bits):
+                    return self.read(value.indices)
+                if not isinstance(value, list | _Array):
+                    return value
+            elif name in _CONSTANTS:
                 return _CONSTANTS[name]
             _fail(line, f"unknown name {name!r}")
-        if kind == "negate":
-            return -self.evaluate(line, node[1], scope)
-        if kind == "function":
-            arguments = [self.evaluate(line, a, scope) for a in node[2]]
-            if node[1] in _TYPES and len(arguments) == 1:
-                return _cast(line, node[1], arguments[0])
-            if node[1] not in _FUNCTIONS:
-                _fail(line, f"unknown function {node[1]!r}")
-            if any(isinstance(a, Parameter) for a in arguments):
+        if kind == "index":
+            return self.element(line, node, scope)
+        if kind in ("negate", "!", "~"):
+            value = self.evaluate(line, node[1], scope)
+            if isinstance(value, _Runtime):
+                if kind == "~" and value.width is None:
+                    return _Runtime(("-", ("const", -1), value.expression))
+                if kind == "~":
+                    mask = ("const", 2**value.width - 1)
+                    return _Runtime(("^", value.expression, mask), value.width)
+                kind = "neg" if kind == "negate" else "!"
+                return _Runtime((kind, value.expression), value.width)
+            if isinstance(value, Parameter) and kind != "negate":
                 _fail(line, "a parameter can only be scaled and shifted")
-            return _FUNCTIONS[node[1]](*arguments)
-        if kind in ("+", "-", "*", "/", "%", "**"):
-            a = self.evaluate(line, node[1], scope)
-            b = self.evaluate(line, node[2], scope)
-            return _arithmetic(line, kind, a, b)
-        _fail(line, "expected a number")
+            if kind == "~":
+                return ~int(value)
+            return -value if kind == "negate" else int(not value)
+        if kind == "function":
+            return self.function(line, node[1], node[2], scope)
+        a = self.evaluate(line, node[1], scope)
+        b = self.evaluate(line, node[2], scope)
+        return self.combine(line, kind, a, b)
+
+    def combine(self, line: int, operator: str, a, b):
+        if isinstance(a, _Runtime) or isinstance(b, _Runtime):
+            if isinstance(a, Parameter) or isinstance(b, Parameter):
+                _fail(line, "an input parameter cannot meet a measurement result")
+            widths = [v.width for v in (a, b) if isinstance(v, _Runtime)]
+            width = None if None in widths else max(widths)
+            return _Runtime((operator, _as_expression(a), _as_expression(b)), width)
+        symbolic = isinstance(a, Parameter) or isinstance(b, Parameter)
+        if symbolic or operator in ("+", "-", "*", "/", "%", "**"):
+            if symbolic and operator not in ("+", "-", "*", "/"):
+                _fail(line, "a parameter can only be scaled and shifted")
+            return _arithmetic(line, operator, a, b)
+        return BINARY[operator](a, b)
+
+    def read(self, indices: list[int]) -> _Runtime:
+        if len(indices) == 1:
+            return _Runtime(("bit", indices[0]), 1)
+        return _Runtime(("bits", tuple(indices)), len(indices))
+
+    def element(self, line: int, node, scope: dict):
+        """``name[index]`` of an array or a bit register."""
+        container = scope.get(node[1])
+        if isinstance(container, _Bits):
+            return self.read(self.pick(line, node, scope, container.indices))
+        if isinstance(container, _Array):
+            values = self.pick(line, node, scope, container.values)
+            if len(values) != 1:
+                _fail(line, "take one element of an array at a time")
+            return values[0]
+        _fail(line, f"unknown name {node[1]!r}")
+
+    def function(self, line: int, name: str, nodes: list, scope: dict):
+        if name in self.subroutines:
+            value = self.call_subroutine(line, scope, name, nodes)
+            if value is None:
+                _fail(line, f"{name!r} returns nothing")
+            return value
+        if name == "sizeof" and nodes and nodes[0][0] == "name":
+            array = scope.get(nodes[0][1])
+            if isinstance(array, _Array | _Bits):
+                held = array.values if isinstance(array, _Array) else array.indices
+                return len(held)
+        arguments = [self.evaluate(line, a, scope) for a in nodes]
+        if len(arguments) == 1 and name in (*_TYPES, "popcount"):
+            value = arguments[0]
+            if isinstance(value, _Runtime):
+                if name in ("float", "angle"):
+                    _fail(line, "a measurement result cannot become an angle")
+                if name == "bool":
+                    return _Runtime(("!=", value.expression, ("const", 0)), 1)
+                if name == "popcount":
+                    return _Runtime(("popcount", value.expression))
+                width = {"int": None, "uint": 32}.get(name, value.width)
+                return _Runtime(value.expression, width)
+            if name == "popcount":
+                return int(value).bit_count()
+            return _cast(line, name, value)
+        if name not in _FUNCTIONS:
+            _fail(line, f"unknown function {name!r}")
+        if any(isinstance(a, _Runtime) for a in arguments):
+            _fail(line, f"{name!r} of a measurement result is not supported")
+        if any(isinstance(a, Parameter) for a in arguments):
+            _fail(line, "a parameter can only be scaled and shifted")
+        return _FUNCTIONS[name](*arguments)
+
+    def number(self, line: int, node, scope: dict):
+        """A value that must be known when reading, such as an index."""
+        value = self.evaluate(line, node, scope)
+        if isinstance(value, _Runtime):
+            _fail(line, "a measurement result cannot be used here")
+        return value
+
+    def pick(self, line: int, node, scope: dict, held: list) -> list:
+        """The elements of ``held`` that ``name[index]`` stands for."""
+
+        def one(value):
+            if not -len(held) <= value < len(held):
+                _fail(line, f"index {value} is out of range for {node[1]!r}")
+            return held[value]
+
+        index = node[2]
+        if index[0] == "set":
+            return [one(self.number(line, i, scope)) for i in index[1]]
+        if index[0] == "range":
+            return [one(i) for i in self.span(line, index[1], scope)]
+        return [one(self.number(line, index, scope))]
 
     def qubits(self, line: int, node, scope: dict) -> list[int]:
         """The qubits an operand stands for."""
@@ -727,21 +975,13 @@ class _Reader:
         if node[0] == "name":
             return register
 
-        def pick(value):
-            if not -len(register) <= value < len(register):
-                _fail(line, f"index {value} is out of range for {node[1]!r}")
-            return register[value]
-
-        index = node[2]
-        if index[0] == "set":
-            return [pick(self.evaluate(line, i, scope)) for i in index[1]]
-        if index[0] == "range":
-            return [pick(i) for i in self.span(line, index[1], scope)]
-        return [pick(self.evaluate(line, index, scope))]
+        if node[0] == "name":
+            return register
+        return self.pick(line, node, scope, register)
 
     def span(self, line: int, parts: list, scope: dict) -> range:
         """``[start:stop]`` or ``[start:step:stop]``; the stop is included."""
-        values = [self.evaluate(line, p, scope) for p in parts]
+        values = [self.number(line, p, scope) for p in parts]
         start, step, stop = values if len(values) == 3 else (values[0], 1, values[1])
         return range(start, stop + (1 if step > 0 else -1), step)
 
@@ -766,7 +1006,7 @@ class _Reader:
     def do_qubits(self, line, scope, name, size) -> None:
         if self.physical:
             _fail(line, "physical qubits cannot be mixed with declared ones")
-        count = 1 if size is None else self.evaluate(line, size, scope)
+        count = 1 if size is None else self.number(line, size, scope)
         scope[name] = list(range(self.n_qubits, self.n_qubits + count))
         self.n_qubits += count
 
@@ -777,22 +1017,183 @@ class _Reader:
         scope[name] = Parameter(self.n_inputs)
         self.n_inputs += 1
 
-    def do_assign(self, line, scope, name, operator, node, kind) -> None:
+    def new_bits(self, count: int) -> list[int]:
+        self.n_bits += count
+        return list(range(self.n_bits - count, self.n_bits))
+
+    def do_bits(self, line, scope, name, size, node) -> None:
+        count = 1 if size is None else self.number(line, size, scope)
+        value = None
+        if node is not None and node[0] != "measure":
+            value = self.evaluate(line, node, scope)
+        bits = self.new_bits(count)
+        scope[name] = _Bits(bits)
+        if node is not None and node[0] == "measure":
+            self.measure(line, scope, node[1], bits)
+        # A new bit is already 0, unless a loop can run this line again.
+        elif node is not None and (
+            isinstance(value, _Runtime) or value or self.outside is not None
+        ):
+            self.set_bits(line, bits, value)
+
+    def set_bits(self, line, bits: list[int], value) -> None:
+        if isinstance(value, Parameter):
+            _fail(line, "an input parameter cannot become a bit")
+        for position, bit in enumerate(bits):
+            if not isinstance(value, _Runtime):
+                expression = ("const", (int(value) >> position) & 1)
+            elif len(bits) == 1:
+                expression = value.expression
+            else:
+                shifted = (">>", value.expression, ("const", position))
+                expression = ("&", shifted, ("const", 1))
+            self.gates.append(("set", (), bit, expression))
+
+    def measure(self, line, scope, operand, bits: list[int] | None) -> list[int]:
+        qubits = self.qubits(line, operand, scope)
+        bits = self.new_bits(len(qubits)) if bits is None else bits
+        if len(bits) != len(qubits):
+            _fail(line, f"measuring {len(qubits)} qubit(s) into {len(bits)} bit(s)")
+        for q, bit in zip(qubits, bits, strict=True):
+            self.gates.append(("measure", (q,), bit))
+        return bits
+
+    def target_bits(self, line, scope, target) -> list[int]:
+        register = scope.get(target[1])
+        if not isinstance(register, _Bits):
+            _fail(line, f"{target[1]!r} is not a bit register")
+        if target[0] == "name":
+            return register.indices
+        return self.pick(line, target, scope, register.indices)
+
+    def do_measure(self, line, scope, operand, target) -> None:
+        bits = None if target is None else self.target_bits(line, scope, target)
+        self.measure(line, scope, operand, bits)
+
+    def do_reset(self, line, scope, operand) -> None:
+        for q in self.qubits(line, operand, scope):
+            self.gates.append(("reset", (q,)))
+
+    def do_assign(self, line, scope, target, operator, node) -> None:
+        name = target[1]
+        if name not in scope:
+            _fail(line, f"unknown name {name!r}")
+        held = scope[name]
+        if node[0] == "measure":
+            self.measure(line, scope, node[1], self.target_bits(line, scope, target))
+            return
         value = self.evaluate(line, node, scope)
-        if operator not in ("const", "declare", "="):
-            if name not in scope:
-                _fail(line, f"unknown name {name!r}")
-            value = _arithmetic(line, operator[0], scope[name], value)
-        if kind is None and name in scope:  # keep the type it was declared with
-            kind = "float" if isinstance(scope[name], float) else "int"
-        if kind is not None and not (kind == "int" and isinstance(value, Parameter)):
+        if operator != "=":
+            old = self.evaluate(line, target, scope)
+            value = self.combine(line, operator[:-1], old, value)
+        if isinstance(held, _Bits):
+            self.set_bits(line, self.target_bits(line, scope, target), value)
+            return
+        if isinstance(value, _Runtime) or (
+            self.outside is not None and name in self.outside
+        ):
+            _fail(line, "a variable that depends on a measurement must be a bit")
+        if isinstance(held, _Array):
+            positions = self.pick(line, target, scope, list(range(len(held.values))))
+            for i in positions:
+                held.values[i] = _cast(line, held.kind, value)
+            return
+        if target[0] != "name" or isinstance(held, list):
+            _fail(line, f"{name!r} cannot be assigned")
+        kind = "float" if isinstance(held, float) else "int"
+        if not (kind == "int" and isinstance(value, Parameter)):
             value = _cast(line, kind, value)
         scope[name] = value
-        if operator == "const" and self.depth == 0:
+
+    def do_declare(self, line, scope, name, constant, node, kind) -> None:
+        value = self.evaluate(line, node, scope)
+        if isinstance(value, _Runtime):
+            _fail(line, "a variable that depends on a measurement must be a bit")
+        if not (kind == "int" and isinstance(value, Parameter)):
+            value = _cast(line, kind, value)
+        scope[name] = value
+        if constant and self.depth == 0:
             self.constants[name] = value
 
-    def do_measure(self, line, scope, operand) -> None:
-        self.measured.update(self.qubits(line, operand, scope))
+    def do_array(self, line, scope, name, kind, length, nodes) -> None:
+        size = self.number(line, length, scope)
+        if len(nodes) != size:
+            _fail(line, f"array {name!r} needs {size} values, got {len(nodes)}")
+        values = [_cast(line, kind, self.number(line, n, scope)) for n in nodes]
+        scope[name] = _Array(values, kind)
+
+    def block(self, line: int, statements: list, scope: dict) -> tuple:
+        """The entries of a block that runs depending on a measurement."""
+        saved, outside = self.gates, self.outside
+        self.gates, self.outside = [], set(scope) | (outside or set())
+        try:
+            self.run(statements, dict(scope))
+            return tuple(self.gates)
+        except _Return:
+            _fail(line, "return depending on a measurement is not supported")
+        finally:
+            self.gates, self.outside = saved, outside
+
+    def do_if(self, line, scope, condition, then, other) -> None:
+        value = self.evaluate(line, condition, scope)
+        if not isinstance(value, _Runtime):
+            self.run(then if value else other, scope)
+            return
+        self.gates.append(
+            (
+                "if",
+                (),
+                value.expression,
+                self.block(line, then, scope),
+                self.block(line, other, scope),
+            )
+        )
+
+    def do_while(self, line, scope, condition, body) -> None:
+        before = len(self.gates)
+        value = self.evaluate(line, condition, scope)
+        if isinstance(value, _Runtime):
+            if len(self.gates) != before:
+                _fail(line, "a while condition cannot itself measure or change qubits")
+            entry = ("while", (), value.expression, self.block(line, body, scope))
+            self.gates.append(entry)
+            return
+        for _ in range(_MAX_ROUNDS):
+            if not value:
+                return
+            self.run(body, scope)
+            value = self.number(line, condition, scope)
+        _fail(line, f"the loop runs too many times (limit {_MAX_ROUNDS})")
+
+    def do_switch(self, line, scope, subject, cases, default) -> None:
+        value = self.evaluate(line, subject, scope)
+        labels = [
+            [self.number(line, label, scope) for label in nodes] for nodes, _ in cases
+        ]
+        if not isinstance(value, _Runtime):
+            for wanted, (_, body) in zip(labels, cases, strict=True):
+                if value in wanted:
+                    self.run(body, scope)
+                    return
+            self.run(default, scope)
+            return
+        chain = self.block(line, default, scope)
+        for wanted, (_, body) in reversed(list(zip(labels, cases, strict=True))):
+            condition = None
+            for label in wanted:
+                test = ("==", value.expression, ("const", label))
+                condition = test if condition is None else ("||", condition, test)
+            chain = (("if", (), condition, self.block(line, body, scope), chain),)
+        self.gates.extend(chain)
+
+    def do_return(self, line, scope, node) -> None:
+        if not self.depth:
+            _fail(line, "return outside a subroutine")
+        if node is None:
+            raise _Return(None)
+        if node[0] == "measure":
+            raise _Return(self.read(self.measure(line, scope, node[1], None)))
+        raise _Return(self.evaluate(line, node, scope))
 
     def do_gate(self, line, scope, name, params, qubits, body) -> None:
         if name in self.definitions or (self.standard and name in _STANDARD):
@@ -807,10 +1208,15 @@ class _Reader:
         form, parts = iterable
         if form == "range":
             values = self.span(line, parts, scope)
+        elif form == "set":
+            values = [self.number(line, p, scope) for p in parts]
         else:
-            values = [self.evaluate(line, p, scope) for p in parts]
-        if len(values) > _MAX_GATES:
-            _fail(line, f"the loop runs too many times (limit {_MAX_GATES})")
+            array = scope.get(parts[1]) if parts[0] == "name" else None
+            if not isinstance(array, _Array):
+                _fail(line, "a for loop needs a range, a set or an array")
+            values = list(array.values)
+        if len(values) > _MAX_ROUNDS:
+            _fail(line, f"the loop runs too many times (limit {_MAX_ROUNDS})")
         for value in values:
             scope[variable] = _cast(line, kind, value)
             self.run(body, scope)
@@ -821,7 +1227,7 @@ class _Reader:
                 _fail(line, "a subroutine cannot take modifiers")
             self.call_subroutine(line, scope, name, arguments + operands)
             return
-        values = [self.evaluate(line, a, scope) for a in arguments]
+        values = [self.number(line, a, scope) for a in arguments]
         if name in _BUILT_IN:
             n_values, n_qubits = _BUILT_IN[name]
         elif name in self.definitions:
@@ -836,7 +1242,7 @@ class _Reader:
 
         # How many control qubits each modifier takes, from left to right.
         counts = [
-            (1 if a is None else self.evaluate(line, a, scope))
+            (1 if a is None else self.number(line, a, scope))
             if kind in ("ctrl", "negctrl")
             else 0
             for kind, a in modifiers
@@ -855,8 +1261,6 @@ class _Reader:
             wires = [r[i] if len(r) > 1 else r[0] for r in registers]
             if len(set(wires)) != len(wires):
                 _fail(line, f"{name!r} repeats a qubit")
-            if self.measured.intersection(wires):
-                _fail(line, "a qubit is used after it was measured")
             gates = self.expand(line, name, values, wires[n_controls:])
             start = n_controls
             for (kind, argument), count in zip(
@@ -865,7 +1269,7 @@ class _Reader:
                 if kind == "inv":
                     gates = _inverted(gates)
                 elif kind == "pow":
-                    gates = _power(line, gates, self.evaluate(line, argument, scope))
+                    gates = _power(line, gates, self.number(line, argument, scope))
                 else:
                     start -= count
                     controls = tuple(wires[start : start + count])
@@ -885,15 +1289,18 @@ class _Reader:
         angles = [_cast(line, "angle", v) for v in values]
         local = {**self.constants, **dict(zip(params, angles, strict=True))}
         local.update({n: [w] for n, w in zip(names, wires, strict=True)})
-        saved = self.gates, self.definitions, self.measured
-        self.gates, self.definitions, self.measured = [], visible, set()
+        saved = self.gates, self.definitions
+        self.gates, self.definitions = [], visible
         try:
             self.run(body, local)
+            if any(gate[0] in DYNAMIC for gate in self.gates):
+                _fail(line, f"gate {name!r} may only hold gates")
             return self.gates
         finally:
-            self.gates, self.definitions, self.measured = saved
+            self.gates, self.definitions = saved
 
-    def call_subroutine(self, line, scope, name, given) -> None:
+    def call_subroutine(self, line, scope, name, given):
+        """Run a subroutine; the value it returns, or ``None``."""
         arguments, body, outer = self.subroutines[name]
         if len(given) != len(arguments):
             _fail(line, f"{name!r} takes {len(arguments)} argument(s)")
@@ -901,32 +1308,37 @@ class _Reader:
         for (kind, argument, size), node in zip(arguments, given, strict=True):
             if kind == "qubit":
                 register = self.qubits(line, node, scope)
-                expected = 1 if size is None else self.evaluate(line, size, scope)
+                expected = 1 if size is None else self.number(line, size, scope)
                 if len(register) != expected:
                     _fail(line, f"{argument!r} needs {expected} qubit(s)")
                 local[argument] = register
             else:
-                local[argument] = _cast(line, kind, self.evaluate(line, node, scope))
+                local[argument] = _cast(line, kind, self.number(line, node, scope))
         self.depth += 1
         if self.depth > 100:
             _fail(line, f"{name!r} calls itself without end")
         try:
             self.run(body, local)
+        except _Return as result:
+            return result.value
         finally:
             self.depth -= 1
+        return None
 
 
 def from_openqasm3(text: str) -> Circuit:
     """Read an OpenQASM 3 program into a :class:`Circuit`.
 
     ``input`` values become :class:`Parameter` objects in the order declared.
-    Measurements at the end are dropped.
+    Measurements at the very end are dropped, unless something earlier in the
+    circuit already depends on a measurement.
 
     Args:
         text: The program.
 
     Returns:
-        The circuit; its gates contain no definitions, loops or modifiers.
+        The circuit; its gates contain no definitions or modifiers, and loops only
+        where they depend on a measurement.
 
     Raises:
         ValueError: For anything that cannot be read, naming the line.
@@ -943,9 +1355,15 @@ def from_openqasm3(text: str) -> Circuit:
     n_qubits = reader.n_qubits or reader.physical
     if not n_qubits:
         raise ValueError("the program declares no qubit")
-    circuit = Circuit(n_qubits, reader.gates)
+    gates = reader.gates
+    end = len(gates)
+    while end and gates[end - 1][0] in ("measure", "set"):
+        end -= 1
+    if not any(gate[0] in DYNAMIC for gate in gates[:end]):
+        gates = gates[:end]
+    circuit = Circuit(n_qubits, gates)
     if circuit.n_params < reader.n_inputs:
         # A declared input that no gate uses still takes a place in ``params``.
         unused = Parameter(reader.n_inputs - 1, scale=0.0)
-        circuit = Circuit(n_qubits, [*reader.gates, ("gphase", (), unused)])
+        circuit = Circuit(n_qubits, [*gates, ("gphase", (), unused)])
     return circuit
