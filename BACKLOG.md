@@ -181,9 +181,9 @@ change different files.
 
 Planned as 0.6, now part of 0.3. Agent B.
 
-- [ ] Time evolution: Trotter and qDRIFT.
-- [ ] Quantum phase estimation, standard and iterative.
-- [ ] Amplitude amplification (including Grover) and amplitude estimation.
+- [x] Time evolution: Trotter and qDRIFT.
+- [x] Quantum phase estimation, standard and iterative.
+- [x] Amplitude amplification (including Grover) and amplitude estimation.
 
 ## 0.3 (continued): advanced variational algorithms
 

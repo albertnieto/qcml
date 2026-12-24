@@ -10,6 +10,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `qcml.algorithms`: time evolution (`trotter_circuit`, `qdrift_circuit`),
+  standard and iterative phase estimation, `qft`, Grover and amplitude
+  amplification, and amplitude estimation.
 - `qcml.circuits.Circuit` and `Parameter`: describe a circuit without choosing a
   backend; `record` builds one from gate calls.
 - `qcml.backends`: run a circuit with PennyLane (works with `jax.jit`, `vmap` and
