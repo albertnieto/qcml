@@ -51,6 +51,8 @@ __all__ = [
     "center_gram",
     "kernel_concentration",
     "KernelConcentrationWarning",
+    "sample_kernel",
+    "depolarize_kernel",
 ]
 
 _TOL = 1e-12
@@ -426,3 +428,89 @@ def _warn_if_concentrated(K) -> None:
             KernelConcentrationWarning,
             stacklevel=3,
         )
+
+
+def _probabilities(K) -> np.ndarray:
+    K = np.asarray(K, dtype=float)
+    if K.ndim != 2 or not np.isfinite(K).all():
+        raise ValueError(f"K must be a finite matrix, got shape {K.shape}.")
+    if K.min() < -1e-8 or K.max() > 1 + 1e-8:
+        raise ValueError(
+            "K must hold probabilities (values in [0, 1]), as a fidelity kernel does."
+        )
+    return np.clip(K, 0.0, 1.0)
+
+
+def sample_kernel(K, shots: int, seed: int = 0, symmetric=None) -> np.ndarray:
+    r"""What a **fidelity** kernel looks like when estimated with ``shots`` runs.
+
+    A quantum computer cannot read a kernel value. It runs the overlap circuit
+    ``shots`` times and counts how often all qubits give 0, so the estimate is
+    :math:`\mathrm{Binomial}(\text{shots}, K_{ij}) / \text{shots}`. The result
+    may have negative eigenvalues; see :func:`nearest_psd`.
+
+    This does not apply to the projected kernel or to kernels that are not
+    probabilities.
+
+    Args:
+        K: Exact kernel matrix with values in ``[0, 1]``.
+        shots: Number of circuit runs per entry.
+        seed: Seed of the random counts.
+        symmetric: Treat ``K`` as a training matrix: estimate each pair once, so
+            the result is symmetric. ``None``: True if ``K`` is symmetric.
+
+    Returns:
+        ndarray: The estimated matrix.
+
+    Raises:
+        ValueError: If ``shots`` is below 1 or ``K`` is not probabilities.
+
+    Example:
+        >>> K = sample_kernel([[1.0, 0.5], [0.5, 1.0]], shots=1000)
+        >>> bool(K[0, 0] == 1 and K[0, 1] == K[1, 0] and abs(K[0, 1] - 0.5) < 0.1)
+        True
+    """
+    K = _probabilities(K)
+    if int(shots) != shots or shots < 1:
+        raise ValueError(f"shots must be a positive integer, got {shots!r}.")
+    if symmetric is None:
+        symmetric = K.shape[0] == K.shape[1] and np.allclose(K, K.T, atol=1e-8)
+    estimate = np.random.default_rng(seed).binomial(int(shots), K) / shots
+    if symmetric:
+        estimate = np.triu(estimate) + np.triu(estimate, 1).T
+    return estimate
+
+
+def depolarize_kernel(K, noise: float, n_qubits: int) -> np.ndarray:
+    r"""A **fidelity** kernel under global depolarising noise.
+
+    The simplest model of a noisy quantum computer: with probability ``noise``
+    the state is replaced by a completely random one, so
+
+    .. math:: K' = (1 - \lambda) K + \lambda / 2^n .
+
+    Every value moves towards :math:`1/2^n`, including the diagonal
+    (Hubregtsen et al., 2022). For noise on each gate use
+    :func:`~qcml.kernels.custom.noisy_fidelity_kernel`.
+
+    Args:
+        K: Exact kernel matrix with values in ``[0, 1]``.
+        noise: :math:`\lambda`, between 0 and 1.
+        n_qubits: Number of qubits of the circuit.
+
+    Returns:
+        ndarray: The noisy matrix.
+
+    Raises:
+        ValueError: If an argument is out of range.
+
+    Example:
+        >>> depolarize_kernel([[1.0, 0.0]], noise=0.2, n_qubits=1).tolist()
+        [[0.9, 0.1]]
+    """
+    K = _probabilities(K)
+    if not 0 <= noise <= 1:
+        raise ValueError(f"noise must be between 0 and 1, got {noise!r}.")
+    if n_qubits < 1:
+        raise ValueError("n_qubits must be at least 1.")
+    return (1 - noise) * K + noise / 2**n_qubits

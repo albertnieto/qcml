@@ -854,7 +854,12 @@ def _pqk_features_fn(
     trotter_steps: int,
     seed: int,
     dev_type: str,
+    paulis: str = "XYZ",
+    subsystem: int = 1,
+    groups: str = "linear",
 ) -> Callable:
+    if not paulis or set(paulis) - set("XYZ") or len(set(paulis)) != len(paulis):
+        raise ValueError(f"paulis must be distinct letters from XYZ, got {paulis!r}.")
     if embedding == "IQP":
         n_qubits = n_features
 
@@ -882,16 +887,30 @@ def _pqk_features_fn(
             f"Unknown embedding {embedding!r}. Expected one of {_PQK_EMBEDDINGS}."
         )
 
+    if not 1 <= subsystem <= n_qubits:
+        raise ValueError(f"subsystem must be between 1 and {n_qubits} qubits.")
+    gates = {"X": qml.PauliX, "Y": qml.PauliY, "Z": qml.PauliZ}
+    # every Pauli string on a group, except the identity (it is always 1)
+    strings = [
+        word
+        for word in itertools.product("I" + paulis, repeat=subsystem)
+        if set(word) != {"I"}
+    ]
+    observables = [
+        [(letter, q) for letter, q in zip(word, group, strict=True) if letter != "I"]
+        for word in strings
+        for group in _qubit_groups(n_qubits, subsystem, groups)
+    ]
     dev = qml.device(dev_type, wires=n_qubits)
+
+    def observable(factors):
+        operators = [gates[letter](q) for letter, q in factors]
+        return operators[0] if len(operators) == 1 else qml.prod(*operators)
 
     @qml.qnode(dev, interface="jax")
     def circuit(x):
         embed(x)
-        return [
-            qml.expval(pauli(q))
-            for pauli in (qml.PauliX, qml.PauliY, qml.PauliZ)
-            for q in range(n_qubits)
-        ]
+        return [qml.expval(observable(factors)) for factors in observables]
 
     return jax.jit(jax.vmap(lambda x: jnp.stack(circuit(x))))
 
@@ -904,6 +923,9 @@ def projected_quantum_features(
     seed: int = 42,
     dev_type: str = DEFAULT_DEVICE,
     scale: float = 1.0,
+    paulis: str = "XYZ",
+    subsystem: int = 1,
+    groups: str = "linear",
 ):
     r"""Single-qubit Pauli expectation values of the embedded states.
 
@@ -945,16 +967,34 @@ def projected_quantum_features(
             embedding. Keep it fixed for all data of one experiment.
         dev_type: PennyLane device used to simulate the circuits.
         scale: The data are multiplied by this before encoding.
+        paulis: Which Pauli operators are measured, e.g. ``"XYZ"`` or ``"Z"``.
+            Fewer letters mean fewer measurements on a real device.
+        subsystem: Number of qubits in each measured group. With ``1`` (Huang
+            et al.) only single qubits are measured; ``2`` also measures
+            correlations between two qubits, and so on.
+        groups: Which groups of qubits, for ``subsystem > 1``: ``"linear"``
+            (neighbours), ``"circular"`` (neighbours, closing the ring) or
+            ``"full"`` (all).
 
     Returns:
-        Array of shape ``(n_samples, 3 * n_qubits)`` with values in ``[-1, 1]``.
+        Array of shape ``(n_samples, n_strings * n_groups)`` with values in
+        ``[-1, 1]``, where ``n_strings = (len(paulis) + 1) ** subsystem - 1``.
+        With the defaults that is ``(n_samples, 3 * n_qubits)``.
 
     Raises:
-        ValueError: If ``embedding`` is unknown.
+        ValueError: If ``embedding`` or a measurement setting is unknown.
     """
     X = scale * _as_matrix(X)
     features_fn = _pqk_features_fn(
-        X.shape[1], embedding, float(t), int(trotter_steps), int(seed), dev_type
+        X.shape[1],
+        embedding,
+        float(t),
+        int(trotter_steps),
+        int(seed),
+        dev_type,
+        paulis,
+        int(subsystem),
+        groups,
     )
     return _map_in_chunks(features_fn, X)
 
@@ -990,10 +1030,16 @@ def _projected_gram(
     seed: int = 42,
     dev_type: str = DEFAULT_DEVICE,
     scale: float = 1.0,
+    paulis: str = "XYZ",
+    subsystem: int = 1,
+    groups: str = "linear",
 ):
     X1, X2 = _as_matrix(X1), _as_matrix(X2)
     kwargs = {
         "scale": scale,
+        "paulis": paulis,
+        "subsystem": subsystem,
+        "groups": groups,
         "embedding": embedding,
         "t": t,
         "trotter_steps": trotter_steps,
@@ -1019,6 +1065,9 @@ def projected_quantum_kernel(
     seed: int = 42,
     dev_type: str = DEFAULT_DEVICE,
     scale: float = 1.0,
+    paulis: str = "XYZ",
+    subsystem: int = 1,
+    groups: str = "linear",
 ):
     r"""Projected quantum kernel (Huang et al., 2021, Eq. 9 and Eq. L6).
 
@@ -1030,6 +1079,9 @@ def projected_quantum_kernel(
     Gaussian (RBF) kernel on the features of
     :func:`projected_quantum_features`. It equals
     :math:`\exp(-2\gamma\sum_k \lVert\rho_k(x)-\rho_k(x')\rVert_F^2)`.
+    With ``subsystem=m`` the sum runs over the reduced states of groups of ``m``
+    qubits instead (the factor 2 becomes :math:`2^m`), and with fewer
+    ``paulis`` only the chosen measurements enter.
 
     The bandwidth is ``gamma_factor * gamma``. Huang et al. set ``gamma`` from
     the data, :math:`\gamma_0 = 1/(n_\text{features}\,\mathrm{Var}[\phi])`
@@ -1055,12 +1107,16 @@ def projected_quantum_kernel(
             embedding.
         dev_type: PennyLane device used to simulate the circuits.
         scale: The data are multiplied by this before encoding.
+        paulis: Measured Pauli operators; see
+            :func:`projected_quantum_features`.
+        subsystem: Number of qubits in each measured group.
+        groups: ``"linear"``, ``"circular"`` or ``"full"``.
 
     Returns:
         A scalar in ``(0, 1]``.
 
     Raises:
-        ValueError: If ``gamma`` is not given, or ``embedding`` is unknown.
+        ValueError: If ``gamma`` is not given, or a setting is unknown.
     """
     if gamma is None:
         raise ValueError(
@@ -1080,4 +1136,7 @@ def projected_quantum_kernel(
         seed=seed,
         dev_type=dev_type,
         scale=scale,
+        paulis=paulis,
+        subsystem=subsystem,
+        groups=groups,
     )

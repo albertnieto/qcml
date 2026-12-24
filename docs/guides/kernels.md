@@ -328,6 +328,64 @@ X = np.random.default_rng(0).uniform(0, 6, size=(20, 10))
 print(kernel_concentration(zz_feature_map_kernel.gram_matrix(X, X)))
 ```
 
+## Projected kernel: what to measure
+
+The projected kernel measures the quantum state and compares the results. By
+default it measures X, Y and Z (three standard ways to read a qubit) on each
+qubit separately. You can change that:
+
+```python
+import numpy as np
+from qcml.kernels import projected_quantum_kernel
+
+X = np.random.default_rng(0).uniform(-1, 1, size=(10, 3))
+only_z = projected_quantum_kernel.gram_matrix(X, X, paulis="Z")  # fewer measurements
+pairs = projected_quantum_kernel.gram_matrix(X, X, subsystem=2, groups="linear")
+```
+
+`subsystem=2` also measures how neighbouring qubits are linked.
+
+## Simulating a real quantum computer
+
+The kernels above are exact. A real quantum computer differs in two ways.
+
+**It runs a circuit a limited number of times** ("shots") and counts results, so
+every kernel value is an estimate. `sample_kernel` adds exactly that randomness:
+
+```python
+import numpy as np
+from qcml.kernels import nearest_psd, sample_kernel, zz_feature_map_kernel
+
+X = np.random.default_rng(0).uniform(-1, 1, size=(10, 3))
+exact = zz_feature_map_kernel.gram_matrix(X, X)
+measured = sample_kernel(exact, shots=1000, seed=0)
+usable = nearest_psd(measured)  # sampling can create negative eigenvalues
+```
+
+**Its gates make errors** ("noise"). `depolarize_kernel(exact, noise=0.05,
+n_qubits=3)` is a quick, rough model. `noisy_fidelity_kernel` simulates errors
+after every gate of your circuit, which is slower:
+
+```python
+import numpy as np
+import pennylane as qml
+from qcml.kernels import noisy_fidelity_kernel
+
+
+def circuit(x, wires):
+    qml.IQPEmbedding(x, wires=wires)
+
+
+kernel = noisy_fidelity_kernel(
+    circuit, single_qubit_error=0.001, two_qubit_error=0.01, readout_error=0.02
+)
+X = np.random.default_rng(0).uniform(-1, 1, size=(6, 3))
+print(np.diag(kernel.gram_matrix(X, X)))  # below 1 because of the noise
+```
+
+Both tools are for **fidelity** kernels (values that are probabilities), not for
+the projected kernel.
+
 ## Regression and error bars
 
 The same kernels work when the target is a number.

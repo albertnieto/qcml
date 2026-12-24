@@ -40,6 +40,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - Quantum kernels: `pauli_feature_map_kernel`, `z_feature_map_kernel` and
   `zz_feature_map_kernel` (same circuits as Qiskit, checked in the tests) and
   `hardware_efficient_kernel`.
+- Projected kernel: `paulis`, `subsystem` and `groups` settings choose what is
+  measured.
+- Simulated hardware: `sample_kernel` (finite shots), `depolarize_kernel` and
+  `noisy_fidelity_kernel` (errors after every gate).
 - A data `scale` setting on every quantum kernel except amplitude encoding.
 - `kernel_concentration`, and a `KernelConcentrationWarning` from the kernel
   models when the training kernel values are all nearly equal.

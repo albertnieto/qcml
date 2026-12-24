@@ -28,6 +28,7 @@ from .analysis import (
     KernelConcentrationWarning,
     center_gram,
     check_gram,
+    depolarize_kernel,
     effective_dimension,
     geometric_difference,
     kernel_concentration,
@@ -35,6 +36,7 @@ from .analysis import (
     model_complexity,
     nearest_psd,
     normalize_trace,
+    sample_kernel,
 )
 from .approximation import NystromFeatures, RandomFourierFeatures
 from .bandwidth import median_gamma
@@ -77,6 +79,7 @@ _QUANTUM_KERNELS = (
 
 _CUSTOM_KERNELS = (
     "fidelity_kernel",
+    "noisy_fidelity_kernel",
     "projected_kernel",
     "pauli_observables",
     "train_kernel_alignment",
@@ -85,6 +88,8 @@ _CUSTOM_KERNELS = (
 _REALSV_KERNELS = ("realsv_fidelity_kernel", "realsv_projected_kernel")
 
 __all__ = [
+    "depolarize_kernel",
+    "sample_kernel",
     "KernelConcentrationWarning",
     "kernel_concentration",
     "center_gram",
