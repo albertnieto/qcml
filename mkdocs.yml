@@ -42,6 +42,7 @@ nav:
       - Circuits and backends: guides/circuits.md
       - Variational algorithms: guides/algorithms.md
       - Measurement and noise: guides/measurement.md
+      - Preparing for hardware: guides/hardware.md
       - Benchmarking: guides/benchmarking.md
       - Compare models: guides/compare-models.md
       - Compare kernels: guides/kernel-analysis.md
@@ -63,6 +64,7 @@ nav:
       - qcml.circuits and qcml.backends: reference/circuits.md
       - qcml.algorithms and problems: reference/algorithms.md
       - Measurement, noise and errors: reference/measurement.md
+      - Preparing for hardware: reference/hardware.md
       - qcml.circuits and qcml.nn: reference/nn.md
       - qcml.simulator: reference/simulator.md
       - qcml.utils: reference/utils.md

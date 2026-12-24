@@ -1,0 +1,294 @@
+# Copyright 2026 Albert Nieto
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Waveforms, frames, schedules and their simulation; see :mod:`qcml.pulse`."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+
+import numpy as np
+
+_PAULI = {
+    "I": np.eye(2),
+    "X": np.array([[0, 1], [1, 0]]),
+    "Y": np.array([[0, -1j], [1j, 0]]),
+    "Z": np.diag([1, -1]),
+}
+
+
+@dataclass(frozen=True)
+class Waveform:
+    """An envelope: complex values from time 0 to ``duration`` seconds."""
+
+    duration: float
+    envelope: Callable[[np.ndarray], np.ndarray] = field(repr=False)
+
+    def __post_init__(self) -> None:
+        if not self.duration >= 0:
+            raise ValueError(f"a duration must be 0 or more, got {self.duration}")
+
+    def samples(self, times) -> np.ndarray:
+        """The complex values at ``times`` (seconds from the start)."""
+        times = np.asarray(times, dtype=float)
+        return np.broadcast_to(self.envelope(times), times.shape).astype(complex)
+
+
+def constant(amp: complex, duration: float) -> Waveform:
+    """The same value for the whole time."""
+    return Waveform(duration, lambda t: amp)
+
+
+def _bell(t, centre: float, sigma: float):
+    return np.exp(-0.5 * ((t - centre) / sigma) ** 2)
+
+
+def gaussian(amp: complex, duration: float, sigma: float) -> Waveform:
+    """A bell curve with its peak ``amp`` in the middle."""
+    return Waveform(duration, lambda t: amp * _bell(t, duration / 2, sigma))
+
+
+def gaussian_square(
+    amp: complex, duration: float, square_width: float, sigma: float
+) -> Waveform:
+    """A flat top of ``square_width`` with half a bell curve on each side."""
+    start = (duration - square_width) / 2
+
+    def envelope(t):
+        nearest = np.clip(t, start, start + square_width)
+        return amp * _bell(t - nearest, 0.0, sigma)
+
+    return Waveform(duration, envelope)
+
+
+def drag(amp: complex, duration: float, sigma: float, beta: float) -> Waveform:
+    """A bell curve plus ``i * beta`` times its slope (Motzoi et al., 2009)."""
+
+    def envelope(t):
+        bell = amp * _bell(t, duration / 2, sigma)
+        return bell * (1 - 1j * beta * (t - duration / 2) / sigma**2)
+
+    return Waveform(duration, envelope)
+
+
+@dataclass(frozen=True)
+class Frame:
+    """A carrier wave on a port.
+
+    Attributes:
+        name: Its own name; instructions with one name share clock and phase.
+        port: The port it drives.
+        frequency: In Hz.
+        phase: Start phase in radians.
+    """
+
+    name: str
+    port: str
+    frequency: float
+    phase: float = 0.0
+
+
+@dataclass(frozen=True)
+class Device:
+    """The simulated hardware.
+
+    Attributes:
+        frequencies: Resonance frequency of each qubit in Hz.
+        drives: ``{port: qubit}``.
+        couplers: ``{port: ((qubit, qubit), Pauli word)}``.
+        rabi_rate: Turns per second that amplitude 1 makes a resonant qubit
+            do: a ``pi`` rotation takes ``1 / (2 * rabi_rate)`` seconds.
+    """
+
+    frequencies: Sequence[float]
+    drives: dict
+    couplers: dict = field(default_factory=dict)
+    rabi_rate: float = 25e6
+
+
+@dataclass
+class _State:
+    frame: Frame
+    clock: float = 0.0
+    phase: float = 0.0
+    shift: float = 0.0  # total virtual Z
+    frequencies: list = field(default_factory=list)  # (from time, frequency)
+
+
+class Schedule:
+    """Instructions on frames; each frame keeps its own clock.
+
+    Examples:
+        >>> from qcml.pulse import Device, Frame, Schedule, constant
+        >>> schedule = Schedule()
+        >>> schedule.play(Frame("f", "d0", 5e9), constant(1.0, 20e-9))
+        >>> device = Device([5e9], drives={"d0": 0})
+        >>> abs(schedule.unitary(device)).round(6).tolist()
+        [[0.0, 1.0], [1.0, 0.0]]
+    """
+
+    def __init__(self) -> None:
+        self._frames: dict[str, _State] = {}
+        self._plays: list = []  # (frame name, start, waveform, phase)
+
+    def _state(self, frame: Frame) -> _State:
+        if frame.name not in self._frames:
+            self._frames[frame.name] = _State(
+                frame, phase=frame.phase, frequencies=[(0.0, frame.frequency)]
+            )
+        return self._frames[frame.name]
+
+    @property
+    def duration(self) -> float:
+        """Time at which the last frame is done, in seconds."""
+        return max((s.clock for s in self._frames.values()), default=0.0)
+
+    def play(self, frame: Frame, waveform: Waveform) -> None:
+        """Send a waveform on a frame."""
+        state = self._state(frame)
+        self._plays.append((frame.name, state.clock, waveform, state.phase))
+        state.clock += waveform.duration
+
+    def delay(self, duration: float, *frames: Frame) -> None:
+        """Let frames wait."""
+        if not duration >= 0:
+            raise ValueError(f"a duration must be 0 or more, got {duration}")
+        for frame in frames:
+            self._state(frame).clock += duration
+
+    def barrier(self, *frames: Frame) -> None:
+        """Make all frames wait for the latest of them."""
+        states = [self._state(f) for f in frames]
+        latest = max((s.clock for s in states), default=0.0)
+        for state in states:
+            state.clock = latest
+
+    def shift_phase(self, frame: Frame, angle: float) -> None:
+        """Add to the phase of a frame (a virtual Z rotation)."""
+        state = self._state(frame)
+        state.phase += angle
+        state.shift += angle
+
+    def set_phase(self, frame: Frame, angle: float) -> None:
+        """Set the phase of a frame."""
+        self.shift_phase(frame, angle - self._state(frame).phase)
+
+    def shift_frequency(self, frame: Frame, change: float) -> None:
+        """Change the frequency of a frame by ``change`` Hz from now on."""
+        state = self._state(frame)
+        state.frequencies.append((state.clock, state.frequencies[-1][1] + change))
+
+    def set_frequency(self, frame: Frame, frequency: float) -> None:
+        """Set the frequency of a frame from now on."""
+        state = self._state(frame)
+        state.frequencies.append((state.clock, frequency))
+
+    def unitary(self, device: Device, dt: float = 0.1e-9) -> np.ndarray:
+        """What the schedule does to the qubits of ``device``.
+
+        The time is cut into steps of at most ``dt`` seconds, and also wherever
+        a pulse starts or ends. Qubit 0 is the most significant bit.
+
+        Raises:
+            ValueError: For a port the device does not have, or more than 8
+                qubits.
+        """
+        n = len(device.frequencies)
+        if n > 8:
+            raise ValueError(f"at most 8 qubits can be simulated, got {n}")
+        operators, qubit_of = {}, {}
+        for name, state in self._frames.items():
+            port = state.frame.port
+            if port in device.drives:
+                qubit_of[name] = device.drives[port]
+                operators[name] = [
+                    _embed(letter, (qubit_of[name],), n) for letter in "XY"
+                ]
+            elif port in device.couplers:
+                qubits, word = device.couplers[port]
+                imaginary = None
+                if word.endswith("X"):
+                    qubit_of[name] = qubits[-1]
+                    imaginary = _embed(word[:-1] + "Y", qubits, n)
+                operators[name] = [_embed(word, qubits, n), imaginary]
+            else:
+                raise ValueError(f"the device has no port {port!r}")
+
+        def detuning(name: str, times: np.ndarray) -> np.ndarray:
+            """``2 pi`` times the integral of ``f_frame - f_qubit`` up to ``times``."""
+            if name not in qubit_of:
+                return np.zeros_like(times)
+            resonance = device.frequencies[qubit_of[name]]
+            history = self._frames[name].frequencies
+            total = np.zeros_like(times)
+            ends = [start for start, _ in history[1:]] + [np.inf]
+            for (start, frequency), end in zip(history, ends, strict=True):
+                total += (frequency - resonance) * np.clip(
+                    times - start, 0, end - start
+                )
+            return 2 * np.pi * total
+
+        edges = sorted(
+            {0.0, self.duration}
+            | {start for _, start, _, _ in self._plays}
+            | {start + w.duration for _, start, w, _ in self._plays}
+        )
+        total = np.eye(2**n, dtype=complex)
+        for left, right in zip(edges, edges[1:], strict=False):
+            active = [
+                play
+                for play in self._plays
+                if play[1] <= (left + right) / 2 < play[1] + play[2].duration
+            ]
+            if not active or right - left < 1e-15:
+                continue
+            steps = max(1, int(np.ceil((right - left) / dt)))
+            width = (right - left) / steps
+            times = left + width * (np.arange(steps) + 0.5)
+            hamiltonians = np.zeros((steps, 2**n, 2**n), dtype=complex)
+            for name, start, waveform, phase in active:
+                drive = waveform.samples(times - start) * np.exp(
+                    1j * (phase + detuning(name, times))
+                )
+                x, y = operators[name]
+                scale = np.pi * device.rabi_rate
+                hamiltonians += scale * drive.real[:, None, None] * x
+                if y is not None:
+                    hamiltonians += scale * drive.imag[:, None, None] * y
+            values, vectors = np.linalg.eigh(hamiltonians)
+            for value, vector in zip(values, vectors, strict=True):
+                total = (vector * np.exp(-1j * value * width)) @ (
+                    vector.conj().T @ total
+                )
+        # Virtual Z: undo the turned axes, once per qubit.
+        shifts: dict[int, float] = {}
+        for name, qubit in qubit_of.items():
+            shift = self._frames[name].shift
+            if shift and not np.isclose(shifts.setdefault(qubit, shift), shift):
+                raise ValueError(
+                    f"two frames of qubit {qubit} have different phase shifts"
+                )
+        for qubit, shift in shifts.items():
+            half = np.exp(0.5j * shift * np.real(np.diag(_embed("Z", (qubit,), n))))
+            total = half[:, None] * total
+        return total
+
+
+def _embed(word: str, qubits: Sequence[int], n: int) -> np.ndarray:
+    letters = dict(zip(qubits, word, strict=True))
+    out = np.eye(1)
+    for q in range(n):
+        out = np.kron(out, _PAULI[letters.get(q, "I")])
+    return out

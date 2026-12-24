@@ -204,13 +204,13 @@ Planned as 0.8, now part of 0.3. Agent B.
 
 ## 0.3 (continued): preparing circuits for hardware
 
-Planned as 0.9, now part of 0.3. Agent A.
+Planned as 0.9, now part of 0.3. Agent A. ([design](design/0.3-hardware.md))
 
-- [ ] Gate decomposition and circuit simplification.
-- [ ] Unitary synthesis.
-- [ ] Circuit cutting.
-- [ ] Resource estimation: count qubits, gates and depth.
-- [ ] Hardware pulse and timing commands (OpenQASM 3 `defcal`, `delay`, `box`),
+- [x] Gate decomposition and circuit simplification.
+- [x] Unitary synthesis.
+- [x] Circuit cutting.
+- [x] Resource estimation: count qubits, gates and depth.
+- [x] Hardware pulse and timing commands (OpenQASM 3 `defcal`, `delay`, `box`),
       with a design of how pulses are simulated.
 
 ## 1.0: realsv and a stable library
