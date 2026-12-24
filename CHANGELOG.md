@@ -15,8 +15,14 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - `qcml.backends`: run a circuit with PennyLane (works with `jax.jit`, `vmap` and
   `grad`) or Qiskit (extra `qiskit`): state, probabilities, expectation values
   and samples.
-- `from_openqasm3` and `to_openqasm3`, with our own reader for everything that
-  does not depend on a measurement result.
+- `from_openqasm3` and `to_openqasm3`, with our own reader, including `if`,
+  `while`, `switch` and `reset` on measurement results.
+- Mid-circuit measurement and reset in circuits, and simulation of noise
+  (`qcml.noise.NoiseModel`) on every backend, up to 12 qubits.
+- `shots` for expectation values, and `noise` and shots for VQE, QAOA and VQD.
+  Pauli words that can be measured together are grouped (`qcml.measurement`).
+- `qcml.shadows` (classical shadows and estimators), `qcml.mitigation`
+  (zero-noise extrapolation, readout correction) and `qcml.tomography`.
 - `qcml.qml`: another name for `qcml.kernels` and `qcml.models`.
 - `qcml.algorithms`: VQE, QAOA and VQD, plus a `hardware_efficient` ansatz.
 - `qcml.operators.PauliSum` and `qcml.problems` (spin models, MaxCut, QUBO,
@@ -28,6 +34,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 - qcml now stands for "Quantum Computational Methods Library".
 - The encodings and ansatze of `qcml.circuits` are imported when first used.
+- `classical_shadows` moved to `qcml.shadows`; `qcml.kernels` still has it and it
+  returns the same values.
 
 ## [0.2.1] - 2026-12-24
 

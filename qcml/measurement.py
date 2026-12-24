@@ -37,7 +37,7 @@ def group_qubit_wise(
         Pairs ``(basis, terms)``: measuring qubit ``q`` in ``basis[q]`` gives
         every term of the group.
 
-    Example:
+    Examples:
         >>> from qcml.measurement import group_qubit_wise
         >>> groups = group_qubit_wise([("ZI", 1.0), ("IZ", 1.0), ("XX", 1.0)])
         >>> [basis for basis, _ in groups]
