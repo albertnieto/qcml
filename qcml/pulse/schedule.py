@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+_MAX_STEPS = 2_000_000  # of one simulation
+
 _PAULI = {
     "I": np.eye(2),
     "X": np.array([[0, 1], [1, 0]]),
@@ -228,8 +230,8 @@ class Schedule:
 
         Raises:
             ValueError: For a port the device does not have, frames of one qubit
-                with different phase shifts, ``dt`` not positive, or more than 8
-                qubits.
+                with different phase shifts, ``dt`` not positive, more than 8
+                qubits, or more than 2 million time steps.
         """
         if not dt > 0:
             raise ValueError(f"dt must be a positive time, got {dt}")
@@ -276,6 +278,8 @@ class Schedule:
             | {start + w.duration for _, start, w, _ in self._plays}
         )
         total = np.eye(2**n, dtype=complex)
+        done = 0
+        batch = max(1, 2**20 // 4**n)  # steps held in memory at once
         for left, right in zip(edges, edges[1:], strict=False):
             active = [
                 play
@@ -285,23 +289,31 @@ class Schedule:
             if not active or right - left < 1e-15:
                 continue
             steps = max(1, int(np.ceil((right - left) / dt)))
+            done += steps
+            if done > _MAX_STEPS:
+                raise ValueError(
+                    f"the schedule needs more than {_MAX_STEPS} time steps; "
+                    "use a larger dt"
+                )
             width = (right - left) / steps
-            times = left + width * (np.arange(steps) + 0.5)
-            hamiltonians = np.zeros((steps, 2**n, 2**n), dtype=complex)
-            for name, start, waveform, phase in active:
-                drive = waveform.samples(times - start) * np.exp(
-                    1j * (phase + detuning(name, times))
-                )
-                x, y = operators[name]
-                scale = np.pi * device.rabi_rate
-                hamiltonians += scale * drive.real[:, None, None] * x
-                if y is not None:
-                    hamiltonians += scale * drive.imag[:, None, None] * y
-            values, vectors = np.linalg.eigh(hamiltonians)
-            for value, vector in zip(values, vectors, strict=True):
-                total = (vector * np.exp(-1j * value * width)) @ (
-                    vector.conj().T @ total
-                )
+            for first in range(0, steps, batch):
+                numbers = np.arange(first, min(first + batch, steps))
+                times = left + width * (numbers + 0.5)
+                hamiltonians = np.zeros((len(numbers), 2**n, 2**n), dtype=complex)
+                for name, start, waveform, phase in active:
+                    drive = waveform.samples(times - start) * np.exp(
+                        1j * (phase + detuning(name, times))
+                    )
+                    x, y = operators[name]
+                    scale = np.pi * device.rabi_rate
+                    hamiltonians += scale * drive.real[:, None, None] * x
+                    if y is not None:
+                        hamiltonians += scale * drive.imag[:, None, None] * y
+                values, vectors = np.linalg.eigh(hamiltonians)
+                for value, vector in zip(values, vectors, strict=True):
+                    total = (vector * np.exp(-1j * value * width)) @ (
+                        vector.conj().T @ total
+                    )
         # Virtual Z: undo the turned axes, once per qubit.
         shifts: dict[int, float] = {}
         played = {name for name, *_ in self._plays}

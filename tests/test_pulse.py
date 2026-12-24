@@ -297,3 +297,30 @@ def test_frames_of_one_qubit_must_be_shifted_together(shifted):
 def test_bad_pulse_values_are_refused(make, message):
     with pytest.raises(ValueError, match=message):
         make()
+
+
+def test_calibrations_that_multiply_are_refused():
+    program = 'OPENQASM 3.0; include "stdgates.inc"; defcalgrammar "openpulse";\n'
+    program += "defcal x $0 { }\n"
+    names = ["x", "y", "z", "h", "s", "t", "sx", "sdg", "tdg", "id"]
+    for inner, outer in zip(names, names[1:], strict=False):
+        program += f"defcal {outer} $0 {{ " + f"{inner} $0; " * 8 + "}\n"
+    with pytest.raises(ValueError, match="too many"):
+        read_openpulse(program + "id $0;").schedule()
+
+
+@pytest.mark.slow
+def test_a_long_pulse_on_many_qubits_is_simulated_in_pieces():
+    device = Device([5.0e9] * 6, drives={"d0": 0})
+    schedule = Schedule()
+    schedule.play(Frame("f", "d0", 5.0e9), constant(1.0, 2e-6))  # 100 pi pulses
+    result = schedule.unitary(device)
+    np.testing.assert_allclose(result, np.eye(64), atol=1e-6)
+
+
+def test_a_pulse_that_needs_too_many_steps_is_refused():
+    device = Device([5.0e9], drives={"d0": 0})
+    schedule = Schedule()
+    schedule.play(Frame("f", "d0", 5.0e9), constant(1.0, 1.0))  # one second
+    with pytest.raises(ValueError, match="steps"):
+        schedule.unitary(device)

@@ -45,6 +45,8 @@ from qcml.pulse.schedule import (
     gaussian_square,
 )
 
+_MAX_CALLS = 100_000  # calibrations run while scheduling
+
 _WAVEFORMS = {
     "constant": constant,
     "gaussian": gaussian,
@@ -185,6 +187,7 @@ class PulseProgram:
                 flow, modifiers, ``input`` values or earlier measurements.
         """
         schedule = Schedule()
+        self._calls = 0
         used: dict[int, set] = {}
         measured = False
         for statement in self._statements:
@@ -265,6 +268,9 @@ class PulseProgram:
         return best
 
     def _call(self, line, schedule, used, name, values, wires, stack) -> None:
+        self._calls += 1
+        if self._calls > _MAX_CALLS:
+            _fail(line, f"too many calibrations to run (limit {_MAX_CALLS})")
         calibration = self._find(line, name, values, wires)
         if any(c is calibration for c in stack):
             _fail(line, f"the defcal of {name!r} calls itself")
@@ -373,7 +379,10 @@ def read_openpulse(text: str, dt: float | None = None) -> PulseProgram:
     Raises:
         ValueError: For anything that cannot be read, naming the line.
     """
-    statements = _PulseParser(text).program()
+    try:
+        statements = _PulseParser(text).program()
+    except RecursionError:
+        raise ValueError("the program is nested too deeply") from None
     main = [s for s in statements if s[1] not in ("cal", "defcal")]
     reader = _Reader()
     reader.dt = dt
