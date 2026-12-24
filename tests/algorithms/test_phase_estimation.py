@@ -148,3 +148,13 @@ def test_a_batch_of_unitaries_is_refused(iterative):
     for unitary in (batch, in_circuit):
         with pytest.raises(ValueError, match="one circuit"):
             phase_estimation(unitary, 2, iterative=iterative)
+
+
+@pytest.mark.parametrize("iterative", [False, True])
+@pytest.mark.parametrize("extra", [("barrier", (0,)), ("delay", (0,), 1e-7)])
+def test_waits_and_barriers_change_nothing(extra, iterative):
+    """They have no controlled form: they stay in the circuit as they are."""
+    with_extra = Circuit(1, [("t", (0,)), extra])
+    result = phase_estimation(with_extra, 3, ONE, iterative=iterative)
+    assert result.phase == 0.125
+    assert extra[0] in {gate[0] for gate in result.circuit.gates}
