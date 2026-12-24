@@ -92,7 +92,7 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Deprecated
 
-- `qcml.simulator` will be removed in 0.3. Importing it now shows a `FutureWarning`.
+- `qcml.simulator` will be removed in 1.0. Importing it now shows a `FutureWarning`.
 
 ## [0.2.0] - 2026-12-23
 

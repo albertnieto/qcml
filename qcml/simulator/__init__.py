@@ -15,7 +15,7 @@
 """A small state-vector simulator with NumPy, JAX and PyTorch backends.
 
 .. deprecated:: 0.2.1
-    This module will be removed in qcml 0.3. Use PennyLane instead.
+    This module will be removed in qcml 1.0. Use PennyLane instead.
 """
 
 import warnings
@@ -27,7 +27,7 @@ from .simulator import QuantumSimulator
 
 # FutureWarning, not DeprecationWarning: users see it by default.
 warnings.warn(
-    "qcml.simulator is deprecated and will be removed in qcml 0.3. "
+    "qcml.simulator is deprecated and will be removed in qcml 1.0. "
     "Use PennyLane (https://pennylane.ai) instead.",
     FutureWarning,
     stacklevel=2,
