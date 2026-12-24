@@ -221,6 +221,8 @@ def _fail(line: int, message: str):
 
 _MAX_ROUNDS = 10_000  # of a loop unrolled while reading
 _MAX_GATES = 1_000_000  # a short program must not be able to fill the memory
+_MAX_SIZE = 100_000  # qubits or bits
+_MAX_EXPONENT = 10_000  # of a power or a shift of integers
 _TYPES = frozenset({"int", "uint", "float", "angle", "bool"})
 _PULSE = "describes pulses; read the program with qcml.pulse.read_openpulse"
 _UNITS = {"ns": 1e-9, "us": 1e-6, "\u00b5s": 1e-6, "ms": 1e-3, "s": 1.0}
@@ -648,6 +650,13 @@ _FUNCTIONS = {
 }
 
 
+def _bounded(line: int, operator: str, value):
+    """Integers can grow without end, for instance in a loop."""
+    if isinstance(value, int) and value.bit_length() > _MAX_EXPONENT:
+        _fail(line, f"the result of {operator!r} is too large")
+    return value
+
+
 def _arithmetic(line: int, operator: str, a, b):
     symbolic = isinstance(a, Parameter) or isinstance(b, Parameter)
     if not symbolic:
@@ -930,6 +939,8 @@ class _Reader:
             return -value if kind == "negate" else int(not value)
         if kind == "function":
             return self.function(line, node[1], node[2], scope)
+        if len(node) != 3:
+            _fail(line, f"{kind!r} cannot be used in an expression")
         a = self.evaluate(line, node[1], scope)
         b = self.evaluate(line, node[2], scope)
         return self.combine(line, kind, a, b)
@@ -943,12 +954,17 @@ class _Reader:
             widths = [v.width for v in (a, b) if isinstance(v, _Runtime)]
             width = None if None in widths else max(widths)
             return _Runtime((operator, _as_expression(a), _as_expression(b)), width)
+        integers = isinstance(a, int) and isinstance(b, int)
+        if (operator in ("**", "<<") and integers and b > _MAX_EXPONENT) or (
+            operator == "**" and integers and a.bit_length() > 64
+        ):
+            _fail(line, f"the result of {operator!r} is too large")
         symbolic = isinstance(a, Parameter) or isinstance(b, Parameter)
         if symbolic or operator in ("+", "-", "*", "/", "%", "**"):
             if symbolic and operator not in ("+", "-", "*", "/"):
                 _fail(line, "a parameter can only be scaled and shifted")
-            return _arithmetic(line, operator, a, b)
-        return BINARY[operator](a, b)
+            return _bounded(line, operator, _arithmetic(line, operator, a, b))
+        return _bounded(line, operator, BINARY[operator](a, b))
 
     def read(self, indices: list[int]) -> _Runtime:
         if len(indices) == 1:
@@ -1020,7 +1036,10 @@ class _Reader:
         if index[0] == "set":
             return [one(self.number(line, i, scope)) for i in index[1]]
         if index[0] == "range":
-            return [one(i) for i in self.span(line, index[1], scope)]
+            picked = [one(i) for i in self.span(line, index[1], scope)]
+            if not picked:
+                _fail(line, f"the range of {node[1]!r} selects nothing")
+            return picked
         return [one(self.number(line, index, scope))]
 
     def qubits(self, line: int, node, scope: dict) -> list[int]:
@@ -1029,6 +1048,8 @@ class _Reader:
             if self.n_qubits:
                 _fail(line, "physical qubits cannot be mixed with declared ones")
             number = int(node[1][1:])
+            if number >= _MAX_SIZE:
+                _fail(line, f"{node[1]!r} is above the size limit {_MAX_SIZE}")
             self.physical = max(self.physical, number + 1)
             return [number]
         if node[0] not in ("name", "index"):
@@ -1067,10 +1088,17 @@ class _Reader:
             _fail(line, f"only stdgates.inc can be included, not {file!r}")
         self.standard = True
 
+    def size_of(self, line, size, scope, used: int) -> int:
+        """The length of a new register, if the program stays readable."""
+        count = 1 if size is None else self.number(line, size, scope)
+        if not isinstance(count, int) or not 0 < count <= _MAX_SIZE - used:
+            _fail(line, f"a register size must be 1 or more, at most {_MAX_SIZE}")
+        return count
+
     def do_qubits(self, line, scope, name, size) -> None:
         if self.physical:
             _fail(line, "physical qubits cannot be mixed with declared ones")
-        count = 1 if size is None else self.number(line, size, scope)
+        count = self.size_of(line, size, scope, self.n_qubits)
         scope[name] = list(range(self.n_qubits, self.n_qubits + count))
         self.n_qubits += count
 
@@ -1086,7 +1114,7 @@ class _Reader:
         return list(range(self.n_bits - count, self.n_bits))
 
     def do_bits(self, line, scope, name, size, node) -> None:
-        count = 1 if size is None else self.number(line, size, scope)
+        count = self.size_of(line, size, scope, self.n_bits)
         value = None
         if node is not None and node[0] != "measure":
             value = self.evaluate(line, node, scope)
@@ -1441,7 +1469,10 @@ def from_openqasm3(text: str, dt: float | None = None) -> Circuit:
     """
     reader = _Reader()
     reader.dt = dt
-    reader.run(_Parser(text).program(), {})
+    try:
+        reader.run(_Parser(text).program(), {})
+    except RecursionError:
+        raise ValueError("the program is nested too deeply") from None
     n_qubits = reader.n_qubits or reader.physical
     if not n_qubits:
         raise ValueError("the program declares no qubit")

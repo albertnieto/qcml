@@ -313,3 +313,32 @@ def test_cannot_write():
         to_openqasm3(Circuit(1, [("rx", (0,), Parameter(0))]))
     with pytest.raises(ValueError, match="qubit"):
         from_openqasm3(HEADER)
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("qubit[3] q; duration d = measure 3;", "line 1"),
+        ("qubit[3] q; x q[10:5];", "selects nothing"),
+        ("qubit[1000000000] q;", "size"),
+        ("qubit[-2] q;", "size"),
+        ("qubit[2.5] q;", "size"),
+        ("bit[1000000000] c; qubit q;", "size"),
+        ("bit[-1] c; qubit q;", "size"),
+        ("x $1000000000;", "size"),
+        ("const int a = 2 ** 10000000000; qubit q;", "too large"),
+        ("const int a = 1 << 10000000000; qubit q;", "too large"),
+        ("qubit q; rx(" + "(" * 5000 + "1" + ")" * 5000 + ") q;", "nested"),
+    ],
+)
+def test_hostile_programs_fail_clearly_and_cheaply(body, message):
+    program = 'OPENQASM 3.0; include "stdgates.inc"; ' + body
+    with pytest.raises(ValueError, match=message):
+        from_openqasm3(program)
+
+
+def test_numbers_cannot_grow_without_limit():
+    program = """OPENQASM 3.0; qubit q;
+    int x = 3; for int i in [0:60] { x = x * x; }"""
+    with pytest.raises(ValueError, match="too large"):
+        from_openqasm3(program)
