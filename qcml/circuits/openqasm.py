@@ -1073,8 +1073,11 @@ class _Reader:
     def run(self, statements: list, scope: dict) -> None:
         for statement in statements:
             line, kind, *rest = statement
+            handler = getattr(self, f"do_{kind}", None)
+            if handler is None:  # a calibration inside a block
+                _fail(line, f"{kind!r} cannot be used here")
             try:
-                getattr(self, f"do_{kind}")(line, scope, *rest)
+                handler(line, scope, *rest)
             except (ValueError, ZeroDivisionError, TypeError) as error:
                 if str(error).startswith("line "):
                     raise
