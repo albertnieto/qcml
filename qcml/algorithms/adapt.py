@@ -19,7 +19,7 @@ from __future__ import annotations
 import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
-from itertools import combinations
+from itertools import combinations, product
 
 import numpy as np
 from sklearn.exceptions import ConvergenceWarning
@@ -56,8 +56,7 @@ def qubit_pool(n_qubits: int) -> list[str]:
     """Pauli words for ADAPT-VQE: ``Y`` on one qubit, ``XY`` and ``ZY`` on two.
 
     Each has an odd number of ``Y``, so it keeps real amplitudes real, which is
-    enough for a real Hamiltonian (Tang et al., 2021). For other problems give
-    your own pool.
+    enough for a real Hamiltonian (Tang et al., 2021).
     """
 
     def word(letters: dict[int, str]) -> str:
@@ -68,6 +67,18 @@ def qubit_pool(n_qubits: int) -> list[str]:
         for first, second in (("X", "Y"), ("Y", "X"), ("Z", "Y"), ("Y", "Z")):
             pool.append(word({a: first, b: second}))
     return pool
+
+
+def _default_pool(hamiltonian) -> list[str]:
+    n = hamiltonian.n_qubits
+    # A word with an odd number of Y makes the matrix complex.
+    if all(word.count("Y") % 2 == 0 for word, _ in hamiltonian):
+        return qubit_pool(n)
+    return [
+        "".join(letters)
+        for letters in product("IXYZ", repeat=n)
+        if 1 <= n - letters.count("I") <= 2
+    ]
 
 
 def _rotation(word: str, parameter) -> tuple:
@@ -93,10 +104,15 @@ def adapt_vqe(
     would change if ``exp(-i t P / 2)`` were added at ``t = 0``. The fastest one
     is added, then all angles are optimized again.
 
+    "Converged" means that no word of the pool lowers the energy further from
+    the current state. The energy can still be above the lowest one; compare
+    with another start circuit (``initial``) or pool.
+
     Args:
         hamiltonian: A :class:`~qcml.operators.PauliSum` or ``(word,
             coefficient)`` pairs.
-        pool: Pauli words to choose from (default: :func:`qubit_pool`).
+        pool: Pauli words to choose from. Default: :func:`qubit_pool`; if the
+            Hamiltonian has complex numbers, every word on one or two qubits.
         initial: Circuit without parameters that prepares the start state
             (default: all qubits 0). If every gradient is zero there, the method
             stops at once.
@@ -112,7 +128,7 @@ def adapt_vqe(
     """
     hamiltonian = as_pauli_sum(hamiltonian)
     n = hamiltonian.n_qubits
-    pool = qubit_pool(n) if pool is None else list(pool)
+    pool = _default_pool(hamiltonian) if pool is None else list(pool)
     for word in pool:
         if len(word) != n or set(word) - set("IXYZ") or set(word) <= {"I"}:
             raise ValueError(f"pool word {word!r} does not fit {n} qubits")

@@ -140,8 +140,12 @@ print(grown.energy, chain.ground_energy())
 ```
 
 A *Pauli word* such as `"XY"` names a rotation on those qubits. The default list
-to choose from suits Hamiltonians with real numbers only; give `pool=` for
-others.
+to choose from depends on whether the Hamiltonian has complex numbers; give
+`pool=` for your own.
+
+The method stops when no operation in the list lowers the energy further. That
+does not guarantee the lowest energy: it can stop at a higher level. To check,
+run it again from another start circuit (`initial=`) and keep the lower result.
 
 ## Several levels at once: SSVQE
 
