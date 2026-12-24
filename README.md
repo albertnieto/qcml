@@ -21,13 +21,17 @@ classical one on this dataset?** It gives you, in one package:
 - **Circuits** — describe a circuit once and run it with PennyLane or Qiskit;
   read and write OpenQASM 3
   ([guide](https://albertnieto.github.io/qcml/guides/circuits/)).
-- **Algorithms** — VQE, QAOA and VQD with several optimizers, spin models and
-  graph problems
-  ([guide](https://albertnieto.github.io/qcml/guides/algorithms/)).
-  Time evolution, phase estimation, Grover search and amplitude estimation
-  ([guide](https://albertnieto.github.io/qcml/guides/quantum-algorithms/)).
-  Block encoding, qubitization, QSVT and quantum walks
-  ([guide](https://albertnieto.github.io/qcml/guides/spectral/)).
+- **Algorithms**
+  - VQE, ADAPT-VQE, SSVQE, VQD, QAOA and variational time evolution, with spin
+    models and graph problems
+    ([guide](https://albertnieto.github.io/qcml/guides/algorithms/)).
+  - Time evolution, phase estimation, Grover search and amplitude estimation
+    ([guide](https://albertnieto.github.io/qcml/guides/quantum-algorithms/)).
+  - Block encoding, qubitization, QSVT and quantum walks
+    ([guide](https://albertnieto.github.io/qcml/guides/spectral/)).
+- **Preparing for hardware** — rewrite circuits in small gates, simplify them,
+  count resources, cut them in two, and simulate pulses
+  ([guide](https://albertnieto.github.io/qcml/guides/hardware/)).
 - **Measurement and noise** — mid-circuit measurement, noise, a limited number
   of runs, classical shadows, error mitigation and tomography
   ([guide](https://albertnieto.github.io/qcml/guides/measurement/)).
