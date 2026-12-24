@@ -10,6 +10,10 @@
         - separable_kernel
         - angle_embedding_kernel
         - amplitude_embedding_kernel
+        - pauli_feature_map_kernel
+        - z_feature_map_kernel
+        - zz_feature_map_kernel
+        - hardware_efficient_kernel
         - projected_quantum_features
         - default_projected_gamma
 
@@ -42,6 +46,10 @@ Each kernel takes `backend="numpy"`, `"jax"` or `"torch"`.
 ::: qcml.kernels.combine.product_kernel
 ::: qcml.kernels.combine.CombinedKernel
 ::: qcml.kernels.bandwidth.median_gamma
+
+## Concentration check
+
+::: qcml.kernels.analysis.kernel_concentration
 
 ## Learned weights and matrix repair
 

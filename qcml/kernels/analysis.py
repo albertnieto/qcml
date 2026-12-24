@@ -36,6 +36,8 @@ Example:
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 __all__ = [
@@ -47,6 +49,8 @@ __all__ = [
     "check_gram",
     "nearest_psd",
     "center_gram",
+    "kernel_concentration",
+    "KernelConcentrationWarning",
 ]
 
 _TOL = 1e-12
@@ -356,3 +360,69 @@ def center_gram(K, K_train=None) -> np.ndarray:
 
     train = _square(K if K_train is None else K_train)
     return KernelCenterer().fit(train).transform(np.asarray(K, dtype=float))
+
+
+class KernelConcentrationWarning(UserWarning):
+    """The kernel gives almost the same value for every pair of points."""
+
+
+def kernel_concentration(K, tol: float = 0.01) -> dict:
+    r"""How much do the kernel values differ between pairs of points?
+
+    A kernel whose values are all nearly equal cannot tell points apart. Many
+    quantum kernels drift there as the number of qubits or layers grows
+    (*exponential concentration*, Thanasilp et al., 2024): the values then
+    differ by less than the measurement noise of a real device.
+
+    The statistics use the values **between different points** of the
+    normalised matrix :math:`K_{ij}/\sqrt{K_{ii}K_{jj}}` (the matrix as it is,
+    if a diagonal entry is not positive).
+
+    Args:
+        K: Training kernel matrix, at least 3 x 3.
+        tol: ``concentrated`` is True if the standard deviation is below this.
+
+    Returns:
+        dict: ``mean``, ``std``, ``min``, ``max`` and ``concentrated``.
+
+    Raises:
+        ValueError: If ``K`` is not a finite square matrix of size 3 or more.
+
+    Example:
+        >>> import numpy as np
+        >>> kernel_concentration(np.eye(4))["concentrated"]  # all points unalike
+        True
+        >>> x = np.arange(4.0)
+        >>> kernel_concentration(np.exp(-((x[:, None] - x) ** 2)))["concentrated"]
+        False
+    """
+    K = _square(K)
+    if len(K) < 3:
+        raise ValueError("K must be at least 3 x 3.")
+    diagonal = np.diag(K)
+    if diagonal.min() > 0:
+        K = K / np.sqrt(np.outer(diagonal, diagonal))
+    values = K[~np.eye(len(K), dtype=bool)]
+    std = float(values.std())
+    return {
+        "mean": float(values.mean()),
+        "std": std,
+        "min": float(values.min()),
+        "max": float(values.max()),
+        "concentrated": std < tol,
+    }
+
+
+def _warn_if_concentrated(K) -> None:
+    """Warn about a useless training matrix; used by the kernel models."""
+    K = np.asarray(K)
+    if len(K) < 3 or not np.isfinite(K).all():
+        return
+    if kernel_concentration(K)["concentrated"]:
+        warnings.warn(
+            "The kernel values are almost equal for all pairs of points, so the "
+            "model can learn little. Tune the data scale or gamma, or use a "
+            "simpler kernel (see qcml.kernels.kernel_concentration).",
+            KernelConcentrationWarning,
+            stacklevel=3,
+        )

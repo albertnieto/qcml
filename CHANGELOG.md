@@ -37,6 +37,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
   `spectral_mixture_kernel`; also as names in `SVCCustom`.
 - `NystromFeatures` (any kernel) and `RandomFourierFeatures` approximate kernels
   for large data sets.
+- Quantum kernels: `pauli_feature_map_kernel`, `z_feature_map_kernel` and
+  `zz_feature_map_kernel` (same circuits as Qiskit, checked in the tests) and
+  `hardware_efficient_kernel`.
+- A data `scale` setting on every quantum kernel except amplitude encoding.
+- `kernel_concentration`, and a `KernelConcentrationWarning` from the kernel
+  models when the training kernel values are all nearly equal.
 - Kernel models: `KernelRidgeCustom`, `SVRCustom`, `GaussianProcessCustom` (with
   standard deviations) and `MultipleKernelSVC`. `KernelRidge` in
   `run_benchmark(task="regression")` subtracts the target's mean first.

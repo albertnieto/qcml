@@ -39,6 +39,18 @@ Fidelity kernels
     Fidelity kernels are symmetric, positive semi-definite, take values in
     ``[0, 1]`` and satisfy ``k(x, x) = 1``.
 
+    :func:`pauli_feature_map_kernel` (with :func:`z_feature_map_kernel` and
+    :func:`zz_feature_map_kernel`) and :func:`hardware_efficient_kernel` are
+    further fidelity kernels.
+
+Data scale (bandwidth)
+    Kernels that use the data as rotation angles take ``scale``: the data are
+    multiplied by it before encoding. A large scale makes all points look
+    different from each other, a small one makes them look alike; tune it like
+    ``gamma`` of an RBF kernel (Shaydulin and Wild, 2022; Canatar et al.,
+    2023). :func:`amplitude_embedding_kernel` has none: it normalises each
+    vector, so a common factor changes nothing.
+
 Projected kernel
     :func:`projected_quantum_kernel` measures every qubit in the X, Y and Z
     basis and applies a Gaussian kernel to these expectation values
@@ -57,6 +69,7 @@ References:
 from __future__ import annotations
 
 import functools
+import itertools
 import logging
 from collections.abc import Callable
 
@@ -73,10 +86,14 @@ __all__ = [
     "amplitude_embedding_kernel",
     "angle_embedding_kernel",
     "default_projected_gamma",
+    "hardware_efficient_kernel",
     "iqp_embedding_kernel",
+    "pauli_feature_map_kernel",
     "projected_quantum_features",
     "projected_quantum_kernel",
     "separable_kernel",
+    "z_feature_map_kernel",
+    "zz_feature_map_kernel",
 ]
 
 DEFAULT_DEVICE = "default.qubit"
@@ -186,15 +203,15 @@ def _separable_states_fn(encoding_layers: int) -> Callable:
     return jax.jit(jax.vmap(jax.vmap(qubit_state)))
 
 
-def _separable_gram(X1, X2, encoding_layers: int = 1):
+def _separable_gram(X1, X2, encoding_layers: int = 1, scale: float = 1.0):
     states_fn = _separable_states_fn(int(encoding_layers))
-    states1 = _map_in_chunks(states_fn, _as_matrix(X1))
-    states2 = _map_in_chunks(states_fn, _as_matrix(X2))
+    states1 = _map_in_chunks(states_fn, scale * _as_matrix(X1))
+    states2 = _map_in_chunks(states_fn, scale * _as_matrix(X2))
     return _product_fidelity_gram(states1, states2)
 
 
 @_with_gram_matrix(_separable_gram)
-def separable_kernel(x1, x2, encoding_layers: int = 1):
+def separable_kernel(x1, x2, encoding_layers: int = 1, scale: float = 1.0):
     r"""Fidelity kernel of a product (unentangled) embedding.
 
     Every feature ``x_i`` is encoded on its own qubit by ``L`` layers of a fixed
@@ -214,6 +231,7 @@ def separable_kernel(x1, x2, encoding_layers: int = 1):
         x1: First input vector with shape ``(n_features,)``.
         x2: Second input vector with shape ``(n_features,)``.
         encoding_layers: Number of layers ``L``.
+        scale: The data are multiplied by this before encoding.
 
     Returns:
         A scalar in ``[0, 1]``.
@@ -224,7 +242,9 @@ def separable_kernel(x1, x2, encoding_layers: int = 1):
         >>> float(separable_kernel(x, x))
         1.0
     """
-    return _pairwise(_separable_gram, x1, x2, encoding_layers=encoding_layers)
+    return _pairwise(
+        _separable_gram, x1, x2, encoding_layers=encoding_layers, scale=scale
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -245,15 +265,15 @@ def _angle_states_fn(rotation: str) -> Callable:
     return jax.jit(jax.vmap(jax.vmap(lambda x: gate(x) @ ket0)))
 
 
-def _angle_gram(X1, X2, rotation: str = "Y"):
+def _angle_gram(X1, X2, rotation: str = "Y", scale: float = 1.0):
     states_fn = _angle_states_fn(rotation)
-    states1 = _map_in_chunks(states_fn, _as_matrix(X1))
-    states2 = _map_in_chunks(states_fn, _as_matrix(X2))
+    states1 = _map_in_chunks(states_fn, scale * _as_matrix(X1))
+    states2 = _map_in_chunks(states_fn, scale * _as_matrix(X2))
     return _product_fidelity_gram(states1, states2)
 
 
 @_with_gram_matrix(_angle_gram)
-def angle_embedding_kernel(x1, x2, rotation: str = "Y"):
+def angle_embedding_kernel(x1, x2, rotation: str = "Y", scale: float = 1.0):
     r"""Fidelity kernel of angle encoding (one rotation per feature).
 
     .. math::
@@ -270,6 +290,7 @@ def angle_embedding_kernel(x1, x2, rotation: str = "Y"):
         x1: First input vector with shape ``(n_features,)``.
         x2: Second input vector with shape ``(n_features,)``.
         rotation: Rotation axis, ``"X"``, ``"Y"`` or ``"Z"``.
+        scale: The data are multiplied by this before encoding.
 
     Returns:
         A scalar in ``[0, 1]``.
@@ -279,7 +300,7 @@ def angle_embedding_kernel(x1, x2, rotation: str = "Y"):
         >>> round(float(angle_embedding_kernel(np.array([0.0]), np.array([np.pi / 2]))), 6)
         0.5
     """
-    return _pairwise(_angle_gram, x1, x2, rotation=rotation)
+    return _pairwise(_angle_gram, x1, x2, rotation=rotation, scale=scale)
 
 
 def _amplitude_states(X, pad_with: float, normalize: bool):
@@ -400,8 +421,9 @@ def _iqp_gram(
     repeats: int = 1,
     feature_map: str = "pennylane",
     dev_type: str = DEFAULT_DEVICE,
+    scale: float = 1.0,
 ):
-    X1, X2 = _as_matrix(X1), _as_matrix(X2)
+    X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
     states_fn = _iqp_states_fn(X1.shape[1], int(repeats), feature_map, dev_type)
     return _fidelity_gram(_map_in_chunks(states_fn, X1), _map_in_chunks(states_fn, X2))
 
@@ -413,6 +435,7 @@ def iqp_embedding_kernel(
     repeats: int = 1,
     feature_map: str = "pennylane",
     dev_type: str = DEFAULT_DEVICE,
+    scale: float = 1.0,
 ):
     r"""Fidelity kernel of an IQP-style embedding.
 
@@ -449,6 +472,7 @@ def iqp_embedding_kernel(
         repeats: Number of layers ``r``.
         feature_map: ``"pennylane"`` or ``"havlicek"``.
         dev_type: PennyLane device used to simulate the state.
+        scale: The data are multiplied by this before encoding.
 
     Returns:
         A scalar in ``[0, 1]``.
@@ -469,6 +493,332 @@ def iqp_embedding_kernel(
         repeats=repeats,
         feature_map=feature_map,
         dev_type=dev_type,
+        scale=scale,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Pauli feature maps and the hardware-efficient embedding
+# --------------------------------------------------------------------------- #
+
+_ENTANGLEMENTS = ("full", "linear", "circular")
+
+
+def _qubit_groups(n_qubits: int, size: int, entanglement: str) -> list[tuple]:
+    """The qubit groups one Pauli string acts on, in Qiskit's order."""
+    if entanglement not in _ENTANGLEMENTS:
+        raise ValueError(
+            f"Unknown entanglement {entanglement!r}. Expected one of {_ENTANGLEMENTS}."
+        )
+    if size > n_qubits:
+        raise ValueError(
+            f"A Pauli string on {size} qubits needs at least {size} features, "
+            f"got {n_qubits}."
+        )
+    if size == 1 or entanglement == "full":
+        return list(itertools.combinations(range(n_qubits), size))
+    linear = [tuple(range(i, i + size)) for i in range(n_qubits - size + 1)]
+    if entanglement == "linear" or size == n_qubits:
+        return linear
+    wrapped = [
+        tuple((start + i) % n_qubits for i in range(size))
+        for start in range(n_qubits - size + 1, n_qubits)
+    ]
+    return wrapped + linear
+
+
+def _pauli_action(n_qubits: int, group: tuple, pauli: str):
+    """``(source, phase)`` with ``(P psi)[i] = phase[i] * psi[source[i]]``.
+
+    ``pauli`` is read from right to left, as in Qiskit: its last letter acts on
+    ``group[0]``. Qubit 0 is the most significant bit of the index.
+    """
+    index = np.arange(2**n_qubits)
+    flip = 0
+    phase = np.ones(2**n_qubits, dtype=np.complex128)
+    for qubit, letter in zip(group, reversed(pauli), strict=True):
+        shift = n_qubits - 1 - qubit
+        sign = 1 - 2 * ((index >> shift) & 1)  # +1 for bit 0, -1 for bit 1
+        if letter in "XY":
+            flip |= 1 << shift
+        if letter == "Z":
+            phase *= sign
+        elif letter == "Y":
+            phase *= -1j * sign  # <b|Y|1-b> is -i for b = 0 and +i for b = 1
+    return jnp.asarray(index ^ flip), jnp.asarray(phase)
+
+
+def _one_qubit(state, gate, qubit: int, n_qubits: int):
+    """Apply a 2x2 ``gate`` to one qubit of a state vector."""
+    state = state.reshape(2**qubit, 2, -1)
+    return jnp.einsum("ab,ibj->iaj", gate, state).reshape(2**n_qubits)
+
+
+@functools.lru_cache(maxsize=32)
+def _pauli_states_fn(
+    n_qubits: int, paulis: tuple, repeats: int, entanglement: str
+) -> Callable:
+    for pauli in paulis:
+        if not pauli or set(pauli) - set("XYZ"):
+            raise ValueError(f"A Pauli string uses only X, Y and Z, got {pauli!r}.")
+    terms = [
+        (np.array(group), _pauli_action(n_qubits, group, pauli))
+        for pauli in paulis
+        for group in _qubit_groups(n_qubits, len(pauli), entanglement)
+    ]
+    hadamard = jnp.array([[1.0, 1.0], [1.0, -1.0]], dtype=jnp.complex128) / jnp.sqrt(2)
+
+    def state(x):
+        psi = jnp.zeros(2**n_qubits, dtype=jnp.complex128).at[0].set(1.0)
+        for _ in range(repeats):
+            for qubit in range(n_qubits):
+                psi = _one_qubit(psi, hadamard, qubit, n_qubits)
+            for group, (source, phase) in terms:
+                angle = x[group[0]] if len(group) == 1 else jnp.prod(jnp.pi - x[group])
+                # exp(-i angle P) = cos(angle) - i sin(angle) P, since P^2 = 1
+                psi = jnp.cos(angle) * psi - 1j * jnp.sin(angle) * phase * psi[source]
+        return psi
+
+    return jax.jit(jax.vmap(state))
+
+
+def _pauli_gram(
+    X1,
+    X2,
+    paulis: tuple = ("Z", "ZZ"),
+    repeats: int = 2,
+    entanglement: str = "full",
+    scale: float = 1.0,
+):
+    X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
+    paulis = (paulis,) if isinstance(paulis, str) else tuple(paulis)
+    states_fn = _pauli_states_fn(X1.shape[1], paulis, int(repeats), entanglement)
+    return _fidelity_gram(_map_in_chunks(states_fn, X1), _map_in_chunks(states_fn, X2))
+
+
+@_with_gram_matrix(_pauli_gram)
+def pauli_feature_map_kernel(
+    x1,
+    x2,
+    paulis: tuple = ("Z", "ZZ"),
+    repeats: int = 2,
+    entanglement: str = "full",
+    scale: float = 1.0,
+):
+    r"""Fidelity kernel of a Pauli feature map (as in Qiskit).
+
+    One qubit per feature. Each of the ``repeats`` layers applies a Hadamard
+    gate to every qubit and then, for every Pauli string ``P`` in ``paulis``
+    and every group of qubits ``S`` of its length, the rotation
+
+    .. math::
+        \exp\!\big(-i\, \phi_S(x)\, P_S\big), \qquad
+        \phi_{\{i\}}(x) = x_i, \qquad
+        \phi_S(x) = \prod_{i \in S} (\pi - x_i).
+
+    This is the circuit of Qiskit's ``pauli_feature_map`` with its default
+    data map and ``alpha=2``; the tests compare the two.
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        paulis: Pauli strings, such as ``("Z", "ZZ")`` or ``("X", "YY")``. As
+            in Qiskit, a string is read from right to left: in ``"XY"`` the
+            ``Y`` acts on the first qubit of the group.
+        repeats: Number of layers.
+        entanglement: Which groups get multi-qubit rotations: ``"full"`` (all),
+            ``"linear"`` (neighbours) or ``"circular"`` (neighbours, closing
+            the ring).
+        scale: The data are multiplied by this before encoding.
+
+    Returns:
+        A scalar in ``[0, 1]``.
+
+    Raises:
+        ValueError: For a bad Pauli string or entanglement, or a string longer
+            than the number of features.
+
+    Example:
+        >>> import numpy as np
+        >>> x = np.array([0.1, 0.2, 0.3])
+        >>> round(float(pauli_feature_map_kernel(x, x, paulis=("X", "YZ"))), 6)
+        1.0
+    """
+    return _pairwise(
+        _pauli_gram,
+        x1,
+        x2,
+        paulis=paulis,
+        repeats=repeats,
+        entanglement=entanglement,
+        scale=scale,
+    )
+
+
+def _z_gram(X1, X2, repeats: int = 2, scale: float = 1.0):
+    return _pauli_gram(X1, X2, paulis=("Z",), repeats=repeats, scale=scale)
+
+
+@_with_gram_matrix(_z_gram)
+def z_feature_map_kernel(x1, x2, repeats: int = 2, scale: float = 1.0):
+    r"""Fidelity kernel of the Z feature map: no entanglement.
+
+    :func:`pauli_feature_map_kernel` with ``paulis=("Z",)``. With one layer it
+    equals :math:`\prod_i \cos^2(x_i - x'_i)`, which a classical computer
+    evaluates directly: use it as a baseline.
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        repeats: Number of layers.
+        scale: The data are multiplied by this before encoding.
+
+    Returns:
+        A scalar in ``[0, 1]``.
+    """
+    return _pairwise(_z_gram, x1, x2, repeats=repeats, scale=scale)
+
+
+def _zz_gram(X1, X2, repeats: int = 2, entanglement: str = "full", scale: float = 1.0):
+    return _pauli_gram(
+        X1,
+        X2,
+        paulis=("Z", "ZZ"),
+        repeats=repeats,
+        entanglement=entanglement,
+        scale=scale,
+    )
+
+
+@_with_gram_matrix(_zz_gram)
+def zz_feature_map_kernel(
+    x1, x2, repeats: int = 2, entanglement: str = "full", scale: float = 1.0
+):
+    r"""Fidelity kernel of the ZZ feature map (Havlíček et al., 2019).
+
+    :func:`pauli_feature_map_kernel` with ``paulis=("Z", "ZZ")``, Qiskit's
+    ``zz_feature_map``. With full entanglement it equals
+    :func:`iqp_embedding_kernel` with ``feature_map="havlicek"``.
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        repeats: Number of layers.
+        entanglement: ``"full"``, ``"linear"`` or ``"circular"``.
+        scale: The data are multiplied by this before encoding.
+
+    Returns:
+        A scalar in ``[0, 1]``.
+    """
+    return _pairwise(
+        _zz_gram,
+        x1,
+        x2,
+        repeats=repeats,
+        entanglement=entanglement,
+        scale=scale,
+    )
+
+
+@functools.lru_cache(maxsize=32)
+def _hardware_efficient_states_fn(
+    n_qubits: int, layers: int, rotations: tuple, entangler: str, entanglement: str
+) -> Callable:
+    unknown = set(rotations) - set(_ROTATIONS)
+    if not rotations or unknown:
+        raise ValueError(f"rotations must be a sequence of X, Y, Z, got {rotations}.")
+    if entangler not in ("CNOT", "CZ"):
+        raise ValueError(f"entangler must be 'CNOT' or 'CZ', got {entangler!r}.")
+    pairs = _qubit_groups(n_qubits, 2, entanglement) if n_qubits > 1 else []
+    index = np.arange(2**n_qubits)
+    gates = []
+    for control, target in pairs:
+        c = (index >> (n_qubits - 1 - control)) & 1
+        t = 1 << (n_qubits - 1 - target)
+        if entangler == "CNOT":
+            gates.append(jnp.asarray(index ^ (c * t)))
+        else:
+            gates.append(jnp.asarray(1 - 2 * (c & ((index & t) > 0))))
+
+    def state(x):
+        psi = jnp.zeros(2**n_qubits, dtype=jnp.complex128).at[0].set(1.0)
+        for _ in range(layers):
+            for qubit in range(n_qubits):
+                for axis in rotations:
+                    gate = _ROTATIONS[axis](x[qubit])
+                    psi = _one_qubit(psi, gate, qubit, n_qubits)
+            for gate in gates:
+                psi = psi[gate] if entangler == "CNOT" else gate * psi
+        return psi
+
+    return jax.jit(jax.vmap(state))
+
+
+def _hardware_efficient_gram(
+    X1,
+    X2,
+    layers: int = 2,
+    rotations: tuple = ("Y", "Z"),
+    entangler: str = "CNOT",
+    entanglement: str = "linear",
+    scale: float = 1.0,
+):
+    X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
+    states_fn = _hardware_efficient_states_fn(
+        X1.shape[1], int(layers), tuple(rotations), entangler, entanglement
+    )
+    return _fidelity_gram(_map_in_chunks(states_fn, X1), _map_in_chunks(states_fn, X2))
+
+
+@_with_gram_matrix(_hardware_efficient_gram)
+def hardware_efficient_kernel(
+    x1,
+    x2,
+    layers: int = 2,
+    rotations: tuple = ("Y", "Z"),
+    entangler: str = "CNOT",
+    entanglement: str = "linear",
+    scale: float = 1.0,
+):
+    r"""Fidelity kernel of a "hardware-efficient" embedding.
+
+    One qubit per feature. Each layer rotates qubit ``i`` by the angle
+    :math:`x_i` about every axis in ``rotations``, then applies two-qubit gates
+    between neighbours. "Hardware-efficient" means it uses only gates and
+    connections that today's chips have (Kandala et al., 2017; used as a data
+    embedding by Thanasilp et al., 2024).
+
+    Args:
+        x1: First input vector with shape ``(n_features,)``.
+        x2: Second input vector with shape ``(n_features,)``.
+        layers: Number of layers.
+        rotations: Rotation axes, applied in this order, from ``"X"``, ``"Y"``
+            and ``"Z"``.
+        entangler: ``"CNOT"`` or ``"CZ"``.
+        entanglement: ``"linear"``, ``"circular"`` or ``"full"``.
+        scale: The data are multiplied by this before encoding.
+
+    Returns:
+        A scalar in ``[0, 1]``.
+
+    Raises:
+        ValueError: If a setting is unknown.
+
+    Example:
+        >>> import numpy as np
+        >>> x = np.array([0.1, 0.2, 0.3])
+        >>> round(float(hardware_efficient_kernel(x, x)), 6)
+        1.0
+    """
+    return _pairwise(
+        _hardware_efficient_gram,
+        x1,
+        x2,
+        layers=layers,
+        rotations=rotations,
+        entangler=entangler,
+        entanglement=entanglement,
+        scale=scale,
     )
 
 
@@ -553,6 +903,7 @@ def projected_quantum_features(
     trotter_steps: int = 5,
     seed: int = 42,
     dev_type: str = DEFAULT_DEVICE,
+    scale: float = 1.0,
 ):
     r"""Single-qubit Pauli expectation values of the embedded states.
 
@@ -593,6 +944,7 @@ def projected_quantum_features(
         seed: Seed for the Haar-random initial states of the Hamiltonian
             embedding. Keep it fixed for all data of one experiment.
         dev_type: PennyLane device used to simulate the circuits.
+        scale: The data are multiplied by this before encoding.
 
     Returns:
         Array of shape ``(n_samples, 3 * n_qubits)`` with values in ``[-1, 1]``.
@@ -600,7 +952,7 @@ def projected_quantum_features(
     Raises:
         ValueError: If ``embedding`` is unknown.
     """
-    X = _as_matrix(X)
+    X = scale * _as_matrix(X)
     features_fn = _pqk_features_fn(
         X.shape[1], embedding, float(t), int(trotter_steps), int(seed), dev_type
     )
@@ -637,9 +989,11 @@ def _projected_gram(
     gamma_factor: float = 1.0,
     seed: int = 42,
     dev_type: str = DEFAULT_DEVICE,
+    scale: float = 1.0,
 ):
     X1, X2 = _as_matrix(X1), _as_matrix(X2)
     kwargs = {
+        "scale": scale,
         "embedding": embedding,
         "t": t,
         "trotter_steps": trotter_steps,
@@ -664,6 +1018,7 @@ def projected_quantum_kernel(
     gamma_factor: float = 1.0,
     seed: int = 42,
     dev_type: str = DEFAULT_DEVICE,
+    scale: float = 1.0,
 ):
     r"""Projected quantum kernel (Huang et al., 2021, Eq. 9 and Eq. L6).
 
@@ -699,6 +1054,7 @@ def projected_quantum_kernel(
         seed: Seed for the Haar-random initial states of the Hamiltonian
             embedding.
         dev_type: PennyLane device used to simulate the circuits.
+        scale: The data are multiplied by this before encoding.
 
     Returns:
         A scalar in ``(0, 1]``.
@@ -723,4 +1079,5 @@ def projected_quantum_kernel(
         gamma_factor=gamma_factor,
         seed=seed,
         dev_type=dev_type,
+        scale=scale,
     )

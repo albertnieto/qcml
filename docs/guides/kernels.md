@@ -265,6 +265,69 @@ for kernel in (trend_and_local, quantum_and_classical):
 Weights must be 0 or more, because a negative weight can give something that is
 not a kernel.
 
+## Choosing the quantum circuit
+
+A quantum kernel first turns each data point into a quantum state with a circuit
+(a list of gates). This circuit is called the *feature map* and it decides what
+"similar" means.
+
+| Kernel | Circuit |
+| --- | --- |
+| `angle_embedding_kernel`, `separable_kernel` | one qubit per feature, no links between qubits |
+| `z_feature_map_kernel` | the same idea as Qiskit's Z feature map |
+| `zz_feature_map_kernel` | pairs of features interact (Qiskit's ZZ feature map) |
+| `pauli_feature_map_kernel` | you choose the Pauli strings, e.g. `("X", "YY")` |
+| `hardware_efficient_kernel` | only gates that today's chips offer |
+| `iqp_embedding_kernel` | the IQP circuit |
+| `amplitude_embedding_kernel` | the features are the state itself |
+
+```python
+import numpy as np
+from qcml.kernels import hardware_efficient_kernel, pauli_feature_map_kernel
+
+X = np.random.default_rng(0).uniform(-1, 1, size=(5, 3))
+K = pauli_feature_map_kernel.gram_matrix(
+    X, X, paulis=("Z", "XX"), entanglement="linear"
+)
+H = hardware_efficient_kernel.gram_matrix(X, X, layers=2, entangler="CZ")
+```
+
+## The data scale
+
+Most quantum kernels use each feature as a rotation angle. `scale` multiplies
+the data first. It matters a lot, often more than the circuit: tune it like
+`gamma` of an RBF kernel.
+
+```python
+import numpy as np
+from qcml.kernels import angle_embedding_kernel
+from qcml.models.classical import SVCCustom
+
+X = np.random.default_rng(0).uniform(-3, 3, size=(200, 3))
+y = np.where(np.sin(X[:, 0]) + np.sin(X[:, 1]) > 0, 1, -1)
+for scale in (0.1, 0.5, 1.0, 3.0):
+    model = SVCCustom(kernel=angle_embedding_kernel, kernel_params={"scale": scale})
+    accuracy = model.fit(X[:100], y[:100]).score(X[100:], y[100:])
+    print(scale, accuracy)  # 0.67, 0.81, 0.81, 0.61
+```
+
+`amplitude_embedding_kernel` has no `scale`, because it normalises each point.
+
+## When a kernel becomes useless
+
+With many qubits or a large scale, a quantum kernel often gives almost the same
+value for every pair of points. Then it cannot tell them apart. This is called
+*exponential concentration*. The kernel models warn you
+(`KernelConcentrationWarning`), and you can check a matrix yourself:
+
+```python
+import numpy as np
+from qcml.kernels import kernel_concentration, zz_feature_map_kernel
+
+X = np.random.default_rng(0).uniform(0, 6, size=(20, 10))
+print(kernel_concentration(zz_feature_map_kernel.gram_matrix(X, X)))
+```
+
 ## Regression and error bars
 
 The same kernels work when the target is a number.

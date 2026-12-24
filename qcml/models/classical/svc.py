@@ -43,6 +43,7 @@ from qcml.kernels import (
     sigmoid_kernel,
     spectral_mixture_kernel,
 )
+from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.utils.kernel import compute_gram_matrix
 
 _PROBABILITY_DEFAULT = (
@@ -114,6 +115,11 @@ class _KernelModel:
         return np.asarray(
             compute_gram_matrix(A, B, self.kernel_func_, **self.kernel_args_)
         )
+
+    def _training_gram(self, X):
+        K = self._gram(X, X)
+        _warn_if_concentrated(K)
+        return K
 
     def _prepare_kernel(self, X):
         """Set ``kernel_func_``, ``kernel_args_`` and ``X_fit_`` from ``X``."""
@@ -225,7 +231,7 @@ class SVCCustom(_KernelModel, ClassifierMixin, BaseEstimator):
             max_iter=self.max_iter,
             random_state=self.random_state,
         )
-        self.svc_.fit(self._gram(X, X), y)
+        self.svc_.fit(self._training_gram(X), y)
         self.classes_ = self.svc_.classes_
         self.n_features_in_ = X.shape[1]
         return self
