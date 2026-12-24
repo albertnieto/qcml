@@ -28,7 +28,7 @@ from qiskit.quantum_info import Statevector
 
 from qcml.backends.base import Backend
 from qcml.circuits import Circuit
-from qcml.circuits.ir import batch_size
+from qcml.circuits.ir import rows
 
 _PAULI = {
     "I": np.eye(2),
@@ -94,18 +94,6 @@ def _append(qc: QuantumCircuit, name: str, qubits: tuple, *values) -> None:
         qc.append(gate, wires[:n_controls] + wires[n_controls:][::-1])
 
 
-def _row(gate: tuple, i: int) -> tuple:
-    """Gate number ``i`` of a batch: batched values are indexed, others kept."""
-    name, qubits, *values = gate
-    if batch_size(name, tuple(values)) is None:
-        return gate
-    inner, start = (values[1], 2) if name == "controlled" else (name, 0)
-    for k in range(start, len(values)):
-        if batch_size(inner, (values[k],)) is not None:
-            values[k] = values[k][i]
-    return (name, qubits, *values)
-
-
 def _run(n: int, gates: list) -> np.ndarray:
     """The state vector for gates whose values are not batched."""
     qc = QuantumCircuit(n)
@@ -129,19 +117,8 @@ class QiskitBackend(Backend):
 
     def state(self, circuit: Circuit, params=None):
         """See :meth:`Backend.state`."""
+        circuit.require_static()
         params = np.asarray(circuit.check_params(params), dtype=float)
-        gates = circuit.resolved(params)
-        sizes = [batch_size(name, tuple(values)) for name, _, *values in gates]
-        if params.ndim == 2:
-            sizes.append(len(params))
-        batch = {size for size in sizes if size is not None}
-        if not batch:
-            return _run(circuit.n_qubits, gates)
-        if len(batch) > 1:
-            raise ValueError(f"batches of different sizes: {sorted(batch)}")
-        return np.stack(
-            [
-                _run(circuit.n_qubits, [_row(gate, i) for gate in gates])
-                for i in range(batch.pop())
-            ]
-        )
+        batch, batched = rows(circuit.resolved(params), params)
+        states = [_run(circuit.n_qubits, gates) for gates in batch]
+        return np.stack(states) if batched else states[0]
