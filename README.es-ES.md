@@ -2,7 +2,7 @@
 
 # qcml
 
-**Benchmarking de aprendizaje automático cuántico y clásico, con soporte de primera clase para métodos kernel.**
+**Biblioteca de métodos de computación cuántica: circuitos que se ejecutan en varios backends, aprendizaje automático cuántico y comparaciones justas con métodos clásicos.**
 
 [![CI](https://github.com/albertnieto/qcml/actions/workflows/ci.yml/badge.svg)](https://github.com/albertnieto/qcml/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/qcml.svg)](https://pypi.org/project/qcml/)

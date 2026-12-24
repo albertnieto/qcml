@@ -2,7 +2,7 @@
 
 # qcml
 
-**Benchmarking for quantum and classical machine learning, with first-class support for kernel methods.**
+**Quantum Computational Methods Library: circuits that run on several backends, quantum machine learning and fair benchmarks against classical methods.**
 
 [![CI](https://github.com/albertnieto/qcml/actions/workflows/ci.yml/badge.svg)](https://github.com/albertnieto/qcml/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/qcml.svg)](https://pypi.org/project/qcml/)
@@ -18,6 +18,9 @@
 qcml helps you answer one question fairly: **does a quantum model beat a
 classical one on this dataset?** It gives you, in one package:
 
+- **Circuits** — describe a circuit once and run it with PennyLane or Qiskit;
+  read and write OpenQASM 3
+  ([guide](https://albertnieto.github.io/qcml/guides/circuits/)).
 - **Kernels** — 18 classical kernels that run on NumPy, JAX or PyTorch, and 11
   quantum kernels built with [PennyLane](https://pennylane.ai).
 - **Models** — 24 quantum classifiers (including variants) plus classical

@@ -8,6 +8,22 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- `qcml.circuits.Circuit` and `Parameter`: describe a circuit without choosing a
+  backend; `record` builds one from gate calls.
+- `qcml.backends`: run a circuit with PennyLane (works with `jax.jit`, `vmap` and
+  `grad`) or Qiskit (extra `qiskit`): state, probabilities, expectation values
+  and samples.
+- `from_openqasm3` and `to_openqasm3`, with our own reader for everything that
+  does not depend on a measurement result.
+- `qcml.qml`: another name for `qcml.kernels` and `qcml.models`.
+
+### Changed
+
+- qcml now stands for "Quantum Computational Methods Library".
+- The encodings and ansatze of `qcml.circuits` are imported when first used.
+
 ## [0.2.1] - 2026-12-24
 
 ### Added

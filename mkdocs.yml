@@ -1,5 +1,5 @@
 site_name: qcml
-site_description: Benchmarking quantum and classical machine learning, with kernel methods.
+site_description: Quantum Computational Methods Library.
 site_url: https://albertnieto.github.io/qcml/
 repo_url: https://github.com/albertnieto/qcml
 repo_name: albertnieto/qcml
@@ -39,6 +39,7 @@ nav:
   - Guides:
       - Kernels: guides/kernels.md
       - Models: guides/models.md
+      - Circuits and backends: guides/circuits.md
       - Benchmarking: guides/benchmarking.md
       - Compare models: guides/compare-models.md
       - Compare kernels: guides/kernel-analysis.md
@@ -57,6 +58,7 @@ nav:
       - qcml.models: reference/models.md
       - qcml.bench: reference/bench.md
       - qcml.data: reference/data.md
+      - qcml.circuits and qcml.backends: reference/circuits.md
       - qcml.circuits and qcml.nn: reference/nn.md
       - qcml.simulator: reference/simulator.md
       - qcml.utils: reference/utils.md

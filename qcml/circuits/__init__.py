@@ -25,10 +25,17 @@ no quantum library.
 """
 
 from importlib import import_module
+from typing import TYPE_CHECKING
 
 from qcml.circuits.ir import GATES, Circuit, Parameter
 from qcml.circuits.openqasm import from_openqasm3, to_openqasm3
 from qcml.circuits.recording import record
+
+if TYPE_CHECKING:  # for code editors and the documentation tool only
+    from qcml.circuits.ansatze import ANSATZE, get_ansatz
+    from qcml.circuits.encodings import ENCODINGS, get_encoding
+    from qcml.circuits.measurements import MEASUREMENTS, pauli_string_observables
+    from qcml.circuits.orderings import ORDERINGS, amplitude_order
 
 _LAZY = {
     "ANSATZE": "ansatze",
@@ -42,13 +49,20 @@ _LAZY = {
 }
 
 __all__ = [
+    "ANSATZE",
+    "ENCODINGS",
     "GATES",
+    "MEASUREMENTS",
+    "ORDERINGS",
     "Circuit",
     "Parameter",
+    "amplitude_order",
     "from_openqasm3",
+    "get_ansatz",
+    "get_encoding",
+    "pauli_string_observables",
     "record",
     "to_openqasm3",
-    *sorted(_LAZY),
 ]
 
 

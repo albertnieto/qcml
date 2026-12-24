@@ -118,17 +118,17 @@ The rest of 0.3 and the later versions follow. 0.2.1 above is finished first.
 
 ## 0.3 (continued): new base
 
-- [ ] New description in the README, docs and `pyproject.toml`.
-- [ ] Our own way to describe a circuit and what to measure, independent of any
+- [x] New description in the README, docs and `pyproject.toml`.
+- [x] Our own way to describe a circuit and what to measure, independent of any
       backend, as a gate list or with gate functions
       ([design](design/0.3-backend-layer.md)).
-- [ ] Read and write OpenQASM 3: everything that does not depend on a
+- [x] Read and write OpenQASM 3: everything that does not depend on a
       measurement result.
-- [ ] One backend interface, with PennyLane as the first backend.
-- [ ] A second backend (Qiskit), to prove the interface is not tied to
+- [x] One backend interface, with PennyLane as the first backend.
+- [x] A second backend (Qiskit), to prove the interface is not tied to
       PennyLane.
-- [ ] New folders `qcml.qml`, `qcml.algorithms` and `qcml.backends`. Old imports
-      keep working.
+- [x] New folders `qcml.qml` and `qcml.backends`. Old imports keep working.
+      (`qcml.algorithms` is created in 0.4, when it has code.)
 
 Done when the same circuit gives the same numbers on both backends.
 
