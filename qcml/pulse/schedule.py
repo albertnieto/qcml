@@ -51,12 +51,18 @@ def constant(amp: complex, duration: float) -> Waveform:
     return Waveform(duration, lambda t: amp)
 
 
+def _check_sigma(sigma: float) -> None:
+    if not sigma > 0:
+        raise ValueError(f"sigma must be a positive time, got {sigma}")
+
+
 def _bell(t, centre: float, sigma: float):
     return np.exp(-0.5 * ((t - centre) / sigma) ** 2)
 
 
 def gaussian(amp: complex, duration: float, sigma: float) -> Waveform:
     """A bell curve with its peak ``amp`` in the middle."""
+    _check_sigma(sigma)
     return Waveform(duration, lambda t: amp * _bell(t, duration / 2, sigma))
 
 
@@ -64,6 +70,11 @@ def gaussian_square(
     amp: complex, duration: float, square_width: float, sigma: float
 ) -> Waveform:
     """A flat top of ``square_width`` with half a bell curve on each side."""
+    _check_sigma(sigma)
+    if not 0 <= square_width <= duration:
+        raise ValueError(
+            f"square_width must be between 0 and the duration, got {square_width}"
+        )
     start = (duration - square_width) / 2
 
     def envelope(t):
@@ -75,6 +86,7 @@ def gaussian_square(
 
 def drag(amp: complex, duration: float, sigma: float, beta: float) -> Waveform:
     """A bell curve plus ``i * beta`` times its slope (Motzoi et al., 2009)."""
+    _check_sigma(sigma)
 
     def envelope(t):
         bell = amp * _bell(t, duration / 2, sigma)
@@ -116,6 +128,19 @@ class Device:
     drives: dict
     couplers: dict = field(default_factory=dict)
     rabi_rate: float = 25e6
+
+    def __post_init__(self) -> None:
+        n = len(self.frequencies)
+        if not self.rabi_rate > 0:
+            raise ValueError(f"rabi_rate must be positive, got {self.rabi_rate}")
+        for port, qubit in self.drives.items():
+            if qubit not in range(n):
+                raise ValueError(f"port {port!r}: no qubit {qubit}, there are {n}")
+        for port, (qubits, word) in self.couplers.items():
+            if len(set(qubits)) != 2 or any(q not in range(n) for q in qubits):
+                raise ValueError(f"port {port!r} needs two qubit numbers below {n}")
+            if len(word) != 2 or set(word) - set("IXYZ"):
+                raise ValueError(f"port {port!r} needs a two-letter Pauli word")
 
 
 @dataclass
@@ -202,15 +227,20 @@ class Schedule:
         a pulse starts or ends. Qubit 0 is the most significant bit.
 
         Raises:
-            ValueError: For a port the device does not have, or more than 8
+            ValueError: For a port the device does not have, frames of one qubit
+                with different phase shifts, ``dt`` not positive, or more than 8
                 qubits.
         """
+        if not dt > 0:
+            raise ValueError(f"dt must be a positive time, got {dt}")
         n = len(device.frequencies)
         if n > 8:
             raise ValueError(f"at most 8 qubits can be simulated, got {n}")
         operators, qubit_of = {}, {}
         for name, state in self._frames.items():
             port = state.frame.port
+            if not port:  # only keeps time, see qcml.pulse.openpulse
+                continue
             if port in device.drives:
                 qubit_of[name] = device.drives[port]
                 operators[name] = [
@@ -274,9 +304,13 @@ class Schedule:
                 )
         # Virtual Z: undo the turned axes, once per qubit.
         shifts: dict[int, float] = {}
+        played = {name for name, *_ in self._plays}
         for name, qubit in qubit_of.items():
             shift = self._frames[name].shift
-            if shift and not np.isclose(shifts.setdefault(qubit, shift), shift):
+            if name not in played and not shift:
+                continue  # a frame that did nothing
+            other = shifts.setdefault(qubit, shift)
+            if not np.isclose(np.exp(1j * other), np.exp(1j * shift)):
                 raise ValueError(
                     f"two frames of qubit {qubit} have different phase shifts"
                 )
