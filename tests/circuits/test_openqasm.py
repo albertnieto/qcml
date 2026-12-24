@@ -179,6 +179,23 @@ def test_language_features():
         ("const float a = 0.3; gate g x { rx(a) x; } g q[0];", [("rx", (0,), 0.3)]),
         # The remainder of integers is an integer, so it can index a register.
         ("x q[7 % 3];", [("x", (1,))]),
+        # The declared type decides between real and integer division.
+        ("float a = 3; rx(a / 2) q[0];", [("rx", (0,), 1.5)]),
+        ("const float a = 1; rx(a / 2) q[0];", [("rx", (0,), 0.5)]),
+        ("float a = 1.5; a = 3; rx(a / 2) q[0];", [("rx", (0,), 1.5)]),
+        ("gate g(a) x { rx(a / 2) x; } g(3) q[0];", [("rx", (0,), 1.5)]),
+        ("for float a in {3} rx(a / 2) q[0];", [("rx", (0,), 1.5)]),
+        ("def f(qubit x, float a) { rx(a / 2) x; } f(q[0], 3);", [("rx", (0,), 1.5)]),
+        ("int a = 7; a /= 2; rx(a) q[0];", [("rx", (0,), 3)]),
+        ("rx(float(3) / 2) q[0];", [("rx", (0,), 1.5)]),
+        ("rx(int(3.7)) q[0];", [("rx", (0,), 3)]),
+        # Parts of registers, and other names for them.
+        ("cx q[0:1], q[2];", [("cx", (0, 2)), ("cx", (1, 2))]),
+        ("x q[{0, 2}];", [("x", (0,)), ("x", (2,))]),
+        ("x q[2:-1:1];", [("x", (2,)), ("x", (1,))]),
+        ("x q[-1];", [("x", (2,))]),
+        ("let r = q[1:2]; x r[0];", [("x", (1,))]),
+        ("let r = q[2] ++ q[0]; cx r[0], r[1];", [("cx", (2, 0))]),
         # Giving a bit a value is not a measurement.
         ("bit b = 0; x q[0];", [("x", (0,))]),
     ],
@@ -194,6 +211,8 @@ def test_easy_to_get_wrong(text, gates):
         ("input float a; pow(0.5) @ rx(a) q[0];", "parameter"),
         ("gate g a { gphase(3); rz(3) a; } pow(0.5) @ g q[0];", "several"),
         ("float a = 1; gate g x { rx(a) x; } g q[0];", "unknown name"),
+        ("x $0;", "physical"),
+        ("x q[1:5];", "out of range"),
     ],
 )
 def test_more_refused_statements(statement, message):
@@ -223,6 +242,19 @@ def test_several_registers_and_final_measurement():
         "x b[1];\nc = measure b;\nd = measure a;"
     )
     assert circuit == Circuit(3, [("x", (2,))])
+
+
+def test_physical_qubits():
+    circuit = from_openqasm3('include "stdgates.inc"; h $0; cx $0, $2;')
+    assert circuit == Circuit(3, [("h", (0,)), ("cx", (0, 2))])
+
+
+def test_every_declared_input_is_a_parameter_even_if_unused():
+    circuit = from_openqasm3(f"{HEADER}input float a; input float b; qubit q; rx(a) q;")
+    assert circuit.n_params == 2
+    np.testing.assert_allclose(
+        state(circuit, [0.3, 9.0]), state(Circuit(1, [("rx", (0,), 0.3)]))
+    )
 
 
 def test_reads_what_qiskit_writes():

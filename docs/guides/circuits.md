@@ -133,12 +133,18 @@ assert loaded.n_params == 1
 What can be read today:
 
 - gates and gate definitions, `ctrl`, `negctrl`, `inv`, `pow`;
-- constants and arithmetic, `for` loops over fixed ranges, `def` subroutines
-  without measurement;
+- constants, arithmetic and casts, `for` loops over fixed ranges, `def`
+  subroutines without measurement;
+- parts of registers (`q[0:2]`, `q[{0, 2}]`), `let` names and `$0` qubits;
 - `input` values, which become parameters (they can only be scaled and shifted);
 - measurements at the end, which are dropped.
 
-Anything else raises `ValueError` with the line number. `if`, `while`, `reset`
+As the OpenQASM rules say, dividing two whole numbers gives a whole number: `1 / 2`
+is `0`, so write `1.0 / 2`.
+
+Anything else raises `ValueError` with the line number. Bit operations (`&`, `|`,
+`<<`), arrays of numbers and `def` subroutines that return a value are not read
+yet (planned for version 0.5). `if`, `while`, `reset`
 and measurements in the middle are planned for version 0.5; pulse and timing
 statements for version 0.9.
 

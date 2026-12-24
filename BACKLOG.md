@@ -154,6 +154,8 @@ Done when each one matches the exact answer on small problems and has a guide.
       openQARP).
 - [ ] Tomography: rebuild a state from measurements (from papers; not seen in
       openQARP).
+- [ ] The rest of OpenQASM 3 that a simulator can compute: bit operations,
+      arrays of numbers, bit strings and `def` subroutines that return a value.
 
 ## 0.6: algorithms without a training loop
 

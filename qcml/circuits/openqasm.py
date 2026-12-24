@@ -145,9 +145,9 @@ def to_openqasm3(circuit: Circuit) -> str:
 _TOKEN = re.compile(
     r"""(?P<skip>\s+|//[^\n]*|/\*.*?\*/)
     |(?P<number>(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?)
-    |(?P<name>[^\W\d]\w*)
+    |(?P<name>\$\d+|[^\W\d]\w*)
     |(?P<string>"[^"\n]*")
-    |(?P<symbol>->|\*\*|\+=|-=|\*=|/=|==|!=|<=|>=|.)""",
+    |(?P<symbol>->|\*\*|\+\+|\+=|-=|\*=|/=|==|!=|<=|>=|.)""",
     re.DOTALL | re.VERBOSE,
 )
 
@@ -180,7 +180,7 @@ _REFUSED = {
         _HARDWARE,
     ),
     **dict.fromkeys(
-        ["extern", "let", "return", "array", "complex", "output", "pragma"],
+        ["extern", "return", "array", "complex", "output", "pragma"],
         "is not supported",
     ),
 }
@@ -282,13 +282,21 @@ class _Parser:
             return (line, "nothing")
         if word == "const" or word in _TYPES:
             operator = "const" if self.accept("const") else "declare"
-            self.take()
+            kind = self.take()
             self.size()
             name = self.name()
             self.take("=")
             value = self.value()
             self.take(";")
-            return (line, "assign", name, operator, value)
+            return (line, "assign", name, operator, value, kind)
+        if self.accept("let"):
+            name = self.name()
+            self.take("=")
+            parts = [self.expression()]
+            while self.accept("++"):
+                parts.append(self.expression())
+            self.take(";")
+            return (line, "alias", name, parts)
         if self.accept("input"):
             if self.take() not in _TYPES:
                 _fail(line, "an input must be a number")
@@ -320,12 +328,12 @@ class _Parser:
         if self.accept("def"):
             return self.subroutine(line)
         if self.accept("for"):
-            self.take()  # the loop variable's type
+            kind = self.take()
             self.size()
             variable = self.name()
             self.take("in")
             values = self.iterable()
-            return (line, "for", variable, values, self.block())
+            return (line, "for", variable, kind, values, self.block())
         return self.call_or_assignment(line)
 
     def subroutine(self, line: int) -> tuple:
@@ -337,7 +345,7 @@ class _Parser:
             size = self.size()
             if kind != "qubit" and kind not in _TYPES:
                 _fail(line, f"unsupported argument type {kind!r}")
-            arguments.append((kind == "qubit", self.name(), size))
+            arguments.append((kind, self.name(), size))
             self.accept(",")
         if self.peek() != "{":
             _fail(line, "a subroutine with a return value is not supported")
@@ -377,7 +385,7 @@ class _Parser:
             self.take(";")
             if value[0] == "measure":
                 return (line, "measure", value[1])
-            return (line, "assign", name, operator, value)
+            return (line, "assign", name, operator, value, None)
         arguments = []
         if self.accept("("):
             while not self.accept(")"):
@@ -429,6 +437,8 @@ class _Parser:
             return ("number", float(text) if re.search(r"[.eE]", text) else int(text))
         if kind != "name":
             _fail(line, f"expected a value, found {text!r}")
+        if text in _TYPES and self.peek() == "[":
+            self.size()  # the number of bits of a cast such as float[64](x)
         if self.accept("("):
             arguments = []
             while not self.accept(")"):
@@ -436,10 +446,22 @@ class _Parser:
                 self.accept(",")
             return ("function", text, arguments)
         if self.accept("["):
-            index = self.expression()
-            self.take("]")
-            return ("index", text, index)
+            return ("index", text, self.index())
         return ("name", text)
+
+    def index(self):
+        """What stands between ``[`` and ``]``: one number, a range or a set."""
+        if self.peek() == "{":
+            index = self.iterable()
+        else:
+            parts = [self.expression()]
+            while self.accept(":"):
+                parts.append(self.expression())
+            if len(parts) > 3:
+                _fail(self.line, "a range is [start:stop] or [start:step:stop]")
+            index = parts[0] if len(parts) == 1 else ("range", parts)
+        self.take("]")
+        return index
 
 
 # --------------------------------------------------------------------------- #
@@ -507,6 +529,17 @@ def _arithmetic(line: int, operator: str, a, b):
     if operator == "/" and parameter is a:
         return Parameter(index, scale / number, offset / number)
     _fail(line, "a parameter can only be scaled and shifted")
+
+
+def _cast(line: int, kind: str, value):
+    """``value`` as the OpenQASM type ``kind``; the type decides how ``/`` works."""
+    if isinstance(value, Parameter):
+        if kind not in ("float", "angle"):
+            _fail(line, f"an input parameter cannot become {kind!r}")
+        return value
+    if kind in ("float", "angle"):
+        return float(value)
+    return int(bool(value)) if kind == "bool" else int(value)
 
 
 # --------------------------------------------------------------------------- #
@@ -645,6 +678,7 @@ class _Reader:
         self.measured: set[int] = set()
         self.depth = 0
         self.constants: dict = {}
+        self.physical = 0  # one more than the highest "$n" qubit used
 
     def evaluate(self, line: int, node, scope: dict):
         kind = node[0]
@@ -661,6 +695,8 @@ class _Reader:
             return -self.evaluate(line, node[1], scope)
         if kind == "function":
             arguments = [self.evaluate(line, a, scope) for a in node[2]]
+            if node[1] in _TYPES and len(arguments) == 1:
+                return _cast(line, node[1], arguments[0])
             if node[1] not in _FUNCTIONS:
                 _fail(line, f"unknown function {node[1]!r}")
             if any(isinstance(a, Parameter) for a in arguments):
@@ -673,16 +709,38 @@ class _Reader:
         _fail(line, "expected a number")
 
     def qubits(self, line: int, node, scope: dict) -> list[int]:
-        if node[0] in ("name", "index"):
-            register = scope.get(node[1])
-            if isinstance(register, list):
-                if node[0] == "name":
-                    return register
-                index = self.evaluate(line, node[2], scope)
-                if not -len(register) <= index < len(register):
-                    _fail(line, f"index {index} is out of range for {node[1]!r}")
-                return [register[index]]
-        _fail(line, f"unknown qubit {node[1]!r}")
+        """The qubits an operand stands for."""
+        if node[0] == "name" and node[1].startswith("$"):
+            if self.n_qubits:
+                _fail(line, "physical qubits cannot be mixed with declared ones")
+            number = int(node[1][1:])
+            self.physical = max(self.physical, number + 1)
+            return [number]
+        if node[0] not in ("name", "index"):
+            _fail(line, "expected a qubit")
+        register = scope.get(node[1])
+        if not isinstance(register, list):
+            _fail(line, f"unknown qubit {node[1]!r}")
+        if node[0] == "name":
+            return register
+
+        def pick(value):
+            if not -len(register) <= value < len(register):
+                _fail(line, f"index {value} is out of range for {node[1]!r}")
+            return register[value]
+
+        index = node[2]
+        if index[0] == "set":
+            return [pick(self.evaluate(line, i, scope)) for i in index[1]]
+        if index[0] == "range":
+            return [pick(i) for i in self.span(line, index[1], scope)]
+        return [pick(self.evaluate(line, index, scope))]
+
+    def span(self, line: int, parts: list, scope: dict) -> range:
+        """``[start:stop]`` or ``[start:step:stop]``; the stop is included."""
+        values = [self.evaluate(line, p, scope) for p in parts]
+        start, step, stop = values if len(values) == 3 else (values[0], 1, values[1])
+        return range(start, stop + (1 if step > 0 else -1), step)
 
     def run(self, statements: list, scope: dict) -> None:
         for statement in statements:
@@ -703,20 +761,29 @@ class _Reader:
         self.standard = True
 
     def do_qubits(self, line, scope, name, size) -> None:
+        if self.physical:
+            _fail(line, "physical qubits cannot be mixed with declared ones")
         count = 1 if size is None else self.evaluate(line, size, scope)
         scope[name] = list(range(self.n_qubits, self.n_qubits + count))
         self.n_qubits += count
+
+    def do_alias(self, line, scope, name, parts) -> None:
+        scope[name] = [q for part in parts for q in self.qubits(line, part, scope)]
 
     def do_input(self, line, scope, name) -> None:
         scope[name] = Parameter(self.n_inputs)
         self.n_inputs += 1
 
-    def do_assign(self, line, scope, name, operator, node) -> None:
+    def do_assign(self, line, scope, name, operator, node, kind) -> None:
         value = self.evaluate(line, node, scope)
         if operator not in ("const", "declare", "="):
             if name not in scope:
                 _fail(line, f"unknown name {name!r}")
             value = _arithmetic(line, operator[0], scope[name], value)
+        if kind is None and name in scope:  # keep the type it was declared with
+            kind = "float" if isinstance(scope[name], float) else "int"
+        if kind is not None and not (kind == "int" and isinstance(value, Parameter)):
+            value = _cast(line, kind, value)
         scope[name] = value
         if operator == "const" and self.depth == 0:
             self.constants[name] = value
@@ -733,16 +800,14 @@ class _Reader:
     def do_def(self, line, scope, name, arguments, body) -> None:
         self.subroutines[name] = (arguments, body, scope)
 
-    def do_for(self, line, scope, variable, iterable, body) -> None:
-        kind, parts = iterable
-        values = [self.evaluate(line, p, scope) for p in parts]
-        if kind == "range":
-            start, step, stop = (
-                values if len(values) == 3 else (values[0], 1, values[1])
-            )
-            values = range(start, stop + (1 if step > 0 else -1), step)
+    def do_for(self, line, scope, variable, kind, iterable, body) -> None:
+        form, parts = iterable
+        if form == "range":
+            values = self.span(line, parts, scope)
+        else:
+            values = [self.evaluate(line, p, scope) for p in parts]
         for value in values:
-            scope[variable] = value
+            scope[variable] = _cast(line, kind, value)
             self.run(body, scope)
 
     def do_call(self, line, scope, modifiers, name, arguments, operands) -> None:
@@ -810,7 +875,8 @@ class _Reader:
         if name not in self.definitions:
             return _standard_gate(line, name, values, wires)
         params, names, body, visible = self.definitions[name]
-        local = {**self.constants, **dict(zip(params, values, strict=True))}
+        angles = [_cast(line, "angle", v) for v in values]
+        local = {**self.constants, **dict(zip(params, angles, strict=True))}
         local.update({n: [w] for n, w in zip(names, wires, strict=True)})
         saved = self.gates, self.definitions, self.measured
         self.gates, self.definitions, self.measured = [], visible, set()
@@ -825,15 +891,15 @@ class _Reader:
         if len(given) != len(arguments):
             _fail(line, f"{name!r} takes {len(arguments)} argument(s)")
         local = dict(outer)
-        for (is_qubit, argument, size), node in zip(arguments, given, strict=True):
-            if is_qubit:
+        for (kind, argument, size), node in zip(arguments, given, strict=True):
+            if kind == "qubit":
                 register = self.qubits(line, node, scope)
                 expected = 1 if size is None else self.evaluate(line, size, scope)
                 if len(register) != expected:
                     _fail(line, f"{argument!r} needs {expected} qubit(s)")
                 local[argument] = register
             else:
-                local[argument] = self.evaluate(line, node, scope)
+                local[argument] = _cast(line, kind, self.evaluate(line, node, scope))
         self.depth += 1
         if self.depth > 100:
             _fail(line, f"{name!r} calls itself without end")
@@ -867,6 +933,12 @@ def from_openqasm3(text: str) -> Circuit:
     """
     reader = _Reader()
     reader.run(_Parser(text).program(), {})
-    if not reader.n_qubits:
+    n_qubits = reader.n_qubits or reader.physical
+    if not n_qubits:
         raise ValueError("the program declares no qubit")
-    return Circuit(reader.n_qubits, reader.gates)
+    circuit = Circuit(n_qubits, reader.gates)
+    if circuit.n_params < reader.n_inputs:
+        # A declared input that no gate uses still takes a place in ``params``.
+        unused = Parameter(reader.n_inputs - 1, scale=0.0)
+        circuit = Circuit(n_qubits, [*reader.gates, ("gphase", (), unused)])
+    return circuit
