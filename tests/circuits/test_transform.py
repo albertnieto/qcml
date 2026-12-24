@@ -81,6 +81,7 @@ def test_every_gate_has_an_example():
         "if",
         "while",
         "delay",
+        "barrier",
     }
 
 

@@ -66,7 +66,16 @@ def _with_bit(key: tuple, index: int, value: int) -> tuple:
 def _run(gates, branches: dict, n: int, noise: NoiseModel) -> dict:
     for name, qubits, *values in gates:
         out: dict = {}
-        if name == "measure":
+        if name == "barrier":
+            out = branches
+        elif name == "delay":
+            channels = noise.delay_channels(float(values[0]))
+            for key, rho in branches.items():
+                for q in qubits:
+                    for kraus in channels:
+                        rho = _channel(rho, kraus, q, n)
+                out[key] = rho
+        elif name == "measure":
             (q,), bit = qubits, int(values[0])
             for key, rho in branches.items():
                 for outcome in (0, 1):

@@ -80,6 +80,8 @@ def gate_matrix(name: str, n_qubits: int, values) -> np.ndarray:
         n_qubits: How many qubits it acts on.
         values: Its values, already numbers (no parameters, no batches).
     """
+    if name in ("delay", "barrier"):
+        return np.eye(2**n_qubits, dtype=complex)
     if name in _FIXED:
         return _FIXED[name]
     if name in _WORDS:

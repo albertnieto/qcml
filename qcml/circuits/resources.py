@@ -79,17 +79,20 @@ def resources(circuit: Circuit) -> Resources:
     gates = list(_flat(circuit.gates))
     level = [0] * circuit.n_qubits
     for gate in gates:
-        qubits = gate[1]
+        name, qubits = gate[:2]
         if qubits:
-            step = max(level[q] for q in qubits) + 1
+            step = max(level[q] for q in qubits) + (name != "barrier")
             for q in qubits:
                 level[q] = step
+    gates = [gate for gate in gates if gate[0] != "barrier"]
     return Resources(
         n_qubits=circuit.n_qubits,
         n_params=circuit.n_params,
         n_gates=len(gates),
         counts=dict(Counter(gate[0] for gate in gates)),
-        multi_qubit_gates=sum(len(gate[1]) > 1 for gate in gates),
+        multi_qubit_gates=sum(
+            len(gate[1]) > 1 and gate[0] != "delay" for gate in gates
+        ),
         t_count=sum(map(_is_t, gates)),
         depth=max(level),
     )
