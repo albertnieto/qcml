@@ -120,7 +120,10 @@ The rest of 0.3 and the later versions follow. 0.2.1 above is finished first.
 
 - [ ] New description in the README, docs and `pyproject.toml`.
 - [ ] Our own way to describe a circuit and what to measure, independent of any
-      backend.
+      backend, as a gate list or with gate functions
+      ([design](design/0.3-backend-layer.md)).
+- [ ] Read and write OpenQASM 3: everything that does not depend on a
+      measurement result.
 - [ ] One backend interface, with PennyLane as the first backend.
 - [ ] A second backend (Qiskit), to prove the interface is not tied to
       PennyLane.
@@ -145,6 +148,8 @@ Done when each one matches the exact answer on small problems and has a guide.
 - [ ] Classical shadows: one shared implementation, also used by the shadow
       kernel.
 - [ ] Finite shots and noise for all algorithms (today only kernels have them).
+- [ ] Mid-circuit measurement and reset on every backend, and OpenQASM 3 `if`,
+      `while` and `reset`.
 - [ ] Error mitigation: reduce the effect of noise (from papers; not seen in
       openQARP).
 - [ ] Tomography: rebuild a state from measurements (from papers; not seen in
@@ -175,6 +180,8 @@ Done when each one matches the exact answer on small problems and has a guide.
 - [ ] Unitary synthesis.
 - [ ] Circuit cutting.
 - [ ] Resource estimation: count qubits, gates and depth.
+- [ ] Hardware pulse and timing commands (OpenQASM 3 `defcal`, `delay`, `box`),
+      with a design of how pulses are simulated.
 
 ## 1.0: realsv and a stable library
 
