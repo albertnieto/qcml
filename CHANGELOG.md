@@ -40,6 +40,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - Quantum kernels: `pauli_feature_map_kernel`, `z_feature_map_kernel` and
   `zz_feature_map_kernel` (same circuits as Qiskit, checked in the tests) and
   `hardware_efficient_kernel`.
+- `qiskit_fidelity_kernel`, `qiskit_projected_kernel` and `qiskit_states`: your
+  own Qiskit circuit as a kernel (optional extra `qcml[qiskit]`).
 - `covariant_kernel` (Glick et al.) and the `labeling_cosets` dataset made for
   it.
 - The shadow kernel: `shadow_kernel`, `shadow_gram` and `classical_shadows`.

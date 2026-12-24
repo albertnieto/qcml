@@ -48,6 +48,10 @@ Each kernel takes `backend="numpy"`, `"jax"` or `"torch"`.
 ::: qcml.kernels.combine.CombinedKernel
 ::: qcml.kernels.bandwidth.median_gamma
 
+## Qiskit circuits
+
+::: qcml.kernels.qiskit_kernels
+
 ## Classical shadows
 
 ::: qcml.kernels.custom.shadow_kernel

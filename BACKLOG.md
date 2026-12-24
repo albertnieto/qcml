@@ -70,8 +70,11 @@ Every kernel works on NumPy, JAX and PyTorch (`AGENTS.md`, rule 2).
 
 All optional installs, never required.
 
-- [ ] Qiskit: kernels and feature maps, tested to match PennyLane.
-- [ ] Look at openQARP (Apache 2.0, Fujitsu) as an optional simulator backend.
+- [x] Qiskit: kernels and feature maps, tested to match PennyLane.
+- [x] openQARP (Apache 2.0, Fujitsu): take only models we lack, no engine.
+      Checked 2026-12-24: it targets chemistry, physics and optimisation; its one
+      machine-learning example is the projected quantum kernel, which we have.
+      Nothing to add.
 
 ### 7. Models
 

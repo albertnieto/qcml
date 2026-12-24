@@ -89,6 +89,12 @@ _CUSTOM_KERNELS = (
     "train_kernel_alignment",
 )
 
+_QISKIT_KERNELS = (
+    "qiskit_states",
+    "qiskit_fidelity_kernel",
+    "qiskit_projected_kernel",
+)
+
 _REALSV_KERNELS = ("realsv_fidelity_kernel", "realsv_projected_kernel")
 
 __all__ = [
@@ -132,6 +138,7 @@ __all__ = [
     "sigmoid_kernel",
     *_QUANTUM_KERNELS,
     *_CUSTOM_KERNELS,
+    *_QISKIT_KERNELS,
     *_REALSV_KERNELS,
 ]
 
@@ -142,6 +149,9 @@ def __getattr__(name: str) -> Any:
         return getattr(module, name)
     if name in _CUSTOM_KERNELS:
         module = importlib.import_module(".custom", __name__)
+        return getattr(module, name)
+    if name in _QISKIT_KERNELS:
+        module = importlib.import_module(".qiskit_kernels", __name__)
         return getattr(module, name)
     if name in _REALSV_KERNELS:
         module = importlib.import_module(".realsv_backend", __name__)

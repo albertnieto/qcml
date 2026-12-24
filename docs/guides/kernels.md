@@ -432,6 +432,27 @@ If you have measurements from a device, use `shadow_gram` on them directly. More
 `shots` give less random values but take longer (the time grows with shots
 squared).
 
+## Your Qiskit circuit as a kernel
+
+If you already build circuits with Qiskit, use one directly. It needs one free
+parameter per feature. Install with `pip install "qcml[qiskit]"`.
+
+```python
+import numpy as np
+from qiskit.circuit.library import zz_feature_map
+from qcml.kernels import qiskit_fidelity_kernel
+from qcml.models.classical import SVCCustom
+
+X = np.random.default_rng(0).uniform(0, 3, size=(40, 3))
+y = np.where(X[:, 0] > X[:, 1], 1, -1)
+kernel = qiskit_fidelity_kernel(zz_feature_map(3, reps=1))
+model = SVCCustom(kernel=kernel).fit(X[:30], y[:30])
+print(model.score(X[30:], y[30:]))
+```
+
+`qiskit_projected_kernel` builds the projected kernel from the same circuit, and
+`qiskit_states` gives you the simulated states.
+
 ## Regression and error bars
 
 The same kernels work when the target is a number.
