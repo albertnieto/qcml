@@ -27,9 +27,15 @@ no quantum library.
 from importlib import import_module
 from typing import TYPE_CHECKING
 
+# The functions ``decompose``, ``simplify`` and ``resources`` have the names of
+# their modules. Importing them here makes the package attributes the functions.
+from qcml.circuits.decompose import decompose
 from qcml.circuits.ir import GATES, Circuit, Parameter
 from qcml.circuits.openqasm import from_openqasm3, to_openqasm3
 from qcml.circuits.recording import record
+from qcml.circuits.resources import resources
+from qcml.circuits.simplify import simplify
+from qcml.circuits.synthesis import synthesize
 
 if TYPE_CHECKING:  # for code editors and the documentation tool only
     from qcml.circuits.ansatze import ANSATZE, get_ansatz
@@ -57,11 +63,15 @@ __all__ = [
     "Circuit",
     "Parameter",
     "amplitude_order",
+    "decompose",
     "from_openqasm3",
     "get_ansatz",
     "get_encoding",
     "pauli_string_observables",
     "record",
+    "resources",
+    "simplify",
+    "synthesize",
     "to_openqasm3",
 ]
 
