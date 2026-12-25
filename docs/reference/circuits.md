@@ -11,3 +11,7 @@
 ## Clifford circuits
 
 ::: qcml.stabilizer
+
+## Matrix product states
+
+::: qcml.mps

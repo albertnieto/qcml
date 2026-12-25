@@ -134,6 +134,32 @@ print(simulate(small).stabilizers())  # ['+XX', '+ZZ']
 Measurements and `if` work too; `bit_counts` counts the values of the classical
 bits. Other gates, such as `t`, are refused, and there is no noise here.
 
+## Matrix product states
+
+`qcml.mps` stores a state as a chain of small arrays, one per qubit. The arrays
+stay small while neighbouring parts of the state are only weakly *entangled*
+(linked), so circuits on many qubits fit. Any gate is allowed.
+
+```python
+from qcml.circuits import Circuit
+from qcml.mps import simulate
+
+gates = [("ry", (q,), 0.3) for q in range(60)]
+gates += [("rzz", (q, q + 1), 0.5) for q in range(59)]
+state = simulate(Circuit(60, gates))
+
+print(max(state.bond_dimensions))  # the size of the largest array
+print(state.expectation("Z" + "I" * 59))
+print(state.sample(shots=5, seed=0).shape)  # (5, 60)
+
+rough = simulate(Circuit(60, gates), max_bond=1)
+print(rough.truncation_error)  # how much was thrown away
+```
+
+`max_bond` limits the size of the arrays. Then the result is approximate, and
+`truncation_error` tells how much: the squared distance to the exact state is at
+most twice this number. There is no noise here.
+
 ## OpenQASM 3
 
 [OpenQASM](https://openqasm.com) is a text format for circuits that many tools
