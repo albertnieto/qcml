@@ -256,7 +256,7 @@ Rules for every box:
 - [x] Circuit cutting with shots, and wire cutting.
 - [x] Write `unitary` and `amplitudes` to OpenQASM.
 - [x] Fewer gates: three-CNOT two-qubit synthesis and stronger simplification.
-- [ ] Stabilizer (Clifford) simulator.
+- [x] Stabilizer (Clifford) simulator.
 - [ ] Matrix product state simulator.
 - [ ] More error mitigation: readout calibration, Pauli twirling, dynamical
       decoupling, probabilistic error cancellation, Clifford data regression.
