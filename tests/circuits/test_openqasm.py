@@ -307,8 +307,6 @@ def test_refused_statements_name_their_line(statement, message):
 
 
 def test_cannot_write():
-    with pytest.raises(ValueError, match="unitary"):
-        to_openqasm3(Circuit(1, [("unitary", (0,), np.eye(2))]))
     with pytest.raises(ValueError, match="bind"):
         to_openqasm3(Circuit(1, [("rx", (0,), Parameter(0))]))
     with pytest.raises(ValueError, match="qubit"):
@@ -342,3 +340,25 @@ def test_numbers_cannot_grow_without_limit():
     int x = 3; for int i in [0:60] { x = x * x; }"""
     with pytest.raises(ValueError, match="too large"):
         from_openqasm3(program)
+
+
+@pytest.mark.parametrize(
+    "gates",
+    [
+        [
+            (
+                "unitary",
+                (1, 0),
+                np.kron([[0, 1], [1, 0]], [[1, 1], [1, -1]] / np.sqrt(2)),
+            )
+        ],
+        [("controlled", (0, 1), 1, "unitary", np.array([[0, 1j], [1j, 0]]))],
+        [("amplitudes", (0, 1), np.array([0.5, 0.5j, -0.5, 0.5]))],
+    ],
+    ids=["unitary", "controlled unitary", "amplitudes"],
+)
+def test_matrix_gates_are_written_as_plain_gates(gates):
+    circuit = Circuit(2, gates)
+    back = from_openqasm3(to_openqasm3(circuit))
+    backend = get_backend("pennylane")
+    np.testing.assert_allclose(backend.state(back), backend.state(circuit), atol=1e-9)

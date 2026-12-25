@@ -160,7 +160,8 @@ Not read, with a `ValueError` that names the line:
   read; pulse calibrations are read by `qcml.pulse.read_openpulse` (see
   [Preparing for hardware](hardware.md)).
 
-`unitary` and `amplitudes` cannot be written to OpenQASM yet.
+OpenQASM has no matrices, so `unitary` and `amplitudes` are written as the gates
+that make them.
 
 Files written by Qiskit may describe a state that differs from Qiskit's own by a
 single overall factor of size 1 (the *global phase*). Measurement results are the

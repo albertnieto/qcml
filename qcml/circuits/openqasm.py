@@ -33,6 +33,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from qcml.circuits.classical import BINARY
+from qcml.circuits.decompose import _decompose
 from qcml.circuits.ir import DYNAMIC, Circuit, Parameter, _inverse
 
 __all__ = ["from_openqasm3", "to_openqasm3"]
@@ -127,10 +128,20 @@ def _expression(node) -> str:
     return f"{name}({_expression(rest[0])})"
 
 
+def _holds_a_matrix(name: str, values) -> bool:
+    if name == "controlled":
+        return _holds_a_matrix(values[1], values[2:])
+    return name in ("unitary", "amplitudes")
+
+
 def _statements(gates, indent: str = "") -> list[str]:
     out = []
     for name, qubits, *values in gates:
-        if name == "measure":
+        if _holds_a_matrix(name, values):
+            # OpenQASM has no matrices: write the gates that make one.
+            plain = _decompose([(name, qubits, *values)])
+            out += _statements(plain, indent)
+        elif name == "measure":
             out.append(f"{indent}c[{values[0]}] = measure q[{qubits[0]}];")
         elif name == "reset":
             out.append(f"{indent}reset q[{qubits[0]}];")
@@ -158,12 +169,15 @@ def _statements(gates, indent: str = "") -> list[str]:
 def to_openqasm3(circuit: Circuit) -> str:
     """``circuit`` as OpenQASM 3 text using the standard gate library.
 
+    OpenQASM has no matrices, so ``unitary`` and ``amplitudes`` gates are
+    written as the gates of :func:`~qcml.circuits.decompose.decompose`; reading
+    the text back gives a longer circuit that does the same.
+
     Args:
         circuit: A circuit with all values filled in (see :meth:`Circuit.bind`).
 
     Raises:
-        ValueError: If the circuit has parameters, or contains ``unitary`` or
-            ``amplitudes``.
+        ValueError: If the circuit has parameters or a batch of matrices.
 
     Example:
         >>> from qcml.circuits import Circuit, to_openqasm3
