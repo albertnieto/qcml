@@ -51,6 +51,13 @@ from qcml.algorithms.qsvt import qsp_phases, qsvt_circuit
 from qcml.algorithms.qubitization import qubitization_walk
 from qcml.algorithms.reservoir import QuantumReservoir
 from qcml.algorithms.ssvqe import SSVQEResult, ssvqe
+from qcml.algorithms.state_preparation import (
+    dicke_circuit,
+    ghz_circuit,
+    state_preparation_circuit,
+    uniform_circuit,
+    w_circuit,
+)
 from qcml.algorithms.surrogate import (
     FourierSurrogate,
     RandomFourierSurrogate,
@@ -96,15 +103,17 @@ __all__ = [
     "amplitude_estimation",
     "autoencoder_circuit",
     "block_encode",
-    "circuit_frequencies",
     "born_circuit",
     "chow_liu_tree",
+    "circuit_frequencies",
     "coined_walk",
     "coined_walk_circuit",
     "continuous_walk",
+    "dicke_circuit",
     "entangling_capability",
     "expressibility",
     "fourier_surrogate",
+    "ghz_circuit",
     "gradient_variance",
     "grover",
     "hardware_efficient",
@@ -123,10 +132,13 @@ __all__ = [
     "qubitization_walk",
     "random_layered_circuit",
     "ssvqe",
+    "state_preparation_circuit",
     "szegedy_walk_circuit",
     "trotter_circuit",
+    "uniform_circuit",
     "variational_imaginary_time",
     "variational_real_time",
     "vqd",
     "vqe",
+    "w_circuit",
 ]

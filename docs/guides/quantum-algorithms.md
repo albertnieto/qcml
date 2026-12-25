@@ -125,6 +125,30 @@ result = amplitude_estimation(biased, ["11"], n_phase_qubits=6)
 print(result.probability, np.sin(0.25) ** 4)  # estimate and exact value
 ```
 
+## Preparing a starting state
+
+Many algorithms start from a special state instead of all zeros. These
+functions return the circuit that builds it.
+
+```python
+from qcml.algorithms import (
+    dicke_circuit,
+    ghz_circuit,
+    state_preparation_circuit,
+    uniform_circuit,
+    w_circuit,
+)
+
+ghz_circuit(4)  # all four qubits 0, or all four 1
+w_circuit(4)  # exactly one qubit is 1, each with the same chance
+dicke_circuit(4, 2)  # exactly two qubits are 1
+uniform_circuit(5)  # the numbers 0 to 4, each with the same chance
+state_preparation_circuit([1, 2j, 0, -1])  # any list of 2**n numbers
+```
+
+The first four need few gates. A general list of numbers needs about `2**n`
+gates, so it only makes sense for a few qubits.
+
 ## Papers
 
 - Suzuki, *General theory of fractal path integrals* (1991): higher-order Trotter.
@@ -134,3 +158,9 @@ print(result.probability, np.sin(0.25) ** 4)  # estimate and exact value
 - Griffiths and Niu (1996); Dobsicek et al. (2007): iterative phase estimation.
 - Grover (1996): search.
 - Brassard, Hoyer, Mosca and Tapp (2000): amplitude amplification and estimation.
+- Baertschi and Eidenbenz, [Deterministic preparation of Dicke
+  states](https://arxiv.org/abs/1904.07358).
+- Shukla and Vedula, [An efficient quantum algorithm for preparation of uniform
+  superposition states](https://arxiv.org/abs/2306.11747).
+- Moettoenen and others, [Transformation of quantum states using uniformly
+  controlled rotations](https://arxiv.org/abs/quant-ph/0407010).
