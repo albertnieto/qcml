@@ -224,6 +224,43 @@ print(run(circuit), clifford_data_regression(run, exact, circuit), exact(circuit
 
 It usually brings the value closer to the exact one, not always.
 
+## How good is a device?
+
+`qcml.device_tests` has three standard tests. Each one takes your function
+`run(circuit)`, which returns the chance (or how often) each result was seen.
+
+```python
+from qcml.device_tests import (
+    cross_entropy_benchmarking,
+    quantum_volume,
+    randomized_benchmarking,
+)
+
+noise = NoiseModel(depolarizing=0.01)
+
+
+def run(circuit):
+    return backend.probabilities(circuit, noise=noise)
+
+
+# The average error of one gate from the "Clifford" set (h, s and their mixes).
+print(randomized_benchmarking(run, n_qubits=1, sequences=10).error_per_clifford)
+
+# How close the results of random circuits are to the perfect ones (1 is best).
+print(cross_entropy_benchmarking(run, n_qubits=3, depth=8, circuits=10).fidelity)
+
+# Does the device pass quantum volume 2**3 = 8?
+print(quantum_volume(run, n_qubits=3, circuits=100, shots=1000).passed)
+```
+
+* *Randomized benchmarking* runs longer and longer random sequences that should
+  end where they started, and measures how fast that stops working.
+* *Cross-entropy benchmarking* checks whether a random circuit gives its likely
+  results more often than its unlikely ones.
+* *Quantum volume* asks for circuits as deep as they are wide: the *heavy*
+  results, those more likely than the middle one, must appear more than two
+  thirds of the time.
+
 ## Classical shadows
 
 Measure every qubit in a random direction, many times. The records can estimate

@@ -260,7 +260,7 @@ Rules for every box:
 - [x] Matrix product state simulator.
 - [x] More error mitigation: readout calibration, Pauli twirling, dynamical
       decoupling, probabilistic error cancellation, Clifford data regression.
-- [ ] Device tests: randomized benchmarking, cross-entropy benchmarking, quantum
+- [x] Device tests: randomized benchmarking, cross-entropy benchmarking, quantum
       volume.
 - [ ] Error correction: repetition and surface codes with a decoder.
 
