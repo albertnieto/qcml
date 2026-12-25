@@ -50,6 +50,12 @@ from qcml.algorithms.qaoa import QAOAResult, qaoa, qaoa_circuit
 from qcml.algorithms.qsvt import qsp_phases, qsvt_circuit
 from qcml.algorithms.qubitization import qubitization_walk
 from qcml.algorithms.ssvqe import SSVQEResult, ssvqe
+from qcml.algorithms.surrogate import (
+    FourierSurrogate,
+    RandomFourierSurrogate,
+    circuit_frequencies,
+    fourier_surrogate,
+)
 from qcml.algorithms.time_evolution import qdrift_circuit, trotter_circuit
 from qcml.algorithms.variational_time import (
     EvolutionResult,
@@ -72,10 +78,12 @@ __all__ = [
     "AmplitudeEstimationResult",
     "BlockEncoding",
     "EvolutionResult",
+    "FourierSurrogate",
     "PhaseEstimationResult",
     "QAOAResult",
     "QuantumAutoencoder",
     "QuantumCircuitBornMachine",
+    "RandomFourierSurrogate",
     "SSVQEResult",
     "VQDResult",
     "VQEResult",
@@ -86,6 +94,7 @@ __all__ = [
     "amplitude_estimation",
     "autoencoder_circuit",
     "block_encode",
+    "circuit_frequencies",
     "born_circuit",
     "chow_liu_tree",
     "coined_walk",
@@ -93,6 +102,7 @@ __all__ = [
     "continuous_walk",
     "entangling_capability",
     "expressibility",
+    "fourier_surrogate",
     "gradient_variance",
     "grover",
     "hardware_efficient",

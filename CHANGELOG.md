@@ -16,6 +16,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
   (`qcml.algorithms.QuantumAutoencoder`, after Romero et al., 2017).
 - Checks of a circuit before training: `expressibility`,
   `entangling_capability` and `gradient_variance` (barren plateaus).
+- Classical copies of quantum models: `fourier_surrogate`,
+  `FourierSurrogate` and `RandomFourierSurrogate`.
 - Example scripts for the new algorithms: `08_search_and_phase.py` and
   `09_matrix_methods.py`.
 - `qcml.algorithms`: time evolution (`trotter_circuit`, `qdrift_circuit`),

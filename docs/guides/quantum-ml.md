@@ -113,3 +113,53 @@ for n in (2, 4, 6):
   tells the training where to go, becomes almost 0 everywhere. If the variance
   shrinks by a fixed factor for each added qubit, large versions of the circuit
   will be very hard to train.
+
+## Classical surrogates: can a normal computer copy the model?
+
+A circuit that receives its inputs as rotation angles can only compute a sum of
+a few waves: cosines and sines of the inputs, with whole-number **frequencies**
+(how fast each wave repeats). A **surrogate** is a classical model that uses the
+same waves.
+
+```python
+import numpy as np
+
+from qcml.algorithms import RandomFourierSurrogate, fourier_surrogate
+from qcml.backends import get_backend
+from qcml.circuits import Circuit, Parameter
+
+# a "trained" model: the two parameters are the inputs x1 and x2
+circuit = Circuit(
+    2,
+    [
+        ("ry", (0,), 0.3),
+        ("rx", (0,), Parameter(0)),
+        ("rx", (1,), Parameter(1)),
+        ("cx", (0, 1)),
+        ("ry", (1,), 1.1),
+    ],
+)
+observable = [("ZZ", 1.0)]
+
+copy = fourier_surrogate(circuit, observable)
+X = np.random.default_rng(0).uniform(0, 2 * np.pi, (20, 2))
+quantum = get_backend("pennylane").expectation(circuit, observable, X)
+print(np.abs(copy.predict(X) - quantum).max())  # close to 0: an exact copy
+
+# learn from data with a random part of the frequencies
+learned = RandomFourierSurrogate((1, 1), n_frequencies=20).fit(X, quantum)
+print(learned.score(X, quantum))
+```
+
+- `fourier_surrogate` (Schreiber, Eisert and Meyer,
+  [arXiv:2206.11740](https://arxiv.org/abs/2206.11740)) runs the quantum model
+  on a grid of points and gets every coefficient. The grid grows exponentially
+  with the number of inputs.
+- `RandomFourierSurrogate` (Landman et al.,
+  [arXiv:2210.13200](https://arxiv.org/abs/2210.13200)) uses only some of the
+  frequencies, so it also works with many inputs.
+- `FourierSurrogate` trains a classical model on all of them from your data. It
+  is a strong opponent for a quantum model in a benchmark.
+
+See also `qcml.kernels.geometric_difference`, which asks a similar question
+about quantum kernels.

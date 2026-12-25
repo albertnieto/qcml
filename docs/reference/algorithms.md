@@ -57,3 +57,7 @@
 ::: qcml.algorithms.meyer_wallach
 ::: qcml.algorithms.random_layered_circuit
 ::: qcml.algorithms.gradient_variance
+::: qcml.algorithms.circuit_frequencies
+::: qcml.algorithms.fourier_surrogate
+::: qcml.algorithms.FourierSurrogate
+::: qcml.algorithms.RandomFourierSurrogate

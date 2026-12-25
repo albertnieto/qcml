@@ -235,7 +235,7 @@ Rules for every box:
 - [x] Quantum autoencoder (compresses data).
 - [ ] Quantum reservoir computing (only the last step is trained).
 - [x] Barren plateau and expressibility checks.
-- [ ] Tests of whether a classical computer can copy a quantum model
+- [x] Tests of whether a classical computer can copy a quantum model
       (geometric difference and classical surrogates).
 - [ ] One benchmark tool: existing kernels and models run on any backend,
       without changing their results.
