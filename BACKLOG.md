@@ -231,8 +231,8 @@ Rules for every box:
 
 ### Quantum machine learning (Agent B)
 
-- [ ] Born machine (a model that creates new data).
-- [ ] Quantum autoencoder (compresses data).
+- [x] Born machine (a model that creates new data).
+- [x] Quantum autoencoder (compresses data).
 - [ ] Quantum reservoir computing (only the last step is trained).
 - [ ] Barren plateau and expressibility checks.
 - [ ] Tests of whether a classical computer can copy a quantum model

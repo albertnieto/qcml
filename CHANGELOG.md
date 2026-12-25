@@ -10,6 +10,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- A quantum circuit Born machine, a model that creates new data
+  (`qcml.algorithms.QuantumCircuitBornMachine`, after Liu and Wang, 2018).
+- A quantum autoencoder, which compresses quantum states into fewer qubits
+  (`qcml.algorithms.QuantumAutoencoder`, after Romero et al., 2017).
 - Example scripts for the new algorithms: `08_search_and_phase.py` and
   `09_matrix_methods.py`.
 - `qcml.algorithms`: time evolution (`trotter_circuit`, `qdrift_circuit`),

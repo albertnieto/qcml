@@ -39,6 +39,7 @@ It is a Python library. It gives you, in one package:
 | find the lowest energy or split a graph | [Variational algorithms](guides/algorithms.md) |
 | simulate time evolution, read phases or search | [Time evolution, phases and search](guides/quantum-algorithms.md) |
 | apply a polynomial to a matrix or run a quantum walk | [Block encoding, QSVT and walks](guides/spectral.md) |
+| use a quantum machine learning method from a paper | [Quantum machine learning methods](guides/quantum-ml.md) |
 | measure, add noise and reduce errors | [Measurement and noise](guides/measurement.md) |
 | prepare a circuit for a real computer | [Preparing for hardware](guides/hardware.md) |
 | find the right model and its main settings | [Models](guides/models.md) |
