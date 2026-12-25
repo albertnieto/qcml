@@ -257,7 +257,7 @@ Rules for every box:
 - [x] Write `unitary` and `amplitudes` to OpenQASM.
 - [x] Fewer gates: three-CNOT two-qubit synthesis and stronger simplification.
 - [x] Stabilizer (Clifford) simulator.
-- [ ] Matrix product state simulator.
+- [x] Matrix product state simulator.
 - [ ] More error mitigation: readout calibration, Pauli twirling, dynamical
       decoupling, probabilistic error cancellation, Clifford data regression.
 - [ ] Device tests: randomized benchmarking, cross-entropy benchmarking, quantum
