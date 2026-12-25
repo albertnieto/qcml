@@ -9,5 +9,12 @@
 ::: qcml.mitigation.zero_noise_extrapolation
 ::: qcml.mitigation.fold
 ::: qcml.mitigation.correct_readout
+::: qcml.mitigation.calibrate_readout
+::: qcml.mitigation.pauli_twirl
+::: qcml.mitigation.twirled_average
+::: qcml.mitigation.dynamical_decoupling
+::: qcml.mitigation.probabilistic_error_cancellation
+::: qcml.mitigation.CancellationResult
+::: qcml.mitigation.clifford_data_regression
 ::: qcml.tomography.state_tomography
 ::: qcml.tomography.fidelity
