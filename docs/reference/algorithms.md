@@ -64,3 +64,8 @@
 ::: qcml.algorithms.QuantumReservoir
 ::: qcml.algorithms.reservoir.narma
 ::: qcml.algorithms.reservoir.nmse
+::: qcml.algorithms.ghz_circuit
+::: qcml.algorithms.w_circuit
+::: qcml.algorithms.dicke_circuit
+::: qcml.algorithms.uniform_circuit
+::: qcml.algorithms.state_preparation_circuit
