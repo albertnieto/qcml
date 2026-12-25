@@ -42,3 +42,13 @@
 ::: qcml.algorithms.coined_walk
 ::: qcml.algorithms.szegedy_walk_circuit
 ::: qcml.algorithms.WalkResult
+::: qcml.algorithms.QuantumCircuitBornMachine
+::: qcml.algorithms.born_circuit
+::: qcml.algorithms.chow_liu_tree
+::: qcml.algorithms.born_machine.mmd_kernel
+::: qcml.algorithms.born_machine.mmd_loss
+::: qcml.algorithms.born_machine.mmd_gradient
+::: qcml.algorithms.QuantumAutoencoder
+::: qcml.algorithms.autoencoder_circuit
+::: qcml.algorithms.autoencoder.trash_fidelity
+::: qcml.algorithms.autoencoder.trash_fidelity_gradient
