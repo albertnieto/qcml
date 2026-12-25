@@ -32,6 +32,13 @@ from qcml.algorithms.born_machine import (
     born_circuit,
     chow_liu_tree,
 )
+from qcml.algorithms.diagnostics import (
+    entangling_capability,
+    expressibility,
+    gradient_variance,
+    meyer_wallach,
+    random_layered_circuit,
+)
 from qcml.algorithms.phase_estimation import (
     PhaseEstimationResult,
     iterative_phase_estimation_circuit,
@@ -84,9 +91,13 @@ __all__ = [
     "coined_walk",
     "coined_walk_circuit",
     "continuous_walk",
+    "entangling_capability",
+    "expressibility",
+    "gradient_variance",
     "grover",
     "hardware_efficient",
     "iterative_phase_estimation_circuit",
+    "meyer_wallach",
     "phase_estimation",
     "phase_estimation_circuit",
     "phase_oracle",
@@ -98,6 +109,7 @@ __all__ = [
     "qsvt_circuit",
     "qubit_pool",
     "qubitization_walk",
+    "random_layered_circuit",
     "ssvqe",
     "szegedy_walk_circuit",
     "trotter_circuit",
