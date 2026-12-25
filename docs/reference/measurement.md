@@ -18,3 +18,7 @@
 ::: qcml.mitigation.clifford_data_regression
 ::: qcml.tomography.state_tomography
 ::: qcml.tomography.fidelity
+
+## Device tests
+
+::: qcml.device_tests
