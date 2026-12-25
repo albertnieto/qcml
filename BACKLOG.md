@@ -258,7 +258,7 @@ Rules for every box:
 - [x] Fewer gates: three-CNOT two-qubit synthesis and stronger simplification.
 - [x] Stabilizer (Clifford) simulator.
 - [x] Matrix product state simulator.
-- [ ] More error mitigation: readout calibration, Pauli twirling, dynamical
+- [x] More error mitigation: readout calibration, Pauli twirling, dynamical
       decoupling, probabilistic error cancellation, Clifford data regression.
 - [ ] Device tests: randomized benchmarking, cross-entropy benchmarking, quantum
       volume.

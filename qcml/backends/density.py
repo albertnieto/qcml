@@ -114,6 +114,9 @@ def _run(gates, branches: dict, n: int, noise: NoiseModel) -> dict:
                 for q in qubits:
                     for kraus in channels:
                         rho = _channel(rho, kraus, q, n)
+                if noise.two_qubit_zz and len(qubits) == 2:
+                    zz = gate_matrix("rzz", 2, (noise.two_qubit_zz,))
+                    rho = _apply(rho, zz, qubits, n)
                 out[key] = rho
         branches = out
     return branches

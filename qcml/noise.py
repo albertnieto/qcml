@@ -46,6 +46,10 @@ class NoiseModel:
         t2: Time in which a superposition mostly loses its phase (at most
             ``2 * t1``; default ``2 * t1``). ``t1`` and ``t2`` act only during
             ``delay``; gates take no time in this model.
+        two_qubit_zz: A systematic error: every gate on two qubits is followed
+            by ``rzz`` with this angle (in radians).
+        detuning: A systematic error: during ``delay`` every waiting qubit turns
+            about Z by ``detuning`` radians per second.
 
     Raises:
         ValueError: If a probability is outside ``[0, 1]`` or a time does not
@@ -58,6 +62,8 @@ class NoiseModel:
     readout: float = 0.0
     t1: float | None = None
     t2: float | None = None
+    two_qubit_zz: float = 0.0
+    detuning: float = 0.0
 
     def __post_init__(self) -> None:
         for name in (
@@ -79,6 +85,9 @@ class NoiseModel:
     def delay_channels(self, duration: float) -> list[list[np.ndarray]]:
         """Kraus matrices for one qubit that waits ``duration`` seconds."""
         out = []
+        if self.detuning:
+            half = np.exp(-0.5j * self.detuning * duration)
+            out.append([np.diag([half, half.conjugate()])])
         decay = 0.0 if self.t1 is None else duration / self.t1
         if decay:
             out.append(_damping(1 - np.exp(-decay)))
