@@ -89,7 +89,7 @@ class QuantumReservoir(RegressorMixin, BaseEstimator):
     Attributes:
         weights_: The readout, one row for the constant 1 and one per signal.
 
-    Example:
+    Examples:
         >>> import numpy as np
         >>> from qcml.algorithms import QuantumReservoir
         >>> s = np.random.default_rng(0).integers(0, 2, 300)  # 0s and 1s

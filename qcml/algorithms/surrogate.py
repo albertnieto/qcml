@@ -181,7 +181,7 @@ def fourier_surrogate(
     Returns:
         A fitted :class:`FourierSurrogate`.
 
-    Example:
+    Examples:
         >>> from qcml.algorithms import fourier_surrogate
         >>> from qcml.circuits import Circuit, Parameter
         >>> circuit = Circuit(1, [("rx", (0,), Parameter(0))])
