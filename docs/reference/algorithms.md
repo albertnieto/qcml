@@ -52,3 +52,8 @@
 ::: qcml.algorithms.autoencoder_circuit
 ::: qcml.algorithms.autoencoder.trash_fidelity
 ::: qcml.algorithms.autoencoder.trash_fidelity_gradient
+::: qcml.algorithms.expressibility
+::: qcml.algorithms.entangling_capability
+::: qcml.algorithms.meyer_wallach
+::: qcml.algorithms.random_layered_circuit
+::: qcml.algorithms.gradient_variance

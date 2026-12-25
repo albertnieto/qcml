@@ -75,3 +75,41 @@ The **fidelity** says how alike two states are: 1 means the same. `encode`
 returns density matrices (the description of a qubit that may be partly
 unknown), and `decode` rebuilds from them. `model="A"` or `"B"` picks one of the
 paper's two circuits. States of up to 8 qubits are simulated.
+
+## Checking a circuit before training it
+
+Three numbers tell you something about a circuit with adjustable values before
+you spend time training it.
+
+```python
+from qcml.algorithms import (
+    entangling_capability,
+    expressibility,
+    gradient_variance,
+    hardware_efficient,
+    random_layered_circuit,
+)
+
+circuit = hardware_efficient(3, layers=2)
+print(expressibility(circuit))  # lower: reaches more kinds of states
+print(entangling_capability(circuit))  # 0 to 1: how much it links the qubits
+
+for n in (2, 4, 6):
+    mean, variance = gradient_variance(
+        lambda rng, n=n: random_layered_circuit(n, 10 * n, seed=rng),
+        [("ZZ" + "I" * (n - 2), 1.0)],
+    )
+    print(n, variance)  # falls quickly as qubits are added
+```
+
+- **Expressibility** (Sim, Johnson and Aspuru-Guzik,
+  [arXiv:1905.10876](https://arxiv.org/abs/1905.10876)) compares the states the
+  circuit makes with completely random states. 0 means no difference. Compare
+  circuits with the same `n_pairs` and `bins`.
+- **Entangling capability** (same paper) is the average amount of entanglement
+  (how strongly the qubits depend on each other) in those states.
+- **Gradient variance** tests for a **barren plateau** (McClean et al.,
+  [arXiv:1803.11173](https://arxiv.org/abs/1803.11173)): the gradient, which
+  tells the training where to go, becomes almost 0 everywhere. If the variance
+  shrinks by a fixed factor for each added qubit, large versions of the circuit
+  will be very hard to train.
