@@ -5,6 +5,7 @@
 ::: qcml.circuits.synthesis.synthesize
 ::: qcml.circuits.resources.resources
 ::: qcml.cutting.cut_expectation
+::: qcml.cutting.cut_wires
 ::: qcml.pulse.schedule.Schedule
 ::: qcml.pulse.schedule.Device
 ::: qcml.pulse.schedule.Frame
