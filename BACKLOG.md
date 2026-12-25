@@ -213,6 +213,57 @@ Planned as 0.9, now part of 0.3. Agent A. ([design](design/0.3-hardware.md))
 - [x] Hardware pulse and timing commands (OpenQASM 3 `defcal`, `delay`, `box`),
       with a design of how pulses are simulated.
 
+## 0.3 (continued): methods from papers
+
+Chosen by the user on 2026-12-25: everything below is part of 0.3.
+
+Rules for every box:
+
+- Before coding, download and read the paper. Record it in
+  `design/0.3-papers.md`: title, link, and the equation or algorithm numbers used.
+- Implement the method as the paper defines it. Where we cannot or do not follow
+  it, write down the difference and the reason in the docs.
+- Look for the authors' code. If there is some, read it and compare results.
+  The algorithm stays our own code (see "Rules from 0.3 on"); check the licence
+  before reusing anything.
+- A test checks the paper's formula, an exact answer, or a number the paper
+  reports.
+
+### Quantum machine learning (Agent B)
+
+- [ ] Born machine (a model that creates new data).
+- [ ] Quantum autoencoder (compresses data).
+- [ ] Quantum reservoir computing (only the last step is trained).
+- [ ] Barren plateau and expressibility checks.
+- [ ] Tests of whether a classical computer can copy a quantum model
+      (geometric difference and classical surrogates).
+- [ ] One benchmark tool: existing kernels and models run on any backend,
+      without changing their results.
+
+### Algorithms (Agent B)
+
+- [ ] Fermion-to-qubit mappings, molecule energies, UCCSD.
+- [ ] State preparation (uniform, GHZ, W, Dicke, any vector).
+- [ ] Linear systems: HHL and VQLS.
+- [ ] Energy levels from a subspace: Krylov, subspace expansion, QSCI.
+- [ ] Shor's algorithm and quantum arithmetic.
+- [ ] Quantum natural gradient and SPSA (the change to `qcml/optim.py` is agreed
+      with Agent A).
+- [ ] Circuit drawing (no paper: a display tool).
+
+### Circuits, noise and hardware (Agent A)
+
+- [ ] Circuit cutting with shots, and wire cutting.
+- [ ] Write `unitary` and `amplitudes` to OpenQASM.
+- [ ] Fewer gates: three-CNOT two-qubit synthesis and stronger simplification.
+- [ ] Stabilizer (Clifford) simulator.
+- [ ] Matrix product state simulator.
+- [ ] More error mitigation: readout calibration, Pauli twirling, dynamical
+      decoupling, probabilistic error cancellation, Clifford data regression.
+- [ ] Device tests: randomized benchmarking, cross-entropy benchmarking, quantum
+      volume.
+- [ ] Error correction: repetition and surface codes with a decoder.
+
 ## 1.0: realsv and a stable library
 
 Starts only when realsv is public.
@@ -221,7 +272,5 @@ Starts only when realsv is public.
 - [ ] realsv is the default backend.
 - [ ] PennyLane, Qiskit and NumPy become optional backends.
 - [ ] Remove `qcml.simulator`.
-- [ ] Move the existing kernels and models to the backend interface.
-- [ ] One benchmark engine for models and algorithms.
 - [ ] Fix the public names; from here on, breaking them needs a new major
       version.
