@@ -20,7 +20,9 @@ print(counted.counts)
 print(counted.depth)  # steps needed when different qubits work at once
 ```
 
-The number of gates is not the smallest possible.
+`decompose` uses more gates than needed. `simplify` removes some of them: gates
+that cancel, also when other gates stand between them, and rotations that can be
+added up.
 
 ## From a matrix to a circuit
 
@@ -36,7 +38,8 @@ swap = np.eye(4)[[0, 2, 1, 3]]
 print(resources(synthesize(swap)).counts)
 ```
 
-The number of gates grows four times with every extra qubit.
+A two-qubit matrix uses at most three `cx` gates, which is the fewest possible
+in general. The number of gates grows about four times with every extra qubit.
 
 ## Cut a circuit in two
 

@@ -57,7 +57,7 @@ and `pytest -m "not slow"` must pass**. Run the full `pytest` when you touch
 ```
 qcml/
   circuits/               ir.py (Circuit), matrices.py, classical.py, recording.py, openqasm.py, decompose.py,
-                          synthesis.py, simplify.py, resources.py; PennyLane encodings
+                          synthesis.py, two_qubit.py, simplify.py, resources.py; PennyLane encodings
                           and ansatze (loaded only when used)
   backends/               base.py (shared tasks) + one file per backend
   qml/                    re-exports qcml.kernels and qcml.models

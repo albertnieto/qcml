@@ -36,6 +36,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - ADAPT-VQE, SSVQE and variational real and imaginary time evolution.
 - Preparing circuits for hardware: decomposition into `rz`, `ry`, `cx`, unitary
   synthesis, simplification, resource counts and circuit cutting.
+- Two-qubit matrices become at most three CNOT gates, `simplify` cancels and
+  merges across gates that commute, and `to_openqasm3` writes matrix gates.
 - `delay`, `barrier` and `box`, decoherence during delays (`NoiseModel(t1, t2)`),
   and `qcml.pulse`: pulse schedules, their simulation and OpenQASM 3 `defcal`.
 - `qcml.operators.PauliSum` and `qcml.problems` (spin models, MaxCut, QUBO,

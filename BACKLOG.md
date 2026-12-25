@@ -254,8 +254,8 @@ Rules for every box:
 ### Circuits, noise and hardware (Agent A)
 
 - [ ] Circuit cutting with shots, and wire cutting.
-- [ ] Write `unitary` and `amplitudes` to OpenQASM.
-- [ ] Fewer gates: three-CNOT two-qubit synthesis and stronger simplification.
+- [x] Write `unitary` and `amplitudes` to OpenQASM.
+- [x] Fewer gates: three-CNOT two-qubit synthesis and stronger simplification.
 - [ ] Stabilizer (Clifford) simulator.
 - [ ] Matrix product state simulator.
 - [ ] More error mitigation: readout calibration, Pauli twirling, dynamical

@@ -12,7 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Remove gates that do nothing and merge gates that can be one."""
+"""Remove gates that do nothing and merge gates that can be one.
+
+The rules are part of Nam, Ross, Su, Childs and Maslov, "Automated optimization
+of large quantum circuits with continuous parameters" (2018,
+arXiv:1710.07345): single-qubit and two-qubit gate cancellation past gates that
+commute, and rotation merging with phase polynomials. Their Hadamard reduction
+and special rules for Toffoli gates are not implemented.
+"""
 
 from __future__ import annotations
 
@@ -72,44 +79,128 @@ def _combine(first: tuple, second: tuple):
     return None
 
 
-def _touches(gate: tuple, qubits: tuple) -> bool:
-    return gate[0] in _BARRIERS or bool(set(gate[1]) & set(qubits))
+# The basis in which a gate is diagonal on each of its qubits, if there is one.
+_BASIS = {
+    **dict.fromkeys(("z", "s", "t", "rz", "p", "cz", "cp", "crz", "rzz"), "z"),
+    **dict.fromkeys(("x", "rx", "rxx"), "x"),
+    **dict.fromkeys(("y", "ry", "ryy"), "y"),
+}
+_PHASES = frozenset({"rz"})  # merged by their value, wherever they are
 
 
-def _pass(gates) -> list:
+def _basis(gate: tuple, qubit: int) -> str | None:
+    name, qubits, *values = gate
+    if name in ("cx", "ccx"):
+        return "x" if qubit == qubits[-1] else "z"
+    if name == "pauli_rot":
+        return values[1][qubits.index(qubit)].lower().replace("i", "z")
+    if name == "controlled":
+        count, inner, *rest = values
+        if qubit in qubits[:count]:
+            return "z"
+        return _basis((inner, qubits[count:], *rest), qubit)
+    return _BASIS.get(name)
+
+
+def _commute(a: tuple, b: tuple) -> bool:
+    """Whether two gates can swap places: a rule that is safe, not complete.
+
+    True if on every qubit they share both are diagonal in the same basis. This
+    covers the rules of Nam et al. (2018), figure 5.
+    """
+    if a[0] in _BARRIERS or b[0] in _BARRIERS:
+        return False
+    return all(
+        _basis(a, q) is not None and _basis(a, q) == _basis(b, q)
+        for q in set(a[1]) & set(b[1])
+    )
+
+
+def _cancel(gates) -> list:
+    """Cancel or merge a gate with an earlier one that it can reach.
+
+    Routines 2 and 3 of Nam et al. (2018): single-qubit and two-qubit gate
+    cancellation.
+    """
     out: list = []
     for gate in gates:
-        name, qubits = gate[:2]
+        name = gate[0]
         if name in ("if", "while"):
             blocks = [tuple(_simplified(block)) for block in gate[3:]]
             out.append((*gate[:3], *blocks))
             continue
         if name in _PERIOD and _is_nothing(name, gate[2]):
             continue
-        # The last gate that shares a qubit; global phases only meet each other.
         for i in range(len(out) - 1, -1, -1):
-            other = out[i]
-            found = (
-                other[0] == "gphase" if name == "gphase" else _touches(other, qubits)
-            )
-            if found or other[0] in _BARRIERS:
-                merged = _combine(other, gate)
-                if merged is None:
-                    out.append(gate)
-                elif merged:
+            merged = _combine(out[i], gate)
+            if merged is not None:
+                if merged:
                     out[i] = merged
                 else:
                     del out[i]
+                break
+            if name != "gphase" and not _commute(out[i], gate):
+                out.append(gate)
                 break
         else:
             out.append(gate)
     return out
 
 
+def _merge_phases(gates) -> list:
+    """Add up ``rz`` rotations that act on the same value, however far apart.
+
+    Routine 4 of Nam et al. (2018), rotation merging with phase polynomials:
+    after ``cx`` and ``x`` every qubit holds a sum (modulo 2) of earlier values,
+    perhaps negated. Any other gate that is not diagonal gives new values.
+    """
+    wires: dict = {}  # qubit -> (set of variables, negated)
+    first: dict = {}  # set of variables -> (position, negated there)
+    fresh = 0
+    out: list = []
+
+    def value(q):
+        nonlocal fresh
+        if q not in wires:
+            wires[q] = (frozenset([fresh]), False)
+            fresh += 1
+        return wires[q]
+
+    for gate in gates:
+        name, qubits = gate[:2]
+        if name in _BARRIERS or name in ("measure", "reset", "delay", "barrier"):
+            wires.clear()
+            first.clear()
+        elif name == "cx":
+            (a, flip_a), (b, flip_b) = value(qubits[0]), value(qubits[1])
+            wires[qubits[1]] = (a ^ b, flip_a != flip_b)
+        elif name == "x":
+            variables, flip = value(qubits[0])
+            wires[qubits[0]] = (variables, not flip)
+        elif name in _PHASES and not np.ndim(gate[2]):
+            variables, flip = value(qubits[0])
+            if variables in first:
+                at, there = first[variables]
+                _, wire, angle = out[at]
+                extra = gate[2] if flip == there else -gate[2]
+                total = _add(angle, extra)
+                if total is not None:
+                    out[at] = (name, wire, total)
+                    continue
+            else:
+                first[variables] = (len(out), flip)
+        else:
+            for q in qubits:
+                if _basis(gate, q) != "z":
+                    wires.pop(q, None)
+        out.append(gate)
+    return [g for g in out if not (g[0] in _PERIOD and _is_nothing(g[0], g[2]))]
+
+
 def _simplified(gates) -> list:
     gates = list(gates)
     while True:
-        out = _pass(gates)
+        out = _merge_phases(_cancel(gates))
         if len(out) == len(gates):
             return out
         gates = out
@@ -119,10 +210,11 @@ def simplify(circuit: Circuit) -> Circuit:
     """The same circuit with fewer gates where that is easy to see.
 
     Drops rotations by nothing, cancels a gate followed by itself (``h``, ``cx``,
-    ...) and adds up neighbouring rotations about the same axis. Two gates are
-    neighbours if no gate between them uses their qubits. The matrix is unchanged,
-    global phase included. Gates are never moved past measurements on their
-    qubits or past ``if``, ``while`` and classical steps.
+    ...) and adds up rotations about the same axis, also when other gates stand
+    between them that they can pass. ``rz`` rotations that act on the same value
+    are added even across ``cx`` and ``x`` gates. The matrix is unchanged, global
+    phase included. Gates are never moved past measurements, delays or barriers
+    on their qubits or past ``if``, ``while`` and classical steps.
 
     Examples:
         >>> from qcml.circuits import Circuit
