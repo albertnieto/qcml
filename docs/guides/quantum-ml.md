@@ -163,3 +163,30 @@ print(learned.score(X, quantum))
 
 See also `qcml.kernels.geometric_difference`, which asks a similar question
 about quantum kernels.
+
+## Quantum reservoir computing: only the last step is trained
+
+A **reservoir** is a fixed, random system that is fed a sequence of numbers, one
+at a time. It keeps a fading memory of the past. Only a simple weighted sum of
+what is measured on it is trained, so training is one quick least-squares fit
+(Fujii and Nakajima, [arXiv:1602.08159](https://arxiv.org/abs/1602.08159)).
+
+```python
+import numpy as np
+
+from qcml.algorithms import QuantumReservoir
+from qcml.algorithms.reservoir import narma, nmse
+
+s = np.random.default_rng(0).uniform(0, 0.2, 2000)
+target = narma(s, order=10)  # a standard test: it needs memory of 10 steps
+
+model = QuantumReservoir(n_qubits=5, virtual_nodes=5, washout=200)
+model.fit(s[:1500] / 0.2, target[:1500])  # inputs must be between 0 and 1
+prediction = model.predict(s / 0.2)  # runs through the whole sequence again
+print(nmse(target[1500:], prediction[1500:]))  # 0 is perfect
+```
+
+`virtual_nodes` is how often the reservoir is measured during one step: more
+gives more numbers to learn from. The first `washout` steps are not used,
+because the reservoir has not yet forgotten how it started. It is an ideal
+simulation: no noise and no measurement errors.

@@ -51,7 +51,7 @@ def add_header_if_missing(file_path):
     :param file_path: Path to the Python file.
     :return: True if the header was added, False otherwise.
     """
-    with open(file_path, "r", encoding="utf-8") as file:
+    with open(file_path, encoding="utf-8") as file:
         content = file.read()
 
     if not has_required_header(content):

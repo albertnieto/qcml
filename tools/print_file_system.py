@@ -12,10 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
-import ast
 import argparse
+import ast
 import json
+import os
 
 # Try to import termcolor for colored output; if not available, fallback to no color
 try:
@@ -74,7 +74,7 @@ def extract_structure_from_file(file_path):
     :return: Dictionary representing classes and functions within the file.
     """
     structure = {}
-    with open(file_path, "r", encoding="utf-8") as file:
+    with open(file_path, encoding="utf-8") as file:
         try:
             tree = ast.parse(file.read(), file_path)
             for node in ast.walk(tree):
@@ -153,7 +153,7 @@ def format_with_type(name, entry_type, show_types=False):
         name = f"[{entry_type}] {name}"
 
     if TERM_COLOR_AVAILABLE:
-        color = TYPE_COLORS.get(entry_type, None)
+        color = TYPE_COLORS.get(entry_type)
         if color:
             name = colored(name, color)
     return name

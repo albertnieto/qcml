@@ -233,7 +233,7 @@ Rules for every box:
 
 - [x] Born machine (a model that creates new data).
 - [x] Quantum autoencoder (compresses data).
-- [ ] Quantum reservoir computing (only the last step is trained).
+- [x] Quantum reservoir computing (only the last step is trained).
 - [x] Barren plateau and expressibility checks.
 - [x] Tests of whether a classical computer can copy a quantum model
       (geometric difference and classical surrogates).

@@ -49,6 +49,7 @@ from qcml.algorithms.phase_estimation import (
 from qcml.algorithms.qaoa import QAOAResult, qaoa, qaoa_circuit
 from qcml.algorithms.qsvt import qsp_phases, qsvt_circuit
 from qcml.algorithms.qubitization import qubitization_walk
+from qcml.algorithms.reservoir import QuantumReservoir
 from qcml.algorithms.ssvqe import SSVQEResult, ssvqe
 from qcml.algorithms.surrogate import (
     FourierSurrogate,
@@ -83,6 +84,7 @@ __all__ = [
     "QAOAResult",
     "QuantumAutoencoder",
     "QuantumCircuitBornMachine",
+    "QuantumReservoir",
     "RandomFourierSurrogate",
     "SSVQEResult",
     "VQDResult",
