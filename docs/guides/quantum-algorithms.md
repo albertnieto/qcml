@@ -149,6 +149,41 @@ state_preparation_circuit([1, 2j, 0, -1])  # any list of 2**n numbers
 The first four need few gates. A general list of numbers needs about `2**n`
 gates, so it only makes sense for a few qubits.
 
+## Solving linear equations
+
+The task: find the list of numbers `x` with `A x = b`, where `A` is a table of
+numbers (a matrix). Both methods below make a quantum state shaped like `x`.
+On hardware you could only measure averages of it; the simulator lets qcml
+return all of `x`.
+
+**HHL** (Harrow, Hassidim and Lloyd,
+[arXiv:0811.3171](https://arxiv.org/abs/0811.3171)) trains nothing. It reads
+the *eigenvalues* of `A` (the factors by which `A` stretches its special
+directions) into extra "clock" qubits and divides by them. More clock qubits
+give a more exact answer and a much longer circuit.
+
+**VQLS** (Bravo-Prieto and others,
+[arXiv:1909.05820](https://arxiv.org/abs/1909.05820)) trains a short circuit
+until `A x` points the same way as `b`.
+
+```python
+import numpy as np
+
+from qcml.algorithms import hhl, vqls
+
+A = np.array([[1.5, 0.5], [0.5, 1.5]])
+b = np.array([1.0, 0.0])
+
+print(np.linalg.solve(A, b))  # the exact answer: 0.75 and -0.25
+print(hhl(A, b, n_clock=8).solution.real)  # close to it
+result = vqls(A, b)
+print(result.solution.real)  # close to it
+print(result.error_bound)  # a promise about how far off the state can be
+```
+
+Both are only useful in theory for now: preparing `b`, running the long HHL
+circuit and reading `x` back are each hard on real hardware.
+
 ## Papers
 
 - Suzuki, *General theory of fractal path integrals* (1991): higher-order Trotter.
