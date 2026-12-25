@@ -246,3 +246,86 @@ def test_tools_are_importable_from_the_package():
         "assert callable(circuits.decompose) and callable(circuits.simplify)\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def _same_matrix(a: Circuit, b: Circuit) -> None:
+    np.testing.assert_allclose(unitary(a), unitary(b), atol=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("gates", "left"),
+    [
+        # An rz passes the control of a CNOT (Nam et al., 2018, figure 5).
+        ([("rz", (0,), 0.3), ("cx", (0, 1)), ("rz", (0,), -0.3)], 1),
+        # An X-type gate passes the target of a CNOT.
+        ([("x", (1,)), ("cx", (0, 1)), ("x", (1,))], 1),
+        # CNOTs with the same control, or the same target, pass each other.
+        ([("cx", (0, 1)), ("cx", (0, 2)), ("cx", (0, 1))], 1),
+        ([("cx", (0, 2)), ("cx", (1, 2)), ("cx", (0, 2))], 1),
+        ([("h", (0,)), ("cz", (0, 1)), ("rzz", (1, 2), 0.4), ("cz", (0, 1))], 2),
+        # The same value of qubit 1 at both ends: the rotations add up
+        # (routine 4, rotation merging with phase polynomials).
+        (
+            [
+                ("rz", (1,), 0.3),
+                ("cx", (0, 1)),
+                ("rz", (1,), 0.5),
+                ("cx", (0, 1)),
+                ("rz", (1,), 0.4),
+            ],
+            4,
+        ),
+        # After x the qubit holds the opposite value: the angle changes sign.
+        ([("rz", (0,), 0.7), ("x", (0,)), ("rz", (0,), 0.7), ("x", (0,))], 0),
+        # h gives a new value, so these stay.
+        ([("rz", (0,), 0.3), ("h", (0,)), ("rz", (0,), 0.3)], 3),
+        ([("cx", (0, 1)), ("h", (0,)), ("cx", (0, 1))], 3),
+        ([("cx", (0, 1)), ("cx", (1, 0)), ("cx", (0, 1))], 3),
+    ],
+)
+def test_simplify_looks_past_gates_that_let_others_through(gates, left):
+    circuit = Circuit(3, gates)
+    simpler = simplify(circuit)
+    assert len(simpler.gates) == left
+    _same_matrix(simpler, circuit)
+
+
+@pytest.mark.parametrize("seed", range(30))
+def test_simplify_keeps_the_matrix_of_random_cnot_and_rotation_circuits(seed):
+    rng = np.random.default_rng(seed)
+    gates = []
+    for _ in range(25):
+        a, b, c = (int(q) for q in rng.permutation(3))
+        gates.append(
+            [
+                ("cx", (a, b)),
+                ("cx", (a, b)),
+                ("rz", (a,), float(rng.choice([0.3, -0.3, np.pi]))),
+                ("x", (a,)),
+                ("h", (a,)),
+                ("cz", (a, b)),
+                ("ccx", (a, b, c)),
+                ("rx", (a,), 0.3),
+            ][int(rng.integers(8))]
+        )
+    circuit = Circuit(3, gates)
+    simpler = simplify(circuit)
+    assert len(simpler.gates) <= len(circuit.gates)
+    _same_matrix(simpler, circuit)
+
+
+def test_simplify_merges_parameters_past_cnots():
+    circuit = Circuit(
+        2, [("rz", (0,), Parameter(0)), ("cx", (0, 1)), ("rz", (0,), Parameter(0))]
+    )
+    assert simplify(circuit).gates == (
+        ("rz", (0,), Parameter(0, 2.0)),
+        ("cx", (0, 1)),
+    )
+
+
+@pytest.mark.parametrize("name", ["measure", "barrier"])
+def test_simplify_does_not_move_gates_through(name):
+    middle = ("measure", (0,), 0) if name == "measure" else ("barrier", (0,))
+    circuit = Circuit(1, [("rz", (0,), 0.3), middle, ("rz", (0,), 0.3)])
+    assert len(simplify(circuit).gates) == 3
