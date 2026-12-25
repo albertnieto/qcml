@@ -1,0 +1,469 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,listings,xcolor,tikz}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks,allcolors=blue!50!black]{hyperref}
+\usetikzlibrary{positioning}
+\lstset{language=Python,basicstyle=\ttfamily\footnotesize,columns=fullflexible,
+  keepspaces=true,frame=single,rulecolor=\color{black!25},showstringspaces=false}
+\newcommand{\qcml}{\texttt{qcml}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\input{generated/numbers}
+
+\title{\qcml: a Python library for quantum computational methods\\
+  and fair comparison with classical machine learning}
+\author{Albert Nieto Morales\\
+  \small ORCID: \href{https://orcid.org/0009-0007-5060-6157}{0009-0007-5060-6157}\\
+  \small \todo{affiliation}}
+\date{\textcolor{red}{DRAFT. All numbers were measured on a development version and will
+  be measured again on release 0.3.}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present \qcml, the Quantum Computational Methods Library, an open-source Python
+package for research on quantum algorithms and quantum machine learning. It has three
+aims. First, quantum and classical models are used through the same scikit-learn
+interface, and a benchmark engine tunes them with the same rules and compares them with
+statistical tests. Second, a circuit is described once and runs on PennyLane or Qiskit,
+and can be read and written as OpenQASM~3. Third, the numbers are checked: we compare
+kernels, algorithms and simulators with \AgreementChecks{} independent references
+(exact solutions, published formulas and other libraries), and every kernel value agrees
+within \KernelWorst{}. We describe the design, measure the time needed to compute quantum
+kernel matrices against three other packages, and show a benchmark of four quantum kernels
+and five classical models on \StudyDatasets{} datasets. We make no claim of quantum
+advantage: the purpose of the library is to make such claims easy to test. \qcml{} is
+available on PyPI under the Apache~2.0 licence.
+\end{abstract}
+
+\section{Introduction}
+
+Quantum machine learning studies whether a quantum computer can help to learn from data.
+A common approach is the \emph{quantum kernel}: each data point is turned into a quantum
+state by a circuit, and the similarity of two points is the overlap of their
+states~\cite{havlicek,schuld}. The similarities then go into a classical method such as a
+support vector machine. For special, constructed problems this gives a proven
+advantage~\cite{liudlog}. For ordinary data the evidence is mixed, and two known effects
+make the question delicate. Kernel values can become almost equal for all pairs of points
+as the number of qubits grows~\cite{thanasilp}, and the result depends strongly on how the
+data are scaled before encoding~\cite{canatar}.
+
+The conclusion of a study therefore depends on how the comparison is made. Bowles et
+al.~\cite{bowles} tested 12 quantum models on 160 datasets and found that standard
+classical models did better overall. Other work reports that the choice of
+hyperparameters~\cite{schnabel} and the tuning of the data scale~\cite{bhalgami} matter
+more than the difference between quantum and classical kernels. A fair comparison needs the
+same tuning effort for both sides, no use of test data during tuning, repeated splits, and
+a statistical test. Each step is simple, but writing all of them again for every study
+invites mistakes.
+
+Two practical problems come on top. Circuits are usually written for one framework, so a
+model written for PennyLane~\cite{pennylane} is not easily run with
+Qiskit~\cite{qiskit}. And errors in quantum software are easy to miss: a wrong sign or
+qubit order still gives plausible numbers.
+
+\qcml{} addresses these three points in one package:
+\begin{enumerate}
+\item \textbf{One place for both sides.} Quantum and classical models share the
+  scikit-learn interface~\cite{sklearn}. A benchmark engine applies the same tuning rules
+  and tests to all of them.
+\item \textbf{Circuits that do not depend on one framework.} The same circuit object runs
+  on PennyLane and Qiskit and is converted from and to OpenQASM~3~\cite{openqasm3}.
+\item \textbf{Checked numbers.} Results are compared with references that do not use
+  \qcml.
+\end{enumerate}
+
+The name should not be confused with \emph{quantum cognition machine
+learning}~\cite{qcogml}, a different method that is also abbreviated QCML.
+
+\section{Related software}
+\label{sec:related}
+
+Table~\ref{tab:compare} compares \qcml{} with the packages closest to it. We checked each
+entry in the source code of the stated version, except the row on quantum hardware, which
+follows the paper or documentation of each project.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccccc}
+\toprule
+ & \qcml & sQUlearn & Qiskit & qml- & Penny- & TF & Qiboml \\
+ &       &          & ML     & benchmarks & Lane & Quantum & \\
+\midrule
+Version checked & \VersionQcml$^{a}$ & \VersionSqulearn & \VersionQiskitML
+  & \texttt{95e5a07} & \VersionPennyLane & 0.7.6 & 0.1.1 \\
+Circuits run on$^{b}$ & P, Q & P, Q, U & Q & P & P & C & B \\
+scikit-learn estimators & yes & yes & yes & yes & -- & -- & -- \\
+Quantum kernels & yes & yes & yes & yes & yes & -- & -- \\
+Layers for deep learning$^{c}$ & yes & -- & yes & -- & yes & yes & yes \\
+Tuned runs over many models and data & yes & -- & -- & scripts & -- & -- & -- \\
+Statistical tests between models & yes & -- & -- & -- & -- & -- & -- \\
+Algorithms outside learning$^{d}$ & yes & -- & -- & -- & yes & -- & -- \\
+Runs on quantum hardware & -- & yes & yes & -- & yes & yes & yes \\
+\bottomrule
+\end{tabular}
+\caption{Features of \qcml{} and related packages, checked in December 2026.
+$^{a}$Development version after this release.
+$^{b}$P: PennyLane, Q: Qiskit, U: Qulacs, C: Cirq, B: Qibo. PennyLane reaches other
+frameworks through plugins.
+$^{c}$PyTorch, Keras or TensorFlow.
+$^{d}$For example phase estimation or singular value transformation.}
+\label{tab:compare}
+\end{table}
+
+\textbf{sQUlearn}~\cite{squlearn} is the closest package for learning. It offers quantum
+kernels and quantum neural networks with a scikit-learn interface, and runs on simulators
+and hardware through PennyLane, Qiskit and Qulacs. \textbf{Qiskit Machine
+Learning}~\cite{qiskitml} offers kernels, neural networks and classifiers for Qiskit.
+\textbf{TensorFlow Quantum}~\cite{tfq} and \textbf{Qiboml}~\cite{qiboml} connect circuits
+to deep-learning frameworks. These four packages can use quantum hardware; \qcml{}
+simulates only.
+
+\textbf{qml-benchmarks}~\cite{bowles} is the code of the study by Bowles et al. Most
+quantum classifiers in \qcml{} and several dataset generators are adapted from it, with the
+original copyright notes kept. We thank its authors: without their work this part of
+\qcml{} would not exist. \qcml{} adds the shared kernel functions, the benchmark engine and
+the statistical tests.
+
+Among general packages, \textbf{PennyLane} and \textbf{Qiskit} are the frameworks on
+which \qcml{} is built. \textbf{OpenQARP}~\cite{openqarp} is close in scope for algorithms,
+circuit cutting and resource counting. It has a compiled simulator and also checks
+numerical features against independent references. By its own description it has no
+machine-learning interface, which is the main use of \qcml.
+
+\section{Design}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\small,
+  box/.style={draw=black!50,rounded corners=2pt,align=center,minimum height=9mm,
+    inner sep=4pt}]
+\node[box,text width=13.4cm,fill=blue!6] (bench) {\textbf{Benchmark engine}:
+  tuning, repeated splits, statistical tests};
+\node[box,text width=4.05cm,below=4mm of bench.south west,anchor=north west,fill=green!7]
+  (models) {\textbf{Models}\\quantum and classical};
+\node[box,text width=4.05cm,right=4mm of models,fill=green!7] (kernels)
+  {\textbf{Kernels}\\quantum and classical};
+\node[box,text width=4.05cm,right=4mm of kernels,fill=green!7] (algorithms)
+  {\textbf{Algorithms}\\VQE, QSVT, walks, \dots};
+\node[box,text width=8.72cm,below=4mm of models.south west,anchor=north west,
+  fill=orange!9] (frameworks) {\textbf{NumPy, JAX, PyTorch} (classical kernels)\\
+  \textbf{PennyLane + JAX} (quantum models and kernels)};
+\node[box,text width=4.05cm,below=4mm of algorithms,fill=orange!9] (circuit)
+  {\textbf{Circuit}, OpenQASM 3\\PennyLane or Qiskit};
+\draw[->] (models) -- (models |- frameworks.north);
+\draw[->] (kernels) -- (kernels |- frameworks.north);
+\draw[->] (algorithms) -- (circuit);
+\draw[->] (bench.south -| models) -- (models);
+\draw[->] (bench.south -| kernels) -- (kernels);
+\end{tikzpicture}
+\caption{Main parts of \qcml. An arrow means ``uses''. The algorithms use only the
+circuit object, so each runs on both frameworks. The quantum models and the built-in
+quantum kernels use PennyLane directly.}
+\label{fig:design}
+\end{figure}
+
+Figure~\ref{fig:design} shows the main parts.
+
+\paragraph{Circuits and backends.} A \texttt{Circuit} is a list of gates on numbered
+qubits, without any framework object inside. A \emph{backend} turns it into a state
+vector, probabilities, expectation values or samples. There are two backends, PennyLane and
+Qiskit, and both use the same qubit order, although Qiskit itself uses the opposite one.
+The PennyLane backend also works inside JAX, which gives compiled code and gradients.
+Circuits can contain free parameters, measurement during the circuit, and noise.
+
+\begin{lstlisting}
+from qcml.backends import get_backend
+from qcml.circuits import Circuit, Parameter, to_openqasm3
+
+circuit = Circuit(2, [("h", (0,)), ("cx", (0, 1)), ("rz", (1,), Parameter(0))])
+for name in ("pennylane", "qiskit"):
+    print(get_backend(name).expectation(circuit, [("XX", 1.0)], [0.3]))
+print(to_openqasm3(circuit.bind([0.3])))
+\end{lstlisting}
+Both backends print \texttt{0.9553364891256056}, which is $\cos 0.3$ as expected.
+
+\paragraph{Kernels.} A kernel is a function of two vectors. The 18 classical kernels have
+one implementation each in NumPy, JAX and PyTorch, with the same arguments. A quantum
+kernel also has a method \texttt{gram\_matrix(X1, X2)}. It simulates every data point once
+and then multiplies the states, so $n$ points need $n$ simulations and not one for each of
+the $n(n-1)/2$ pairs.
+
+\paragraph{Models.} All classifiers follow the scikit-learn rules, so they work with its
+pipelines and cross-validation. Any kernel, quantum or classical, can be given to the same
+support vector machine (\texttt{SVCCustom}).
+
+\paragraph{Benchmark engine.} The function \texttt{run\_benchmark} takes models with their
+hyperparameter grids, datasets and random seeds. For each seed it draws a dataset, splits
+it into training and test parts, chooses the settings by cross-validation on the training
+part, and scores the chosen model once on the test part. Its rules are the same for every
+model:
+\begin{itemize}
+\item every model sees the same data and the same split for a given seed;
+\item \texttt{budget} limits the number of settings that a model may try, so no model gets
+  more tuning than another;
+\item feature scaling is one of the settings, and is fitted again inside each training
+  fold, so no information leaks from the validation or test data;
+\item a run that fails is recorded with its error and is not dropped silently.
+\end{itemize}
+Two models are compared with the Wilcoxon signed-rank test on paired scores, and several
+models over many datasets with the Friedman and Nemenyi tests, as recommended by
+Dem\v{s}ar~\cite{demsar}. Repeated tests are corrected with the method of Holm.
+
+\begin{lstlisting}
+from qcml.bench import compare, run_benchmark
+from qcml.kernels import zz_feature_map_kernel
+
+results = run_benchmark(
+    {
+        "quantum": ("SVCCustom", {"kernel": [zz_feature_map_kernel], "C": [1, 10, 100]}),
+        "classical": ("SVC", {"C": [1, 10, 100], "gamma": [0.1, 1, 10]}),
+    },
+    ["moons", "circles"],
+    seeds=range(6),
+    n_samples=100,
+    budget=9,
+    feature_scaling=["none", "standard", "angle"],
+)
+print(compare(results, "quantum", "classical"))
+\end{lstlisting}
+
+\section{What is included}
+
+Table~\ref{tab:content} lists the main methods with the work they follow. The documentation
+gives the formula of each method and says where it differs from its source.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{p{3.3cm}p{11.6cm}}
+\toprule
+Area & Methods \\
+\midrule
+Quantum kernels & ZZ and Pauli feature maps~\cite{havlicek}, IQP and separable
+  embeddings~\cite{bowles}, projected kernel~\cite{huangpower}, covariant
+  kernel~\cite{glick}, hardware-efficient, angle and amplitude embeddings; kernels from a
+  user's own PennyLane or Qiskit circuit \\
+Classical kernels & 18 kernels in three array libraries; random Fourier features and the
+  Nystr\"om method for large data \\
+Classifiers & quantum classifiers adapted from Bowles et al.~\cite{bowles}; classical
+  baselines; quantum layers for image networks after Lozano-Cruz et al.~\cite{lozano} \\
+Variational algorithms & VQE~\cite{peruzzo}, ADAPT-VQE~\cite{adapt}, VQD~\cite{vqd},
+  SSVQE~\cite{ssvqe}, QAOA~\cite{farhi}, variational time evolution~\cite{varqite},
+  hardware-efficient circuits~\cite{kandala} \\
+Other algorithms & Trotter formulas~\cite{trotter}, qDRIFT~\cite{qdrift}, phase
+  estimation~\cite{kitaev,nielsen}, Grover search~\cite{grover}, amplitude
+  estimation~\cite{brassard}, qubitization~\cite{qubitization}, singular value
+  transformation~\cite{gilyen}, quantum walks \\
+Learning beyond classification & Born machine~\cite{born}, quantum
+  autoencoder~\cite{autoencoder}, reservoir computing, classical surrogates of quantum
+  models~\cite{sweke} \\
+Chemistry & fermion-to-qubit mappings~\cite{seeley}, UCCSD circuits, integrals for hydrogen
+  atoms \\
+Hardware preparation & gate decomposition, simplification, resource counts, circuit
+  cutting, pulse schedules \\
+Measurement and noise & noise models, classical shadows~\cite{shadows}, error mitigation,
+  tomography \\
+Special simulators & stabilizer circuits~\cite{aaronson}, matrix product
+  states~\cite{vidal} \\
+Circuit analysis & expressibility and entangling capability~\cite{sim}, gradient
+  variance \\
+\bottomrule
+\end{tabular}
+\caption{Main contents of \qcml. Unless a reference is given, the method is standard.}
+\label{tab:content}
+\end{table}
+
+\section{Are the numbers right?}
+\label{sec:correct}
+
+\paragraph{Agreement with independent references.} We compare \qcml{} with values that do
+not come from \qcml: scikit-learn, Qiskit, a closed formula, or a direct calculation with
+matrices in NumPy. Table~\ref{tab:agreement} shows the largest absolute difference over all
+compared values. For exact methods we require a difference below $10^{-10}$ ($10^{-9}$ for
+matrix product states and $10^{-7}$ for the singular value transformation, whose angles
+come from a numerical solver). All \AgreementChecks{} checks pass. Two kinds of rows
+measure something else than rounding. The variational algorithms contain an optimizer, and
+the Trotter formula is an approximation whose error becomes smaller with more steps.
+
+\begin{table}[p]
+\centering
+\footnotesize
+\input{generated/agreement}
+\caption{Largest absolute difference between \qcml{} and an independent reference. The
+classical kernels are computed on 40 by 40 pairs of points for each of the three array
+libraries.}
+\label{tab:agreement}
+\end{table}
+
+\paragraph{Agreement between backends.} Table~\ref{tab:backends} compares the state
+vectors of the same circuit on PennyLane and Qiskit. The random circuits contain 17 gate
+types and random two-qubit matrices. The named circuits run after a random circuit, so that
+an error in any amplitude is visible and not only an error for the start state. In one row
+the circuit goes through OpenQASM~3 text before it reaches the second backend. The largest
+difference is \BackendWorst{}. The script also checks that a rotation by $10^{-6}$ is
+detected as an error.
+
+\begin{table}[t]
+\centering
+\small
+\input{generated/backends}
+\caption{Largest difference between the amplitudes from PennyLane and from Qiskit for the
+same circuit.}
+\label{tab:backends}
+\end{table}
+
+\paragraph{Tests.} Separately from these comparisons, the library has a test suite, which runs on Python
+3.11 to 3.13 for every change. The code examples in the documentation of the main modules
+are run as tests too.
+
+\section{Time for kernel matrices}
+\label{sec:timing}
+
+Users of quantum kernels spend most of their time on the kernel matrix. We measure this
+step for the ZZ feature map (two layers, all pairs of qubits), which all packages can
+compute exactly from state vectors. The compared programs are \qcml, sQUlearn
+\VersionSqulearn{} with its two frameworks, Qiskit Machine Learning \VersionQiskitML{} with
+its state-vector kernel, and a short PennyLane \VersionPennyLane{} program written by hand
+that simulates all points in one batch.
+
+Everything runs on one CPU core. We report the median of \TimingRepeats{} runs with new
+data each time. A time is accepted only if the matrix equals the one from \qcml; the
+largest difference was \TimingWorst.
+
+\begin{table}[t]
+\centering
+\small
+\input{generated/timing}
+\caption{Median time for one kernel matrix (qubits / data points) on one CPU core, without
+the first call.}
+\label{tab:timing}
+\end{table}
+
+Table~\ref{tab:timing} shows the result. \qcml{} is between \HandRatioMin{} and
+\HandRatioMax{} times as fast as the program written by hand, and between \OtherRatioMin{}
+and \OtherRatioMax{} times as fast as the two other packages. The reason is not a better
+simulator. \qcml{} simulates all points in one compiled batch, while the other packages
+take the points one by one through a general interface that also supports real devices.
+Compiling has a cost: the first call of \qcml{} for a new matrix size took up to
+\FirstCallMax{}, so for a single small matrix the other packages can be faster. These
+numbers hold for one feature map, small matrices and one machine without a graphics
+processor. They do not show which package is faster in general.
+
+\section{Example study: quantum kernels against classical models}
+\label{sec:study}
+
+This study shows what the benchmark engine does. It is too small to settle the question of
+quantum advantage.
+
+\paragraph{Setup.} We compare four quantum kernels (ZZ, IQP, projected and separable) with
+two classical kernels (RBF and Mat\'ern) in the same support vector machine, and with
+logistic regression, random forests and gradient boosting. The separable kernel uses no
+entanglement and is easy to compute classically; it shows whether entanglement matters.
+There are \StudyDatasets{} datasets with up to 200 points: ten synthetic or small standard
+datasets, two real datasets reduced to four principal components, and two that are built to
+favour a quantum kernel. The last two are the \emph{ad hoc} data~\cite{havlicek}, whose
+labels come from the ZZ feature map, and the \emph{engineered} data~\cite{huangpower},
+whose labels are chosen to suit the projected kernel.
+
+Each model may try up to \StudyBudget{} settings, chosen at random from its grid, with
+three-fold cross-validation. All kernels and logistic regression choose from the same five
+ways to scale the features. Three of these change the width of the input range, which is
+the important \emph{bandwidth} of a quantum kernel~\cite{canatar}. Rescaling does not
+change tree models, so they use all their settings for their own hyperparameters. We repeat
+everything with \StudySeeds{} seeds. The RBF kernel was fixed as the baseline before the
+final run.
+
+One detail shows why such a setup needs care. In a first trial we used the ready-made
+quantum classifiers, which follow Bowles et al.\ and rescale their inputs to
+$[-\pi/2,\pi/2]$. The IQP classifier then reached only about 60\% on the ad hoc data, even
+with the matching feature map, although the ZZ kernel separates these data perfectly without
+the rescaling. A hidden preprocessing step was enough to hide the only case where the
+quantum kernel must win. In the final study every kernel is therefore used directly.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\input{generated/study}
+\caption{Mean test accuracy over \StudySeeds{} seeds; $d$ is the number of features. Bold:
+best in the row. $^{+}$ and $^{-}$: better or worse than the RBF kernel (Wilcoxon test,
+$p<0.05$ after Holm's correction over all tests in the table). The last two datasets are
+built to favour a quantum kernel and do not count for the mean rank (1 is best).}
+\label{tab:study}
+\end{table}
+
+\paragraph{Result.} Table~\ref{tab:study} shows the scores. On the ordinary datasets we made
+\QuantumTests{} comparisons of a quantum kernel with the RBF kernel. The quantum kernel was
+significantly better in \QuantumBetter{} and significantly worse in \QuantumWorse{} of
+them. In the other cases the test found no difference, which does not prove that the two
+are equal. On the two datasets built for a quantum kernel the matching kernel wins, as
+intended: the ZZ kernel on the ad hoc data (\AdhocZZ{} against \AdhocRBF{} for RBF) and the
+projected kernel on the engineered data (\EngineeredProj{} against \EngineeredRBF). The
+other quantum kernels do not gain from this, so the advantage belongs to the match between
+kernel and data and not to quantum kernels as such.
+
+Among the quantum kernels the projected one has the best mean rank (\RankProjected; RBF:
+\RankRBF). The ranks use \RankDatasets{} datasets, and two mean ranks must differ by more
+than \RankCD{} to be significantly different, so most models cannot be separated.
+\StudyFailed{} of the \StudyRuns{} runs failed, all for one seed of the \emph{hyperplanes}
+dataset, for which the generator could not make two classes of the requested size. That
+seed is left out for all models.
+
+These results agree with earlier studies~\cite{bowles,schnabel,bhalgami}: with equal
+tuning, simulated quantum kernels are at best as good as classical ones on ordinary small
+datasets.
+
+\section{Limitations}
+
+\begin{itemize}
+\item \qcml{} simulates quantum circuits. It has no connection to quantum hardware, and
+  state-vector simulation limits general circuits to a few tens of qubits at most.
+\item The quantum classifiers and the built-in quantum kernels use PennyLane directly. Only
+  the circuit object, the algorithms and the kernels from user circuits are independent of
+  the framework or have a Qiskit version.
+\item The checks in Section~\ref{sec:correct} cover small systems, where an exact answer is
+  available. They do not prove that every option of every method is right.
+\item The study in Section~\ref{sec:study} uses exact kernel values, without the random
+  error of a finite number of measurements, and small data with few features.
+\item The version is below 1.0, so names and arguments may still change.
+\end{itemize}
+
+\section{Availability and how to cite}
+
+The source code is at \url{https://github.com/albertnieto/qcml}, the documentation at
+\url{https://albertnieto.github.io/qcml/}, and the package is installed with
+\texttt{pip install qcml}. It needs Python 3.11 or newer. The licence is Apache~2.0. Each
+release is archived on Zenodo (\href{https://doi.org/10.5281/zenodo.13632281}%
+{doi:10.5281/zenodo.13632281}).
+
+If you use \qcml, please cite this paper, and give the version number (or its Zenodo DOI)
+so that others can repeat your work. If you use the quantum classifiers, please also cite
+Bowles et al.~\cite{bowles}, and for each method the original work named in its
+documentation.
+
+The folder \texttt{paper/} of the repository contains the scripts for all measurements, the
+result files, and a \texttt{Makefile} that rebuilds every table of this paper. The numbers
+here use PennyLane \VersionPennyLane, Qiskit \VersionQiskit, JAX \VersionJax{} and
+scikit-learn \VersionSklearn.
+
+\section*{Use of AI tools}
+
+AI coding assistants (Claude Code) were used to write parts of the library, the measurement
+scripts and a draft of this text. \todo{author: confirm that you checked the text, the
+references and the results, and take responsibility for them.}
+
+\section*{Acknowledgements}
+
+We thank the developers of PennyLane, Qiskit, JAX, scikit-learn and qml-benchmarks.
+\todo{funding, if any}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
