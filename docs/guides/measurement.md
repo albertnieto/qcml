@@ -66,6 +66,10 @@ print(backend.expectation(bell, [("ZZ", 1.0)], noise=noise))  # less than 1
 Readout errors change what is measured (`probabilities`, `sample`, and
 `expectation` with `shots`). They do not change an exact `expectation`.
 
+Those errors are random. Two errors that are the same every time can be added
+too: `two_qubit_zz` turns the two qubits a little too far after every two-qubit
+gate, and `detuning` makes waiting qubits (`delay`) slowly turn.
+
 ## A limited number of runs
 
 A real computer gives single results, and averages come from repeating the
@@ -129,6 +133,96 @@ from qcml.mitigation import correct_readout
 measured = backend.probabilities(bell, noise=NoiseModel(readout=0.08))
 print(correct_readout(measured, 0.08))  # 0.5, 0, 0, 0.5
 ```
+
+If you do not know the error, measure it first. `calibrate_readout` prepares
+known states and counts the wrong answers:
+
+```python
+from qcml.mitigation import calibrate_readout
+
+noise = NoiseModel(readout=0.08)
+
+
+def measure(circuit):
+    return backend.probabilities(circuit, noise=noise)
+
+
+matrix = calibrate_readout(measure, n_qubits=2)
+print(correct_readout(measure(bell), matrix))  # 0.5, 0, 0, 0.5
+```
+
+**Pauli twirling** fights an error that is the same every time. It runs many
+random versions of the circuit that do the same thing, so that the error points
+in a random direction each time and partly averages out:
+
+```python
+from qcml.mitigation import twirled_average
+
+noise = NoiseModel(two_qubit_zz=0.3)
+chain = Circuit(2, [("h", (0,))] + [("cx", (0, 1))] * 5)
+
+
+def run(circuit):
+    return backend.expectation(circuit, [("XX", 1.0)], noise=noise)
+
+
+print(run(chain), twirled_average(run, chain, copies=100, seed=0))
+```
+
+**Dynamical decoupling** flips a waiting qubit back and forth, so that a slow
+drift cancels itself:
+
+```python
+from qcml.mitigation import dynamical_decoupling
+
+waiting = Circuit(1, [("h", (0,)), ("delay", (0,), 3.0), ("h", (0,))])
+noise = NoiseModel(detuning=0.7)
+for circuit in (waiting, dynamical_decoupling(waiting, "xy4")):
+    print(backend.expectation(circuit, [("Z", 1.0)], noise=noise))  # then 1
+```
+
+**Probabilistic error cancellation** needs to know the noise exactly. It runs
+random variants of the circuit and combines them with plus and minus signs; the
+average is the value without noise. The price is many runs:
+
+```python
+from qcml.mitigation import probabilistic_error_cancellation
+
+noise = NoiseModel(depolarizing=0.02)
+
+
+def run(circuit):
+    return backend.expectation(circuit, [("ZZ", 1.0)], noise=noise)
+
+
+result = probabilistic_error_cancellation(run, bell, noise, samples=500, seed=0)
+print(result.value, result.standard_error, result.overhead)
+```
+
+**Clifford data regression** learns what the noise does from similar circuits
+that are easy to simulate exactly, and corrects your circuit with that:
+
+```python
+from qcml.mitigation import clifford_data_regression
+
+gates = [("ry", (0,), 0.7), ("ry", (1,), 1.9), ("cx", (0, 1)), ("rz", (1,), 0.4)]
+circuit = Circuit(2, gates + [("ry", (0,), 1.1)])
+observable = [("ZI", 1.0), ("IZ", 1.0)]
+noise = NoiseModel(depolarizing=0.05)
+
+
+def run(c):
+    return backend.expectation(c, observable, noise=noise)
+
+
+def exact(c):
+    return backend.expectation(c, observable)
+
+
+print(run(circuit), clifford_data_regression(run, exact, circuit), exact(circuit))
+```
+
+It usually brings the value closer to the exact one, not always.
 
 ## Classical shadows
 
