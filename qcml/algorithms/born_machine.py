@@ -51,7 +51,7 @@ def born_circuit(
         depth: Number of ``cx`` layers, ``d`` in the paper.
         pairs: ``(control, target)`` of the gates of one ``cx`` layer.
 
-    Example:
+    Examples:
         >>> from qcml.algorithms import born_circuit
         >>> born_circuit(2, depth=1, pairs=[(0, 1)]).n_params
         8
@@ -238,7 +238,7 @@ class QuantumCircuitBornMachine(BaseEstimator):
         loss_history_: The loss at the start and after each iteration.
         n_bits_: Length of the bit strings.
 
-    Example:
+    Examples:
         >>> import numpy as np
         >>> from qcml.algorithms import QuantumCircuitBornMachine
         >>> data = np.array([[0, 0], [1, 1]])

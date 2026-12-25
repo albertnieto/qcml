@@ -69,3 +69,10 @@
 ::: qcml.algorithms.dicke_circuit
 ::: qcml.algorithms.uniform_circuit
 ::: qcml.algorithms.state_preparation_circuit
+::: qcml.algorithms.MolecularIntegrals
+::: qcml.algorithms.hydrogen_integrals
+::: qcml.algorithms.molecular_hamiltonian
+::: qcml.algorithms.qubit_operator
+::: qcml.algorithms.hartree_fock_circuit
+::: qcml.algorithms.excitations
+::: qcml.algorithms.uccsd_circuit

@@ -78,7 +78,7 @@ def dicke_circuit(n_qubits: int, k: int) -> Circuit:
         n_qubits: Number of qubits.
         k: Number of ones, from 0 to ``n_qubits``.
 
-    Example:
+    Examples:
         >>> from qcml.algorithms.state_preparation import dicke_circuit
         >>> from qcml.backends import get_backend
         >>> probs = get_backend("pennylane").probabilities(dicke_circuit(3, 2))

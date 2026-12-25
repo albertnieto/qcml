@@ -90,6 +90,39 @@ result = vqd(small, hardware_efficient(2), k=3)
 print(result.energies, small.eigenvalues()[:3])
 ```
 
+## Molecules: the energy of a chemical bond
+
+VQE can find the lowest energy of a molecule. The electrons sit in *orbitals*
+(places an electron can be). A *mapping* says how the qubits record which places
+are filled. `hydrogen_integrals` computes the numbers that describe molecules
+made of hydrogen atoms. For other atoms, get the integrals from a chemistry
+program and pass them to `molecular_hamiltonian`.
+
+```python
+import numpy as np
+
+from qcml.algorithms import (
+    hydrogen_integrals,
+    molecular_hamiltonian,
+    uccsd_circuit,
+    vqe,
+)
+
+# Two hydrogen atoms, 1.4 bohr apart (a bohr is 0.529 angstrom).
+h2 = hydrogen_integrals([(0, 0, 0), (0, 0, 1.4)])
+energy = molecular_hamiltonian(h2.one_body, h2.two_body, h2.nuclear_repulsion)
+ansatz = uccsd_circuit(h2.n_electrons, energy.n_qubits)
+result = vqe(energy, ansatz, initial_params=np.zeros(ansatz.n_params))
+print(h2.hartree_fock_energy)  # about -1.1167: each electron on its own
+print(result.energy)  # about -1.1373: the exact answer here
+```
+
+`uccsd_circuit` starts from the simple answer (*Hartree-Fock*) and adjusts how
+one or two electrons jump to empty places (Romero and others,
+[arXiv:1701.02691](https://arxiv.org/abs/1701.02691)). The mappings
+`"jordan_wigner"`, `"parity"` and `"bravyi_kitaev"` give the same energies
+(Seeley, Richard and Love, [arXiv:1208.5986](https://arxiv.org/abs/1208.5986)).
+
 ## Optimizers
 
 `method=` picks the optimizer:
