@@ -1,0 +1,76 @@
+area,name,reference,n_values,max_abs_diff,tolerance
+classical kernel,linear (numpy),scikit-learn,1600,1.7763568394002505e-15,1e-10
+classical kernel,linear (jax),scikit-learn,1600,1.7763568394002505e-15,1e-10
+classical kernel,linear (torch),scikit-learn,1600,1.7763568394002505e-15,1e-10
+classical kernel,polynomial (numpy),scikit-learn,1600,2.8421709430404007e-13,1e-10
+classical kernel,polynomial (jax),scikit-learn,1600,2.8421709430404007e-13,1e-10
+classical kernel,polynomial (torch),scikit-learn,1600,5.684341886080801e-13,1e-10
+classical kernel,sigmoid (numpy),scikit-learn,1600,1.1102230246251565e-16,1e-10
+classical kernel,sigmoid (jax),scikit-learn,1600,2.7755575615628914e-16,1e-10
+classical kernel,sigmoid (torch),scikit-learn,1600,2.220446049250313e-16,1e-10
+classical kernel,rbf (numpy),scikit-learn,1600,4.440892098500626e-16,1e-10
+classical kernel,rbf (jax),scikit-learn,1600,4.440892098500626e-16,1e-10
+classical kernel,rbf (torch),scikit-learn,1600,4.440892098500626e-16,1e-10
+classical kernel,gaussian (numpy),scikit-learn,1600,4.440892098500626e-16,1e-10
+classical kernel,gaussian (jax),scikit-learn,1600,4.440892098500626e-16,1e-10
+classical kernel,gaussian (torch),scikit-learn,1600,4.440892098500626e-16,1e-10
+classical kernel,laplacian (numpy),scikit-learn,1600,0.0,1e-10
+classical kernel,laplacian (jax),scikit-learn,1600,1.1102230246251565e-16,1e-10
+classical kernel,laplacian (torch),scikit-learn,1600,1.6653345369377348e-16,1e-10
+classical kernel,cosine (numpy),scikit-learn,1600,4.440892098500626e-16,1e-10
+classical kernel,cosine (jax),scikit-learn,1600,4.440892098500626e-16,1e-10
+classical kernel,cosine (torch),scikit-learn,1600,3.3306690738754696e-16,1e-10
+classical kernel,matern (numpy),scikit-learn,1600,2.220446049250313e-16,1e-10
+classical kernel,matern (jax),scikit-learn,1600,2.220446049250313e-16,1e-10
+classical kernel,matern (torch),scikit-learn,1600,2.220446049250313e-16,1e-10
+classical kernel,rational_quadratic (numpy),scikit-learn,1600,1.1102230246251565e-16,1e-10
+classical kernel,rational_quadratic (jax),scikit-learn,1600,1.1102230246251565e-16,1e-10
+classical kernel,rational_quadratic (torch),scikit-learn,1600,1.1102230246251565e-16,1e-10
+classical kernel,periodic (numpy),scikit-learn,1600,1.4432899320127035e-15,1e-10
+classical kernel,periodic (jax),scikit-learn,1600,1.3322676295501878e-15,1e-10
+classical kernel,periodic (torch),scikit-learn,1600,1.4432899320127035e-15,1e-10
+classical kernel,exponential_chi2 (numpy),scikit-learn,1600,0.0,1e-10
+classical kernel,exponential_chi2 (jax),scikit-learn,1600,1.1102230246251565e-16,1e-10
+classical kernel,exponential_chi2 (torch),scikit-learn,1600,1.6653345369377348e-16,1e-10
+classical kernel,chi_squared (numpy),formula,1600,0.0,1e-10
+classical kernel,chi_squared (jax),formula,1600,0.0,1e-10
+classical kernel,chi_squared (torch),formula,1600,8.881784197001252e-16,1e-10
+classical kernel,histogram_intersection (numpy),formula,1600,0.0,1e-10
+classical kernel,histogram_intersection (jax),formula,1600,0.0,1e-10
+classical kernel,histogram_intersection (torch),formula,1600,8.881784197001252e-16,1e-10
+classical kernel,anova (numpy),formula,1600,0.0,1e-10
+classical kernel,anova (jax),formula,1600,7.105427357601002e-15,1e-10
+classical kernel,anova (torch),formula,1600,1.0658141036401503e-14,1e-10
+classical kernel,inverse_multiquadric (numpy),formula,1600,0.0,1e-10
+classical kernel,inverse_multiquadric (jax),formula,1600,5.551115123125783e-17,1e-10
+classical kernel,inverse_multiquadric (torch),formula,1600,5.551115123125783e-17,1e-10
+classical kernel,cauchy (numpy),formula,1600,1.6653345369377348e-16,1e-10
+classical kernel,cauchy (jax),formula,1600,2.220446049250313e-16,1e-10
+classical kernel,cauchy (torch),formula,1600,2.220446049250313e-16,1e-10
+classical kernel,arc_cosine (numpy),formula,1600,3.552713678800501e-15,1e-10
+classical kernel,arc_cosine (jax),formula,1600,3.552713678800501e-15,1e-10
+classical kernel,arc_cosine (torch),formula,1600,5.329070518200751e-15,1e-10
+classical kernel,spectral_mixture (numpy),formula,1600,0.0,1e-10
+classical kernel,spectral_mixture (jax),formula,1600,2.7755575615628914e-17,1e-10
+classical kernel,spectral_mixture (torch),formula,1600,2.710505431213761e-20,1e-10
+quantum kernel,IQP embedding,direct matrices,144,6.38378239159465e-16,1e-10
+quantum kernel,ZZ feature map,"Havlíček et al., Eq. 26",144,6.661338147750939e-16,1e-10
+quantum kernel,Z feature map,closed form,144,9.992007221626409e-16,1e-10
+quantum kernel,"Pauli feature map (Y, YZ, ZX)",Qiskit,144,3.219646771412954e-15,1e-10
+quantum kernel,angle embedding,closed form,144,5.551115123125783e-16,1e-10
+quantum kernel,amplitude embedding,closed form,144,6.661338147750939e-16,1e-10
+quantum kernel,separable,direct matrices,144,1.1102230246251565e-15,1e-10
+quantum kernel,projected (IQP),"Huang et al., Eq. 9",144,7.771561172376096e-16,1e-10
+algorithm,"VQE, 3-qubit Ising chain",exact diagonalisation,1,1.5799495045598633e-10,1e-05
+algorithm,"ADAPT-VQE, 3-qubit Ising chain",exact diagonalisation,1,7.549516567451064e-15,1e-05
+algorithm,"VQD, all 4 levels",exact diagonalisation,4,5.229150445984487e-14,0.0001
+algorithm,"QAOA on a ring, 1 and 2 layers",(2p+1)/(2p+2),2,4.440892098500626e-15,1e-05
+algorithm,UCCSD energy of H$_2$,exact diagonalisation,1,7.327471962526033e-15,1e-05
+algorithm,"Trotter, order 4, 40 steps",matrix exponential,64,1.6063914765693227e-08,1e-06
+algorithm,"QFT, 4 qubits",Fourier matrix,256,2.222006751886933e-15,1e-10
+algorithm,phase estimation,"Nielsen and Chuang, Eq. 5.26",32,9.992007221626409e-16,1e-10
+algorithm,"Grover search, 0 to 5 steps",$\sin^2((2m+1)\theta)$,6,5.995204332975845e-15,1e-10
+algorithm,QSVT of a random matrix,singular values,16,7.423724743338481e-16,1e-07
+algorithm,continuous walk on a ring of 5,matrix exponential,5,2.983724378680108e-16,1e-10
+simulator,"matrix product state, 10 circuits",Qiskit,10240,2.3316748572669237e-15,1e-09
+simulator,"stabilizer, all Pauli words, 10 circuits",direct matrices,640,1.4432899320127035e-15,1e-10

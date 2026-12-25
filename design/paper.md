@@ -1,6 +1,7 @@
 # Library paper: design
 
-Status: **waiting for the user's approval.** Nothing below is built yet.
+Status: **approved by the user.** Sole author: Albert Nieto Morales. The work plan is in
+`design/paper-plan.md`.
 
 ## Why
 

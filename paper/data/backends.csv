@@ -1,0 +1,8 @@
+name,n_values,max_abs_diff
+random circuits (100),3200,2.5589376332604516e-16
+random circuits through OpenQASM 3,3200,8.156975992775292e-15
+hardware-efficient ansatz,16,1.8710100482032726e-16
+"QAOA, 3 layers",16,3.908020529499657e-16
+Trotter evolution,16,3.4534227351460346e-15
+quantum Fourier transform,32,1.7554167342883506e-16
+Dicke state,32,1.6711069443220836e-16
