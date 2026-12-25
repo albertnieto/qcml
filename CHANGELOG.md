@@ -53,6 +53,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - ADAPT-VQE, SSVQE and variational real and imaginary time evolution.
 - Preparing circuits for hardware: decomposition into `rz`, `ry`, `cx`, unitary
   synthesis, simplification, resource counts and circuit cutting.
+- `qcml.error_correction`: repetition and surface codes with the union-find
+  decoder.
 - `qcml.device_tests`: randomized benchmarking, linear cross-entropy benchmarking
   and quantum volume.
 - Error mitigation: readout calibration, Pauli twirling, dynamical decoupling,

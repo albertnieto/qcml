@@ -261,6 +261,49 @@ print(quantum_volume(run, n_qubits=3, circuits=100, shots=1000).passed)
   results, those more likely than the middle one, must appear more than two
   thirds of the time.
 
+## Correcting errors
+
+*Error correction* spreads one qubit over several. Small measurements, called
+*checks*, are repeated; a check that reports 1 shows that an error is nearby.
+The set of check results is the *syndrome*, and a *decoder* works out from it
+which qubits to flip back.
+
+`qcml.error_correction` has the repetition code (copies of one bit) and the
+surface code (qubits on a square grid), with the *union-find* decoder:
+
+```python
+from qcml.error_correction import decode, logical_error_rate, surface_code, syndrome
+
+code = surface_code(distance=3)
+error = [0] * code.n_qubits
+error[4] = 1  # one qubit is flipped
+found = decode(code, syndrome(code, error, errors="x"), errors="x")
+print(found.nonzero()[0])  # [4]
+
+# How often the stored qubit is lost, for a small and a larger code.
+for distance in (3, 7):
+    rate, _ = logical_error_rate(surface_code(distance), p=0.03, shots=2000)
+    print(distance, rate)
+```
+
+The *distance* is the smallest number of errors that can fool the code. Below an
+error rate called the *threshold* (about 10 % here, about 2.5 % when the checks
+can also report wrongly), a larger distance loses the qubit less often.
+
+`syndrome_circuit` gives the circuit that measures the checks. It can be run with
+`qcml.stabilizer`:
+
+```python
+from qcml.error_correction import syndrome_circuit
+from qcml.stabilizer import bit_counts
+
+circuit = syndrome_circuit(code, rounds=2)
+print(circuit.n_qubits, len(bit_counts(circuit, shots=10, seed=0)))
+```
+
+`logical_error_rate` draws errors on the qubits and checks directly, not on the
+gates of this circuit.
+
 ## Classical shadows
 
 Measure every qubit in a random direction, many times. The records can estimate
