@@ -262,7 +262,7 @@ Rules for every box:
       decoupling, probabilistic error cancellation, Clifford data regression.
 - [x] Device tests: randomized benchmarking, cross-entropy benchmarking, quantum
       volume.
-- [ ] Error correction: repetition and surface codes with a decoder.
+- [x] Error correction: repetition and surface codes with a decoder.
 
 ## 1.0: realsv and a stable library
 
