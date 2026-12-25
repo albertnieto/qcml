@@ -20,6 +20,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
   `FourierSurrogate` and `RandomFourierSurrogate`.
 - Quantum reservoir computing for sequences
   (`qcml.algorithms.QuantumReservoir`, after Fujii and Nakajima, 2017).
+- State preparation circuits: GHZ, W, Dicke, a uniform superposition of any
+  number of states, and any vector (`qcml.algorithms`).
 - Example scripts for the new algorithms: `08_search_and_phase.py` and
   `09_matrix_methods.py`.
 - `qcml.algorithms`: time evolution (`trotter_circuit`, `qdrift_circuit`),

@@ -243,7 +243,7 @@ Rules for every box:
 ### Algorithms (Agent B)
 
 - [ ] Fermion-to-qubit mappings, molecule energies, UCCSD.
-- [ ] State preparation (uniform, GHZ, W, Dicke, any vector).
+- [x] State preparation (uniform, GHZ, W, Dicke, any vector).
 - [ ] Linear systems: HHL and VQLS.
 - [ ] Energy levels from a subspace: Krylov, subspace expansion, QSCI.
 - [ ] Shor's algorithm and quantum arithmetic.
