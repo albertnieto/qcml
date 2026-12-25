@@ -114,7 +114,14 @@ def test_gradient_variance_matches_one_gradient_at_a_time():
     assert variance == pytest.approx(np.var(slopes))
 
 
-@pytest.mark.parametrize("n", [2, 4, 6])
+@pytest.mark.parametrize(
+    "n",
+    [
+        2,
+        pytest.param(4, marks=pytest.mark.slow),
+        pytest.param(6, marks=pytest.mark.slow),
+    ],
+)
 def test_variance_of_deep_random_circuits_is_the_2_design_value(n):
     # Eq. 7, first case: the first rotation comes right after the fixed state
     # RY(pi/4)|0>, and what follows is a 2-design. For V = X, Y or Z over 2 and
