@@ -10,6 +10,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Example scripts for the new algorithms: `08_search_and_phase.py` and
+  `09_matrix_methods.py`.
 - `qcml.algorithms`: time evolution (`trotter_circuit`, `qdrift_circuit`),
   standard and iterative phase estimation, `qft`, Grover and amplitude
   amplification, and amplitude estimation.
@@ -47,6 +49,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - The encodings and ansatze of `qcml.circuits` are imported when first used.
 - `classical_shadows` moved to `qcml.shadows`; `qcml.kernels` still has it and it
   returns the same values.
+
+### Fixed
+
+- The documentation's examples page shows the example scripts again instead of
+  the lines that include them.
 
 ## [0.2.1] - 2026-12-24
 
