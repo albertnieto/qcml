@@ -61,3 +61,6 @@
 ::: qcml.algorithms.fourier_surrogate
 ::: qcml.algorithms.FourierSurrogate
 ::: qcml.algorithms.RandomFourierSurrogate
+::: qcml.algorithms.QuantumReservoir
+::: qcml.algorithms.reservoir.narma
+::: qcml.algorithms.reservoir.nmse
