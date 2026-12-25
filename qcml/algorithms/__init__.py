@@ -25,7 +25,13 @@ from qcml.algorithms.amplitude import (
     phase_oracle,
 )
 from qcml.algorithms.ansatz import hardware_efficient
+from qcml.algorithms.autoencoder import QuantumAutoencoder, autoencoder_circuit
 from qcml.algorithms.block_encoding import BlockEncoding, block_encode
+from qcml.algorithms.born_machine import (
+    QuantumCircuitBornMachine,
+    born_circuit,
+    chow_liu_tree,
+)
 from qcml.algorithms.phase_estimation import (
     PhaseEstimationResult,
     iterative_phase_estimation_circuit,
@@ -61,6 +67,8 @@ __all__ = [
     "EvolutionResult",
     "PhaseEstimationResult",
     "QAOAResult",
+    "QuantumAutoencoder",
+    "QuantumCircuitBornMachine",
     "SSVQEResult",
     "VQDResult",
     "VQEResult",
@@ -69,7 +77,10 @@ __all__ = [
     "amplitude_amplification",
     "amplitude_amplification_circuit",
     "amplitude_estimation",
+    "autoencoder_circuit",
     "block_encode",
+    "born_circuit",
+    "chow_liu_tree",
     "coined_walk",
     "coined_walk_circuit",
     "continuous_walk",
