@@ -67,7 +67,9 @@ def test_hhl_amplitudes_are_the_sum_of_equation_3():
     assert result.solution[0] == pytest.approx(expected, abs=1e-10)
 
 
-@pytest.mark.parametrize("clock_state", ["uniform", "sine"])
+@pytest.mark.parametrize(
+    "clock_state", ["sine", pytest.param("uniform", marks=pytest.mark.slow)]
+)
 def test_hhl_gets_better_with_a_longer_clock(clock_state):
     a, b = with_eigenvalues([0.3, 0.55, 0.8, 1.0], seed=1)
     expected = np.linalg.solve(a, b)
