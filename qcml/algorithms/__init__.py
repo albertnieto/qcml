@@ -48,6 +48,16 @@ from qcml.algorithms.diagnostics import (
     meyer_wallach,
     random_layered_circuit,
 )
+from qcml.algorithms.linear_systems import (
+    HHLResult,
+    VQLSResult,
+    hhl,
+    hhl_circuit,
+    ising_linear_system,
+    layered_ansatz,
+    vqls,
+    vqls_hadamard_cost,
+)
 from qcml.algorithms.phase_estimation import (
     PhaseEstimationResult,
     iterative_phase_estimation_circuit,
@@ -96,6 +106,7 @@ __all__ = [
     "BlockEncoding",
     "EvolutionResult",
     "FourierSurrogate",
+    "HHLResult",
     "MolecularIntegrals",
     "PhaseEstimationResult",
     "QAOAResult",
@@ -106,6 +117,7 @@ __all__ = [
     "SSVQEResult",
     "VQDResult",
     "VQEResult",
+    "VQLSResult",
     "WalkResult",
     "adapt_vqe",
     "amplitude_amplification",
@@ -129,8 +141,12 @@ __all__ = [
     "grover",
     "hardware_efficient",
     "hartree_fock_circuit",
+    "hhl",
+    "hhl_circuit",
     "hydrogen_integrals",
+    "ising_linear_system",
     "iterative_phase_estimation_circuit",
+    "layered_ansatz",
     "meyer_wallach",
     "molecular_hamiltonian",
     "phase_estimation",
@@ -156,5 +172,7 @@ __all__ = [
     "variational_real_time",
     "vqd",
     "vqe",
+    "vqls",
+    "vqls_hadamard_cost",
     "w_circuit",
 ]

@@ -76,3 +76,11 @@
 ::: qcml.algorithms.hartree_fock_circuit
 ::: qcml.algorithms.excitations
 ::: qcml.algorithms.uccsd_circuit
+::: qcml.algorithms.hhl
+::: qcml.algorithms.hhl_circuit
+::: qcml.algorithms.HHLResult
+::: qcml.algorithms.vqls
+::: qcml.algorithms.VQLSResult
+::: qcml.algorithms.layered_ansatz
+::: qcml.algorithms.ising_linear_system
+::: qcml.algorithms.vqls_hadamard_cost

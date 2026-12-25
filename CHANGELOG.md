@@ -25,6 +25,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - Chemistry: Jordan-Wigner, parity and Bravyi-Kitaev mappings, molecular
   Hamiltonians, Hartree-Fock for hydrogen atoms (STO-3G) and the UCCSD
   ansatz (`qcml.algorithms`).
+- Linear systems: the HHL algorithm and the variational linear solver VQLS
+  (`qcml.algorithms`).
 - Example scripts for the new algorithms: `08_search_and_phase.py` and
   `09_matrix_methods.py`.
 - `qcml.algorithms`: time evolution (`trotter_circuit`, `qdrift_circuit`),
