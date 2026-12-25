@@ -65,7 +65,28 @@ print(result.value, result.widths, result.sampling_overhead)
 ```
 
 The price: on a real computer each cut needs more runs, by about the factor
-`sampling_overhead`. qcml computes the pieces exactly.
+`sampling_overhead`. Without `shots`, qcml computes the pieces exactly. With
+`shots`, it estimates the value from that many random runs, as a real computer
+would:
+
+```python
+noisy = cut_expectation(
+    circuit, [("ZZZZ", 1.0)], partition=[0, 1], shots=20_000, seed=0
+)
+print(noisy.value)  # close to the exact value
+```
+
+A *wire*, the line of one qubit, can be cut too: the first part measures the
+qubit and the second part starts with a new one. Give the qubit and the number of
+the gate before which to cut.
+
+```python
+from qcml.cutting import cut_wires
+
+chain = Circuit(3, [("h", (0,)), ("cx", (0, 1)), ("cx", (1, 2))])
+result = cut_wires(chain, [("ZZZ", 1.0), ("XXX", 1.0)], cuts=[(1, 2)])
+print(result.value, result.widths, result.sampling_overhead)
+```
 
 ## Waiting
 

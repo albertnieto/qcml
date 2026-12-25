@@ -42,10 +42,25 @@ from qcml.backends import Backend, get_backend
 from qcml.backends.base import _check_words, _pauli_action
 from qcml.circuits import Circuit
 
-__all__ = ["CutResult", "cut_expectation"]
+__all__ = ["CutResult", "cut_expectation", "cut_wires"]
 
 MAX_CUTS = 4
 _CUTTABLE = ("rzz", "cz", "cx")
+_PI = np.pi
+# Peng et al., equations 12 to 19: (sign of c_i, observable O_i, gates for rho_i);
+# every |c_i| is 1/2.
+WIRE_TERMS = (
+    (1, "I", ()),
+    (1, "I", (("x",),)),
+    (1, "X", (("h",),)),
+    (-1, "X", (("x",), ("h",))),
+    (1, "Y", (("rx", -_PI / 2),)),
+    (-1, "Y", (("rx", _PI / 2),)),
+    (1, "Z", ()),
+    (-1, "Z", (("x",),)),
+)
+# Gates that turn a measurement of the observable into one of Z.
+_INTO_Z = {"X": (("h",),), "Y": (("rx", _PI / 2),), "Z": ()}
 
 
 @dataclass
@@ -62,7 +77,7 @@ class CutResult:
 
     value: float
     n_cuts: int
-    widths: tuple[int, int]
+    widths: tuple[int, ...]
     sampling_overhead: float
 
 
@@ -86,6 +101,62 @@ def _operation(kind: str | None, q: int, bit: int) -> list:
     return [("rz", (q,), -np.pi / 2 if kind == "minus" else np.pi / 2)]
 
 
+def _check_shots(shots) -> None:
+    if shots is not None and (int(shots) != shots or shots < 1):
+        raise ValueError(f"shots must be a positive integer, got {shots!r}")
+
+
+def _piece_value(backend: Backend, width: int, program: list, word: str) -> float:
+    """Mean of (+-1 results of the cut measurements) x (the Pauli word)."""
+    branches = backend._branches(Circuit(width, program), None, None)[0][0]
+    flip, phase = _pauli_action(word)
+    index = np.arange(2**width)
+    total = 0.0
+    for bits, rho in branches.items():
+        # A bit is 1 only if this piece measured -1 at that cut.
+        sign = 1 - 2 * (sum(bits) % 2)
+        total += sign * (phase * rho[index ^ flip, index]).sum().real
+    return total
+
+
+def _combine(observable, choices, means, shots, seed) -> float:
+    """Add up the terms of all cuts, exactly or from ``shots`` random runs.
+
+    ``choices`` holds, per cut, its terms with their weight first; ``means(word,
+    combination)`` gives the mean result of each piece. With shots, every run
+    picks a term for each cut with chance ``|weight| / kappa`` (``kappa`` is the
+    sum of the sizes), runs each piece once and multiplies the +-1 results
+    (Peng et al., theorem 1; Mitarai and Fujii, section III).
+    """
+    combinations = list(product(*[range(len(c)) for c in choices]))
+    weights = np.array(
+        [np.prod([choices[i][t][0] for i, t in enumerate(c)]) for c in combinations]
+    )
+    kappa = np.abs(weights).sum()
+    rng = np.random.default_rng(seed)
+    result = 0.0
+    for word, coefficient in observable:
+        if shots is not None and set(word) <= {"I"}:
+            result += coefficient  # nothing is measured, so nothing is random
+            continue
+        if shots is None:
+            for weight, combination in zip(weights, combinations, strict=True):
+                if weight != 0:
+                    result += coefficient * weight * np.prod(means(word, combination))
+            continue
+        counts = rng.multinomial(int(shots), np.abs(weights) / kappa)
+        total = 0
+        for k, weight, combination in zip(counts, weights, combinations, strict=True):
+            if k:
+                # A product of independent +-1 results is +-1 with the mean
+                # equal to the product of their means.
+                mean = np.clip(np.prod(means(word, combination)), -1, 1)
+                ups = rng.binomial(k, (1 + mean) / 2)
+                total += np.sign(weight) * (2 * ups - k)
+        result += coefficient * kappa * total / shots
+    return float(result)
+
+
 def cut_expectation(
     circuit: Circuit,
     observable,
@@ -93,6 +164,8 @@ def cut_expectation(
     params=None,
     *,
     backend: str | Backend = "pennylane",
+    shots: int | None = None,
+    seed: int = 0,
 ) -> CutResult:
     """An expectation value computed from two smaller circuits.
 
@@ -103,12 +176,13 @@ def cut_expectation(
             coefficient)`` pairs.
         partition: The qubits of the first piece; the rest form the second.
         params: One set of parameters.
-        backend: Name or :class:`~qcml.backends.Backend`.
+        shots: Estimate each word of the observable from this many random\n            runs instead of computing it exactly.\n        seed: Seed of those runs.\n        backend: Name or :class:`~qcml.backends.Backend`.
 
     Raises:
         ValueError: If the circuit or partition cannot be cut this way.
     """
     circuit.require_static()
+    _check_shots(shots)
     n = circuit.n_qubits
     observable = list(observable)
     _check_words(observable, n)
@@ -162,7 +236,6 @@ def cut_expectation(
     cache: dict = {}
 
     def value(piece: int, word: str, operations: tuple) -> float:
-        """Signed expectation value of one piece for one choice of operations."""
         key = (piece, word, operations)
         if key not in cache:
             program: list = []
@@ -172,32 +245,151 @@ def cut_expectation(
                     program += _operation(operations[number][position], q, number)
                 else:
                     program.append(gate)
-            width = len(pieces[piece])
-            smaller = Circuit(width, program)
-            branches = backend._branches(smaller, None, None)[0][0]
-            flip, phase = _pauli_action(word)
-            index = np.arange(2**width)
-            total = 0.0
-            for bits, rho in branches.items():
-                # A bit is 1 only if this piece measured -1 at that cut.
-                sign = 1 - 2 * (sum(bits) % 2)
-                total += sign * (phase * rho[index ^ flip, index]).sum().real
-            cache[key] = total
+            cache[key] = _piece_value(backend, len(pieces[piece]), program, word)
         return cache[key]
 
     choices = [_terms(phi) for phi in angles]
-    result = 0.0
-    for word, coefficient in observable:
+
+    def means(word: str, combination: tuple) -> list:
         words = ["".join(word[q] for q in qubits) for qubits in pieces]
-        for combination in product(*choices):
-            weight = np.prod([term[0] for term in combination]) * coefficient
-            if weight == 0:
-                continue
-            operations = tuple((term[1], term[2]) for term in combination)
-            result += (
-                weight * value(0, words[0], operations) * value(1, words[1], operations)
-            )
+        terms = [choices[i][t] for i, t in enumerate(combination)]
+        operations = tuple((term[1], term[2]) for term in terms)
+        return [value(0, words[0], operations), value(1, words[1], operations)]
+
+    result = _combine(observable, choices, means, shots, seed)
     overhead = float(np.prod([(1 + 2 * abs(np.sin(phi))) ** 2 for phi in angles]))
-    return CutResult(
-        float(result), len(angles), (len(pieces[0]), len(pieces[1])), overhead
-    )
+    widths = (len(pieces[0]), len(pieces[1]))
+    return CutResult(result, len(angles), widths, overhead)
+
+
+def cut_wires(
+    circuit: Circuit,
+    observable,
+    cuts: Sequence[tuple[int, int]],
+    params=None,
+    *,
+    backend: str | Backend = "pennylane",
+    shots: int | None = None,
+    seed: int = 0,
+) -> CutResult:
+    """Cut qubit lines and run the pieces on fewer qubits.
+
+    Peng, Harrow, Ozols and Wu, "Simulating large quantum circuits on a small
+    quantum computer" (2020, arXiv:1904.00102). Cutting a line uses (their
+    equation 21) ``A = sum_i c_i Tr(A O_i) rho_i``: the first part measures
+    ``O_i`` and the second starts in ``rho_i``, for eight terms with
+    ``c_i = +-1/2``. Each cut costs about 16 times more runs.
+
+    Args:
+        circuit: A circuit without measurements and without ``amplitudes``.
+        observable: Pauli words and their coefficients.
+        cuts: ``(qubit, position)`` pairs: the line of ``qubit`` is cut before
+            gate number ``position`` of ``circuit.gates``.
+        params: Values of the parameters of the circuit.
+        backend: Name or :class:`~qcml.backends.Backend`.
+        shots: Estimate each word of the observable from this many random runs
+            instead of computing it exactly.
+        seed: Seed of those runs.
+
+    Raises:
+        ValueError: For bad cuts, more than four of them, or a circuit that
+            cannot be cut.
+
+    Examples:
+        >>> from qcml.circuits import Circuit
+        >>> from qcml.cutting import cut_wires
+        >>> chain = Circuit(3, [("h", (0,)), ("cx", (0, 1)), ("cx", (1, 2))])
+        >>> result = cut_wires(chain, [("ZZZ", 1.0), ("XXX", 1.0)], [(1, 2)])
+        >>> round(result.value, 6), result.widths
+        (1.0, (2, 2))
+    """
+    circuit.require_static()
+    _check_shots(shots)
+    n = circuit.n_qubits
+    observable = list(observable)
+    _check_words(observable, n)
+    cuts = list(cuts)
+    if not cuts:
+        raise ValueError("give at least one cut")
+    if len(cuts) > MAX_CUTS:
+        raise ValueError(f"at most {MAX_CUTS} wires can be cut, got {len(cuts)}")
+    for qubit, position in cuts:
+        if not 0 <= qubit < n:
+            raise ValueError(f"no qubit {qubit} to cut")
+        if not 0 <= position <= len(circuit.gates):
+            raise ValueError(f"no position {position} in the circuit")
+    backend = get_backend(backend) if isinstance(backend, str) else backend
+    gates = circuit.resolved(np.zeros(0) if params is None else params)
+
+    # Every cut ends one wire and starts another.
+    wire = list(range(n))  # the wire that each qubit is on now
+    total_wires = n
+    ends: list[tuple[int, int]] = []  # per cut: (wire before, wire after)
+    program: list = []
+    for index in range(len(gates) + 1):
+        for number, (qubit, position) in enumerate(cuts):
+            if position == index:
+                ends.append((number, wire[qubit], total_wires))
+                wire[qubit] = total_wires
+                total_wires += 1
+        if index == len(gates):
+            break
+        name, qubits, *values = gates[index]
+        if name == "amplitudes":
+            raise ValueError("'amplitudes' sets the start state; use gates to cut")
+        if name not in ("gphase", "delay", "barrier"):
+            program.append((name, tuple(wire[q] for q in qubits), *values))
+    ends.sort()  # by cut number
+
+    # Wires joined by gates form one piece.
+    group = list(range(total_wires))
+
+    def root(w: int) -> int:
+        while group[w] != w:
+            group[w] = group[group[w]]
+            w = group[w]
+        return w
+
+    for _, qubits, *_values in program:
+        for other in qubits[1:]:
+            group[root(other)] = root(qubits[0])
+    pieces = [
+        [w for w in range(total_wires) if root(w) == r]
+        for r in sorted({root(w) for w in range(total_wires)})
+    ]
+    final = {w: q for q, w in enumerate(wire)}  # wires that are read at the end
+
+    cache: dict = {}
+
+    def value(piece: int, word: str, combination: tuple) -> float:
+        wires = pieces[piece]
+        local = {w: i for i, w in enumerate(wires)}
+        letters = "".join(word[final[w]] if w in final else "I" for w in wires)
+        start, stop = [], []
+        for number, before, after in ends:
+            _, letter, preparation = WIRE_TERMS[combination[number]]
+            if after in local:
+                start += [(g, (local[after],), *v) for g, *v in preparation]
+            if before in local and letter != "I":
+                stop += [(g, (local[before],), *v) for g, *v in _INTO_Z[letter]]
+                stop.append(("measure", (local[before],), number))
+        key = (piece, letters, tuple(start), tuple(stop))
+        if key not in cache:
+            body = [
+                (name, tuple(local[w] for w in qubits), *values)
+                for name, qubits, *values in program
+                if qubits[0] in local
+            ]
+            cache[key] = _piece_value(
+                backend, len(wires), [*start, *body, *stop], letters
+            )
+        return cache[key]
+
+    choices = [[(sign / 2,) for sign, _, _ in WIRE_TERMS]] * len(cuts)
+
+    def means(word: str, combination: tuple) -> list:
+        return [value(i, word, combination) for i in range(len(pieces))]
+
+    result = _combine(observable, choices, means, shots, seed)
+    widths = tuple(len(piece) for piece in pieces)
+    return CutResult(result, len(cuts), widths, float(16 ** len(cuts)))
