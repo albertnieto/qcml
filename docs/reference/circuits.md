@@ -7,3 +7,7 @@
 ::: qcml.circuits.to_openqasm3
 ::: qcml.backends.get_backend
 ::: qcml.backends.Backend
+
+## Clifford circuits
+
+::: qcml.stabilizer

@@ -44,6 +44,7 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - ADAPT-VQE, SSVQE and variational real and imaginary time evolution.
 - Preparing circuits for hardware: decomposition into `rz`, `ry`, `cx`, unitary
   synthesis, simplification, resource counts and circuit cutting.
+- `qcml.stabilizer`: simulation of Clifford circuits on thousands of qubits.
 - Wire cutting (`cut_wires`), and circuit cutting from random runs (`shots`).
 - Two-qubit matrices become at most three CNOT gates, `simplify` cancels and
   merges across gates that commute, and `to_openqasm3` writes matrix gates.

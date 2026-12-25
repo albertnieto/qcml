@@ -108,6 +108,32 @@ The Qiskit backend returns numbers only, without gradients.
 
 A rotation by angle `t` about `P` is `exp(-i t P / 2)`.
 
+## Large Clifford circuits
+
+The gates `h`, `s` and `cx`, and everything built from them (`x`, `y`, `z`, `cz`,
+`swap`, rotations by multiples of a quarter turn), are called *Clifford* gates.
+A circuit with only these gates can be simulated for thousands of qubits, with
+`qcml.stabilizer`. It stores the state as a short list of rules (the
+*stabilizers*) instead of all its numbers.
+
+```python
+from qcml.circuits import Circuit
+from qcml.stabilizer import expectation, sample, simulate
+
+gates = [("h", (0,))] + [("cx", (q, q + 1)) for q in range(299)]
+large = Circuit(300, gates)
+
+bits = sample(large, shots=1000, seed=0)  # one row per run, one column per qubit
+print(bits[:, :3].mean(axis=0))  # about one half
+print(expectation(large, [("Z" * 300, 1.0)]))  # 1.0
+
+small = Circuit(2, [("h", (0,)), ("cx", (0, 1))])
+print(simulate(small).stabilizers())  # ['+XX', '+ZZ']
+```
+
+Measurements and `if` work too; `bit_counts` counts the values of the classical
+bits. Other gates, such as `t`, are refused, and there is no noise here.
+
 ## OpenQASM 3
 
 [OpenQASM](https://openqasm.com) is a text format for circuits that many tools
