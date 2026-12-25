@@ -146,7 +146,7 @@ def qubit_operator(terms, n_orbitals: int, mapping: str = "jordan_wigner"):
     Raises:
         ValueError: If the sum is not Hermitian (its energy would not be real).
 
-    Example:
+    Examples:
         >>> from qcml.algorithms.chemistry import qubit_operator
         >>> number = qubit_operator([(1.0, [(1, True), (1, False)])], 2)
         >>> sorted(number)
@@ -302,7 +302,7 @@ def hydrogen_integrals(positions, charge: int = 0, max_iterations: int = 100):
         ValueError: For wrong shapes, atoms on top of each other or an odd
             number of electrons.
 
-    Example:
+    Examples:
         >>> from qcml.algorithms.chemistry import hydrogen_integrals
         >>> h2 = hydrogen_integrals([(0, 0, 0), (0, 0, 1.4)])
         >>> round(float(h2.hartree_fock_energy), 4)

@@ -54,7 +54,7 @@ def autoencoder_circuit(n_qubits: int, model: str = "B") -> Circuit:
     Raises:
         ValueError: For another ``model``.
 
-    Example:
+    Examples:
         >>> from qcml.algorithms import autoencoder_circuit
         >>> autoencoder_circuit(4, "B").n_params
         60
@@ -225,7 +225,7 @@ class QuantumAutoencoder(BaseEstimator):
         cost_: ``C2`` on the training states; 1 means nothing is lost.
         n_qubits_: Qubits of the input states.
 
-    Example:
+    Examples:
         >>> import numpy as np
         >>> from qcml.algorithms import QuantumAutoencoder
         >>> states = np.array([[1, 0, 0, 0], [0, 0, 0, 1]])

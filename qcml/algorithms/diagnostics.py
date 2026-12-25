@@ -66,7 +66,7 @@ def expressibility(
     Raises:
         ValueError: If ``n_pairs`` or ``bins`` is too small.
 
-    Example:
+    Examples:
         >>> from qcml.algorithms import expressibility
         >>> from qcml.circuits import Circuit
         >>> round(expressibility(Circuit(1, [])), 2)  # one state only
