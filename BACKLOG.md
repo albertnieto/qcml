@@ -264,6 +264,21 @@ Rules for every box:
       volume.
 - [x] Error correction: repetition and surface codes with a decoder.
 
+## 0.3 (continued): bring your own backend
+
+Another installed package adds a backend; qcml never imports it or depends on
+it. This lets us use realsv privately before it is public. The same idea as the
+`rde.backends` entry points of [RDE](https://github.com/albertnieto/rde).
+Already true today: every algorithm in `qcml.algorithms` accepts your own
+`Backend` object. Agent A (`qcml/backends/`).
+
+- [ ] `register_backend`, and an entry point group `qcml.backends`, so that
+      `get_backend("name")` finds installed backends. A broken one only warns,
+      and cannot replace a built-in one.
+- [ ] A check that any backend can run on itself: the same numbers as PennyLane.
+- [ ] Not in this repository: the realsv backend lives in the realsv repository
+      and announces itself there. qcml's tests keep working without it.
+
 ## 1.0: realsv and a stable library
 
 Starts only when realsv is public.
