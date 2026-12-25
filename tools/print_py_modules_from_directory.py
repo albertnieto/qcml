@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 import argparse
+import os
 
 
 def print_file_content(file_path):
@@ -22,7 +22,7 @@ def print_file_content(file_path):
 
     :param file_path: Path to the Python file.
     """
-    with open(file_path, "r", encoding="utf-8") as file:
+    with open(file_path, encoding="utf-8") as file:
         print(f"--- {file_path} ---")
         print(file.read())
         print("\n")

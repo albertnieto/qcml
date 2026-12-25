@@ -18,6 +18,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
   `entangling_capability` and `gradient_variance` (barren plateaus).
 - Classical copies of quantum models: `fourier_surrogate`,
   `FourierSurrogate` and `RandomFourierSurrogate`.
+- Quantum reservoir computing for sequences
+  (`qcml.algorithms.QuantumReservoir`, after Fujii and Nakajima, 2017).
 - Example scripts for the new algorithms: `08_search_and_phase.py` and
   `09_matrix_methods.py`.
 - `qcml.algorithms`: time evolution (`trotter_circuit`, `qdrift_circuit`),
