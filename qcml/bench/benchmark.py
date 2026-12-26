@@ -168,6 +168,10 @@ REGRESSION_GRIDS: dict[str, dict[str, list]] = {
     "RandomForestRegressor": {"n_estimators": [100], "max_depth": [None, 4]},
     "KNeighborsRegressor": {"n_neighbors": [3, 5, 11]},
     "DummyRegressor": {},
+    "QuantumKernelRidge": {"alpha": [1e-3, 1e-1], "scaling": [0.5, 1.0]},
+    "QuantumSVR": {"C": [1, 10], "scaling": [0.5, 1.0]},
+    "QuantumGaussianProcess": {"noise": [1e-3, 1e-1], "scaling": [0.5, 1.0]},
+    "QuantumNeuralNetworkRegressor": {"n_layers": [1, 3]},
 }
 
 
@@ -184,6 +188,10 @@ def _regressor(name: str):
     models = {c.__name__: c for c in classes}
     # sklearn's KernelRidge has no intercept: it pulls predictions towards 0
     models["KernelRidge"] = KernelRidgeCustom
+    if name not in models:  # the quantum regressors
+        import qcml.models as qm
+
+        return getattr(qm, name)()
     return models[name]()
 
 

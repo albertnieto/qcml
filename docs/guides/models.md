@@ -95,6 +95,50 @@ what it changes.
 If a variant without the quantum ingredient does as well as the full model,
 the quantum part was not what made the model work.
 
+## Regression: predicting numbers
+
+*Classification* picks a class; *regression* predicts a number, such as a price
+or a temperature. qcml has four quantum regressors:
+
+| Model | How it works |
+| --- | --- |
+| `QuantumKernelRidge` | A quantum circuit measures how alike two data points are (the *kernel*); ordinary linear algebra does the fit. |
+| `QuantumSVR` | The same kernel, with support vector regression, which ignores small errors. |
+| `QuantumGaussianProcess` | The same kernel, and it also says how sure it is. |
+| `QuantumNeuralNetworkRegressor` | The angles of a circuit are trained step by step. |
+
+```python
+import numpy as np
+
+from qcml.models import (
+    QuantumGaussianProcess,
+    QuantumKernelRidge,
+    QuantumNeuralNetworkRegressor,
+)
+
+X = np.linspace(-2, 2, 30).reshape(-1, 1)
+y = np.sin(X[:, 0])
+
+model = QuantumKernelRidge(alpha=1e-4).fit(X, y)
+print(model.score(X, y))  # 1.0 would be a perfect fit
+
+process = QuantumGaussianProcess(noise=1e-4).fit(X, y)
+mean, std = process.predict([[0.5], [6.0]], return_std=True)  # std: how unsure
+
+network = QuantumNeuralNetworkRegressor(n_layers=2, max_steps=200)
+network.fit(X, y)
+print(network.predict([[0.5]]))
+```
+
+All four scale your data to angles themselves; `scaling` multiplies the angles.
+All take `backend=`, also a [real computer](real-hardware.md).
+
+Choosing the kernel matters. The default, `iqp_embedding_kernel`, is cheap, but
+with one feature it can only draw one smooth wave. If the fit is poor, try
+`kernel="projected_quantum_kernel"`, which can follow more shapes, and several
+values of `scaling`. Always compare with a classical model: run them side by
+side with [`run_benchmark`](benchmarking.md) and `task="regression"`.
+
 ## Classical baselines
 
 | Model | Notes |

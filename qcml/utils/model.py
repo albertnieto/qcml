@@ -82,10 +82,10 @@ def train(
 
     batch_size = model.batch_size if batch_size is None else batch_size
     batch_fn = get_batch if batch_fn is None else batch_fn
-    if batch_size % model.max_vmap != 0:
+    max_vmap = model.max_vmap or batch_size  # None: the whole batch at once
+    if batch_size % max_vmap != 0:
         raise ValueError(
-            f"Batch size ({batch_size}) must be a multiple of max_vmap "
-            f"({model.max_vmap})."
+            f"Batch size ({batch_size}) must be a multiple of max_vmap ({max_vmap})."
         )
 
     params = model.params_
@@ -102,8 +102,8 @@ def train(
 
     # note: assumes that the loss function is a sample mean of
     # some function over the input data set
-    chunked_grad_fn = chunk_grad(grad_fn, model.max_vmap)
-    chunked_loss_fn = chunk_loss(loss_fn, model.max_vmap)
+    chunked_grad_fn = chunk_grad(grad_fn, max_vmap)
+    chunked_loss_fn = chunk_loss(loss_fn, max_vmap)
 
     def update(params, opt_state, x, y):
         grads = chunked_grad_fn(params, x, y)

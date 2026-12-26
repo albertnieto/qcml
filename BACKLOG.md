@@ -343,7 +343,7 @@ A device gives only measured counts, never the state, and answers after a wait.
 Found by comparing the released packages of sQUlearn, Qiskit Machine Learning,
 Qiboml and PennyLane with qcml on 2026-12-26.
 
-- [ ] Quantum regression (predict numbers): quantum neural network regressors,
+- [x] Quantum regression (predict numbers): quantum neural network regressors,
       and ready quantum-kernel versions of SVR, kernel ridge and Gaussian
       processes. (sQUlearn)
 - [ ] Data encodings as objects that any model and kernel can take, with their

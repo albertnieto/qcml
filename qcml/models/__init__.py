@@ -57,6 +57,16 @@ from qcml.models.quantum.quantum_metric_learning import QuantumMetricLearner
 from qcml.models.quantum.quanvolutional_neural_network import (
     QuanvolutionalNeuralNetwork,
 )
+
+# __all__ lists the classifiers; the regressors are exported by name.
+from qcml.models.quantum.regression import (
+    QuantumGaussianProcess as QuantumGaussianProcess,
+)
+from qcml.models.quantum.regression import QuantumKernelRidge as QuantumKernelRidge
+from qcml.models.quantum.regression import (
+    QuantumNeuralNetworkRegressor as QuantumNeuralNetworkRegressor,
+)
+from qcml.models.quantum.regression import QuantumSVR as QuantumSVR
 from qcml.models.quantum.separable import (
     SeparableKernelClassifier,
     SeparableVariationalClassifier,
