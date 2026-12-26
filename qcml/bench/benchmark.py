@@ -588,6 +588,13 @@ def run_benchmark(
     resolved = {label: _resolve_model(spec, task) for label, spec in models.items()}
     if isinstance(backend, str):
         get_backend(backend)  # fail early on a wrong name
+    if getattr(backend, "counts_only", False) and (
+        n_jobs not in (None, 1) or (n_workers or 1) > 1
+    ):
+        raise ValueError(
+            "with a hardware backend, use n_jobs=1 and one worker: other "
+            "processes would not share its limit on shots"
+        )
     if isinstance(feature_scaling, str):
         feature_scaling = [feature_scaling]
     for _, grid in resolved.values():

@@ -56,7 +56,10 @@ def fold(circuit: Circuit, scale: int) -> Circuit:
         raise ValueError(f"scale must be a positive odd number, got {scale!r}")
     gates = list(circuit.gates)
     if scale > 1:
-        gates += [*circuit.inverse().gates, *circuit.gates] * (int(scale) // 2)
+        # the barriers stop a hardware compiler from cancelling U^-1 U
+        barrier = ("barrier", tuple(range(circuit.n_qubits)))
+        step = [barrier, *circuit.inverse().gates, barrier, *circuit.gates]
+        gates += step * (int(scale) // 2)
     return Circuit(circuit.n_qubits, gates)
 
 

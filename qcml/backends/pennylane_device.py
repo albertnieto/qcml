@@ -124,7 +124,10 @@ class BackendDevice(qml.devices.Device):
     def preprocess_transforms(self, execution_config=None):
         """Split batches and reduce every circuit to gates the backend knows."""
         program = qml.CompilePipeline()
-        program.add_transform(qml.transforms.broadcast_expand)
+        # A hardware backend takes whole batches, to send each as one job.
+        # Leaving broadcast_expand out makes PennyLane pass them on unsplit.
+        if not hasattr(self.backend, "prefetch"):
+            program.add_transform(qml.transforms.broadcast_expand)
         program.add_transform(
             qml.devices.preprocess.decompose,
             stopping_condition=_supported,
@@ -135,8 +138,52 @@ class BackendDevice(qml.devices.Device):
     def execute(self, circuits, execution_config=None):
         """Run circuits and return their measurement results."""
         if isinstance(circuits, qml.tape.QuantumScript):
-            return self._run(circuits)
-        return tuple(self._run(tape) for tape in circuits)
+            return self.execute((circuits,))[0]
+        if not hasattr(self.backend, "prefetch"):
+            return tuple(self._run(tape) for tape in circuits)
+        split = []
+        for tape in circuits:
+            if tape.batch_size is None:
+                split.append(((tape,), None))
+            else:
+                split.append(qml.transforms.broadcast_expand(tape))
+        by_shots: dict = {}
+        for tapes, _ in split:
+            for tape in tapes:
+                for shots, run in self._hardware_runs(tape):
+                    by_shots.setdefault(shots, []).append(run)
+        for shots, runs in by_shots.items():  # one job instead of many
+            self.backend.prefetch(runs, shots)
+        results = []
+        for tapes, join in split:
+            outputs = [self._run(t) for t in tapes]
+            results.append(outputs[0] if join is None else join(outputs))
+        return tuple(results)
+
+    def _hardware_runs(self, tape) -> list:
+        """``(shots, circuit)`` for each run that measuring ``tape`` will ask for.
+
+        ``shots`` is ``None`` for the backend's own number.
+        """
+        circuit = self._circuit(tape)
+        runs = []
+        for measurement in tape.measurements:
+            name = type(measurement).__name__
+            if name == "SampleMP":
+                runs.append((tape.shots.total_shots, circuit))
+            elif name == "ProbabilityMP":
+                runs.append((None, circuit))
+            elif name == "ExpectationMP":
+                observable = measurement.obs
+                if observable.name == "Projector":
+                    runs.append((None, circuit))
+                elif observable.pauli_rep is not None:
+                    words = [w for w, _ in self._words(observable)]
+                    runs += [
+                        (None, run)
+                        for run in self.backend.measurement_circuits(circuit, words)
+                    ]
+        return runs
 
     def _run(self, tape):
         run = _OneRun(self.backend, self._circuit(tape))
@@ -193,11 +240,14 @@ class BackendDevice(qml.devices.Device):
                 return run.probabilities(qubits)[index]
         if observable.pauli_rep is None:
             raise ValueError(f"BackendDevice cannot measure {observable}")
+        return run.expectation(self._words(observable))
+
+    def _words(self, observable) -> list:
         words = []
         for word, coefficient in observable.pauli_rep.items():
             letters = "".join(word.get(w, "I") for w in self.wires)
             words.append((letters, float(np.real(coefficient))))
-        return run.expectation(words)
+        return words
 
 
 def make_device(dev_type: str, wires, backend=None, **kwargs):
@@ -226,6 +276,9 @@ def qnode_settings(qnode_kwargs: dict, backend=None) -> dict:
     if backend is None:
         return qnode_kwargs
     no_gradient = "diff_method" in qnode_kwargs and qnode_kwargs["diff_method"] is None
+    # Without a gradient method JAX calls a QNode once per data point. A hardware
+    # backend needs whole batches, and no gradient is run unless one is asked for.
+    no_gradient = no_gradient and not hasattr(backend, "prefetch")
     return {
         **qnode_kwargs,
         "interface": "jax-jit",

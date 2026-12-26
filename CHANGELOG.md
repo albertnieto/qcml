@@ -10,6 +10,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `qcml.hardware`: run circuits, quantum kernels, quantum models and benchmarks
+  on real quantum computers through IBM (`pip install "qcml[ibm]"`) or Amazon
+  Braket (`qcml[braket]`), or on a `SimulatedDevice` without an account. It
+  stops at a limit of shots before anything is sent, and can collect a job
+  again after a crash. Not yet run on a real computer.
 - Three more backends: `"cirq"`, `"qutip"` and `"qulacs"`, each an optional
   install (`pip install "qcml[cirq]"` and so on). The QuTiP library is also
   used in the tests to check the Lindblad and pulse simulations independently.
@@ -22,6 +27,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - Every built-in quantum kernel takes `backend=`, to run its circuit on
   PennyLane, Qiskit or your own backend. The circuits are in
   `qcml.kernels.feature_maps`. The default, and its values, are unchanged.
+
+### Changed
+
+- `mitigation.fold` puts barriers between the copies of the circuit, so that a
+  hardware compiler cannot delete them. With a timed noise model, values from
+  folded circuits (and from zero-noise extrapolation) can change slightly.
 
 ## [0.3.0] - 2026-12-26
 

@@ -324,18 +324,19 @@ circuit description itself and are not planned yet.
 
 A device gives only measured counts, never the state, and answers after a wait.
 
-- [ ] A hardware kind of backend: send circuits as a job, with a number of shots,
+- [x] A hardware kind of backend: send circuits as a job, with a number of shots,
       wait for it, read the counts; resume a job after a crash.
-- [ ] Rewrite circuits to a device's gates and qubit connections (at first with
+- [x] Rewrite circuits to a device's gates and qubit connections (at first with
       the provider's own compiler).
-- [ ] IBM devices, through `qiskit-ibm-runtime` (optional install).
-- [ ] A second provider, to prove the interface is not tied to IBM (for example
+- [x] IBM devices, through `qiskit-ibm-runtime` (optional install).
+- [x] A second provider, to prove the interface is not tied to IBM (for example
       Amazon Braket, which reaches several kinds of hardware).
-- [ ] Before sending: show circuits, shots and the estimated time, and stop at a
+- [x] Before sending: show circuits, shots and the estimated time, and stop at a
       limit set by the user, because device time costs money.
-- [ ] Error mitigation and the measured noise model of the device work with it.
-- [ ] Tests without an account (simulated devices); one run on a real device,
-      recorded with its date and device. Needs an account of the user.
+- [x] Error mitigation and the measured noise model of the device work with it.
+- [x] Tests without an account (simulated devices).
+- [ ] One run on a real device, recorded with its date and device. Needs an
+      account of the user.
 
 ### 4. Features that other libraries have
 

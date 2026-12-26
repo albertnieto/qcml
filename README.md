@@ -22,6 +22,9 @@ classical one on this dataset?** It gives you, in one package:
   Cirq, QuTiP or Qulacs;
   read and write OpenQASM 3
   ([guide](https://albertnieto.github.io/qcml/guides/circuits/)).
+- **Real quantum computers** — send the same circuits, kernels and models to IBM
+  or Amazon Braket, with a limit on what may be spent
+  ([guide](https://albertnieto.github.io/qcml/guides/real-hardware/)).
 - **Algorithms**
   - VQE, ADAPT-VQE, SSVQE, VQD, QAOA and variational time evolution, with spin
     models and graph problems

@@ -150,6 +150,12 @@ def _backend_states(backend, circuit_of: Callable, X) -> jnp.ndarray:
 
 
 def _backend_gram(backend, circuit_of: Callable, X1, X2) -> jnp.ndarray:
+    if isinstance(backend, str):
+        backend = get_backend(backend)
+    if getattr(backend, "counts_only", False):  # a real device: no states
+        circuits1 = [circuit_of(x) for x in np.asarray(X1)]
+        circuits2 = [circuit_of(x) for x in np.asarray(X2)]
+        return jnp.asarray(backend.overlaps(circuits1, circuits2))
     return _fidelity_gram(
         _backend_states(backend, circuit_of, X1),
         _backend_states(backend, circuit_of, X2),
@@ -1145,13 +1151,19 @@ def _pqk_backend_features(
         def circuit_of(x):
             return feature_maps.hamiltonian_circuit(x, angles, step, trotter_steps)
 
-    states = _backend_states(backend, circuit_of, X)
-    values = []
+    words = []
     for factors in _pqk_observables(n_qubits, paulis, subsystem, groups):
         word = ["I"] * n_qubits
         for letter, q in factors:
             word[q] = letter
-        values.append(expectation_of_state(states, [("".join(word), 1.0)], n_qubits))
+        words.append("".join(word))
+    if isinstance(backend, str):
+        backend = get_backend(backend)
+    if getattr(backend, "counts_only", False):  # a real device: no states
+        circuits = [circuit_of(x) for x in np.asarray(X)]
+        return jnp.asarray(backend.expectations(circuits, words))
+    states = _backend_states(backend, circuit_of, X)
+    values = [expectation_of_state(states, [(w, 1.0)], n_qubits) for w in words]
     return jnp.stack(values, axis=1)
 
 
@@ -1363,7 +1375,9 @@ def _projected_gram(
         "dev_type": dev_type,
     }
     F1 = projected_quantum_features(X1, **kwargs)
-    F2 = projected_quantum_features(X2, **kwargs)
+    # The same data is measured once, so that the matrix stays symmetric when
+    # the features come from a device's random shots.
+    F2 = F1 if np.array_equal(X1, X2) else projected_quantum_features(X2, **kwargs)
     if gamma is None:
         gamma = default_projected_gamma(F2, X2.shape[1])
     return jnp.exp(-gamma_factor * gamma * _squared_distances(F1, F2))
