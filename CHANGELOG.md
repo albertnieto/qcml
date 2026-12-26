@@ -8,6 +8,13 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+qcml is now the Quantum Computational Methods Library: circuits that run on
+several backends, quantum algorithms, a much larger noise simulator and more
+machine learning. It simulates only; running on quantum hardware is planned for
+1.0.
+
 ### Added
 
 - `rescale=False` for `IQPKernelClassifier`, `SeparableKernelClassifier`,
@@ -547,6 +554,7 @@ suite, CI and contributor documentation.
 
 Last release of the 0.1 series on PyPI.
 
-[Unreleased]: https://github.com/albertnieto/qcml/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/albertnieto/qcml/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/albertnieto/qcml/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/albertnieto/qcml/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/albertnieto/qcml/compare/v.0.1.0-alpha...HEAD
