@@ -54,6 +54,7 @@ _PAULI = {
 _TOLERANCE = 1e-9
 _LISTS = (list, tuple, np.ndarray)
 # Operations without a matrix that noise is attached to in another way.
+_VIRTUAL = ("rz", "p", "z", "s", "t", "gphase")  # no pulse on the hardware
 _NOT_GATES = ("delay", "barrier", "amplitudes", "set", "if", "while")
 
 
@@ -376,6 +377,11 @@ class NoiseModel:
             arXiv:1704.03081, Eq. 44). Only :mod:`qcml.leakage` simulates it.
         seepage: Chance per gate that a leaked qubit returns (their L2).
         slow: :class:`SlowNoise` objects, errors linked in time.
+        native: The gates the hardware has, as ``{name: [qubit tuples]}``.
+            Simulating another gate is then an error, because no error is known
+            for it. ``rz``, ``p``, ``z``, ``s``, ``t`` and ``gphase`` are only
+            changes of the control's clock and always allowed. ``None``: every
+            gate is allowed.
         two_qubit_zz: A systematic error: every gate on two qubits is followed
             by ``rzz`` with this angle (in radians).
         detuning: A systematic error: during ``delay`` every waiting qubit turns
@@ -407,6 +413,7 @@ class NoiseModel:
     leakage: float = 0.0
     seepage: float = 0.0
     slow: tuple[SlowNoise, ...] = ()
+    native: dict | tuple | None = None
 
     def __post_init__(self) -> None:
         for name in (
@@ -452,6 +459,24 @@ class NoiseModel:
             if not all(v >= 0 for v in durations.values()):
                 raise ValueError("durations cannot be negative")
             object.__setattr__(self, "durations", tuple(durations.items()))
+        if self.native is not None:
+            native = dict(self.native)
+            _check_gate_names(native)
+            object.__setattr__(
+                self,
+                "native",
+                tuple((k, frozenset(map(tuple, v))) for k, v in native.items()),
+            )
+
+    def check_gate(self, name: str, qubits: tuple) -> None:
+        """Raise ``ValueError`` if the hardware does not have this gate."""
+        if self.native is None or name in _VIRTUAL:
+            return
+        if tuple(qubits) not in dict(self.native).get(name, ()):
+            raise ValueError(
+                f"the noise model has no gate {name!r} on qubits {tuple(qubits)}; "
+                "rewrite the circuit to the hardware's gates"
+            )
 
     def check_qubits(self, n_qubits: int) -> None:
         """Raise ``ValueError`` if a per-qubit list is too short for a circuit."""
