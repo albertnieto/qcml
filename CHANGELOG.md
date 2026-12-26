@@ -21,6 +21,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - Crosstalk (`GateError(..., on=...)`) and leakage to a third level
   (`qcml.leakage`).
 - Noise linked in time: `SlowNoise`, `one_over_f_noise` and drift between runs.
+- The Lindblad equation: `lindblad_channel`, and `Schedule.density_matrix` for
+  decay while pulses play.
 - Your own backends: `register_backend`, entry points in the group
   `qcml.backends`, `available_backends` and `check_backend`.
 - A quantum circuit Born machine, a model that creates new data

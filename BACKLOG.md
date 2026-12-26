@@ -296,7 +296,7 @@ The rules of "methods from papers" apply. Agent A.
 - [x] Errors that are correlated in time (drift, slow noise).
 - [x] Noise for more qubits: random trajectories (repeat a state-vector run
       with errors drawn at random) and noisy matrix product states.
-- [ ] Noise from the continuous-time equation of an open system (Lindblad),
+- [x] Noise from the continuous-time equation of an open system (Lindblad),
       including for pulse schedules.
 - [ ] Noise models of real chips, read from their published calibration data.
 - [ ] Learn a noise model from measurements on a device.

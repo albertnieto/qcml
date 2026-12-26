@@ -10,6 +10,10 @@
 
 ::: qcml.noise.one_over_f_noise
 
+::: qcml.lindblad.lindblad_channel
+
+::: qcml.lindblad.relaxation_operators
+
 ::: qcml.noise.pauli_channel
 
 ::: qcml.noise.depolarizing_channel
