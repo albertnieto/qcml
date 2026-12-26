@@ -37,8 +37,10 @@ __all__ = [
     "Channel",
     "GateError",
     "NoiseModel",
+    "SlowNoise",
     "amplitude_damping_channel",
     "depolarizing_channel",
+    "one_over_f_noise",
     "pauli_channel",
     "thermal_relaxation_channel",
 ]
@@ -284,6 +286,71 @@ class GateError:
 
 
 @dataclass(frozen=True)
+class SlowNoise:
+    r"""A qubit frequency that wanders: errors linked in time.
+
+    The qubit turns about Z at a random speed :math:`x(t)` (radians per second),
+    an *Ornstein-Uhlenbeck process*: around 0 with standard deviation ``sigma``,
+    forgetting its value over ``correlation_time``. It is the noise model of
+    Albash, Young and Jacobson (2025, arXiv:2502.12296). Only
+    :func:`qcml.trajectories.simulate_trajectories` can simulate it, and time
+    passes only during ``delay`` and ``durations``.
+
+    Args:
+        sigma: Size of the frequency changes, in radians per second.
+        correlation_time: In seconds; infinity (default) keeps one random value
+            for a whole run (*quasi-static* noise).
+        qubits: The qubits that have it, each its own process (``None``: all).
+
+    Raises:
+        ValueError: For a negative ``sigma`` or a time that is not positive.
+    """
+
+    sigma: float
+    correlation_time: float = np.inf
+    qubits: tuple[int, ...] | None = None
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.sigma < np.inf:
+            raise ValueError(f"sigma cannot be negative, got {self.sigma}")
+        if not self.correlation_time > 0:
+            raise ValueError("correlation_time must be positive")
+        if self.qubits is not None:
+            object.__setattr__(self, "qubits", tuple(self.qubits))
+
+
+def one_over_f_noise(
+    sigma: float,
+    shortest_time: float,
+    longest_time: float,
+    per_decade: int = 1,
+    qubits=None,
+) -> tuple[SlowNoise, ...]:
+    """Noise with a ``1/f`` spectrum, as a sum of slow noises.
+
+    Processes with correlation times spread evenly on a logarithmic scale and
+    equal strengths give a spectrum close to ``1/f`` between the frequencies of
+    the longest and shortest time.
+
+    Args:
+        sigma: Standard deviation of the sum, in radians per second.
+        shortest_time: Shortest correlation time, in seconds.
+        longest_time: Longest one.
+        per_decade: Processes for each factor of 10 in time.
+        qubits: As for :class:`SlowNoise`.
+
+    Raises:
+        ValueError: If the times do not fit.
+    """
+    if not 0 < shortest_time < longest_time < np.inf or per_decade < 1:
+        raise ValueError("need 0 < shortest_time < longest_time, per_decade >= 1")
+    count = int(round(np.log10(longest_time / shortest_time) * per_decade)) + 1
+    times = np.geomspace(shortest_time, longest_time, max(count, 2))
+    each = sigma / np.sqrt(len(times))
+    return tuple(SlowNoise(each, float(t), qubits) for t in times)
+
+
+@dataclass(frozen=True)
 class NoiseModel:
     """Errors added while simulating.
 
@@ -308,6 +375,7 @@ class NoiseModel:
             one (the leakage rate L1 of Wood and Gambetta, 2017,
             arXiv:1704.03081, Eq. 44). Only :mod:`qcml.leakage` simulates it.
         seepage: Chance per gate that a leaked qubit returns (their L2).
+        slow: :class:`SlowNoise` objects, errors linked in time.
         two_qubit_zz: A systematic error: every gate on two qubits is followed
             by ``rzz`` with this angle (in radians).
         detuning: A systematic error: during ``delay`` every waiting qubit turns
@@ -338,6 +406,7 @@ class NoiseModel:
     durations: dict | tuple | None = None
     leakage: float = 0.0
     seepage: float = 0.0
+    slow: tuple[SlowNoise, ...] = ()
 
     def __post_init__(self) -> None:
         for name in (
@@ -374,6 +443,9 @@ class NoiseModel:
         object.__setattr__(self, "errors", tuple(self.errors))
         if not all(isinstance(e, GateError) for e in self.errors):
             raise ValueError("errors must be GateError objects")
+        object.__setattr__(self, "slow", tuple(self.slow))
+        if not all(isinstance(p, SlowNoise) for p in self.slow):
+            raise ValueError("slow must be SlowNoise objects")
         if self.durations is not None:
             durations = dict(self.durations)
             _check_gate_names(k if isinstance(k, str) else k[0] for k in durations)

@@ -71,6 +71,10 @@ class _DensityMatrix:
         kraus = [np.array([[1, 0], [0, 0]]), np.array([[0, 1], [0, 0]])]
         return self.channel(rho, kraus, (qubit,))
 
+    def elapse(self, rho, qubit: int, seconds: float):
+        """``qubit`` lives through ``seconds``, for errors that need the time."""
+        return rho
+
     def after_gate(self, rho, qubits: tuple):
         """Errors of a kind that only some simulators have."""
         return rho
@@ -108,6 +112,10 @@ def _each(branches: dict, channels, qubit: int, ops) -> dict:
     return out
 
 
+def _elapse(branches: dict, qubit: int, seconds: float, ops) -> dict:
+    return {k: ops.elapse(x, qubit, seconds) for k, x in branches.items()}
+
+
 class _Clock:
     """When each qubit becomes free, used only if operations take time."""
 
@@ -127,6 +135,7 @@ class _Clock:
             if idle > 0:
                 channels = self.noise.delay_channels(idle, q)
                 branches = _each(branches, channels, q, self.ops)
+                branches = _elapse(branches, q, idle, self.ops)
                 self.free[q] = until
         return branches
 
@@ -155,6 +164,7 @@ def _run(gates, branches: dict, noise: NoiseModel, ops) -> dict:
             out = branches
             for q in qubits:
                 out = _each(out, noise.delay_channels(seconds, q), q, ops)
+                out = _elapse(out, q, seconds, ops)
                 clock.free[q] += seconds
         elif name == "measure":
             (q,), bit = qubits, int(values[0])
@@ -197,6 +207,8 @@ def _run(gates, branches: dict, noise: NoiseModel, ops) -> dict:
                 if seconds and name not in ("measure", "reset"):
                     channels = noise.relaxation_channels(seconds, q)
                     branches = _each(branches, channels, q, ops)
+                if seconds:
+                    branches = _elapse(branches, q, seconds, ops)
                 clock.free[q] += seconds
     return clock.wait(branches, range(n))
 
@@ -216,6 +228,13 @@ def _loop(condition, body, branches: dict, noise: NoiseModel, ops) -> dict:
     raise ValueError(
         f"a while loop does not end: still running after {MAX_LOOP} rounds"
     )
+
+
+def _refuse_slow(noise: NoiseModel) -> None:
+    if noise.slow:
+        raise ValueError(
+            "noise that is linked in time needs qcml.trajectories.simulate_trajectories"
+        )
 
 
 def simulate(
@@ -245,6 +264,7 @@ def simulate(
     noise.check_qubits(n)
     if noise.leakage or noise.seepage:
         raise ValueError("leakage needs three levels: use qcml.leakage")
+    _refuse_slow(noise)
     rho = np.outer(start, np.conj(start)).reshape((2,) * (2 * n))
     branches = _run(gates, {(0,) * n_bits: rho}, noise, _DensityMatrix(n))
     return {key: rho.reshape(2**n, 2**n) for key, rho in branches.items()}

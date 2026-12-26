@@ -175,6 +175,7 @@ def simulate_leakage(circuit: Circuit, noise: NoiseModel, params=None) -> Leakag
     if n > MAX_QUBITS:
         raise ValueError(f"{n} qubits are too many with leakage (limit {MAX_QUBITS})")
     noise.check_qubits(n)
+    density._refuse_slow(noise)
     params = np.asarray(circuit.check_params(params), dtype=float)
     if params.ndim != 1:
         raise ValueError("one set of parameters")
