@@ -78,6 +78,10 @@ import jax.numpy as jnp
 import numpy as np
 import pennylane as qml
 
+from qcml.backends import get_backend
+from qcml.backends.base import expectation_of_state
+from qcml.kernels import feature_maps
+
 logger = logging.getLogger(__name__)
 jax.config.update("jax_enable_x64", True)
 
@@ -135,6 +139,21 @@ def _map_in_chunks(fn: Callable, X: jnp.ndarray) -> jnp.ndarray:
     padded = jnp.pad(X, ((0, n_pad), (0, 0)))
     chunks = [fn(padded[i : i + _CHUNK_SIZE]) for i in range(0, n + n_pad, _CHUNK_SIZE)]
     return jnp.concatenate(chunks)[:n]
+
+
+def _backend_states(backend, circuit_of: Callable, X) -> jnp.ndarray:
+    """The states of ``circuit_of(x)`` for every row, run on ``backend``."""
+    if isinstance(backend, str):
+        backend = get_backend(backend)
+    states = [np.asarray(backend.state(circuit_of(x))) for x in np.asarray(X)]
+    return jnp.asarray(np.stack(states), dtype=jnp.complex128)
+
+
+def _backend_gram(backend, circuit_of: Callable, X1, X2) -> jnp.ndarray:
+    return _fidelity_gram(
+        _backend_states(backend, circuit_of, X1),
+        _backend_states(backend, circuit_of, X2),
+    )
 
 
 def _fidelity_gram(states1: jnp.ndarray, states2: jnp.ndarray) -> jnp.ndarray:
@@ -204,7 +223,14 @@ def _separable_states_fn(encoding_layers: int) -> Callable:
     return jax.jit(jax.vmap(jax.vmap(qubit_state)))
 
 
-def _separable_gram(X1, X2, encoding_layers: int = 1, scale: float = 1.0):
+def _separable_gram(X1, X2, encoding_layers: int = 1, scale: float = 1.0, backend=None):
+    if backend is not None:
+        return _backend_gram(
+            backend,
+            lambda x: feature_maps.separable_circuit(x, int(encoding_layers)),
+            scale * _as_matrix(X1),
+            scale * _as_matrix(X2),
+        )
     states_fn = _separable_states_fn(int(encoding_layers))
     states1 = _map_in_chunks(states_fn, scale * _as_matrix(X1))
     states2 = _map_in_chunks(states_fn, scale * _as_matrix(X2))
@@ -212,7 +238,9 @@ def _separable_gram(X1, X2, encoding_layers: int = 1, scale: float = 1.0):
 
 
 @_with_gram_matrix(_separable_gram)
-def separable_kernel(x1, x2, encoding_layers: int = 1, scale: float = 1.0):
+def separable_kernel(
+    x1, x2, encoding_layers: int = 1, scale: float = 1.0, backend=None
+):
     r"""Fidelity kernel of a product (unentangled) embedding.
 
     Every feature ``x_i`` is encoded on its own qubit by ``L`` layers of a fixed
@@ -233,6 +261,9 @@ def separable_kernel(x1, x2, encoding_layers: int = 1, scale: float = 1.0):
         x2: Second input vector with shape ``(n_features,)``.
         encoding_layers: Number of layers ``L``.
         scale: The data are multiplied by this before encoding.
+        backend: Run the circuits of :mod:`qcml.kernels.feature_maps` on this
+            backend (a name or a :class:`~qcml.backends.base.Backend`) instead of
+            the built-in simulation. The values are the same.
 
     Returns:
         A scalar in ``[0, 1]``.
@@ -244,7 +275,12 @@ def separable_kernel(x1, x2, encoding_layers: int = 1, scale: float = 1.0):
         1.0
     """
     return _pairwise(
-        _separable_gram, x1, x2, encoding_layers=encoding_layers, scale=scale
+        _separable_gram,
+        x1,
+        x2,
+        encoding_layers=encoding_layers,
+        scale=scale,
+        backend=backend,
     )
 
 
@@ -266,15 +302,24 @@ def _angle_states_fn(rotation: str) -> Callable:
     return jax.jit(jax.vmap(jax.vmap(lambda x: gate(x) @ ket0)))
 
 
-def _angle_gram(X1, X2, rotation: str = "Y", scale: float = 1.0):
-    states_fn = _angle_states_fn(rotation)
+def _angle_gram(X1, X2, rotation: str = "Y", scale: float = 1.0, backend=None):
+    states_fn = _angle_states_fn(rotation)  # also checks the rotation
+    if backend is not None:
+        return _backend_gram(
+            backend,
+            lambda x: feature_maps.angle_circuit(x, rotation),
+            scale * _as_matrix(X1),
+            scale * _as_matrix(X2),
+        )
     states1 = _map_in_chunks(states_fn, scale * _as_matrix(X1))
     states2 = _map_in_chunks(states_fn, scale * _as_matrix(X2))
     return _product_fidelity_gram(states1, states2)
 
 
 @_with_gram_matrix(_angle_gram)
-def angle_embedding_kernel(x1, x2, rotation: str = "Y", scale: float = 1.0):
+def angle_embedding_kernel(
+    x1, x2, rotation: str = "Y", scale: float = 1.0, backend=None
+):
     r"""Fidelity kernel of angle encoding (one rotation per feature).
 
     .. math::
@@ -292,6 +337,9 @@ def angle_embedding_kernel(x1, x2, rotation: str = "Y", scale: float = 1.0):
         x2: Second input vector with shape ``(n_features,)``.
         rotation: Rotation axis, ``"X"``, ``"Y"`` or ``"Z"``.
         scale: The data are multiplied by this before encoding.
+        backend: Run the circuits of :mod:`qcml.kernels.feature_maps` on this
+            backend (a name or a :class:`~qcml.backends.base.Backend`) instead of
+            the built-in simulation. The values are the same.
 
     Returns:
         A scalar in ``[0, 1]``.
@@ -301,7 +349,9 @@ def angle_embedding_kernel(x1, x2, rotation: str = "Y", scale: float = 1.0):
         >>> round(float(angle_embedding_kernel(np.array([0.0]), np.array([np.pi / 2]))), 6)
         0.5
     """
-    return _pairwise(_angle_gram, x1, x2, rotation=rotation, scale=scale)
+    return _pairwise(
+        _angle_gram, x1, x2, rotation=rotation, scale=scale, backend=backend
+    )
 
 
 def _amplitude_states(X, pad_with: float, normalize: bool):
@@ -325,14 +375,20 @@ def _amplitude_states(X, pad_with: float, normalize: bool):
     return states / norms
 
 
-def _amplitude_gram(X1, X2, pad_with: float = 0.0, normalize: bool = True):
+def _amplitude_gram(
+    X1, X2, pad_with: float = 0.0, normalize: bool = True, backend=None
+):
     states1 = _amplitude_states(X1, pad_with, normalize)
     states2 = _amplitude_states(X2, pad_with, normalize)
+    if backend is not None:
+        return _backend_gram(backend, feature_maps.amplitude_circuit, states1, states2)
     return (states1 @ states2.T) ** 2
 
 
 @_with_gram_matrix(_amplitude_gram)
-def amplitude_embedding_kernel(x1, x2, pad_with: float = 0.0, normalize: bool = True):
+def amplitude_embedding_kernel(
+    x1, x2, pad_with: float = 0.0, normalize: bool = True, backend=None
+):
     r"""Fidelity kernel of amplitude encoding.
 
     The feature vector is padded with ``pad_with`` to length
@@ -352,6 +408,9 @@ def amplitude_embedding_kernel(x1, x2, pad_with: float = 0.0, normalize: bool = 
         pad_with: Value used to pad the vectors to a power of two.
         normalize: Normalise the padded vectors to unit length. If ``False``,
             they must already have norm 1.
+        backend: Run the circuits of :mod:`qcml.kernels.feature_maps` on this
+            backend (a name or a :class:`~qcml.backends.base.Backend`) instead of
+            the built-in simulation. The values are the same.
 
     Returns:
         A scalar in ``[0, 1]``.
@@ -364,7 +423,9 @@ def amplitude_embedding_kernel(x1, x2, pad_with: float = 0.0, normalize: bool = 
         >>> round(float(amplitude_embedding_kernel(np.array([1.0, 0.0]), np.array([1.0, 1.0]))), 6)
         0.5
     """
-    return _pairwise(_amplitude_gram, x1, x2, pad_with=pad_with, normalize=normalize)
+    return _pairwise(
+        _amplitude_gram, x1, x2, pad_with=pad_with, normalize=normalize, backend=backend
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -423,8 +484,21 @@ def _iqp_gram(
     feature_map: str = "pennylane",
     dev_type: str = DEFAULT_DEVICE,
     scale: float = 1.0,
+    backend=None,
 ):
     X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
+    if backend is not None:
+        if feature_map not in _IQP_FEATURE_MAPS:
+            raise ValueError(
+                f"Unknown feature_map {feature_map!r}. "
+                f"Expected one of {_IQP_FEATURE_MAPS}."
+            )
+        return _backend_gram(
+            backend,
+            lambda x: feature_maps.iqp_circuit(x, int(repeats), feature_map),
+            X1,
+            X2,
+        )
     states_fn = _iqp_states_fn(X1.shape[1], int(repeats), feature_map, dev_type)
     return _fidelity_gram(_map_in_chunks(states_fn, X1), _map_in_chunks(states_fn, X2))
 
@@ -437,6 +511,7 @@ def iqp_embedding_kernel(
     feature_map: str = "pennylane",
     dev_type: str = DEFAULT_DEVICE,
     scale: float = 1.0,
+    backend=None,
 ):
     r"""Fidelity kernel of an IQP-style embedding.
 
@@ -474,6 +549,9 @@ def iqp_embedding_kernel(
         feature_map: ``"pennylane"`` or ``"havlicek"``.
         dev_type: PennyLane device used to simulate the state.
         scale: The data are multiplied by this before encoding.
+        backend: Run the circuits of :mod:`qcml.kernels.feature_maps` on this
+            backend (a name or a :class:`~qcml.backends.base.Backend`) instead of
+            the built-in simulation. The values are the same.
 
     Returns:
         A scalar in ``[0, 1]``.
@@ -495,6 +573,7 @@ def iqp_embedding_kernel(
         feature_map=feature_map,
         dev_type=dev_type,
         scale=scale,
+        backend=backend,
     )
 
 
@@ -590,9 +669,25 @@ def _pauli_gram(
     repeats: int = 2,
     entanglement: str = "full",
     scale: float = 1.0,
+    backend=None,
 ):
     X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
     paulis = (paulis,) if isinstance(paulis, str) else tuple(paulis)
+    if backend is not None:
+        for pauli in paulis:
+            if not pauli or set(pauli) - set("XYZ"):
+                raise ValueError(f"A Pauli string uses only X, Y and Z, got {pauli!r}.")
+        terms = [
+            (group, pauli)
+            for pauli in paulis
+            for group in _qubit_groups(X1.shape[1], len(pauli), entanglement)
+        ]
+        return _backend_gram(
+            backend,
+            lambda x: feature_maps.pauli_circuit(x, terms, int(repeats)),
+            X1,
+            X2,
+        )
     states_fn = _pauli_states_fn(X1.shape[1], paulis, int(repeats), entanglement)
     return _fidelity_gram(_map_in_chunks(states_fn, X1), _map_in_chunks(states_fn, X2))
 
@@ -605,6 +700,7 @@ def pauli_feature_map_kernel(
     repeats: int = 2,
     entanglement: str = "full",
     scale: float = 1.0,
+    backend=None,
 ):
     r"""Fidelity kernel of a Pauli feature map (as in Qiskit).
 
@@ -631,6 +727,9 @@ def pauli_feature_map_kernel(
             ``"linear"`` (neighbours) or ``"circular"`` (neighbours, closing
             the ring).
         scale: The data are multiplied by this before encoding.
+        backend: Run the circuits of :mod:`qcml.kernels.feature_maps` on this
+            backend (a name or a :class:`~qcml.backends.base.Backend`) instead of
+            the built-in simulation. The values are the same.
 
     Returns:
         A scalar in ``[0, 1]``.
@@ -653,15 +752,18 @@ def pauli_feature_map_kernel(
         repeats=repeats,
         entanglement=entanglement,
         scale=scale,
+        backend=backend,
     )
 
 
-def _z_gram(X1, X2, repeats: int = 2, scale: float = 1.0):
-    return _pauli_gram(X1, X2, paulis=("Z",), repeats=repeats, scale=scale)
+def _z_gram(X1, X2, repeats: int = 2, scale: float = 1.0, backend=None):
+    return _pauli_gram(
+        X1, X2, paulis=("Z",), repeats=repeats, scale=scale, backend=backend
+    )
 
 
 @_with_gram_matrix(_z_gram)
-def z_feature_map_kernel(x1, x2, repeats: int = 2, scale: float = 1.0):
+def z_feature_map_kernel(x1, x2, repeats: int = 2, scale: float = 1.0, backend=None):
     r"""Fidelity kernel of the Z feature map: no entanglement.
 
     :func:`pauli_feature_map_kernel` with ``paulis=("Z",)``. With one layer it
@@ -673,14 +775,24 @@ def z_feature_map_kernel(x1, x2, repeats: int = 2, scale: float = 1.0):
         x2: Second input vector with shape ``(n_features,)``.
         repeats: Number of layers.
         scale: The data are multiplied by this before encoding.
+        backend: Run the circuits of :mod:`qcml.kernels.feature_maps` on this
+            backend (a name or a :class:`~qcml.backends.base.Backend`) instead of
+            the built-in simulation. The values are the same.
 
     Returns:
         A scalar in ``[0, 1]``.
     """
-    return _pairwise(_z_gram, x1, x2, repeats=repeats, scale=scale)
+    return _pairwise(_z_gram, x1, x2, repeats=repeats, scale=scale, backend=backend)
 
 
-def _zz_gram(X1, X2, repeats: int = 2, entanglement: str = "full", scale: float = 1.0):
+def _zz_gram(
+    X1,
+    X2,
+    repeats: int = 2,
+    entanglement: str = "full",
+    scale: float = 1.0,
+    backend=None,
+):
     return _pauli_gram(
         X1,
         X2,
@@ -688,12 +800,18 @@ def _zz_gram(X1, X2, repeats: int = 2, entanglement: str = "full", scale: float 
         repeats=repeats,
         entanglement=entanglement,
         scale=scale,
+        backend=backend,
     )
 
 
 @_with_gram_matrix(_zz_gram)
 def zz_feature_map_kernel(
-    x1, x2, repeats: int = 2, entanglement: str = "full", scale: float = 1.0
+    x1,
+    x2,
+    repeats: int = 2,
+    entanglement: str = "full",
+    scale: float = 1.0,
+    backend=None,
 ):
     r"""Fidelity kernel of the ZZ feature map (Havlíček et al., 2019).
 
@@ -707,6 +825,9 @@ def zz_feature_map_kernel(
         repeats: Number of layers.
         entanglement: ``"full"``, ``"linear"`` or ``"circular"``.
         scale: The data are multiplied by this before encoding.
+        backend: Run the circuits of :mod:`qcml.kernels.feature_maps` on this
+            backend (a name or a :class:`~qcml.backends.base.Backend`) instead of
+            the built-in simulation. The values are the same.
 
     Returns:
         A scalar in ``[0, 1]``.
@@ -718,6 +839,7 @@ def zz_feature_map_kernel(
         repeats=repeats,
         entanglement=entanglement,
         scale=scale,
+        backend=backend,
     )
 
 
@@ -763,11 +885,23 @@ def _hardware_efficient_gram(
     entangler: str = "CNOT",
     entanglement: str = "linear",
     scale: float = 1.0,
+    backend=None,
 ):
     X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
     states_fn = _hardware_efficient_states_fn(
         X1.shape[1], int(layers), tuple(rotations), entangler, entanglement
     )
+    if backend is not None:
+        n = X1.shape[1]
+        pairs = _qubit_groups(n, 2, entanglement) if n > 1 else []
+        return _backend_gram(
+            backend,
+            lambda x: feature_maps.hardware_efficient_circuit(
+                x, pairs, int(layers), tuple(rotations), entangler
+            ),
+            X1,
+            X2,
+        )
     return _fidelity_gram(_map_in_chunks(states_fn, X1), _map_in_chunks(states_fn, X2))
 
 
@@ -780,6 +914,7 @@ def hardware_efficient_kernel(
     entangler: str = "CNOT",
     entanglement: str = "linear",
     scale: float = 1.0,
+    backend=None,
 ):
     r"""Fidelity kernel of a "hardware-efficient" embedding.
 
@@ -798,6 +933,9 @@ def hardware_efficient_kernel(
         entangler: ``"CNOT"`` or ``"CZ"``.
         entanglement: ``"linear"``, ``"circular"`` or ``"full"``.
         scale: The data are multiplied by this before encoding.
+        backend: Run the circuits of :mod:`qcml.kernels.feature_maps` on this
+            backend (a name or a :class:`~qcml.backends.base.Backend`) instead of
+            the built-in simulation. The values are the same.
 
     Returns:
         A scalar in ``[0, 1]``.
@@ -820,6 +958,7 @@ def hardware_efficient_kernel(
         entangler=entangler,
         entanglement=entanglement,
         scale=scale,
+        backend=backend,
     )
 
 
@@ -855,7 +994,9 @@ def _covariant_states_fn(n_qubits: int, edges: tuple, fiducial_angle: float):
     return jax.jit(jax.vmap(state))
 
 
-def _covariant_gram(X1, X2, edges=None, fiducial_angle: float = np.pi / 2):
+def _covariant_gram(
+    X1, X2, edges=None, fiducial_angle: float = np.pi / 2, backend=None
+):
     X1, X2 = _as_matrix(X1), _as_matrix(X2)
     if X1.shape[1] % 2 or X1.shape[1] != X2.shape[1]:
         raise ValueError(
@@ -866,12 +1007,21 @@ def _covariant_gram(X1, X2, edges=None, fiducial_angle: float = np.pi / 2):
         edges = [(q, q + 1) for q in range(n_qubits - 1)]
     states_fn = _covariant_states_fn(
         n_qubits, tuple(map(tuple, edges)), float(fiducial_angle)
-    )
+    )  # also checks the edges
+    if backend is not None:
+        return _backend_gram(
+            backend,
+            lambda x: feature_maps.covariant_circuit(x, edges, float(fiducial_angle)),
+            X1,
+            X2,
+        )
     return _fidelity_gram(_map_in_chunks(states_fn, X1), _map_in_chunks(states_fn, X2))
 
 
 @_with_gram_matrix(_covariant_gram)
-def covariant_kernel(x1, x2, edges=None, fiducial_angle: float = np.pi / 2):
+def covariant_kernel(
+    x1, x2, edges=None, fiducial_angle: float = np.pi / 2, backend=None
+):
     r"""Covariant quantum kernel for data made of qubit rotations (Glick et al.).
 
     A covariant kernel is for data that are elements of a **group** (here:
@@ -898,6 +1048,9 @@ def covariant_kernel(x1, x2, edges=None, fiducial_angle: float = np.pi / 2):
         x2: Second input, shape ``(2 * n_qubits,)``.
         edges: Pairs of qubits joined by a CZ gate. Default: a chain.
         fiducial_angle: :math:`\lambda`.
+        backend: Run the circuits of :mod:`qcml.kernels.feature_maps` on this
+            backend (a name or a :class:`~qcml.backends.base.Backend`) instead of
+            the built-in simulation. The values are the same.
 
     Returns:
         A scalar in ``[0, 1]``.
@@ -916,7 +1069,12 @@ def covariant_kernel(x1, x2, edges=None, fiducial_angle: float = np.pi / 2):
         1.0
     """
     return _pairwise(
-        _covariant_gram, x1, x2, edges=edges, fiducial_angle=fiducial_angle
+        _covariant_gram,
+        x1,
+        x2,
+        edges=edges,
+        fiducial_angle=fiducial_angle,
+        backend=backend,
     )
 
 
@@ -942,6 +1100,59 @@ def _haar_random_rotation_angles(n_qubits: int, seed: int) -> np.ndarray:
         [2 * np.pi * u[:, 0], np.arccos(1 - 2 * u[:, 1]), 2 * np.pi * u[:, 2]],
         axis=1,
     )
+
+
+def _pqk_observables(n_qubits: int, paulis: str, subsystem: int, groups: str) -> list:
+    """The measured Pauli strings, each as ``[(letter, qubit), ...]``."""
+    if not 1 <= subsystem <= n_qubits:
+        raise ValueError(f"subsystem must be between 1 and {n_qubits} qubits.")
+    # every Pauli string on a group, except the identity (it is always 1)
+    strings = [
+        word
+        for word in itertools.product("I" + paulis, repeat=subsystem)
+        if set(word) != {"I"}
+    ]
+    return [
+        [(letter, q) for letter, q in zip(word, group, strict=True) if letter != "I"]
+        for word in strings
+        for group in _qubit_groups(n_qubits, subsystem, groups)
+    ]
+
+
+def _pqk_backend_features(
+    backend,
+    X,
+    embedding: str,
+    t: float,
+    trotter_steps: int,
+    seed: int,
+    paulis: str,
+    subsystem: int,
+    groups: str,
+) -> jnp.ndarray:
+    n_features = X.shape[1]
+    if embedding == "IQP":
+        n_qubits = n_features
+
+        def circuit_of(x):
+            return feature_maps.iqp_circuit(x, 2)
+
+    else:
+        n_qubits = n_features + 1
+        angles = _haar_random_rotation_angles(n_qubits, seed)
+        step = 2.0 * t * n_features / trotter_steps
+
+        def circuit_of(x):
+            return feature_maps.hamiltonian_circuit(x, angles, step, trotter_steps)
+
+    states = _backend_states(backend, circuit_of, X)
+    values = []
+    for factors in _pqk_observables(n_qubits, paulis, subsystem, groups):
+        word = ["I"] * n_qubits
+        for letter, q in factors:
+            word[q] = letter
+        values.append(expectation_of_state(states, [("".join(word), 1.0)], n_qubits))
+    return jnp.stack(values, axis=1)
 
 
 @functools.lru_cache(maxsize=64)
@@ -985,20 +1196,8 @@ def _pqk_features_fn(
             f"Unknown embedding {embedding!r}. Expected one of {_PQK_EMBEDDINGS}."
         )
 
-    if not 1 <= subsystem <= n_qubits:
-        raise ValueError(f"subsystem must be between 1 and {n_qubits} qubits.")
+    observables = _pqk_observables(n_qubits, paulis, subsystem, groups)
     gates = {"X": qml.PauliX, "Y": qml.PauliY, "Z": qml.PauliZ}
-    # every Pauli string on a group, except the identity (it is always 1)
-    strings = [
-        word
-        for word in itertools.product("I" + paulis, repeat=subsystem)
-        if set(word) != {"I"}
-    ]
-    observables = [
-        [(letter, q) for letter, q in zip(word, group, strict=True) if letter != "I"]
-        for word in strings
-        for group in _qubit_groups(n_qubits, subsystem, groups)
-    ]
     dev = qml.device(dev_type, wires=n_qubits)
 
     def observable(factors):
@@ -1024,6 +1223,7 @@ def projected_quantum_features(
     paulis: str = "XYZ",
     subsystem: int = 1,
     groups: str = "linear",
+    backend=None,
 ):
     r"""Single-qubit Pauli expectation values of the embedded states.
 
@@ -1073,6 +1273,9 @@ def projected_quantum_features(
         groups: Which groups of qubits, for ``subsystem > 1``: ``"linear"``
             (neighbours), ``"circular"`` (neighbours, closing the ring) or
             ``"full"`` (all).
+        backend: Run the circuits of :mod:`qcml.kernels.feature_maps` on this
+            backend (a name or a :class:`~qcml.backends.base.Backend`) instead of
+            the built-in simulation. The values are the same.
 
     Returns:
         Array of shape ``(n_samples, n_strings * n_groups)`` with values in
@@ -1083,6 +1286,7 @@ def projected_quantum_features(
         ValueError: If ``embedding`` or a measurement setting is unknown.
     """
     X = scale * _as_matrix(X)
+    # also checks the settings
     features_fn = _pqk_features_fn(
         X.shape[1],
         embedding,
@@ -1094,6 +1298,18 @@ def projected_quantum_features(
         int(subsystem),
         groups,
     )
+    if backend is not None:
+        return _pqk_backend_features(
+            backend,
+            X,
+            embedding,
+            float(t),
+            int(trotter_steps),
+            int(seed),
+            paulis,
+            int(subsystem),
+            groups,
+        )
     return _map_in_chunks(features_fn, X)
 
 
@@ -1131,9 +1347,11 @@ def _projected_gram(
     paulis: str = "XYZ",
     subsystem: int = 1,
     groups: str = "linear",
+    backend=None,
 ):
     X1, X2 = _as_matrix(X1), _as_matrix(X2)
     kwargs = {
+        "backend": backend,
         "scale": scale,
         "paulis": paulis,
         "subsystem": subsystem,
@@ -1166,6 +1384,7 @@ def projected_quantum_kernel(
     paulis: str = "XYZ",
     subsystem: int = 1,
     groups: str = "linear",
+    backend=None,
 ):
     r"""Projected quantum kernel (Huang et al., 2021, Eq. 9 and Eq. L6).
 
@@ -1209,6 +1428,9 @@ def projected_quantum_kernel(
             :func:`projected_quantum_features`.
         subsystem: Number of qubits in each measured group.
         groups: ``"linear"``, ``"circular"`` or ``"full"``.
+        backend: Run the circuits of :mod:`qcml.kernels.feature_maps` on this
+            backend (a name or a :class:`~qcml.backends.base.Backend`) instead of
+            the built-in simulation. The values are the same.
 
     Returns:
         A scalar in ``(0, 1]``.
@@ -1237,4 +1459,5 @@ def projected_quantum_kernel(
         paulis=paulis,
         subsystem=subsystem,
         groups=groups,
+        backend=backend,
     )

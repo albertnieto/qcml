@@ -93,6 +93,25 @@ k(x, y) = \exp\!\Big(-\gamma \sum_{q}\sum_{P \in \{X,Y,Z\}}
     the bandwidth from, so it needs an explicit `gamma`. `gram_matrix` sets it
     from the data.
 
+### On another backend
+
+By default the quantum kernels use a fast built-in simulation. With
+`backend=`, the same circuits run on a backend instead: `"pennylane"`,
+`"qiskit"`, or [your own](circuits.md). The numbers are the same; it is slower,
+because each data point is run on its own.
+
+```python
+import numpy as np
+
+from qcml.kernels import quantum_kernels as qk
+
+X = np.array([[0.1, 0.2], [0.3, 0.4]])
+K = qk.zz_feature_map_kernel.gram_matrix(X, X, backend="pennylane")
+print(np.round(np.asarray(K), 4))
+```
+
+The circuits themselves are in `qcml.kernels.feature_maps`.
+
 ## Classical kernels
 
 | Kernel | Formula (`x`, `y` are vectors) | Settings |

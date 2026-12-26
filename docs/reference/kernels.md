@@ -18,6 +18,8 @@
         - projected_quantum_features
         - default_projected_gamma
 
+::: qcml.kernels.feature_maps
+
 ## Classical kernels
 
 Each kernel takes `backend="numpy"`, `"jax"` or `"torch"`.

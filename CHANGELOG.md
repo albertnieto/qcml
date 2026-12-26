@@ -8,6 +8,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- Every built-in quantum kernel takes `backend=`, to run its circuit on
+  PennyLane, Qiskit or your own backend. The circuits are in
+  `qcml.kernels.feature_maps`. The default, and its values, are unchanged.
+
 ## [0.3.0] - 2026-12-26
 
 qcml is now the Quantum Computational Methods Library: circuits that run on
