@@ -92,6 +92,13 @@ class _Trajectory:
             len(total) - 1,
         )
 
+    def reset(self, state, qubit: int):
+        kraus = [np.array([[1, 0], [0, 0]]), np.array([[0, 1], [0, 0]])]
+        return self.channel(state, kraus, (qubit,))
+
+    def after_gate(self, state, qubits: tuple):
+        return state
+
     def weight(self, state) -> float:
         return 1.0
 
@@ -249,6 +256,8 @@ def simulate_trajectories(
             "use method='mps'"
         )
     noise.check_qubits(n)
+    if noise.leakage or noise.seepage:
+        raise ValueError("leakage needs three levels: use qcml.leakage")
     if observable is not None:
         observable = list(observable)
         _check_words(observable, n)

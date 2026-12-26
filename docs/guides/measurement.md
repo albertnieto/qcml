@@ -114,6 +114,33 @@ print(backend.expectation(bell, [("ZZ", 1.0)], noise=noise))
 Operations that are not listed take no time, such as `rz` on many devices.
 Without `durations`, `t1` and `t2` act only during `delay`.
 
+### Crosstalk and leakage
+
+*Crosstalk* is a gate disturbing qubits it does not act on. Give a `GateError`
+the other qubits in `on`:
+
+```python
+noise = NoiseModel(
+    errors=[
+        # each cx on qubits 0, 1 flips the phase of qubit 2 now and then
+        GateError(pauli_channel({"Z": 0.02}), ["cx"], qubits=[0, 1], on=[2]),
+    ]
+)
+```
+
+*Leakage* is a qubit leaving its two states 0 and 1 for a higher one.
+`leakage` is the chance per gate that this happens, `seepage` the chance that it
+comes back. `qcml.leakage` simulates it with three states per qubit (up to 7
+qubits). A leaked qubit is read as 1, and gates do nothing to it.
+
+```python
+from qcml.leakage import simulate_leakage
+
+result = simulate_leakage(bell, NoiseModel(leakage=0.01, seepage=0.02))
+print(result.leaked.round(4))  # the chance that each qubit has leaked
+print(result.probabilities.round(3))
+```
+
 ### Noise for more qubits
 
 The exact simulation of noise stores a *density matrix* and stops at 12 qubits.

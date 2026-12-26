@@ -15,6 +15,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
   `t1` and `t2` also act during gates and while qubits wait.
 - `qcml.trajectories`: noisy circuits on more qubits, with errors drawn at
   random, on state vectors or matrix product states.
+- Crosstalk (`GateError(..., on=...)`) and leakage to a third level
+  (`qcml.leakage`).
 - Your own backends: `register_backend`, entry points in the group
   `qcml.backends`, `available_backends` and `check_backend`.
 - A quantum circuit Born machine, a model that creates new data

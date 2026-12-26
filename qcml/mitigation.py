@@ -372,6 +372,8 @@ def probabilistic_error_cancellation(
         noise.amplitude_damping
         or noise.two_qubit_zz
         or noise.errors
+        or noise.leakage
+        or noise.seepage
         or noise.durations is not None
     ):
         raise ValueError("only depolarizing noise can be cancelled")

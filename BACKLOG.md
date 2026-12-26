@@ -291,7 +291,7 @@ The rules of "methods from papers" apply. Agent A.
 - [x] Different errors for each qubit, each pair and each kind of gate.
 - [x] Gates take time, so relaxation (T1, T2) also acts during gates and on
       qubits that wait.
-- [ ] Errors that affect neighbouring qubits (crosstalk), and qubits leaking to
+- [x] Errors that affect neighbouring qubits (crosstalk), and qubits leaking to
       a third level.
 - [ ] Errors that are correlated in time (drift, slow noise).
 - [x] Noise for more qubits: random trajectories (repeat a state-vector run

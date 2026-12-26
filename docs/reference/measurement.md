@@ -17,6 +17,10 @@
 ::: qcml.trajectories.simulate_trajectories
 
 ::: qcml.trajectories.TrajectoryResult
+
+::: qcml.leakage.simulate_leakage
+
+::: qcml.leakage.LeakageResult
 ::: qcml.measurement.group_qubit_wise
 ::: qcml.shadows.classical_shadows
 ::: qcml.shadows.estimate_pauli

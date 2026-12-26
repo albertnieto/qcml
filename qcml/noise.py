@@ -242,6 +242,11 @@ class GateError:
         qubits: For a one-qubit channel, the qubits that suffer it. For a larger
             channel, the qubits of the gate in the gate's order, so a ``cx``
             from 0 to 1 and one from 1 to 0 differ. ``None``: all.
+        on: Crosstalk: the error hits these other qubits instead of the ones of
+            the gate (Sarovar et al., 2019, arXiv:1908.09855: an operation that
+            acts outside its own qubits). ``qubits`` then says which gate causes
+            it. A one-qubit channel hits each qubit of ``on``; a larger one the
+            qubits of ``on`` in order.
 
     Raises:
         ValueError: For an unknown gate or qubits that do not fit the channel.
@@ -250,19 +255,32 @@ class GateError:
     channel: Channel
     gates: tuple[str, ...] | None = None
     qubits: tuple[int, ...] | None = None
+    on: tuple[int, ...] | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.channel, Channel):
             raise ValueError(f"channel must be a Channel, got {self.channel!r}")
-        for name in ("gates", "qubits"):
+        for name in ("gates", "qubits", "on"):
             value = getattr(self, name)
             if value is not None:
                 object.__setattr__(self, name, tuple(value))
         if self.gates is not None:
             _check_gate_names(self.gates)
         k = self.channel.n_qubits
-        if k > 1 and self.qubits is not None and len(self.qubits) != k:
-            raise ValueError(f"a channel on {k} qubits needs {k} qubits")
+        if k > 1 and self.on is None:
+            if self.qubits is not None and len(self.qubits) != k:
+                raise ValueError(f"a channel on {k} qubits needs {k} qubits")
+        elif self.on is not None:
+            if len(set(self.on)) != len(self.on) or min(self.on, default=-1) < 0:
+                raise ValueError(f"on must be different qubits, got {self.on}")
+            if k > 1 and len(self.on) != k:
+                raise ValueError(f"a channel on {k} qubits needs {k} qubits in on")
+
+    def _caused_by(self, name: str, qubits: tuple) -> bool:
+        """Whether this gate causes the crosstalk error."""
+        return (self.gates is None or name in self.gates) and (
+            self.qubits is None or tuple(qubits) == self.qubits
+        )
 
 
 @dataclass(frozen=True)
@@ -286,6 +304,10 @@ class NoiseModel:
             ``2 * t1``; default ``2 * t1``). ``t1`` and ``t2`` may be lists with
             one time per qubit. Without ``durations`` they act only during
             ``delay``.
+        leakage: Chance per gate that a qubit leaves its two states for a third
+            one (the leakage rate L1 of Wood and Gambetta, 2017,
+            arXiv:1704.03081, Eq. 44). Only :mod:`qcml.leakage` simulates it.
+        seepage: Chance per gate that a leaked qubit returns (their L2).
         two_qubit_zz: A systematic error: every gate on two qubits is followed
             by ``rzz`` with this angle (in radians).
         detuning: A systematic error: during ``delay`` every waiting qubit turns
@@ -314,12 +336,16 @@ class NoiseModel:
     detuning: float = 0.0
     errors: tuple[GateError, ...] = ()
     durations: dict | tuple | None = None
+    leakage: float = 0.0
+    seepage: float = 0.0
 
     def __post_init__(self) -> None:
         for name in (
             "depolarizing",
             "two_qubit_depolarizing",
             "amplitude_damping",
+            "leakage",
+            "seepage",
         ):
             value = getattr(self, name)
             if value is not None:
@@ -363,6 +389,11 @@ class NoiseModel:
                 raise ValueError(
                     f"{name} has {len(value)} values, the circuit {n_qubits} qubits"
                 )
+        used = [q for error in self.errors for q in error.on or ()]
+        if used and max(used) >= n_qubits:
+            raise ValueError(
+                f"an error on qubit {max(used)}, the circuit {n_qubits} qubits"
+            )
 
     def readout_of(self, qubit: int) -> tuple[float, float]:
         """``(chance of reading 1 for a 0, chance of reading 0 for a 1)``."""
@@ -376,6 +407,16 @@ class NoiseModel:
         durations = dict(self.durations or ())
         return durations.get((name, tuple(qubits)), durations.get(name, 0.0))
 
+    def neighbours_of(self, name: str, qubits: tuple) -> list[int]:
+        """Other qubits that this gate disturbs (crosstalk)."""
+        found = {
+            q
+            for error in self.errors
+            if error.on is not None and error._caused_by(name, qubits)
+            for q in error.on
+        }
+        return sorted(found - set(qubits))
+
     def gate_channels(self, name: str, qubits: tuple) -> list[tuple[list, tuple]]:
         """``(Kraus matrices, qubits)`` of everything that follows this gate."""
         base = self.channels(len(qubits))
@@ -384,7 +425,14 @@ class NoiseModel:
             if error.gates is not None and name not in error.gates:
                 continue
             kraus = list(error.channel.kraus)
-            if error.channel.n_qubits == 1:
+            if error.on is not None:
+                if not error._caused_by(name, qubits):
+                    continue
+                if error.channel.n_qubits == 1:
+                    out += [(kraus, (q,)) for q in error.on if q not in qubits]
+                elif not set(error.on) & set(qubits):
+                    out.append((kraus, error.on))
+            elif error.channel.n_qubits == 1:
                 out += [
                     (kraus, (q,))
                     for q in qubits
