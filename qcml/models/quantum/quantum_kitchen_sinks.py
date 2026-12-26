@@ -18,11 +18,12 @@ import time
 import jax
 import numpy as np
 import pennylane as qml
-from sklearn.base import BaseEstimator, ClassifierMixin, clone
+from sklearn.base import clone
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 from sklearn.utils.extmath import softmax
 
+from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn
 
@@ -40,7 +41,7 @@ def _unregularised_logistic_regression():
     return LogisticRegression(C=np.inf, solver="lbfgs", tol=1e-3)
 
 
-class QuantumKitchenSinks(ClassifierMixin, BaseEstimator):
+class QuantumKitchenSinks(QuantumClassifier):
     r"""
     Quantum kitchen sinks model classical data classification.
 
@@ -137,7 +138,7 @@ class QuantumKitchenSinks(ClassifierMixin, BaseEstimator):
         dev = qml.device(
             self.dev_type,
             wires=self.n_qubits_,
-            seed=self.generate_key(),
+            seed=self.device_key_,
         )
 
         @qml.set_shots(1)
@@ -186,6 +187,7 @@ class QuantumKitchenSinks(ClassifierMixin, BaseEstimator):
         else:
             self.n_qubits_ = int(self.n_qfeatures)
 
+        self.device_key_ = self.generate_key()
         self.construct_model()
         self.initialize_params()
 
@@ -204,7 +206,7 @@ class QuantumKitchenSinks(ClassifierMixin, BaseEstimator):
         )
         self.params_ = {"omegas": np.array(omegas), "betas": np.array(betas)}
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y.
 
         Args:
@@ -234,17 +236,7 @@ class QuantumKitchenSinks(ClassifierMixin, BaseEstimator):
         self.training_time_ = end - start
         return self
 
-    def predict(self, X):
-        """Predict labels for batch of data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-        """
-        predictions = self.predict_proba(X)
-        mapped_predictions = np.argmax(predictions, axis=1)
-        return np.take(self.classes_, mapped_predictions)
-
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data X.
 
         Args:

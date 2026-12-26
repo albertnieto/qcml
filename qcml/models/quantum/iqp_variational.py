@@ -18,13 +18,13 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 import pennylane as qml
-from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.model import chunk_vmapped_fn, train
 
 
-class IQPVariationalClassifier(ClassifierMixin, BaseEstimator):
+class IQPVariationalClassifier(QuantumClassifier):
     r"""
     Variational verison of the classifier from https://arxiv.org/pdf/1804.11326v2.pdf.
     The model is a standard variational quantum classifier
@@ -53,6 +53,13 @@ class IQPVariationalClassifier(ClassifierMixin, BaseEstimator):
         qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
         random_state (int): Seed used for pseudorandom number generation.
     """
+
+    def _check_n_features(self, n_features):
+        if n_features < 2:
+            raise ValueError(
+                "IQPVariationalClassifier measures two qubits, one per feature, so "
+                f"it needs at least 2 features, got {n_features}."
+            )
 
     def __init__(
         self,
@@ -155,7 +162,7 @@ class IQPVariationalClassifier(ClassifierMixin, BaseEstimator):
         )
         self.params_ = {"weights": weights}
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y.
 
         Args:
@@ -191,20 +198,7 @@ class IQPVariationalClassifier(ClassifierMixin, BaseEstimator):
 
         return self
 
-    def predict(self, X):
-        """Predict labels for data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-
-        Returns:
-            y_pred (np.ndarray): Predicted labels of shape (n_samples,)
-        """
-        predictions = self.predict_proba(X)
-        mapped_predictions = np.argmax(predictions, axis=1)
-        return np.take(self.classes_, mapped_predictions)
-
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data X.
 
         Args:

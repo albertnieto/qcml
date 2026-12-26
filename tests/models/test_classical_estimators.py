@@ -1,0 +1,97 @@
+# Copyright 2026 Albert Nieto
+
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+
+#     http://www.apache.org/licenses/LICENSE-2.0
+
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+"""KernelPerceptron and KernelMLPClassifier as estimators (issues #16, #17)."""
+
+from __future__ import annotations
+
+import functools
+import pickle
+
+import numpy as np
+import pytest
+from sklearn.base import clone
+from sklearn.exceptions import NotFittedError
+from sklearn.model_selection import GridSearchCV, cross_val_score
+
+import qcml.models as M
+from qcml.kernels import rbf_kernel
+
+
+def _data():
+    X = np.random.default_rng(0).uniform(-1, 1, (24, 4))
+    return X, np.where(X[:, 0] + X[:, 1] > 0, 1, -1)
+
+
+@pytest.mark.parametrize(
+    "kernel", [rbf_kernel, functools.partial(rbf_kernel, gamma=0.5)]
+)
+def test_kernel_perceptron_takes_a_qcml_kernel_and_any_two_labels(kernel):
+    X, y = _data()
+    words = np.where(y == 1, "yes", "no")
+    model = M.KernelPerceptron(kernel=kernel).fit(X, words)
+    assert model.classes_.tolist() == ["no", "yes"]
+    assert model.score(X, words) > 0.9
+    copy = pickle.loads(pickle.dumps(model))
+    np.testing.assert_array_equal(copy.predict(X), model.predict(X))
+
+
+def test_kernel_perceptron_still_takes_a_jax_kernel_for_single_vectors():
+    import jax.numpy as jnp
+
+    X, y = _data()
+    model = M.KernelPerceptron(kernel=lambda a, b: (jnp.dot(a, b) + 1) ** 2)
+    assert model.fit(X, y).score(X, y) > 0.6
+
+
+def test_square_raw_data_is_not_taken_for_a_kernel_matrix():
+    X, _ = _data()
+    with pytest.raises(ValueError, match="symmetric"):
+        M.KernelPerceptron().fit(X[:4], [1, -1, 1, -1])
+    with pytest.raises(ValueError, match="square"):
+        M.KernelPerceptron().fit(X, _data()[1])
+
+
+def test_kernel_perceptron_checks_new_data():
+    X, y = _data()
+    model = M.KernelPerceptron(kernel=rbf_kernel)
+    with pytest.raises(NotFittedError):
+        model.predict(X)
+    with pytest.raises(ValueError, match="features"):
+        model.fit(X, y).predict(X[:, :2])
+
+
+def test_kernel_mlp_is_a_scikit_learn_estimator():
+    X, y = _data()
+    model = M.KernelMLPClassifier(max_iter=5)
+    assert clone(model).get_params()["max_iter"] == 5
+    with pytest.raises(NotFittedError):
+        model.predict(X)
+    assert cross_val_score(model, X, y, cv=2).shape == (2,)
+    search = GridSearchCV(model, {"learning_rate_init": [0.01, 0.1]}, cv=2)
+    assert 0 <= search.fit(X, y).score(X, y) <= 1
+
+
+def test_kernel_mlp_takes_the_number_of_classes_from_y():
+    X, _ = _data()
+    y = np.arange(len(X)) % 3
+    model = M.KernelMLPClassifier([8], max_iter=3).fit(X.tolist(), y.tolist())
+    assert model.predict_proba(X).shape == (len(X), 3)
+    assert set(model.predict(X)) <= {0, 1, 2}
+    with pytest.raises(ValueError, match="num_classes"):
+        M.KernelMLPClassifier(num_classes=2).fit(X, y)
+    # more outputs than classes must not give labels that do not exist
+    wide = M.KernelMLPClassifier([8], num_classes=10, max_iter=3).fit(X, y)
+    assert set(wide.predict(X)) <= {0, 1, 2}
+    copy = pickle.loads(pickle.dumps(wide))
+    np.testing.assert_allclose(copy.predict_proba(X), wide.predict_proba(X))

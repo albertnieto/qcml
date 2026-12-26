@@ -184,4 +184,5 @@ class ImageClassifier(ClassifierMixin, BaseEstimator):
 
     def predict(self, X):
         """Predicted labels."""
+        check_is_fitted(self, "network_")
         return self.classes_[self.predict_proba(X).argmax(axis=1)]

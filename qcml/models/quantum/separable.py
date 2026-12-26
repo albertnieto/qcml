@@ -20,11 +20,11 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 import pennylane as qml
-from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
 
 from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.kernels.quantum_kernels import separable_kernel
+from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.model import (
     chunk_vmapped_fn,
     input_scaler,
@@ -35,7 +35,7 @@ from qcml.utils.model import (
 jax.config.update("jax_enable_x64", True)
 
 
-class SeparableVariationalClassifier(ClassifierMixin, BaseEstimator):
+class SeparableVariationalClassifier(QuantumClassifier):
     r"""
     Variational model that uses only separable operations (i.e. there is no entanglement in the model). The circuit
     consists of layers of encoding gates and parameterised unitaries followed by measurement of an observable.
@@ -180,7 +180,7 @@ class SeparableVariationalClassifier(ClassifierMixin, BaseEstimator):
 
         self.params_ = {"weights": weights}
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y.
 
         Args:
@@ -216,20 +216,7 @@ class SeparableVariationalClassifier(ClassifierMixin, BaseEstimator):
 
         return self
 
-    def predict(self, X):
-        """Predict labels for data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-
-        Returns:
-            y_pred (np.ndarray): Predicted labels of shape (n_samples,)
-        """
-        predictions = self.predict_proba(X)
-        mapped_predictions = np.argmax(predictions, axis=1)
-        return np.take(self.classes_, mapped_predictions)
-
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data X.
 
         Args:
@@ -257,7 +244,7 @@ class SeparableVariationalClassifier(ClassifierMixin, BaseEstimator):
         return X * self.scaling
 
 
-class SeparableKernelClassifier(ClassifierMixin, BaseEstimator):
+class SeparableKernelClassifier(QuantumClassifier):
     r"""
     A kernel model that uses a separable embedding. The embedding consists of layers of fixed single qubit X
     rotations by an angle :math:`pi/4` on the Bloch sphere and single qubit Y rotation data encoding gates.
@@ -286,6 +273,11 @@ class SeparableKernelClassifier(ClassifierMixin, BaseEstimator):
             features as they are; choose it to tune the scaling outside the model, for example with
             ``feature_scaling`` in :func:`qcml.bench.run_benchmark`.
     """
+
+    _compiled = ()
+
+    def _rebuild(self):
+        pass
 
     def __init__(
         self,
@@ -358,7 +350,7 @@ class SeparableKernelClassifier(ClassifierMixin, BaseEstimator):
         self.n_qubits_ = n_features
         self.params_ = {}
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y. Uses sklearn's SVM classifier
 
         Args:
@@ -388,7 +380,7 @@ class SeparableKernelClassifier(ClassifierMixin, BaseEstimator):
 
         return self
 
-    def predict(self, X):
+    def _predict(self, X):
         """Predict labels for data X.
 
         Args:
@@ -401,7 +393,7 @@ class SeparableKernelClassifier(ClassifierMixin, BaseEstimator):
         kernel_matrix = self.precompute_kernel(X, self.params_["x_train"])
         return self.classifier_.predict(kernel_matrix)
 
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data X.
         note that this may be inconsistent with predict; see the sklearn docummentation for details.
 

@@ -21,6 +21,8 @@ import inspect
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.svm import SVC as SVC_base
+from sklearn.utils import check_array
+from sklearn.utils.validation import check_is_fitted
 
 from qcml.kernels import (
     anova_kernel,
@@ -220,7 +222,7 @@ class SVCCustom(_KernelModel, ClassifierMixin, BaseEstimator):
 
     def fit(self, X, y):
         """Compute the training kernel matrix and fit the SVC on it."""
-        X = np.asarray(X, dtype=float)
+        X = check_array(X, dtype=float)
         self._prepare_kernel(X)
         self.svc_ = SVC_base(
             C=self.C,
@@ -238,15 +240,28 @@ class SVCCustom(_KernelModel, ClassifierMixin, BaseEstimator):
 
     def decision_function(self, X):
         """Signed distance of each sample to the separating hyperplane."""
-        return self.svc_.decision_function(self._gram(X, self.X_fit_))
+        K = self._test_gram(X)
+        return self.svc_.decision_function(K)
 
     def predict(self, X):
         """Predict the class of each sample."""
-        return self.svc_.predict(self._gram(X, self.X_fit_))
+        K = self._test_gram(X)
+        return self.svc_.predict(K)
 
     def predict_proba(self, X):
         """Class probabilities (needs ``probability=True``)."""
-        return self.svc_.predict_proba(self._gram(X, self.X_fit_))
+        K = self._test_gram(X)
+        return self.svc_.predict_proba(K)
+
+    def _test_gram(self, X):
+        check_is_fitted(self, "svc_")
+        X = check_array(X, dtype=float)
+        if X.shape[1] != self.n_features_in_:
+            raise ValueError(
+                f"X has {X.shape[1]} features, but {type(self).__name__} is "
+                f"expecting {self.n_features_in_} features as input."
+            )
+        return self._gram(X, self.X_fit_)
 
     @property
     def support_(self):

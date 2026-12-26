@@ -17,16 +17,16 @@ import time
 
 import jax
 import numpy as np
-from sklearn.base import BaseEstimator, ClassifierMixin
 
 from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.kernels.quantum_kernels import iqp_embedding_kernel
+from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.model import input_scaler, make_kernel_classifier
 
 jax.config.update("jax_enable_x64", True)
 
 
-class IQPKernelClassifier(ClassifierMixin, BaseEstimator):
+class IQPKernelClassifier(QuantumClassifier):
     r"""
     Kernel version of the IQP classifier (Havlíček et al., 2019, arXiv:1804.11326;
     Bowles et al., 2024, arXiv:2403.07059, Appendix C.9).
@@ -66,6 +66,11 @@ class IQPKernelClassifier(ClassifierMixin, BaseEstimator):
             features as they are; choose it to tune the scaling outside the model, for example with
             ``feature_scaling`` in :func:`qcml.bench.run_benchmark`.
     """
+
+    _compiled = ()
+
+    def _rebuild(self):
+        pass
 
     def __init__(
         self,
@@ -148,7 +153,7 @@ class IQPKernelClassifier(ClassifierMixin, BaseEstimator):
 
         self.n_qubits_ = n_features
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y. Uses sklearn's SVM classifier
 
         Args:
@@ -177,7 +182,7 @@ class IQPKernelClassifier(ClassifierMixin, BaseEstimator):
         self.training_time_ = end - start
         return self
 
-    def predict(self, X):
+    def _predict(self, X):
         """Predict labels for data X.
 
         Args:
@@ -190,7 +195,7 @@ class IQPKernelClassifier(ClassifierMixin, BaseEstimator):
         kernel_matrix = self.precompute_kernel(X, self.params_["x_train"])
         return self.classifier_.predict(kernel_matrix)
 
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data X.
         note that this may be inconsistent with predict; see the sklearn docummentation for details.
 

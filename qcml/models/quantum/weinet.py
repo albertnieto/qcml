@@ -20,8 +20,8 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 import pennylane as qml
-from sklearn.base import BaseEstimator, ClassifierMixin
 
+from qcml.models.quantum._base import QuantumClassifier, image_size
 from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
@@ -50,7 +50,7 @@ def _filter_mask(filter_name):
     return np.array(_FILTER_MASKS[filter_name])
 
 
-class WeiNet(ClassifierMixin, BaseEstimator):
+class WeiNet(QuantumClassifier):
     """
     Quantum convolutional neural network from https://arxiv.org/abs/2104.06918v3  (see fig 2 of plots)
 
@@ -88,6 +88,17 @@ class WeiNet(ClassifierMixin, BaseEstimator):
         random_state (int): Seed used for pseudorandom number generation.
         scaling (float): Factor by which to scale the input data.
     """
+
+    _compiled = ("circuit", "circuits", "forward", "chunked_forward")
+
+    def _check_n_features(self, n_features):
+        image_size(self, n_features, 3)
+
+    def _rebuild(self):
+        self.construct_unitaries()
+        self.construct_models()
+        self.forward = jax.vmap(self.forward_fn, in_axes=(None, 0))
+        self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
 
     def __init__(
         self,
@@ -257,7 +268,7 @@ class WeiNet(ClassifierMixin, BaseEstimator):
             / n_expvals,
         }
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y.
 
         Args:
@@ -298,20 +309,7 @@ class WeiNet(ClassifierMixin, BaseEstimator):
 
         return self
 
-    def predict(self, X):
-        """Predict labels for data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-
-        Returns:
-            y_pred (np.ndarray): Predicted labels of shape (n_samples,)
-        """
-        predictions = self.predict_proba(X)
-        mapped_predictions = np.argmax(predictions, axis=1)
-        return np.take(self.classes_, mapped_predictions)
-
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data X.
 
         Args:
