@@ -92,3 +92,12 @@
 ::: qcml.algorithms.krylov_overlap_circuit
 ::: qcml.algorithms.SubspaceResult
 ::: qcml.algorithms.QSCIResult
+::: qcml.algorithms.cuccaro_adder_circuit
+::: qcml.algorithms.draper_adder_circuit
+::: qcml.algorithms.modular_adder_circuit
+::: qcml.algorithms.modular_multiplication_circuit
+::: qcml.algorithms.factor
+::: qcml.algorithms.order_finding
+::: qcml.algorithms.order_finding_circuit
+::: qcml.algorithms.order_from_measurement
+::: qcml.algorithms.OrderResult

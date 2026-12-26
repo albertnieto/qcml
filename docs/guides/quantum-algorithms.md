@@ -184,6 +184,38 @@ print(result.error_bound)  # a promise about how far off the state can be
 Both are only useful in theory for now: preparing `b`, running the long HHL
 circuit and reading `x` back are each hard on real hardware.
 
+## Arithmetic and Shor's algorithm
+
+A number can be stored in a row of qubits, one per binary digit. These circuits
+do sums on such numbers:
+
+```python
+from qcml.algorithms import (
+    cuccaro_adder_circuit,
+    draper_adder_circuit,
+    factor,
+    order_finding,
+)
+
+print(cuccaro_adder_circuit(3).n_qubits)  # adds two 3-bit numbers
+print(draper_adder_circuit(3, value=5).n_qubits)  # adds 5 to a 3-bit number
+
+# The order of 7 modulo 15: the smallest r with 7**r = 1 (mod 15).
+print(order_finding(7, 15, shots=10).order)  # 4
+
+# Shor's algorithm: the order gives the factors.
+print(factor(15, a=7))  # (3, 5)
+```
+
+Finding the factors of a large number is very hard for ordinary computers, and
+much of today's internet security relies on that.
+[Shor's algorithm](https://arxiv.org/abs/quant-ph/9508027) does it quickly on a
+large quantum computer without errors. On a simulator it only works for tiny
+numbers (factoring 21 already takes about half a minute). The circuits follow
+[Beauregard](https://arxiv.org/abs/quant-ph/0205095),
+[Draper](https://arxiv.org/abs/quant-ph/0008033) and
+[Cuccaro and others](https://arxiv.org/abs/quant-ph/0410184).
+
 ## Papers
 
 - Suzuki, *General theory of fractal path integrals* (1991): higher-order Trotter.

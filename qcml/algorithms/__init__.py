@@ -25,6 +25,12 @@ from qcml.algorithms.amplitude import (
     phase_oracle,
 )
 from qcml.algorithms.ansatz import hardware_efficient
+from qcml.algorithms.arithmetic import (
+    cuccaro_adder_circuit,
+    draper_adder_circuit,
+    modular_adder_circuit,
+    modular_multiplication_circuit,
+)
 from qcml.algorithms.autoencoder import QuantumAutoencoder, autoencoder_circuit
 from qcml.algorithms.block_encoding import BlockEncoding, block_encode
 from qcml.algorithms.born_machine import (
@@ -69,6 +75,13 @@ from qcml.algorithms.qaoa import QAOAResult, qaoa, qaoa_circuit
 from qcml.algorithms.qsvt import qsp_phases, qsvt_circuit
 from qcml.algorithms.qubitization import qubitization_walk
 from qcml.algorithms.reservoir import QuantumReservoir
+from qcml.algorithms.shor import (
+    OrderResult,
+    factor,
+    order_finding,
+    order_finding_circuit,
+    order_from_measurement,
+)
 from qcml.algorithms.ssvqe import SSVQEResult, ssvqe
 from qcml.algorithms.state_preparation import (
     dicke_circuit,
@@ -118,6 +131,7 @@ __all__ = [
     "FourierSurrogate",
     "HHLResult",
     "MolecularIntegrals",
+    "OrderResult",
     "PhaseEstimationResult",
     "QAOAResult",
     "QSCIResult",
@@ -143,11 +157,14 @@ __all__ = [
     "coined_walk",
     "coined_walk_circuit",
     "continuous_walk",
+    "cuccaro_adder_circuit",
     "dicke_circuit",
+    "draper_adder_circuit",
     "entangling_capability",
     "excitation_operators",
     "excitations",
     "expressibility",
+    "factor",
     "fourier_surrogate",
     "ghz_circuit",
     "gradient_variance",
@@ -162,7 +179,12 @@ __all__ = [
     "krylov_overlap_circuit",
     "layered_ansatz",
     "meyer_wallach",
+    "modular_adder_circuit",
+    "modular_multiplication_circuit",
     "molecular_hamiltonian",
+    "order_finding",
+    "order_finding_circuit",
+    "order_from_measurement",
     "phase_estimation",
     "phase_estimation_circuit",
     "phase_oracle",

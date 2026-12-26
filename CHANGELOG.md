@@ -29,6 +29,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
   ansatz (`qcml.algorithms`).
 - Energy levels from a subspace: quantum Krylov, quantum subspace expansion
   and QSCI (`qcml.algorithms`).
+- Quantum arithmetic (adders, modular multiplication) and Shor's algorithm
+  (`qcml.algorithms`).
 - Linear systems: the HHL algorithm and the variational linear solver VQLS
   (`qcml.algorithms`).
 - Example scripts for the new algorithms: `08_search_and_phase.py` and
