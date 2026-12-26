@@ -122,7 +122,9 @@ def test_shadow_mistakes(call, message):
 def test_folding_keeps_the_state():
     circuit = hardware_efficient(3, layers=1).bind(np.arange(12) / 7)
     folded = fold(circuit, 3)
-    assert len(folded.gates) == 3 * len(circuit.gates)
+    names = [gate[0] for gate in folded.gates]
+    assert names.count("barrier") == 2  # between U, U^-1 and U
+    assert len(folded.gates) - 2 == 3 * len(circuit.gates)
     np.testing.assert_allclose(
         backend().state(folded), backend().state(circuit), atol=1e-10
     )

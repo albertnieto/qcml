@@ -11,3 +11,15 @@
 ::: qcml.pulse.schedule.Frame
 ::: qcml.pulse.read_openpulse
 ::: qcml.pulse.PulseProgram
+
+## Running on a real computer
+
+::: qcml.hardware.HardwareBackend
+
+::: qcml.hardware.Device
+
+::: qcml.hardware.SimulatedDevice
+
+::: qcml.hardware.ibm.IBMDevice
+
+::: qcml.hardware.braket.BraketDevice

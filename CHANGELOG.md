@@ -14,6 +14,11 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
 
 ### Added
 
+- `qcml.hardware`: run circuits, quantum kernels, quantum models and benchmarks
+  on real quantum computers through IBM (`pip install "qcml[ibm]"`) or Amazon
+  Braket (`qcml[braket]`), or on a `SimulatedDevice` without an account. It
+  stops at a limit of shots before anything is sent, and can collect a job
+  again after a crash. Not yet run on a real computer.
 - Three more backends: `"cirq"`, `"qutip"` and `"qulacs"`, each an optional
   install (`pip install "qcml[cirq]"` and so on). The QuTiP library is also
   used in the tests to check the Lindblad and pulse simulations independently.
@@ -70,6 +75,12 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
   finite numbers (#19).
 - `qcml.utils.ipython` can be imported outside IPython, and the README lists all
   extras (#20).
+
+### Changed
+
+- `mitigation.fold` puts barriers between the copies of the circuit, so that a
+  hardware compiler cannot delete them. With a timed noise model, values from
+  folded circuits (and from zero-noise extrapolation) can change slightly.
 
 ## [0.3.0] - 2026-12-26
 
