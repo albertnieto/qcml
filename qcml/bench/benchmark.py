@@ -65,6 +65,7 @@ from sklearn.model_selection import (
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
+from qcml.backends import get_backend
 from qcml.bench.multiclass import OneVsRest, needs_one_vs_rest
 from qcml.bench.record import update_record
 from qcml.bench.statistics import holm, rank_models
@@ -272,6 +273,21 @@ def _resolve_model(spec, task: str) -> tuple[Any, dict[str, list]]:
     return estimator, dict(grid)
 
 
+def _on_backend(estimator, backend):
+    """A copy of ``estimator`` whose qcml quantum models run on ``backend``."""
+    params = estimator.get_params(deep=True)
+    changes = {}
+    for key in params:
+        owner_key, _, name = key.rpartition("__")
+        owner = params[owner_key] if owner_key else estimator
+        if name == "backend" and type(owner).__module__.startswith("qcml."):
+            changes[key] = backend
+    if not changes:
+        logger.info("%s does not use a backend", type(estimator).__name__)
+        return estimator
+    return clone(estimator).set_params(**changes)
+
+
 def _encode_labels(X, y, name: str):
     X, y = np.asarray(X), np.asarray(y)
     classes, codes = np.unique(y, return_inverse=True)
@@ -476,6 +492,7 @@ def run_benchmark(
     n_train: int | None = None,
     n_workers: int | None = None,
     time_limit: float | None = None,
+    backend=None,
 ) -> pd.DataFrame:
     """Benchmark models on datasets, one row per (model, dataset, seed).
 
@@ -540,6 +557,10 @@ def run_benchmark(
             dataset and seed). A slower run is stopped and reported as failed; it
             is tried again when you continue from ``results_path``. Runs then
             happen in separate processes.
+        backend: Run the circuits of every qcml quantum model on this backend
+            (``"pennylane"``, ``"qiskit"``, or your own). Classical models run as
+            usual. The scores are the same as without it, apart from rounding.
+            ``None``: each model's own simulation.
 
     Returns:
         A table with the columns ``model``, ``dataset``, ``seed``, ``test_score``,
@@ -565,6 +586,8 @@ def run_benchmark(
     if not isinstance(datasets, Mapping):
         datasets = {d: d for d in datasets}
     resolved = {label: _resolve_model(spec, task) for label, spec in models.items()}
+    if isinstance(backend, str):
+        get_backend(backend)  # fail early on a wrong name
     if isinstance(feature_scaling, str):
         feature_scaling = [feature_scaling]
     for _, grid in resolved.values():
@@ -602,8 +625,14 @@ def run_benchmark(
                 "outer_cv": outer_cv,
                 "budget": budget,
                 "n_train": n_train,
+                "backend": getattr(backend, "name", backend),
             },
         )
+    if backend is not None:
+        resolved = {
+            label: (_on_backend(estimator, backend), grid)
+            for label, (estimator, grid) in resolved.items()
+        }
 
     rows = []
     done: set[tuple] = set()
@@ -888,6 +917,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--n-workers", type=int, default=None, help="runs at the same time"
     )
+    parser.add_argument("--backend", help="backend for the quantum models, e.g. qiskit")
     parser.add_argument(
         "--time-limit", type=float, default=None, help="seconds allowed for one run"
     )
@@ -958,6 +988,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         feature_scaling=args.feature_scaling,
         n_workers=args.n_workers,
         time_limit=args.time_limit,
+        backend=args.backend,
     )
     table = summarize(results)
     if args.markdown:

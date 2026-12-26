@@ -10,6 +10,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `run_benchmark(backend=...)` and `python -m qcml.bench --backend` run every
+  quantum model of a benchmark on one backend.
 - Every quantum model takes `backend=`, to run its circuits on PennyLane,
   Qiskit or your own backend, with parameter-shift gradients. Without it
   nothing changes. `qcml.backends.pennylane_device.BackendDevice` is the

@@ -173,6 +173,29 @@ The quantum kernel classifiers rescale their inputs themselves, which undoes the
 choices. Give them `"rescale": [False]` in their grid to make `feature_scaling` work
 ([details](models.md#rescaling-in-quantum-kernel-classifiers)).
 
+## Another backend
+
+`backend=` runs the circuits of every quantum model on another **backend** (the
+library that runs a circuit), for example `"qiskit"` or [your own](circuits.md).
+Classical models run as usual, and the scores are the same as without it. It is
+much slower than the default.
+
+```python
+from qcml.bench import run_benchmark
+
+results = run_benchmark(
+    ["SVC", "SeparableKernelClassifier"],
+    ["linearly_separable"],
+    seeds=[0],
+    n_samples=40,
+    backend="pennylane",
+)
+print(results[["model", "test_score"]])
+```
+
+On the command line: `python -m qcml.bench --backend qiskit`. With `GridSearch`,
+put `"backend": ["qiskit"]` in the model's grid.
+
 ## Long runs
 
 - `n_workers=4` runs 4 (model, dataset, seed) runs at the same time.

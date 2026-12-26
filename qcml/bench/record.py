@@ -82,6 +82,9 @@ def describe(value):
         return {"array": list(array.shape), "sha256": digest}
     if hasattr(value, "get_params"):
         params = value.get_params(deep=False)
+        # an unset backend is left out, so records from before it existed still match
+        if params.get("backend", "") is None:
+            del params["backend"]
         return {"class": type(value).__name__, "params": describe(params)}
     name = getattr(value, "__qualname__", None) or type(value).__qualname__
     return f"{getattr(value, '__module__', '')}.{name}"
