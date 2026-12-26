@@ -70,6 +70,77 @@ Those errors are random. Two errors that are the same every time can be added
 too: `two_qubit_zz` turns the two qubits a little too far after every two-qubit
 gate, and `detuning` makes waiting qubits (`delay`) slowly turn.
 
+### Your own errors, on chosen gates and qubits
+
+An error is a *channel*: a list of matrices, called *Kraus operators*, that say
+what can happen to a qubit. `Channel` takes any such list and refuses one that
+is not physically possible. There are ready-made ones too: `pauli_channel`,
+`depolarizing_channel`, `amplitude_damping_channel` and
+`thermal_relaxation_channel`.
+
+A `GateError` says where a channel happens. A channel on one qubit follows each
+qubit of the gate; a channel on two qubits follows two-qubit gates.
+
+```python
+from qcml.noise import GateError, depolarizing_channel, pauli_channel
+
+noise = NoiseModel(
+    errors=[
+        # a strong error on one pair only
+        GateError(depolarizing_channel(0.05, n_qubits=2), gates=["cx"], qubits=[0, 1]),
+        # a small flip after every h on qubit 0
+        GateError(pauli_channel({"X": 0.01}), gates=["h"], qubits=[0]),
+    ],
+    readout=[0.02, (0.01, 0.06)],  # per qubit; a pair: read 1 for a 0, 0 for a 1
+)
+print(backend.probabilities(bell, noise=noise).round(3))
+```
+
+### Gates take time
+
+Give `durations` and each gate takes that long. Qubits then relax (`t1`, the
+time in which a `1` decays) and lose their phase (`t2`) while they are used and
+while they wait for other qubits. Times can differ per qubit.
+
+```python
+noise = NoiseModel(
+    t1=[100e-6, 60e-6],  # seconds, one per qubit
+    t2=[80e-6, 50e-6],
+    durations={"h": 35e-9, "cx": 300e-9, ("cx", (1, 0)): 400e-9, "measure": 1e-6},
+)
+print(backend.expectation(bell, [("ZZ", 1.0)], noise=noise))
+```
+
+Operations that are not listed take no time, such as `rz` on many devices.
+Without `durations`, `t1` and `t2` act only during `delay`.
+
+### Noise for more qubits
+
+The exact simulation of noise stores a *density matrix* and stops at 12 qubits.
+`simulate_trajectories` instead runs the circuit many times, and at each error
+picks at random what happens, with the right chances. Each run (a *trajectory*)
+needs only a state vector, up to 24 qubits, or a matrix product state
+(`method="mps"`) for more qubits that are not strongly linked.
+
+```python
+from qcml.trajectories import simulate_trajectories
+
+chain = Circuit(30, [("h", (0,))] + [("cx", (q, q + 1)) for q in range(29)])
+both_ends = "Z" + "I" * 28 + "Z"
+result = simulate_trajectories(
+    chain,
+    NoiseModel(depolarizing=0.01),
+    [(both_ends, 1.0)],
+    trajectories=200,
+    method="mps",
+)
+print(result.value, "+/-", result.standard_error)
+print(result.samples.shape)  # one measurement of all qubits per run
+```
+
+The result is an average, so it has a statistical error: four times as many runs
+halve it. When errors are very rare, use enough runs that some of them happen.
+
 ## A limited number of runs
 
 A real computer gives single results, and averages come from repeating the

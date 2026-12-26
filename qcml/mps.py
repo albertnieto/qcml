@@ -171,6 +171,31 @@ class MatrixProductState:
         for i in range(a + 1, b):
             self._neighbours(_SWAP, i)
 
+    def reduced_density_matrix(self, qubits) -> np.ndarray:
+        """The density matrix of one or two qubits, the first most significant.
+
+        Raises:
+            ValueError: For other numbers of qubits or bad ones.
+        """
+        qubits = [int(q) for q in qubits]
+        if len(qubits) not in (1, 2) or len(set(qubits)) != len(qubits):
+            raise ValueError("give one or two different qubits")
+        if any(not 0 <= q < self.n_qubits for q in qubits):
+            raise ValueError(f"bad qubits {qubits}")
+        if len(qubits) == 1:
+            self._move_centre(qubits[0])
+            tensor = self.tensors[qubits[0]]
+            return np.einsum("lsr,ltr->st", tensor, tensor.conj())
+        a, b = sorted(qubits)
+        for i in range(b - 1, a, -1):  # bring qubit b next to qubit a
+            self._neighbours(_SWAP, i)
+        self._move_centre(a)
+        theta = np.tensordot(self.tensors[a], self.tensors[a + 1], axes=1)
+        rho = np.einsum("lstr,luvr->stuv", theta, theta.conj()).reshape(4, 4)
+        for i in range(a + 1, b):
+            self._neighbours(_SWAP, i)
+        return rho if qubits[0] == a else _SWAP @ rho @ _SWAP
+
     def measure(self, qubit: int, rng: np.random.Generator) -> int:
         """Measure one qubit and update the state; returns 0 or 1."""
         self._move_centre(qubit)
