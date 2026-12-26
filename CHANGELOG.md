@@ -8,11 +8,58 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-26
+
+Fixes for problems found in 0.3.0 (issues #7 to #20).
+
 ### Added
 
 - Every built-in quantum kernel takes `backend=`, to run its circuit on
   PennyLane, Qiskit or your own backend. The circuits are in
   `qcml.kernels.feature_maps`. The default, and its values, are unchanged.
+- All quantum models accept any labels (numbers or text) and more than two
+  classes (one copy of the model per class), and can be saved with `pickle`
+  (#12, #13).
+- `KernelMLPClassifier` is a scikit-learn estimator with default settings,
+  `predict_proba` and `score`; `num_classes` is taken from `y` (#17).
+- `run_benchmark(seeds=3)` means the seeds 0, 1 and 2 (#18).
+
+### Changed
+
+- **PennyLane 0.44.1, JAX 0.5.3 and Flax 0.10.0 or newer are required.** Older
+  versions allowed before could not import `qcml.models` or failed to run it
+  (#7). CI now tests the oldest supported versions.
+- **Classical kernels raise an error for two matrices.** `rbf_kernel(X, Y)` used
+  to compare the rows in pairs, which looks like a Gram matrix but is not. Use
+  `compute_gram_matrix(X, Y, rbf_kernel)` for all pairs, or
+  `rbf_kernel(X[:, None, :], Y[None, :, :])`. A negative `gamma` is an error too
+  (#10).
+- `KernelPerceptron(kernel="precomputed")` (the default) rejects a training
+  matrix that is not symmetric, so that square data is not taken for a kernel
+  matrix (#16).
+- `GridSearch` with `datasets=` skips a finished run only if the data and grid
+  are the same, and says so. Result files made by 0.3.0 have no record of
+  these: the run is done again and the old file is renamed to `.csv.old` (#8).
+
+### Fixed
+
+- Feature-map kernels reject vectors of different length, and amplitude
+  embedding rejects an all-zero vector, instead of returning a number (#9).
+- `backend="torch"` works with NumPy arrays and lists (#11).
+- Models reject NaN and infinite data, accept lists, and raise `NotFittedError`
+  before `fit`; so do `SVCCustom`, `KernelPerceptron` and
+  `qcml.nn.ImageClassifier` (#14).
+- Image and tree models say which feature counts they can use.
+  `QuanvolutionalNeuralNetwork` warns for images so small that the prediction
+  cannot depend on the data (#15).
+- `KernelPerceptron` works with qcml kernels and any two labels (#16).
+- `compute_gram_matrix` accepts a `functools.partial` kernel.
+- The benchmark command line reports wrong arguments and unreadable CSV files
+  in one message; an empty grid is an error (#8, #18).
+- `Circuit` rejects qubit numbers that are not integers and angles that are not
+  finite numbers (#19).
+- `qcml.utils.ipython` can be imported outside IPython, and the README lists all
+  extras (#20).
 
 ## [0.3.0] - 2026-12-26
 
@@ -560,7 +607,8 @@ suite, CI and contributor documentation.
 
 Last release of the 0.1 series on PyPI.
 
-[Unreleased]: https://github.com/albertnieto/qcml/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/albertnieto/qcml/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/albertnieto/qcml/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/albertnieto/qcml/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/albertnieto/qcml/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/albertnieto/qcml/compare/v.0.1.0-alpha...HEAD

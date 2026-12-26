@@ -22,7 +22,11 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 from flax.training import train_state
+from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.model_selection import train_test_split
+from sklearn.utils import check_array, check_X_y
+from sklearn.utils.multiclass import check_classification_targets
+from sklearn.utils.validation import check_is_fitted
 
 logger = logging.getLogger(__name__)
 
@@ -117,7 +121,7 @@ class KernelMLPClassifierModule(nn.Module):
         return self.output_layer(x)
 
 
-class KernelMLPClassifier:
+class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
     """Multi-layer perceptron (Flax) whose layers can include kernel layers.
 
     ``hidden_layer_sizes`` lists the layers in order. Each entry is:
@@ -139,6 +143,7 @@ class KernelMLPClassifier:
         hidden_layer_sizes: Layer specification, see above.
         learning_rate_init: Adam learning rate.
         num_classes: Number of output logits; at least the number of classes.
+            ``None`` (default) takes the number of classes in ``y``.
         kernel_func: Kernel used by kernel layers, from :mod:`qcml.kernels`.
         kernel_params: Keyword arguments for ``kernel_func``.
         max_iter: Maximum number of epochs.
@@ -152,9 +157,9 @@ class KernelMLPClassifier:
 
     def __init__(
         self,
-        hidden_layer_sizes: list[int | str],
-        learning_rate_init: float,
-        num_classes: int,
+        hidden_layer_sizes: list[int | str] = (100,),
+        learning_rate_init: float = 0.001,
+        num_classes: int | None = None,
         kernel_func: Callable | None = None,
         kernel_params: dict | None = None,
         max_iter: int = 3000,
@@ -177,7 +182,7 @@ class KernelMLPClassifier:
     def create_train_state(self, rng, input_shape):
         model = KernelMLPClassifierModule(
             hidden_layer_sizes=self.hidden_layer_sizes,
-            num_classes=self.num_classes,
+            num_classes=self.n_outputs_,
             kernel_func=self.kernel_func,
             kernel_params=self.kernel_params or {},
         )
@@ -211,14 +216,26 @@ class KernelMLPClassifier:
 
     def fit(self, X_train, y_train):
         # Train on class indices 0..k-1, whatever the labels are (e.g. -1 and 1).
+        vars(self).pop("state", None)
+        X_train, y_train = check_X_y(X_train, y_train, dtype=[np.float64, np.float32])
+        check_classification_targets(y_train)
         self.classes_ = np.unique(y_train)
-        if len(self.classes_) > self.num_classes:
+        if len(self.classes_) < 2:
+            raise ValueError(
+                f"KernelMLPClassifier needs at least two classes, got "
+                f"{self.classes_.tolist()}."
+            )
+        self.n_outputs_ = (
+            len(self.classes_) if self.num_classes is None else self.num_classes
+        )
+        if len(self.classes_) > self.n_outputs_:
             raise ValueError(
                 f"Found {len(self.classes_)} classes but num_classes={self.num_classes}."
             )
+        self.n_features_in_ = X_train.shape[1]
         y_train = np.searchsorted(self.classes_, y_train)
         if self.one_hot_encode:
-            y_train = jax.nn.one_hot(y_train, num_classes=self.num_classes)
+            y_train = jax.nn.one_hot(y_train, num_classes=self.n_outputs_)
 
         X_train, X_val, y_train, y_val = train_test_split(
             X_train, y_train, test_size=self.validation_fraction, random_state=42
@@ -313,8 +330,15 @@ class KernelMLPClassifier:
         average_loss = total_loss / num_batches
         return average_loss
 
-    def predict(self, X):
-        num_samples = X.shape[0]  # Total number of samples in X
+    def _logits(self, X):
+        check_is_fitted(self)
+        X = check_array(X, dtype=[np.float64, np.float32])
+        if X.shape[1] != self.n_features_in_:
+            raise ValueError(
+                f"X has {X.shape[1]} features, but {type(self).__name__} is "
+                f"expecting {self.n_features_in_} features as input."
+            )
+        num_samples = X.shape[0]
         logits_list = []
 
         logger.debug(f"Number of samples: {num_samples}")
@@ -357,4 +381,35 @@ class KernelMLPClassifier:
                 f"Expected {num_samples} predictions, but got {logits.shape[0]}"
             )
 
+        # Outputs beyond the classes seen in ``fit`` have no label.
+        return logits[:, : len(self.classes_)]
+
+    def predict(self, X):
+        """Predicted labels, taken from ``classes_``."""
+        logits = self._logits(X)
         return self.classes_[np.asarray(jnp.argmax(logits, axis=1))]
+
+    def predict_proba(self, X):
+        """Probability of every class, one column per entry of ``classes_``."""
+        return np.asarray(jax.nn.softmax(self._logits(X), axis=1))
+
+    def __sklearn_is_fitted__(self):
+        return "state" in vars(self)
+
+    def __getstate__(self):
+        # The training state and the module hold functions that cannot be saved;
+        # the trained weights are enough to build them again.
+        state = dict(super().__getstate__())
+        if "state" in state:
+            state["state"] = state["state"].params
+            state.pop("model", None)
+        return state
+
+    def __setstate__(self, state):
+        params = state.pop("state", None)
+        super().__setstate__(state)
+        if params is not None:
+            self.state, self.model = self.create_train_state(
+                jax.random.PRNGKey(0), (self.batch_size, self.n_features_in_)
+            )
+            self.state = self.state.replace(params=params)

@@ -190,7 +190,7 @@ def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
 
     # Log details about the computation after the matrix has been computed
     logger.debug(
-        f"Computed Gram matrix with kernel function: {kernel_func.__name__}, "
+        f"Computed Gram matrix with kernel function: {getattr(kernel_func, '__name__', kernel_func)}, "
         f"kernel_params: {kernel_params}, input sizes: {X1.shape}, {X2.shape}, "
         f"output size: {Gram_matrix.shape}"
     )

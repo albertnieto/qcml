@@ -128,8 +128,12 @@ tools/                    developer scripts, not shipped in the wheel
    in `_`; never create shared mutable objects (estimators, dicts you mutate)
    as default arguments — build them in `fit` (see `make_kernel_classifier`
    in `qcml/utils/model.py`). `sklearn.base.clone(model)` must work.
-6. **Quantum models use labels `-1` and `1`.** Validate input with
-   `raise ValueError(...)`, not `assert` (asserts vanish under `python -O`).
+6. **Quantum models inherit `QuantumClassifier`**
+   (`qcml/models/quantum/_base.py`). It accepts any labels, more than two
+   classes, and handles input checks and pickling; a model implements `_fit`
+   (labels `-1` and `1`) and `_predict_proba`, and lists compiled circuits in
+   `_compiled`. Validate input with `raise ValueError(...)`, not `assert`
+   (asserts vanish under `python -O`).
 7. **Non-convergence is a warning, not an error.** `qcml.utils.model.train`
    emits `ConvergenceWarning` and returns the parameters, like scikit-learn.
 8. **Reproducibility**: functions that use randomness accept a seed

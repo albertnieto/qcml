@@ -12,9 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ._backend import get_backend
+from ._backend import check_inputs, get_backend
 
 
+@check_inputs
 def matern_kernel(x1, x2, length_scale=1.0, nu=1.5, backend="numpy"):
     """Matern kernel.
 

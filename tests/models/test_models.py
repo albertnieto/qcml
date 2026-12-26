@@ -87,16 +87,6 @@ def test_models_follow_the_scikit_learn_parameter_api(name):
     assert clone(model).get_params().keys() == model.get_params().keys()
 
 
-@pytest.mark.parametrize(
-    "name", ["IQPKernelClassifier", "CircuitCentricClassifier", "VanillaQNN"]
-)
-def test_non_binary_labels_are_rejected(name):
-    model = build(name)
-    X, _ = dataset(name)
-    with pytest.raises(ValueError, match="binary labels"):
-        model.fit(X, np.arange(len(X)) % 3)
-
-
 @pytest.mark.slow
 def test_quantum_kitchen_sinks_instances_do_not_share_state():
     X, y = dataset("QuantumKitchenSinks")

@@ -16,24 +16,55 @@
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import logging
 import os
+import re
 import traceback
 from collections.abc import Callable
 from typing import Any
+
+import numpy as np
 
 from qcml.bench.model_evaluator import ModelEvaluator
 from qcml.bench.parameter_grid import ParameterGrid
 from qcml.data import get_dataset
 from qcml.utils.dataset import validate_input_data
-from qcml.utils.storage import save_results_to_csv
+from qcml.utils.storage import save_results_to_csv, to_plain
 
 logger = logging.getLogger(__name__)
 
 
 def _name(classifier) -> str:
     return getattr(classifier, "__name__", type(classifier).__name__)
+
+
+def _fingerprint(arrays, *settings) -> str:
+    """A short text that changes when the data, the grid or a setting changes."""
+    digest = hashlib.sha256()
+    for array in arrays:
+        if array is None:
+            digest.update(b"none")
+            continue
+        array = np.asarray(array)
+        digest.update(f"{array.dtype} {array.shape}".encode())
+        if array.dtype == object:
+            digest.update(repr(array.tolist()).encode())
+        else:
+            digest.update(np.ascontiguousarray(array).tobytes())
+    # Object addresses differ between runs, so they are left out.
+    text = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(to_plain(list(settings))))
+    digest.update(text.encode())
+    return digest.hexdigest()
+
+
+def _same_run(result_filepath: str, fingerprint: str) -> bool:
+    try:
+        with open(result_filepath + ".fingerprint", encoding="utf-8") as f:
+            return f.read().strip() == fingerprint
+    except FileNotFoundError:
+        return False
 
 
 def _evaluate_one(
@@ -250,7 +281,11 @@ class GridSearch:
           ``{"name": ..., "X_train": ..., "y_train": ..., "X_val": ..., "y_val": ...}``,
           or ``{"name": ..., "parameters": {...}}`` (read from CSV with
           :func:`qcml.data.get_dataset`). A classifier and dataset whose result
-          file already exists is skipped, so an interrupted run can resume.
+          file already exists, made with the same data, grid, ``cv``, split and
+          seed, is skipped with a warning, so an interrupted run can resume.
+          These are recorded in a ``.fingerprint`` file next to the CSV. If they
+          differ, or there is no such file, the run is done again and the old
+          CSV is kept as ``<name>.csv.old``.
 
         Returns:
             With ``return_best=False``: a list with the results of every
@@ -324,15 +359,6 @@ class GridSearch:
                 self.results_path,
                 f"{classifier_name}-{self.experiment_name}_best-hypa.csv",
             )
-            if os.path.exists(result_filepath):
-                logger.info(
-                    "Skipping %s on %s: %s already exists.",
-                    classifier_name,
-                    full_name,
-                    result_filepath,
-                )
-                return (None, None, None) if return_best else []
-
             logger.info("Starting %s on dataset %s.", classifier_name, full_name)
             if "X" in dataset:
                 X, y = dataset["X"], dataset["y"]
@@ -343,6 +369,46 @@ class GridSearch:
                 X, y = get_dataset(
                     dataset_name=dataset_name, parameters=[str(v) for v in values]
                 )
+
+        combinations = self._combinations_for(cls)
+        if not combinations:
+            raise ValueError(
+                f"The grid for {classifier_name} has no combination to try: every "
+                "hyperparameter needs at least one value."
+            )
+
+        if dataset:
+            fingerprint = _fingerprint(
+                (X, y, X_train, y_train, X_val, y_val),
+                [
+                    (params, func, func_params)
+                    for params, func, func_params in (
+                        c if len(c) == 3 else (c[0], None, None) for c in combinations
+                    )
+                ],
+                self.cv,
+                self.split_ratio or "80/20",
+                self.random_state,
+            )
+            if os.path.exists(result_filepath):
+                if _same_run(result_filepath, fingerprint):
+                    logger.warning(
+                        "Skipping %s on %s: %s already holds the results for this "
+                        "data and grid. Delete it to run again.",
+                        classifier_name,
+                        full_name,
+                        result_filepath,
+                    )
+                    return (None, None, None) if return_best else []
+                logger.warning(
+                    "%s was made with other data, another grid or an older qcml. "
+                    "Running %s on %s again; the old file is now %s.old.",
+                    result_filepath,
+                    classifier_name,
+                    full_name,
+                    result_filepath,
+                )
+                os.replace(result_filepath, result_filepath + ".old")
 
         X_train, X_val, y_train, y_val = validate_input_data(
             X=X,
@@ -355,7 +421,6 @@ class GridSearch:
             random_state=self.random_state,
         )
 
-        combinations = self._combinations_for(cls)
         logger.info(
             "Grid search with %s: %d combinations, cv=%s, n_jobs=%s",
             classifier_name,
@@ -399,6 +464,9 @@ class GridSearch:
         save_results_to_csv(
             self.results, classifier_name, self.experiment_name, self.results_path
         )
+        if dataset and self.results:
+            with open(result_filepath + ".fingerprint", "w", encoding="utf-8") as f:
+                f.write(fingerprint + "\n")
         return (best_model, best_params, best_score) if return_best else self.results
 
     def _evaluate_combinations(

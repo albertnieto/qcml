@@ -145,3 +145,13 @@ def test_wrong_inputs():
         ImageClassifier("cnn").fit(X, y)
     with pytest.raises(ValueError, match="square"):
         ImageClassifier().fit(X[:, :-1], y)
+
+
+def test_predict_before_fit_says_so():
+    from sklearn.exceptions import NotFittedError
+
+    model = ImageClassifier("hqnn_quanv")
+    with pytest.raises(NotFittedError):
+        model.predict(np.zeros((2, 64)))
+    with pytest.raises(NotFittedError):
+        model.predict_proba(np.zeros((2, 64)))

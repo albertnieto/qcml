@@ -140,6 +140,8 @@ for it.
 
 Classical kernels **reduce over the last axis**, so they also work on
 batches: `rbf_kernel(X[:, None, :], Y[None, :, :])` returns the whole matrix.
+Two plain matrices, `rbf_kernel(X, Y)`, are an error, because it is not clear
+which pairs are meant. `compute_gram_matrix(X, Y, rbf_kernel)` returns all pairs.
 Write your own kernels the same way (use `sum(..., axis=-1)`).
 
 ## Using a kernel in a model

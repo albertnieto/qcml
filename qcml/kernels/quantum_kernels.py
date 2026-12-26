@@ -124,6 +124,15 @@ def _as_matrix(X) -> jnp.ndarray:
     return X
 
 
+def _check_same_features(x1, x2) -> None:
+    """Both inputs of a kernel must have the same number of features."""
+    n1, n2 = (np.shape(x)[-1] if np.ndim(x) else 1 for x in (x1, x2))
+    if n1 != n2:
+        raise ValueError(
+            f"The two inputs have different numbers of features: {n1} and {n2}."
+        )
+
+
 def _map_in_chunks(fn: Callable, X: jnp.ndarray) -> jnp.ndarray:
     """Apply a vectorised ``fn`` to the rows of ``X`` in fixed-size chunks.
 
@@ -174,8 +183,13 @@ def _product_fidelity_gram(states1: jnp.ndarray, states2: jnp.ndarray) -> jnp.nd
 def _with_gram_matrix(gram_fn: Callable) -> Callable:
     """Attach ``gram_fn`` to a pairwise kernel as ``kernel.gram_matrix``."""
 
+    @functools.wraps(gram_fn)
+    def gram_matrix(X1, X2, *args, **kwargs):
+        _check_same_features(X1, X2)
+        return gram_fn(X1, X2, *args, **kwargs)
+
     def decorator(kernel: Callable) -> Callable:
-        kernel.gram_matrix = gram_fn
+        kernel.gram_matrix = gram_matrix
         return kernel
 
     return decorator
@@ -183,6 +197,7 @@ def _with_gram_matrix(gram_fn: Callable) -> Callable:
 
 def _pairwise(gram_fn: Callable, x1, x2, **params):
     """Evaluate a kernel on one pair of vectors through its Gram function."""
+    _check_same_features(x1, x2)
     return gram_fn(jnp.atleast_2d(x1), jnp.atleast_2d(x2), **params)[0, 0]
 
 
@@ -362,6 +377,15 @@ def _amplitude_states(X, pad_with: float, normalize: bool):
         X, ((0, 0), (0, 2**n_qubits - n_features)), constant_values=pad_with
     )
     norms = jnp.linalg.norm(states, axis=1, keepdims=True)
+    try:
+        has_zero = bool(np.any(np.asarray(norms) == 0))
+    except jax.errors.TracerArrayConversionError:
+        has_zero = False  # cannot check traced values
+    if has_zero:
+        raise ValueError(
+            "Amplitude embedding needs a vector that is not all zeros: a quantum "
+            "state has length 1."
+        )
     if not normalize:
         try:
             unit = np.allclose(np.asarray(norms), 1.0, atol=1e-7)

@@ -1,0 +1,96 @@
+# Copyright 2026 Albert Nieto
+
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+
+#     http://www.apache.org/licenses/LICENSE-2.0
+
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+"""Stale results and bad arguments are reported (issues #8 and #18)."""
+
+from __future__ import annotations
+
+import logging
+
+import numpy as np
+import pytest
+from sklearn.svm import SVC
+
+from qcml.bench import GridSearch, run_benchmark
+from qcml.bench.benchmark import main
+
+
+def _data():
+    X = np.random.default_rng(0).uniform(-1, 1, (24, 4))
+    return X, np.where(X[:, 0] + X[:, 1] > 0, 1, -1)
+
+
+def _search(path, y, C):
+    search = GridSearch([SVC], {"C": [C]}, results_path=str(path))
+    results = search.run(datasets=[{"name": "d", "X": _data()[0], "y": y}])
+    return results, search.summary_
+
+
+def test_grid_search_skips_only_the_same_run(tmp_path, caplog):
+    y = _data()[1]
+    _search(tmp_path, y, 1)
+    with caplog.at_level(logging.WARNING):
+        assert _search(tmp_path, y, 1)[0] == [[]]
+    assert "Skipping" in caplog.text
+    # new labels, then a new grid: both run again and keep the old file
+    for labels, C in ((-y, 1), (-y, 100)):
+        results, summary = _search(tmp_path, labels, C)
+        assert len(results[0]) == 1
+        assert summary[0]["best_params"] == {"C": C}
+    assert (tmp_path / "SVC-d_best-hypa.csv.old").exists()
+
+
+def test_a_result_file_without_fingerprint_is_not_trusted(tmp_path):
+    y = _data()[1]
+    (tmp_path / "SVC-d_best-hypa.csv").write_text("from an older qcml\n")
+    assert len(_search(tmp_path, y, 1)[0][0]) == 1
+    assert (tmp_path / "SVC-d_best-hypa.csv.old").read_text().startswith("from")
+
+
+def test_an_empty_grid_is_an_error(tmp_path):
+    search = GridSearch([SVC], {SVC: {"C": []}}, results_path=str(tmp_path))
+    with pytest.raises(ValueError, match="at least one value"):
+        search.run(X=_data()[0], y=_data()[1])
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        (["--models", "NoSuchModel"], "Unknown model"),
+        (["--seeds", "0"], "at least one seed"),
+        (["--metrics", "bogus"], "Unknown metric"),
+        (["--output", "/nonexistent/x.csv"], "does not exist"),
+        (["--time-limit", "-1"], "above 0"),
+        (["--csv-data", "/nonexistent/data.csv"], "data.csv"),
+    ],
+)
+def test_command_line_mistakes_are_one_line(arguments, message, capsys):
+    base = [] if "--models" in arguments else ["--models", "SVC"]
+    with pytest.raises(SystemExit) as error:
+        main(base + arguments)
+    assert error.value.code == 2
+    assert message in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("text", ["a,b,label\n1,2,1\n", "1,2,cat\n", "1\n2\n"])
+def test_command_line_bad_csv_file(tmp_path, capsys, text):
+    path = tmp_path / "data.csv"
+    path.write_text(text)
+    with pytest.raises(SystemExit):
+        main(["--models", "SVC", "--csv-data", str(path)])
+    assert "Cannot read" in capsys.readouterr().err
+
+
+def test_seeds_can_be_a_number():
+    table = run_benchmark(["SVC"], ["linearly_separable"], seeds=2, n_samples=20)
+    assert sorted(table["seed"]) == [0, 1]

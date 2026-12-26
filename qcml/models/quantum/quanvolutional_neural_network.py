@@ -13,15 +13,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import warnings
+
 import flax.linen as nn
 import jax
 import jax.numpy as jnp
 import numpy as np
 import optax
 import pennylane as qml
-from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.models.quantum._base import QuantumClassifier, image_size
 from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
@@ -64,7 +66,7 @@ def construct_cnn(output_channels, kernel_shape):
     return CNN()
 
 
-class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
+class QuanvolutionalNeuralNetwork(QuantumClassifier):
     r"""
     Quanvolutional Neural network described in https://arxiv.org/pdf/1904.04767v1.pdf.
 
@@ -111,6 +113,23 @@ class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
         qnode_kwargs (str): the key word arguments passed to the circuit qnode.
         random_state (int): Seed used for pseudorandom number generation.
     """
+
+    _compiled = ("circuit", "quanv_layer", "batched_quanv_layer", "cnn")
+
+    def _check_n_features(self, n_features):
+        side = image_size(self, n_features, self.qkernel_shape)
+        # The quantum filter shrinks the image; two 2x2 poolings follow it.
+        if side - self.qkernel_shape + 1 < 4:
+            warnings.warn(
+                f"Images of {side}x{side} pixels are too small for "
+                "QuanvolutionalNeuralNetwork: nothing is left after pooling, so "
+                "every sample gets the same prediction. Use at least "
+                f"{(self.qkernel_shape + 3) ** 2} features.",
+                stacklevel=3,
+            )
+
+    def _rebuild(self):
+        self._build_layers()
 
     def __init__(
         self,
@@ -165,25 +184,23 @@ class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
 
-    def construct_random_circuit(self):
-        """
-        construct a random circuit to be used as a filter in the quanvolutional layer
-        """
-        wires = range(self.qkernel_shape**2)
-        dev = qml.device(self.dev_type, wires=wires)
-        weights = (
-            jnp.pi
-            * 2
-            * jnp.array(
-                jax.random.uniform(
-                    self.generate_key(), shape=(self.rand_depth, self.rand_rot)
-                )
-            )
+    def _draw_filter(self):
+        """The random angles and gate layout of one filter."""
+        angles = jax.random.uniform(
+            self.generate_key(), shape=(self.rand_depth, self.rand_rot)
         )
-
         # Each filter gets its own random gate layout (RandomLayers draws the gate
         # types and wires from `seed`, which would otherwise be 42 for every filter).
         layout_seed = int(self.rng_.integers(2**31 - 1))
+        return jnp.pi * 2 * jnp.array(angles), layout_seed
+
+    def construct_random_circuit(self, drawn_filter=None):
+        """
+        construct a random circuit to be used as a filter in the quanvolutional layer
+        """
+        weights, layout_seed = drawn_filter or self._draw_filter()
+        wires = range(self.qkernel_shape**2)
+        dev = qml.device(self.dev_type, wires=wires)
 
         @qml.qnode(dev, **self.qnode_kwargs)
         def circuit(x):
@@ -209,7 +226,7 @@ class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
         construct the quantum feature map.
         """
         random_circuits = [
-            self.construct_random_circuit() for __ in range(self.n_qchannels)
+            self.construct_random_circuit(drawn) for drawn in self.filters_
         ]
 
         # construct an array that specifies the indices of the 'windows' of the image used for the convolution.
@@ -295,23 +312,29 @@ class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
         self.height = int(jnp.sqrt(n_features))
         self.width = self.height
 
+        # Kept so that a pickled model builds the same filters again.
+        self.filters_ = [self._draw_filter() for _ in range(self.n_qchannels)]
+
         # initialise the model
-        self.quanv_layer = self.construct_quanvolutional_layer()
-        self.batched_quanv_layer = chunk_vmapped_fn(
-            jax.vmap(self.quanv_layer, in_axes=(0)), 0, self.max_vmap
-        )
-        self.cnn = construct_cnn(self.output_channels, self.kernel_shape)
+        self._build_layers()
 
         # create dummy data input to initialise the cnn
         X0 = jnp.ones(shape=(1, self.height, self.height, 1))
         X0 = self.batched_quanv_layer(X0)
         self.initialize_params(X0)
 
+    def _build_layers(self):
+        self.quanv_layer = self.construct_quanvolutional_layer()
+        self.batched_quanv_layer = chunk_vmapped_fn(
+            jax.vmap(self.quanv_layer, in_axes=(0)), 0, self.max_vmap
+        )
+        self.cnn = construct_cnn(self.output_channels, self.kernel_shape)
+
     def initialize_params(self, X):
         # initialise the trainable parameters
         self.params_ = self.cnn.init(self.generate_key(), X)
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y.
 
         Args:
@@ -356,20 +379,7 @@ class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
 
         return self
 
-    def predict(self, X):
-        """Predict labels for data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-
-        Returns:
-            y_pred (np.ndarray): Predicted labels of shape (n_samples,)
-        """
-        predictions = self.predict_proba(X)
-        mapped_predictions = jnp.argmax(predictions, axis=1)
-        return jnp.take(self.classes_, mapped_predictions)
-
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data X.
 
         Args:
