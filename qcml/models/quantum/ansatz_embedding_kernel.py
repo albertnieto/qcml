@@ -20,10 +20,9 @@ import jax.numpy as jnp
 import numpy as np
 import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.preprocessing import MinMaxScaler
 
 from qcml.utils.circuits import broadcast
-from qcml.utils.model import chunk_vmapped_fn, make_kernel_classifier
+from qcml.utils.model import chunk_vmapped_fn, input_scaler, make_kernel_classifier
 
 jax.config.update("jax_enable_x64", True)
 
@@ -36,7 +35,11 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
     .. math::
         k(x,x')=\vert\langle 0 \vert U^\dagger(x')U(x)\vert 0 \rangle\vert^2
 
-    where :math:`U(x)` is an IQP circuit implemented via Pennylane's `IQPEmbedding`.
+    where :math:`U(x)` repeats a layer of Hadamard gates, :math:`R_Z(x_i)` for every
+    feature, :math:`R_Y` rotations and a ring of controlled :math:`R_Z` gates. The
+    angles of the last two are random: ``fit`` draws them once from ``random_state``
+    and keeps them in ``ansatz_params_``, so training and prediction use the same
+    kernel.
 
     We precompute the kernel matrix from the data directly, and pass it to scikit-learn's support vector
     classifier SVC. This  allows us to benefit from JAX parallelisation when computing the kernel
@@ -57,6 +60,11 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
         qnode_kwargs (str): the key word arguments passed to the circuit qnode.
         scaling (float): Factor by which to scale the input data.
         random_state (int): seed used for reproducibility.
+        rescale (bool): ``True`` (default) first maps every feature of the training
+            data to ``[-pi/2, pi/2]``, as in Bowles et al. (2024). This undoes a
+            scaling of single features done before the model. ``False`` uses the
+            features as they are; choose it to tune the scaling outside the model, for example with
+            ``feature_scaling`` in :func:`qcml.bench.run_benchmark`.
     """
 
     def __init__(
@@ -70,6 +78,7 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
         max_vmap=250,
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit", "diff_method": None},
+        rescale=True,
     ):
         # attributes that do not depend on data
         self.repeats = repeats
@@ -83,6 +92,7 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
         self.qnode_kwargs = qnode_kwargs
         self.scaling = scaling
         self.random_state = random_state
+        self.rescale = rescale
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
@@ -103,28 +113,29 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
                 qml.RZ(x[i % len(x)], wires=[wire])
                 i += inc
                 qml.RY(params[0, j], wires=[wire])
-            broadcast(
-                unitary=qml.CRZ, pattern="ring", wires=wires, parameters=params[1]
-            )
+            # A ring of two qubits has one pair, and one qubit has none.
+            n_pairs = len(wires) if len(wires) > 2 else len(wires) - 1
+            if n_pairs:
+                broadcast(
+                    unitary=qml.CRZ,
+                    pattern="ring",
+                    wires=wires,
+                    parameters=params[1][:n_pairs],
+                )
 
         def ansatz(x, params, wires):
             """The embedding ansatz"""
             for j, layer_params in enumerate(params):
                 layer(x, layer_params, wires, i0=j * len(wires))
 
-        def random_params(num_wires, num_layers):
-            """Generate random variational parameters in the shape for the ansatz."""
-            return self.rng_.uniform(0, 2 * np.pi, (num_layers, 2, num_wires))
-
         num_wires = self.n_qubits_
-        num_layers = self.repeats
 
         dev = qml.device(self.dev_type, wires=num_wires)
         wires = dev.wires.tolist()
 
         @qml.qnode(dev, **self.qnode_kwargs)
         def kernel_circuit(x):
-            params = random_params(num_wires=num_wires, num_layers=num_layers)
+            params = self.ansatz_params_
             ansatz(x[: self.n_qubits_], params, wires=wires)
             adjoint_ansatz = qml.adjoint(ansatz)
             adjoint_ansatz(x[self.n_qubits_ :], params, wires=wires)
@@ -200,8 +211,13 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
         )
 
         self.initialize(X.shape[1], np.unique(y))
+        # One set of angles for the whole model: training and prediction must use
+        # the same kernel.
+        self.ansatz_params_ = self.rng_.uniform(
+            0, 2 * np.pi, (self.repeats, 2, self.n_qubits_)
+        )
 
-        self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
+        self.scaler = input_scaler(self.rescale)
         self.scaler.fit(X)
         X = self.transform(X)
 
@@ -255,7 +271,7 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
         if preprocess:
             if self.scaler is None:
                 # if the model is unfitted, initialise the scaler here
-                self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
+                self.scaler = input_scaler(self.rescale)
                 self.scaler.fit(X)
             X = self.scaler.transform(X)
 
