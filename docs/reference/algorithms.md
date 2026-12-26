@@ -84,3 +84,11 @@
 ::: qcml.algorithms.layered_ansatz
 ::: qcml.algorithms.ising_linear_system
 ::: qcml.algorithms.vqls_hadamard_cost
+::: qcml.algorithms.quantum_krylov
+::: qcml.algorithms.subspace_expansion
+::: qcml.algorithms.excitation_operators
+::: qcml.algorithms.qsci
+::: qcml.algorithms.solve_subspace
+::: qcml.algorithms.krylov_overlap_circuit
+::: qcml.algorithms.SubspaceResult
+::: qcml.algorithms.QSCIResult
