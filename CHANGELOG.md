@@ -31,6 +31,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
   and QSCI (`qcml.algorithms`).
 - Quantum arithmetic (adders, modular multiplication) and Shor's algorithm
   (`qcml.algorithms`).
+- Two optimizers: `natural_gradient` (with `qcml.algorithms.metric_tensor`)
+  and `spsa`.
 - Linear systems: the HHL algorithm and the variational linear solver VQLS
   (`qcml.algorithms`).
 - Example scripts for the new algorithms: `08_search_and_phase.py` and
