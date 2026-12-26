@@ -219,7 +219,7 @@ def _():
     return iqp_embedding_kernel.gram_matrix(U, V, repeats=2), want
 
 
-@check("quantum kernel", "ZZ feature map", "Havlíček et al., Eq. 26")
+@check("quantum kernel", "ZZ feature map", "direct matrices")
 def _():
     from qcml.kernels import zz_feature_map_kernel
 
@@ -284,7 +284,7 @@ def _():
     return separable_kernel.gram_matrix(U, V, encoding_layers=2), want
 
 
-@check("quantum kernel", "projected (IQP)", "Huang et al., Eq. 9")
+@check("quantum kernel", "projected (IQP)", "direct matrices")
 def _():
     from qcml.kernels import projected_quantum_kernel
 
@@ -334,7 +334,7 @@ def _():
     return result.energies, np.linalg.eigvalsh(problem.matrix())
 
 
-@check("algorithm", "QAOA on a ring, 1 and 2 layers", "(2p+1)/(2p+2)", SOLVED)
+@check("algorithm", "QAOA on a ring, 1 and 2 layers", "$(2p+1)/(2p+2)$", SOLVED)
 def _():
     from qcml.algorithms import qaoa
     from qcml.problems import maxcut

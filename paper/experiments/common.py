@@ -98,7 +98,7 @@ def pairs(n: int) -> list[tuple[int, int]]:
 
 
 def havlicek_phase(x, s):
-    """Havlicek et al. (2019), Eq. 26."""
+    """The two-qubit angles of Havlicek et al. (2019)."""
     return s @ x + sum(
         (np.pi - x[i]) * (np.pi - x[j]) * s[:, i] * s[:, j] for i, j in pairs(len(x))
     )
