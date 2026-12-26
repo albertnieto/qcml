@@ -10,6 +10,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `rescale=False` for `IQPKernelClassifier`, `SeparableKernelClassifier`,
+  `ProjectedQuantumKernel` and `AnsatzEmbeddingKernel`: use the features as they are
+  instead of mapping them to -π/2 to π/2 first. The default is unchanged.
 - Noise: your own error channels (`Channel`, `GateError`), errors per gate and
   per qubit, readout errors per qubit and direction, and gate durations, so that
   `t1` and `t2` also act during gates and while qubits wait.
@@ -98,6 +101,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- `AnsatzEmbeddingKernel` drew new random angles each time it computed a kernel, so
+  training and prediction used different kernels, and training data with more than
+  `max_vmap` pairs mixed several. The angles are now drawn once in `fit`. **Its
+  predictions and scores change; repeat earlier results.** It now also works with one
+  or two features.
 - The documentation's examples page shows the example scripts again instead of
   the lines that include them.
 

@@ -17,14 +17,13 @@ import time
 
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.preprocessing import MinMaxScaler
 
 from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.kernels.quantum_kernels import (
     default_projected_gamma,
     projected_quantum_features,
 )
-from qcml.utils.model import make_kernel_classifier
+from qcml.utils.model import input_scaler, make_kernel_classifier
 
 
 class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
@@ -76,6 +75,11 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
         qnode_kwargs (dict or None): Not used. Kept for backward compatibility.
         random_state (int): Seed for the Haar-random initial states and for the
             classifier.
+        rescale (bool): ``True`` (default) first maps every feature of the training
+            data to ``[-pi/2, pi/2]``, as in Bowles et al. (2024). This undoes a
+            scaling of single features done before the model. ``False`` uses the
+            features as they are; choose it to tune the scaling outside the model, for example with
+            ``feature_scaling`` in :func:`qcml.bench.run_benchmark`.
     """
 
     def __init__(
@@ -92,6 +96,7 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
         dev_type="default.qubit",
         qnode_kwargs=None,
         random_state=42,
+        rescale=True,
     ):
         self.classifier = classifier
         self.gamma_factor = gamma_factor
@@ -105,6 +110,7 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
         self.dev_type = dev_type
         self.qnode_kwargs = qnode_kwargs
         self.random_state = random_state
+        self.rescale = rescale
 
     def _features(self, X):
         return np.asarray(
@@ -176,7 +182,7 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
         self.n_features_ = X.shape[1]
         self.n_qubits_ = self.n_features_ + (self.embedding == "Hamiltonian")
 
-        self.scaler_ = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2)).fit(X)
+        self.scaler_ = input_scaler(self.rescale).fit(X)
         X = self.transform(X)
 
         self.features_train_ = self._features(X)
@@ -226,6 +232,8 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
 
     def transform(self, X):
         """Scale ``X`` to ``[-pi/2, pi/2]`` with the scaler fitted in ``fit``.
+
+        With ``rescale=False`` only the factor ``scaling`` is applied.
 
         Args:
             X (np.ndarray): Data of shape ``(n_samples, n_features)``.

@@ -43,7 +43,7 @@ loss landscapes, and have many settings.
 | `IQPKernelClassifier` | SVM with the IQP fidelity kernel | `repeats`, `C`, `feature_map` |
 | `ProjectedQuantumKernel` | SVM with the projected quantum kernel | `embedding`, `t`, `trotter_steps`, `gamma_factor`, `C` |
 | `SeparableKernelClassifier` | SVM with a kernel without entanglement | `encoding_layers`, `C` |
-| `AnsatzEmbeddingKernel` | SVM with a trainable-ansatz embedding used as a fixed kernel | `repeats`, `C` |
+| `AnsatzEmbeddingKernel` | SVM with a kernel from a circuit with fixed random angles | `repeats`, `C` |
 | `QuantumKitchenSinks` | Random circuit features, then a linear model | `n_episodes`, `n_qfeatures`, `var` |
 
 `classifier="svm"` (default) uses an SVM; `classifier="perceptron"` uses a
@@ -183,6 +183,32 @@ crashed. Numbers from these models can differ from the original:
 | `QuanvolutionalNeuralNetwork` | every filter gets its own random circuit |
 | `CircuitCentricClassifier`, `TreeTensorClassifier` | probabilities stay between 0 and 1 |
 | All | labels are checked, seeds make fits repeatable, not converging is a warning |
+
+## Rescaling in quantum kernel classifiers
+
+`IQPKernelClassifier`, `SeparableKernelClassifier`, `ProjectedQuantumKernel` and
+`AnsatzEmbeddingKernel` first map every feature to the range -π/2 to π/2, as in
+Bowles et al. (2024). This undoes a scaling of single features that you did before.
+Use `rescale=False` when the size of the features matters, or when you want to tune
+the scaling yourself:
+
+```python
+from sklearn.model_selection import train_test_split
+
+from qcml.data import generate_adhoc
+from qcml.models import IQPKernelClassifier
+
+X_train, X_test, y_train, y_test = train_test_split(
+    *generate_adhoc(200, random_state=0), random_state=0
+)
+for rescale in (True, False):
+    model = IQPKernelClassifier(feature_map="havlicek", C=100, rescale=rescale)
+    print(rescale, model.fit(X_train, y_train).score(X_test, y_test))
+```
+
+The labels of this dataset come from the same quantum feature map, so the model can
+only match them when it sees the original features: it scores 1.0 with
+`rescale=False` and 0.52 with the default.
 
 ## Common settings of variational models
 
