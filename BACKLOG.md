@@ -300,8 +300,10 @@ The rules of "methods from papers" apply. Agent A.
       including for pulse schedules.
 - [x] Noise models of real chips, read from their published calibration data.
 - [x] Learn a noise model from measurements on a device.
-- [ ] A backend may simulate the noise itself (today all use qcml's code), so
+- [x] A backend may simulate the noise itself (`Backend.apply_kraus`), so
       that fast backends such as realsv can be used.
+- [ ] Not in this repository: realsv needs a fast function that applies any
+      matrix to a density matrix, and its adapter overrides `apply_kraus`.
 
 ## 0.3 (continued): a better and larger benchmark engine
 

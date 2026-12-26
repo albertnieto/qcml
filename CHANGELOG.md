@@ -26,6 +26,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - Noise models of real chips from their calibration files
   (`noise_model_from_properties`), and `NoiseModel(native=...)`.
 - Learning the noise of a gate from measurements (`learn_gate_noise`).
+- A backend can simulate noise with its own code (`Backend.apply_kraus`), and
+  `check_backend` compares it.
 - Your own backends: `register_backend`, entry points in the group
   `qcml.backends`, `available_backends` and `check_backend`.
 - A quantum circuit Born machine, a model that creates new data

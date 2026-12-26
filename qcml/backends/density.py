@@ -46,6 +46,13 @@ def _apply(rho, matrix, qubits, n: int):
     return np.moveaxis(rho, range(k), columns)
 
 
+def apply_kraus(rho: np.ndarray, kraus, qubits) -> np.ndarray:
+    """``sum K rho K^dagger`` for a ``2**n`` by ``2**n`` matrix, with NumPy."""
+    n = len(rho).bit_length() - 1
+    tensor = rho.reshape((2,) * (2 * n))
+    return sum(_apply(tensor, k, qubits, n) for k in kraus).reshape(rho.shape)
+
+
 def _trace(rho, n: int) -> float:
     size = rho.shape[0] ** n
     return float(np.trace(rho.reshape(size, size)).real)
@@ -58,14 +65,19 @@ class _DensityMatrix:
     product states, so that the rules of the noise are written only once.
     """
 
-    def __init__(self, n: int) -> None:
+    def __init__(self, n: int, apply=None) -> None:
         self.n = n
+        self.apply = apply  # Backend.apply_kraus, if it does the work
 
     def gate(self, rho, name: str, qubits: tuple, values):
-        return _apply(rho, gate_matrix(name, len(qubits), values), qubits, self.n)
+        return self.channel(rho, [gate_matrix(name, len(qubits), values)], qubits)
 
     def channel(self, rho, kraus, qubits: tuple):
-        return sum(_apply(rho, matrix, qubits, self.n) for matrix in kraus)
+        if self.apply is None or not qubits:
+            return sum(_apply(rho, matrix, qubits, self.n) for matrix in kraus)
+        size = 2**self.n
+        out = self.apply(rho.reshape(size, size), kraus, tuple(qubits))
+        return np.asarray(out, dtype=complex).reshape(rho.shape)
 
     def reset(self, rho, qubit: int):
         kraus = [np.array([[1, 0], [0, 0]]), np.array([[0, 1], [0, 0]])]
@@ -91,7 +103,7 @@ class _DensityMatrix:
         """Both results of measuring, each also possibly reported wrongly."""
         for outcome in (0, 1):
             projector = np.diag([1.0 - outcome, float(outcome)])
-            projected = _apply(rho, projector, (qubit,), self.n)
+            projected = self.channel(rho, [projector], (qubit,))
             wrong = noise.readout_of(qubit)[outcome]
             self.add(out, _with_bit(key, bit, outcome), (1 - wrong) * projected)
             if wrong:
@@ -239,7 +251,12 @@ def _refuse_slow(noise: NoiseModel) -> None:
 
 
 def simulate(
-    n_qubits: int, n_bits: int, gates: list, start, noise: NoiseModel | None
+    n_qubits: int,
+    n_bits: int,
+    gates: list,
+    start,
+    noise: NoiseModel | None,
+    apply=None,
 ) -> dict:
     """Density matrices by classical bit values.
 
@@ -249,6 +266,8 @@ def simulate(
         gates: Resolved gates without batches and without ``amplitudes``.
         start: Start state vector of length ``2**n_qubits``.
         noise: Errors to add, or ``None``.
+        apply: Replaces NumPy for ``sum K rho K^dagger``, see
+            :meth:`qcml.backends.base.Backend.apply_kraus`.
 
     Returns:
         ``{bit values: matrix of shape (2**n, 2**n)}``.
@@ -266,8 +285,8 @@ def simulate(
     if noise.leakage or noise.seepage:
         raise ValueError("leakage needs three levels: use qcml.leakage")
     _refuse_slow(noise)
-    rho = np.outer(start, np.conj(start)).reshape((2,) * (2 * n))
-    branches = _run(gates, {(0,) * n_bits: rho}, noise, _DensityMatrix(n))
+    rho = np.outer(start, np.conj(start)).astype(complex).reshape((2,) * (2 * n))
+    branches = _run(gates, {(0,) * n_bits: rho}, noise, _DensityMatrix(n, apply))
     return {key: rho.reshape(2**n, 2**n) for key, rho in branches.items()}
 
 

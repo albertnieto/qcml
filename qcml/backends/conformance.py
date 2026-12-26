@@ -19,6 +19,7 @@ import numpy as np
 
 from qcml.backends.base import Backend
 from qcml.circuits import Circuit, Parameter
+from qcml.noise import NoiseModel
 
 __all__ = ["check_backend"]
 
@@ -87,13 +88,30 @@ def _results(backend: Backend, circuit: Circuit, params):
         yield "gradient", lambda: objective.value_and_grad(params)[1]
 
 
+def _noisy() -> tuple[Circuit, NoiseModel]:
+    """Errors and a measurement on qubits in mixed order."""
+    gates = [
+        ("h", (2,)),
+        ("cx", (2, 0)),
+        ("ry", (1,), 0.7),
+        ("ccx", (1, 2, 0)),
+        ("measure", (2,), 0),
+        ("if", (), ("bit", 0), (("x", (1,)),), ()),
+        ("rxx", (0, 1), 0.4),
+        ("reset", (0,)),
+        ("h", (0,)),
+    ]
+    noise = NoiseModel(depolarizing=0.05, amplitude_damping=0.1, readout=0.02)
+    return Circuit(3, gates), noise
+
+
 def check_backend(backend: str | Backend, atol: float = 1e-6) -> None:
     """Compare a backend with PennyLane on circuits that use every gate.
 
     It compares states (with their global phase), probabilities, expectation
-    values and gradients, also for a batch of parameters. Measurements in the
-    middle of a circuit and noise are not checked: every backend inherits them
-    from :class:`~qcml.backends.base.Backend`.
+    values and gradients, also for a batch of parameters, and the density matrix
+    of a circuit with noise and a measurement, which uses the backend's
+    :meth:`~qcml.backends.base.Backend.apply_kraus`.
 
     Args:
         backend: A backend or its name.
@@ -112,6 +130,14 @@ def check_backend(backend: str | Backend, atol: float = 1e-6) -> None:
         backend = get_backend(backend)
     reference = get_backend("pennylane")
     problems = []
+    try:
+        circuit, noise = _noisy()
+        want = reference.density_matrix(circuit, noise=noise)
+        got = np.asarray(backend.density_matrix(circuit, noise=noise))
+        if got.shape != want.shape or not np.allclose(got, want, rtol=0, atol=atol):
+            problems.append("noise: the density matrix differs from PennyLane")
+    except Exception as error:
+        problems.append(f"noise: failed with {error!r}")
     for name, circuit, params in _circuits():
         expected = dict(_results(reference, circuit, params))
         try:
