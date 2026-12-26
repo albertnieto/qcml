@@ -106,6 +106,22 @@ mine = "mypackage.backend:MyBackend"
 it, so a broken one does not affect the others, and none can take the name of a
 built-in one.
 
+Runs with noise or measurement use a *density matrix* (a table that also holds
+uncertainty about the state). qcml decides which errors happen and when; the
+heavy step, applying the matrices, is the method `apply_kraus`. A backend with
+faster code for it replaces that one method, and `check_backend` compares the
+results with PennyLane's.
+
+```python
+class FastNoise(MyBackend):
+    def apply_kraus(self, rho, kraus, qubits):
+        # Your fast code goes here; this example calls qcml's NumPy version.
+        return super().apply_kraus(rho, kraus, qubits)
+
+
+check_backend(FastNoise())
+```
+
 ## Training with gradients
 
 The PennyLane backend works inside JAX, so you can compile it and ask for

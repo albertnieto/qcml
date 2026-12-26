@@ -153,6 +153,27 @@ class Backend(ABC):
     def state(self, circuit: Circuit, params=None):
         """The final state, shape ``(2**n,)`` or ``(batch, 2**n)``."""
 
+    def apply_kraus(
+        self, rho: np.ndarray, kraus: Sequence[np.ndarray], qubits: tuple[int, ...]
+    ) -> np.ndarray:
+        r""":math:`\sum_k K_k \rho K_k^\dagger`: the heavy step of noisy runs.
+
+        Every gate, error and measurement of a circuit with noise or measurement
+        goes through this method, so a fast backend can replace it. The rules of
+        the noise (timing, order, measurement results) stay in qcml.
+
+        Args:
+            rho: Complex matrix of shape ``(2**n, 2**n)``, qubit 0 the most
+                significant bit. It must not be changed.
+            kraus: Matrices of shape ``(2**k, 2**k)``, not always unitary. The
+                first of ``qubits`` is their most significant bit.
+            qubits: ``k`` different qubits.
+
+        Returns:
+            A new matrix of the shape of ``rho``.
+        """
+        return density.apply_kraus(rho, kraus, qubits)
+
     def _branches(
         self, circuit: Circuit, params, noise: NoiseModel | None
     ) -> tuple[list[dict], bool]:
@@ -169,7 +190,14 @@ class Backend(ABC):
             else:
                 start = np.eye(1, 2**n)[0]
             out.append(
-                density.simulate(n, circuit.n_bits, gates, np.asarray(start), noise)
+                density.simulate(
+                    n,
+                    circuit.n_bits,
+                    gates,
+                    np.asarray(start),
+                    noise,
+                    self.apply_kraus,
+                )
             )
         return out, batched
 
