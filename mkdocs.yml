@@ -38,6 +38,7 @@ nav:
   - Tutorial: tutorials/first-benchmark.md
   - Guides:
       - Kernels: guides/kernels.md
+      - Data encodings: guides/encodings.md
       - Models: guides/models.md
       - Circuits and backends: guides/circuits.md
       - Variational algorithms: guides/algorithms.md

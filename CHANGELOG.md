@@ -10,6 +10,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `qcml.encoding`: data encodings as objects (`AngleEncoding`, `IQPEncoding`,
+  `HardwareEfficientEncoding`, `ChebyshevEncoding`, or your own) that work as
+  quantum kernels in every kernel model, with exact derivatives of states,
+  expectation values and kernels. `QuantumNeuralNetworkRegressor` takes one as
+  `encoding=`.
 - Quantum regression: `QuantumKernelRidge`, `QuantumSVR`,
   `QuantumGaussianProcess` and `QuantumNeuralNetworkRegressor` in
   `qcml.models`, also by name in `run_benchmark(task="regression")`.

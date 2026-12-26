@@ -346,7 +346,7 @@ Qiboml and PennyLane with qcml on 2026-12-26.
 - [x] Quantum regression (predict numbers): quantum neural network regressors,
       and ready quantum-kernel versions of SVR, kernel ridge and Gaussian
       processes. (sQUlearn)
-- [ ] Data encodings as objects that any model and kernel can take, with their
+- [x] Data encodings as objects that any model and kernel can take, with their
       derivatives. (sQUlearn, Qiskit)
 - [ ] Solve differential equations with quantum circuits and kernels. (sQUlearn)
 - [ ] Effective dimension of a quantum neural network: how much it can learn.

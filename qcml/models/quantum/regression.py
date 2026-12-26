@@ -205,9 +205,9 @@ class QuantumGaussianProcess(_QuantumKernel, GaussianProcessCustom):
 class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
     r"""A trained circuit that predicts a number.
 
-    One qubit per feature. Each layer writes the input into the qubits (``RX``
-    angles, "data re-uploading", Pérez-Salinas et al., 2020) and then applies
-    trainable rotations and ``CNOT`` gates. The prediction is
+    Each layer writes the input into the qubits (by default ``RX`` angles, one
+    qubit per feature; "data re-uploading", Pérez-Salinas et al., 2020) and then
+    applies trainable rotations and ``CNOT`` gates. The prediction is
     :math:`\bar y + s\,(a\,\langle Z\rangle + b)`, where :math:`\langle Z\rangle`
     is the average of ``Z`` over the qubits, :math:`\bar y` and :math:`s` are
     the mean and spread of the training targets, and ``a``, ``b`` are trained
@@ -227,6 +227,9 @@ class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
         backend: Where to run the circuits (a qcml backend or its name).
         dev_type (str): PennyLane device, used without ``backend``.
         random_state (int): Seed of the start angles and the batches.
+        encoding: A :class:`~qcml.encoding.Encoding` that writes the input,
+            instead of ``RX``. The input is then given to it as it is, times
+            ``scaling``, without being turned into angles first.
 
     Example:
         >>> import numpy as np
@@ -251,6 +254,7 @@ class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
         backend=None,
         dev_type="default.qubit",
         random_state=42,
+        encoding=None,
     ):
         self.n_layers = n_layers
         self.scaling = scaling
@@ -263,16 +267,25 @@ class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
         self.backend = backend
         self.dev_type = dev_type
         self.random_state = random_state
+        self.encoding = encoding
+
+    def _n_qubits(self) -> int:
+        if self.encoding is None:
+            return self.n_features_in_
+        return self.encoding.n_qubits(self.n_features_in_)
 
     def _build(self):
-        n = self.n_features_in_
+        n = self._n_qubits()
         dev = make_device(self.dev_type, wires=n, backend=self.backend)
 
         @qml.qnode(dev, **qnode_settings({"interface": "jax"}, self.backend))
         def circuit(weights, x):
             for layer in range(self.n_layers):
-                for q in range(n):
-                    qml.RX(x[q], wires=q)
+                if self.encoding is None:
+                    for q in range(n):
+                        qml.RX(x[q], wires=q)
+                else:
+                    self.encoding.apply(x, range(n))
                 qml.StronglyEntanglingLayers(weights[layer : layer + 1], wires=range(n))
             return qml.expval(qml.sum(*[qml.PauliZ(q) for q in range(n)]))
 
@@ -288,6 +301,8 @@ class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
         return predict, chunk_vmapped_fn(predict, 1, size)
 
     def _angles(self, X):
+        if self.encoding is not None:  # it decides what its input means
+            return jnp.asarray(X * self.scaling)
         return jnp.asarray(self.scaler_.transform(X) * self.scaling)
 
     def fit(self, X, y):
@@ -302,7 +317,7 @@ class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
         rng = np.random.default_rng(self.random_state)
         self.params_ = {
             "weights": jnp.asarray(
-                rng.uniform(0, 2 * np.pi, (self.n_layers, self.n_features_in_, 3))
+                rng.uniform(0, 2 * np.pi, (self.n_layers, self._n_qubits(), 3))
             ),
             "a": jnp.asarray(1.0),
             "b": jnp.asarray(0.0),
