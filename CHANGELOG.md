@@ -13,6 +13,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - `rescale=False` for `IQPKernelClassifier`, `SeparableKernelClassifier`,
   `ProjectedQuantumKernel` and `AnsatzEmbeddingKernel`: use the features as they are
   instead of mapping them to -π/2 to π/2 first. The default is unchanged.
+- Noise: your own error channels (`Channel`, `GateError`), errors per gate and
+  per qubit, readout errors per qubit and direction, and gate durations, so that
+  `t1` and `t2` also act during gates and while qubits wait.
+- `qcml.trajectories`: noisy circuits on more qubits, with errors drawn at
+  random, on state vectors or matrix product states.
 - Your own backends: `register_backend`, entry points in the group
   `qcml.backends`, `available_backends` and `check_backend`.
 - A quantum circuit Born machine, a model that creates new data

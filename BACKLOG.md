@@ -286,15 +286,15 @@ Asked for by the user on 2026-12-26. Today one `NoiseModel` applies the same few
 errors to every gate and qubit, and the exact simulation stops at 12 qubits.
 The rules of "methods from papers" apply. Agent A.
 
-- [ ] Any error you like: give a noise channel by its matrices (Kraus
+- [x] Any error you like: give a noise channel by its matrices (Kraus
       operators), and checks that it is a valid one.
-- [ ] Different errors for each qubit, each pair and each kind of gate.
-- [ ] Gates take time, so relaxation (T1, T2) also acts during gates and on
+- [x] Different errors for each qubit, each pair and each kind of gate.
+- [x] Gates take time, so relaxation (T1, T2) also acts during gates and on
       qubits that wait.
 - [ ] Errors that affect neighbouring qubits (crosstalk), and qubits leaking to
       a third level.
 - [ ] Errors that are correlated in time (drift, slow noise).
-- [ ] Noise for more qubits: random trajectories (repeat a state-vector run
+- [x] Noise for more qubits: random trajectories (repeat a state-vector run
       with errors drawn at random) and noisy matrix product states.
 - [ ] Noise from the continuous-time equation of an open system (Lindblad),
       including for pulse schedules.

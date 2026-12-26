@@ -12,13 +12,208 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""A simple model of the errors of a real quantum computer."""
+r"""Models of the errors of a real quantum computer.
+
+An error is a *channel*: a list of matrices :math:`K_i` (*Kraus operators*) that
+turns the density matrix :math:`\rho` into
+:math:`\sum_i K_i \rho K_i^\dagger`. It is physically possible exactly when
+:math:`\sum_i K_i^\dagger K_i = 1` (the probabilities still add up to 1); the
+Kraus form itself keeps them positive (Wood, Biamonte and Cory, 2011,
+arXiv:1111.6950). :class:`Channel` is such an error, :class:`GateError` says
+where it happens, and :class:`NoiseModel` collects all errors of a device.
+"""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import product
 
 import numpy as np
+
+from qcml.circuits.ir import GATES
+
+__all__ = [
+    "Channel",
+    "GateError",
+    "NoiseModel",
+    "amplitude_damping_channel",
+    "depolarizing_channel",
+    "pauli_channel",
+    "thermal_relaxation_channel",
+]
+
+_PAULI = {
+    "I": np.eye(2),
+    "X": np.array([[0, 1], [1, 0]]),
+    "Y": np.array([[0, -1j], [1j, 0]]),
+    "Z": np.diag([1, -1]),
+}
+_TOLERANCE = 1e-9
+_LISTS = (list, tuple, np.ndarray)
+# Operations without a matrix that noise is attached to in another way.
+_NOT_GATES = ("delay", "barrier", "amplitudes", "set", "if", "while")
+
+
+def _probability(name: str, value) -> None:
+    if not 0 <= value <= 1:
+        raise ValueError(f"{name} must be between 0 and 1, got {value}")
+
+
+class Channel:
+    r"""An error on ``k`` qubits, given by its Kraus operators.
+
+    The first qubit is the most significant bit of the matrices.
+
+    Args:
+        kraus: Matrices of shape ``(2**k, 2**k)`` with
+            :math:`\sum_i K_i^\dagger K_i = 1`.
+
+    Raises:
+        ValueError: If the matrices do not describe a possible error.
+
+    Example:
+        >>> import numpy as np
+        >>> from qcml.noise import Channel
+        >>> flip = Channel([np.sqrt(0.9) * np.eye(2), np.sqrt(0.1) * np.eye(2)[::-1]])
+        >>> flip.n_qubits
+        1
+    """
+
+    def __init__(self, kraus: Sequence) -> None:
+        matrices = [np.array(k, dtype=complex) for k in kraus]
+        if not matrices:
+            raise ValueError("a channel needs at least one matrix")
+        d = len(matrices[0]) if matrices[0].ndim == 2 else 0
+        if d < 2 or d & (d - 1) or any(m.shape != (d, d) for m in matrices):
+            raise ValueError("the matrices must all be 2**k by 2**k")
+        total = sum(m.conj().T @ m for m in matrices)
+        if not np.allclose(total, np.eye(d), rtol=0, atol=_TOLERANCE):
+            raise ValueError(
+                "the matrices do not keep the total probability 1: "
+                "the sum of K^dagger K must be the identity"
+            )
+        for matrix in matrices:
+            matrix.setflags(write=False)
+        self.kraus = tuple(matrices)
+        self.n_qubits = d.bit_length() - 1
+
+    def __repr__(self) -> str:
+        return f"Channel(n_qubits={self.n_qubits}, {len(self.kraus)} matrices)"
+
+    def choi(self) -> np.ndarray:
+        r""":math:`\sum_{ij} |i\rangle\langle j| \otimes E(|i\rangle\langle j|)`.
+
+        Eq. 3.22 of Wood, Biamonte and Cory.
+        """
+        # vec(K) stacks the columns: sum_i |i> (K|i>).
+        columns = [k.T.reshape(-1) for k in self.kraus]
+        return sum(np.outer(v, v.conj()) for v in columns)
+
+    @classmethod
+    def from_choi(cls, choi) -> Channel:
+        """The channel with this Choi matrix, see :meth:`choi`.
+
+        Raises:
+            ValueError: If the map is not completely positive (the matrix has a
+                negative eigenvalue) or does not keep probability.
+        """
+        choi = np.asarray(choi, dtype=complex)
+        size = len(choi) if choi.ndim == 2 else 0
+        d = round(size**0.5)
+        if d < 2 or d * d != size or choi.shape != (size, size):
+            raise ValueError("the Choi matrix must be 4**k by 4**k")
+        if not np.allclose(choi, choi.conj().T, rtol=0, atol=_TOLERANCE):
+            raise ValueError("the map is not completely positive: not Hermitian")
+        values, vectors = np.linalg.eigh(choi)
+        if values[0] < -_TOLERANCE:
+            raise ValueError(
+                f"the map is not completely positive: eigenvalue {values[0]:.3g}"
+            )
+        keep = values > 1e-14
+        return cls(
+            [
+                np.sqrt(value) * vector.reshape(d, d).T
+                for value, vector in zip(values[keep], vectors[:, keep].T, strict=True)
+            ]
+        )
+
+
+def pauli_channel(probabilities: dict[str, float]) -> Channel:
+    """Pauli errors with given chances, such as ``{"XI": 0.01, "ZZ": 0.02}``.
+
+    The leftmost letter belongs to the first qubit; with the remaining chance
+    nothing happens.
+
+    Raises:
+        ValueError: For unknown letters, words of different lengths or
+            probabilities that do not fit.
+    """
+    words = list(probabilities)
+    if not words or any(
+        set(w) - set(_PAULI) or len(w) != len(words[0]) or not w for w in words
+    ):
+        raise ValueError("give Pauli words of I, X, Y, Z, all of one length")
+    for word, value in probabilities.items():
+        _probability(word, value)
+    identity = "I" * len(words[0])
+    rest = 1 - sum(v for w, v in probabilities.items() if w != identity)
+    if rest < -_TOLERANCE:
+        raise ValueError("the probabilities add up to more than 1")
+    chances = {**probabilities, identity: max(rest, 0.0)}
+    matrices = []
+    for word, chance in chances.items():
+        if not chance:
+            continue
+        matrix = np.eye(1)
+        for letter in word:
+            matrix = np.kron(matrix, _PAULI[letter])
+        matrices.append(np.sqrt(chance) * matrix)
+    return Channel(matrices)
+
+
+def depolarizing_channel(probability: float, n_qubits: int = 1) -> Channel:
+    """With ``probability``, one of the ``4**n - 1`` Pauli errors, all alike."""
+    _probability("probability", probability)
+    if n_qubits < 1:
+        raise ValueError(f"n_qubits must be at least 1, got {n_qubits}")
+    words = ["".join(w) for w in product("IXYZ", repeat=n_qubits)][1:]
+    return pauli_channel(dict.fromkeys(words, probability / len(words)))
+
+
+def amplitude_damping_channel(probability: float) -> Channel:
+    """An excited qubit (``1``) falls to ``0`` with ``probability``."""
+    _probability("probability", probability)
+    return Channel(_damping(probability))
+
+
+def thermal_relaxation_channel(
+    duration: float,
+    t1: float,
+    t2: float | None = None,
+    excited_population: float = 0.0,
+) -> Channel:
+    r"""Relaxation and dephasing of one qubit during ``duration``.
+
+    The chance of ``1`` moves towards ``excited_population`` as
+    :math:`e^{-t/T_1}` and superpositions shrink as :math:`e^{-t/T_2}`
+    (Georgopoulos, Emary and Zuliani, 2021, arXiv:2101.02109, section II.C and
+    appendix A). Built from its Choi matrix, so ``t2`` may be anything up to
+    ``2 * t1``.
+
+    Raises:
+        ValueError: For times or a population that do not fit.
+    """
+    t2 = 2 * t1 if t2 is None else t2
+    if not (duration >= 0 and t1 > 0 and 0 < t2 <= 2 * t1):
+        raise ValueError("need duration >= 0 and 0 < t2 <= 2 * t1")
+    _probability("excited_population", excited_population)
+    reset = 1 - np.exp(-duration / t1)
+    up = excited_population * reset
+    down = (1 - excited_population) * reset
+    choi = np.diag([1 - up, up, down, 1 - down]).astype(complex)
+    choi[0, 3] = choi[3, 0] = np.exp(-duration / t2)
+    return Channel.from_choi(choi)
 
 
 def _damping(probability: float) -> list[np.ndarray]:
@@ -26,6 +221,48 @@ def _damping(probability: float) -> list[np.ndarray]:
         np.array([[1, 0], [0, np.sqrt(1 - probability)]]),
         np.array([[0, np.sqrt(probability)], [0, 0]]),
     ]
+
+
+def _check_gate_names(names) -> None:
+    unknown = [g for g in names if g not in GATES or g in _NOT_GATES]
+    if unknown:
+        raise ValueError(f"not gates that take noise: {unknown}")
+
+
+@dataclass(frozen=True, eq=False)
+class GateError:
+    """An error that follows chosen gates on chosen qubits.
+
+    A channel on one qubit is applied to each qubit of the gate. A channel on
+    several qubits is applied to gates on exactly that many qubits.
+
+    Args:
+        channel: The error.
+        gates: Names of the gates it follows (``None``: all gates).
+        qubits: For a one-qubit channel, the qubits that suffer it. For a larger
+            channel, the qubits of the gate in the gate's order, so a ``cx``
+            from 0 to 1 and one from 1 to 0 differ. ``None``: all.
+
+    Raises:
+        ValueError: For an unknown gate or qubits that do not fit the channel.
+    """
+
+    channel: Channel
+    gates: tuple[str, ...] | None = None
+    qubits: tuple[int, ...] | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.channel, Channel):
+            raise ValueError(f"channel must be a Channel, got {self.channel!r}")
+        for name in ("gates", "qubits"):
+            value = getattr(self, name)
+            if value is not None:
+                object.__setattr__(self, name, tuple(value))
+        if self.gates is not None:
+            _check_gate_names(self.gates)
+        k = self.channel.n_qubits
+        if k > 1 and self.qubits is not None and len(self.qubits) != k:
+            raise ValueError(f"a channel on {k} qubits needs {k} qubits")
 
 
 @dataclass(frozen=True)
@@ -41,15 +278,26 @@ class NoiseModel:
             (default: ``depolarizing``).
         amplitude_damping: Probability that an excited qubit (``1``) falls to
             ``0``.
-        readout: Probability that a measurement reports the wrong bit.
+        readout: Probability that a measurement reports the wrong bit. Or a list
+            with one entry per qubit, each a probability or a pair
+            ``(chance of reading 1 for a 0, chance of reading 0 for a 1)``.
         t1: Time in seconds in which an excited qubit mostly decays (relaxation).
         t2: Time in which a superposition mostly loses its phase (at most
-            ``2 * t1``; default ``2 * t1``). ``t1`` and ``t2`` act only during
-            ``delay``; gates take no time in this model.
+            ``2 * t1``; default ``2 * t1``). ``t1`` and ``t2`` may be lists with
+            one time per qubit. Without ``durations`` they act only during
+            ``delay``.
         two_qubit_zz: A systematic error: every gate on two qubits is followed
             by ``rzz`` with this angle (in radians).
         detuning: A systematic error: during ``delay`` every waiting qubit turns
             about Z by ``detuning`` radians per second.
+        errors: :class:`GateError` objects, applied after the errors above, in
+            the order given.
+        durations: Seconds that operations take, by name (``"cx"``,
+            ``"measure"``, ``"reset"``) or by name and qubits
+            (``("cx", (0, 1))``, which wins). Others take no time. With
+            durations, gates start as early as their qubits are free; ``t1`` and
+            ``t2`` act on a qubit during its gates and while it waits for the
+            others, and ``detuning`` while it waits.
 
     Raises:
         ValueError: If a probability is outside ``[0, 1]`` or a time does not
@@ -59,45 +307,120 @@ class NoiseModel:
     depolarizing: float = 0.0
     two_qubit_depolarizing: float | None = None
     amplitude_damping: float = 0.0
-    readout: float = 0.0
-    t1: float | None = None
-    t2: float | None = None
+    readout: float | Sequence = 0.0
+    t1: float | Sequence[float] | None = None
+    t2: float | Sequence[float] | None = None
     two_qubit_zz: float = 0.0
     detuning: float = 0.0
+    errors: tuple[GateError, ...] = ()
+    durations: dict | tuple | None = None
 
     def __post_init__(self) -> None:
         for name in (
             "depolarizing",
             "two_qubit_depolarizing",
             "amplitude_damping",
-            "readout",
         ):
             value = getattr(self, name)
-            if value is not None and not 0 <= value <= 1:
-                raise ValueError(f"{name} must be between 0 and 1, got {value}")
+            if value is not None:
+                _probability(name, value)
+        for name in ("readout", "t1", "t2"):
+            value = getattr(self, name)
+            if isinstance(value, _LISTS):
+                # kept as a tuple, so that the model stays hashable
+                value = tuple(tuple(v) if isinstance(v, _LISTS) else v for v in value)
+                object.__setattr__(self, name, value)
+        readouts = self.readout
+        for entry in readouts if isinstance(readouts, tuple) else (readouts,):
+            for value in entry if isinstance(entry, tuple) else (entry,):
+                _probability("readout", value)
+            if isinstance(entry, tuple) and len(entry) != 2:
+                raise ValueError("a readout pair has two probabilities")
         for name in ("t1", "t2"):
             value = getattr(self, name)
-            if value is not None and not value > 0:
-                raise ValueError(f"{name} must be a positive time, got {value}")
-        if self.t1 is not None and self.t2 is not None and self.t2 > 2 * self.t1:
-            raise ValueError("t2 cannot be longer than 2 * t1")
+            for time in value if isinstance(value, tuple) else (value,):
+                if time is not None and not time > 0:
+                    raise ValueError(f"{name} must be a positive time, got {time}")
+        if self.t1 is not None and self.t2 is not None:
+            times = np.broadcast_arrays(np.array(self.t1), np.array(self.t2))
+            if np.any(times[1] > 2 * times[0]):
+                raise ValueError("t2 cannot be longer than 2 * t1")
+        object.__setattr__(self, "errors", tuple(self.errors))
+        if not all(isinstance(e, GateError) for e in self.errors):
+            raise ValueError("errors must be GateError objects")
+        if self.durations is not None:
+            durations = dict(self.durations)
+            _check_gate_names(k if isinstance(k, str) else k[0] for k in durations)
+            if not all(v >= 0 for v in durations.values()):
+                raise ValueError("durations cannot be negative")
+            object.__setattr__(self, "durations", tuple(durations.items()))
 
-    def delay_channels(self, duration: float) -> list[list[np.ndarray]]:
-        """Kraus matrices for one qubit that waits ``duration`` seconds."""
+    def check_qubits(self, n_qubits: int) -> None:
+        """Raise ``ValueError`` if a per-qubit list is too short for a circuit."""
+        for name in ("readout", "t1", "t2"):
+            value = getattr(self, name)
+            if isinstance(value, tuple) and len(value) < n_qubits:
+                raise ValueError(
+                    f"{name} has {len(value)} values, the circuit {n_qubits} qubits"
+                )
+
+    def readout_of(self, qubit: int) -> tuple[float, float]:
+        """``(chance of reading 1 for a 0, chance of reading 0 for a 1)``."""
+        entry = self.readout
+        if isinstance(entry, tuple):
+            entry = entry[qubit]
+        return entry if isinstance(entry, tuple) else (entry, entry)
+
+    def duration_of(self, name: str, qubits: tuple) -> float:
+        """Seconds the operation takes, 0 if not given."""
+        durations = dict(self.durations or ())
+        return durations.get((name, tuple(qubits)), durations.get(name, 0.0))
+
+    def gate_channels(self, name: str, qubits: tuple) -> list[tuple[list, tuple]]:
+        """``(Kraus matrices, qubits)`` of everything that follows this gate."""
+        base = self.channels(len(qubits))
+        out = [(kraus, (q,)) for q in qubits for kraus in base]
+        for error in self.errors:
+            if error.gates is not None and name not in error.gates:
+                continue
+            kraus = list(error.channel.kraus)
+            if error.channel.n_qubits == 1:
+                out += [
+                    (kraus, (q,))
+                    for q in qubits
+                    if error.qubits is None or q in error.qubits
+                ]
+            elif len(qubits) == error.channel.n_qubits and (
+                error.qubits is None or tuple(qubits) == error.qubits
+            ):
+                out.append((kraus, tuple(qubits)))
+        return out
+
+    def relaxation_channels(self, duration: float, qubit: int) -> list:
+        """T1 and T2 of ``qubit`` during ``duration`` seconds, as Kraus matrices."""
+        t1, t2 = (
+            value[qubit] if isinstance(value, tuple) else value
+            for value in (self.t1, self.t2)
+        )
         out = []
-        if self.detuning:
-            half = np.exp(-0.5j * self.detuning * duration)
-            out.append([np.diag([half, half.conjugate()])])
-        decay = 0.0 if self.t1 is None else duration / self.t1
+        decay = 0.0 if t1 is None else duration / t1
         if decay:
             out.append(_damping(1 - np.exp(-decay)))
-        if self.t2 is not None:
+        if t2 is not None:
             # Damping already shrinks the phase by exp(-t / (2 t1)).
-            flip = (1 - np.exp(-(duration / self.t2 - decay / 2))) / 2
+            flip = (1 - np.exp(-(duration / t2 - decay / 2))) / 2
             out.append(
                 [np.sqrt(1 - flip) * np.eye(2), np.sqrt(flip) * np.diag([1, -1])]
             )
         return out
+
+    def delay_channels(self, duration: float, qubit: int = 0) -> list[list[np.ndarray]]:
+        """Kraus matrices for ``qubit`` while it waits ``duration`` seconds."""
+        out = []
+        if self.detuning:
+            half = np.exp(-0.5j * self.detuning * duration)
+            out.append([np.diag([half, half.conjugate()])])
+        return out + self.relaxation_channels(duration, qubit)
 
     def channels(self, n_qubits: int) -> list[list[np.ndarray]]:
         """Error channels, as Kraus matrices, for each qubit of a gate."""
