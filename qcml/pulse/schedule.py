@@ -21,6 +21,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from qcml.backends.density import _apply
+from qcml.lindblad import lindblad_channel
+
 _MAX_STEPS = 2_000_000  # of one simulation
 
 _PAULI = {
@@ -233,11 +236,95 @@ class Schedule:
                 with different phase shifts, ``dt`` not positive, more than 8
                 qubits, or more than 2 million time steps.
         """
-        if not dt > 0:
-            raise ValueError(f"dt must be a positive time, got {dt}")
+        total = np.eye(2 ** len(device.frequencies), dtype=complex)
+        for _, hamiltonians in self._intervals(device, dt):
+            if hamiltonians is None:  # nothing plays
+                continue
+            values, vectors, width = hamiltonians
+            for value, vector in zip(values, vectors, strict=True):
+                total = (vector * np.exp(-1j * value * width)) @ (
+                    vector.conj().T @ total
+                )
+        virtual = self._virtual_z(device)
+        return virtual[:, None] * total
+
+    def density_matrix(
+        self,
+        device: Device,
+        collapse: Sequence = (),
+        dt: float = 0.1e-9,
+        initial=None,
+    ) -> np.ndarray:
+        r"""The state after the schedule, with the qubits losing information.
+
+        Solves the Lindblad equation (see :mod:`qcml.lindblad`). In every time
+        step the pulses act as in :meth:`unitary`, with half a step of decay
+        before and after (*Strang splitting*, error of order ``dt**2``). While
+        nothing plays, the decay is exact.
+
+        Args:
+            device: The simulated hardware.
+            collapse: ``(operator, qubit)`` pairs: 2 by 2 collapse operators in
+                :math:`1/\sqrt{\mathrm{second}}`, in the frame that turns with
+                the qubit, see :func:`qcml.lindblad.relaxation_operators`.
+            dt: Largest time step in seconds.
+            initial: State vector or density matrix to start from (default: all
+                qubits 0).
+
+        Raises:
+            ValueError: As :meth:`unitary`; also for operators or an initial
+                state that do not fit.
+        """
         n = len(device.frequencies)
-        if n > 8:
-            raise ValueError(f"at most 8 qubits can be simulated, got {n}")
+        per_qubit: dict[int, list] = {}
+        for operator, qubit in collapse:
+            if qubit not in range(n) or np.shape(operator) != (2, 2):
+                raise ValueError(f"a collapse operator is 2 by 2, on a qubit below {n}")
+            per_qubit.setdefault(qubit, []).append(operator)
+        intervals = self._intervals(device, dt)
+        size = 2**n
+        if initial is None:
+            initial = np.eye(size)[0]
+        rho = np.array(initial, dtype=complex)
+        if rho.shape == (size,):
+            rho = np.outer(rho, rho.conj())
+        if rho.shape != (size, size):
+            raise ValueError(f"initial must have {size} entries or be square")
+        rho = rho.reshape((2,) * (2 * n))
+        cache: dict = {}
+
+        def decay(rho, seconds: float):
+            if not seconds:
+                return rho
+            if seconds not in cache:
+                cache[seconds] = [
+                    (lindblad_channel(None, operators, seconds).kraus, qubit)
+                    for qubit, operators in per_qubit.items()
+                ]
+            for kraus, qubit in cache[seconds]:
+                rho = sum(_apply(rho, k, (qubit,), n) for k in kraus)
+            return rho
+
+        pending = 0.0  # decay not yet applied
+        for seconds, hamiltonians in intervals:
+            if hamiltonians is None:
+                pending += seconds
+                continue
+            values, vectors, width = hamiltonians
+            for value, vector in zip(values, vectors, strict=True):
+                rho = decay(rho, pending + width / 2)
+                pending = width / 2
+                step = (vector * np.exp(-1j * value * width)) @ vector.conj().T
+                rho = (step @ rho.reshape(size, size) @ step.conj().T).reshape(
+                    rho.shape
+                )
+        rho = decay(rho, pending).reshape(size, size)
+        virtual = self._virtual_z(device)
+        return virtual[:, None] * rho * virtual.conj()
+
+    def _ports(self, device: Device) -> tuple[dict, dict]:
+        """For each frame the operators it drives and its qubit."""
+        n = len(device.frequencies)
         operators, qubit_of = {}, {}
         for name, state in self._frames.items():
             port = state.frame.port
@@ -258,6 +345,19 @@ class Schedule:
             else:
                 raise ValueError(f"the device has no port {port!r}")
 
+        return operators, qubit_of
+
+    def _intervals(self, device: Device, dt: float):
+        """Yields ``(seconds, None)`` while nothing plays, else
+        ``(seconds, (eigenvalues, eigenvectors, width))`` of the Hamiltonians
+        of consecutive steps of ``width`` seconds."""
+        if not dt > 0:
+            raise ValueError(f"dt must be a positive time, got {dt}")
+        n = len(device.frequencies)
+        if n > 8:
+            raise ValueError(f"at most 8 qubits can be simulated, got {n}")
+        operators, qubit_of = self._ports(device)
+
         def detuning(name: str, times: np.ndarray) -> np.ndarray:
             """``2 pi`` times the integral of ``f_frame - f_qubit`` up to ``times``."""
             if name not in qubit_of:
@@ -277,7 +377,6 @@ class Schedule:
             | {start for _, start, _, _ in self._plays}
             | {start + w.duration for _, start, w, _ in self._plays}
         )
-        total = np.eye(2**n, dtype=complex)
         done = 0
         batch = max(1, 2**20 // 4**n)  # steps held in memory at once
         for left, right in zip(edges, edges[1:], strict=False):
@@ -286,7 +385,10 @@ class Schedule:
                 for play in self._plays
                 if play[1] <= (left + right) / 2 < play[1] + play[2].duration
             ]
-            if not active or right - left < 1e-15:
+            if right - left < 1e-15:
+                continue
+            if not active:
+                yield right - left, None
                 continue
             steps = max(1, int(np.ceil((right - left) / dt)))
             done += steps
@@ -310,10 +412,12 @@ class Schedule:
                     if y is not None:
                         hamiltonians += scale * drive.imag[:, None, None] * y
                 values, vectors = np.linalg.eigh(hamiltonians)
-                for value, vector in zip(values, vectors, strict=True):
-                    total = (vector * np.exp(-1j * value * width)) @ (
-                        vector.conj().T @ total
-                    )
+                yield width * len(numbers), (values, vectors, width)
+
+    def _virtual_z(self, device: Device) -> np.ndarray:
+        """The diagonal of the rotation that the phase shifts stand for."""
+        n = len(device.frequencies)
+        _, qubit_of = self._ports(device)
         # Virtual Z: undo the turned axes, once per qubit.
         shifts: dict[int, float] = {}
         played = {name for name, *_ in self._plays}
@@ -326,10 +430,10 @@ class Schedule:
                 raise ValueError(
                     f"two frames of qubit {qubit} have different phase shifts"
                 )
+        out = np.ones(2**n, dtype=complex)
         for qubit, shift in shifts.items():
-            half = np.exp(0.5j * shift * np.real(np.diag(_embed("Z", (qubit,), n))))
-            total = half[:, None] * total
-        return total
+            out *= np.exp(0.5j * shift * np.real(np.diag(_embed("Z", (qubit,), n))))
+        return out
 
 
 def _embed(word: str, qubits: Sequence[int], n: int) -> np.ndarray:

@@ -122,6 +122,20 @@ schedule.play(frame, gaussian(1.0, 80e-9, 16e-9))
 print(np.abs(schedule.unitary(device)).round(3))
 ```
 
+A real qubit also loses information while the pulse plays. The *Lindblad
+equation* describes this continuously. `density_matrix` solves it: give it
+*collapse operators*, one for each way of losing information, and the qubit each
+acts on. `relaxation_operators` makes them from the two usual decay times, `t1`
+and `t2`.
+
+```python
+from qcml.lindblad import relaxation_operators
+
+collapse = [(c, 0) for c in relaxation_operators(t1=20e-6, t2=15e-6)]
+rho = schedule.density_matrix(device, collapse)
+print(rho.diagonal().real.round(4))  # chance of 0 and of 1
+```
+
 ## Calibrations in OpenQASM 3
 
 A `defcal` block says which pulses make a gate. `read_openpulse` reads such a

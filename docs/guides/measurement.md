@@ -141,6 +141,21 @@ print(result.leaked.round(4))  # the chance that each qubit has leaked
 print(result.probabilities.round(3))
 ```
 
+### Errors from the Lindblad equation
+
+`lindblad_channel` solves the Lindblad equation (the usual description of a
+qubit that loses information continuously) for a given time, and returns a
+`Channel` for a `GateError`:
+
+```python
+from qcml.lindblad import lindblad_channel, relaxation_operators
+
+during_cx = lindblad_channel(None, relaxation_operators(t1=80e-6), 300e-9)
+noise = NoiseModel(errors=[GateError(during_cx, ["cx"])])
+```
+
+To solve it while pulses play, see [the hardware guide](hardware.md#pulses).
+
 ### Noise for more qubits
 
 The exact simulation of noise stores a *density matrix* and stops at 12 qubits.
