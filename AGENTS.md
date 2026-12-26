@@ -8,7 +8,7 @@ the project is built, tested or organised.
 
 `qcml` is the **Quantum Computational Methods Library**, in Python. Its main use
 is **benchmarking quantum vs. classical machine learning**, focused on kernel
-methods. It provides backend-free circuits (run on PennyLane or Qiskit, read and
+methods. It provides backend-free circuits (run on PennyLane, Qiskit, Cirq, QuTiP or Qulacs, read and
 written as OpenQASM 3), quantum algorithms (variational ones, time evolution,
 phase estimation, search, QSVT, quantum walks), hardware preparation, classical
 kernels
@@ -60,6 +60,7 @@ qcml/
                           synthesis.py, two_qubit.py, simplify.py, resources.py; PennyLane encodings
                           and ansatze (loaded only when used)
   backends/               base.py (shared tasks), one file per backend, conformance.py (check_backend),
+                          _matrix.py (shared by the backends that use qcml's matrices),
                           pennylane_device.py (runs the quantum models on any backend)
   qml/                    re-exports qcml.kernels and qcml.models
   noise.py, lindblad.py, calibration.py, noise_learning.py, measurement.py, shadows.py, mitigation.py, tomography.py

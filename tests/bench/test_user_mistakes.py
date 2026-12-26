@@ -94,3 +94,10 @@ def test_command_line_bad_csv_file(tmp_path, capsys, text):
 def test_seeds_can_be_a_number():
     table = run_benchmark(["SVC"], ["linearly_separable"], seeds=2, n_samples=20)
     assert sorted(table["seed"]) == [0, 1]
+
+
+def test_command_line_reports_an_unknown_backend_in_one_message(capsys):
+    with pytest.raises(SystemExit) as error:
+        main(["--models", "SVC", "--datasets", "two_curves", "--backend", "nope"])
+    assert error.value.code == 2
+    assert "nope" in capsys.readouterr().err

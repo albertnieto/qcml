@@ -37,11 +37,17 @@ __all__ = [
     "register_backend",
 ]
 
-BACKENDS = ("pennylane", "qiskit")
+BACKENDS = ("pennylane", "qiskit", "cirq", "qutip", "qulacs")
 """The backends that come with qcml."""
 
 ENTRY_POINT_GROUP = "qcml.backends"
-_CLASSES = {"pennylane": "PennyLaneBackend", "qiskit": "QiskitBackend"}
+_CLASSES = {
+    "pennylane": "PennyLaneBackend",
+    "qiskit": "QiskitBackend",
+    "cirq": "CirqBackend",
+    "qutip": "QutipBackend",
+    "qulacs": "QulacsBackend",
+}
 _REGISTERED: dict[str, Callable[[], Backend]] = {}
 
 
@@ -120,8 +126,8 @@ def get_backend(name: str = "pennylane") -> Backend:
     """The backend called ``name``.
 
     Args:
-        name: ``"pennylane"`` (default), ``"qiskit"`` (needs ``qcml[qiskit]``),
-            or one added with :func:`register_backend` or by an installed
+        name: ``"pennylane"`` (default), ``"qiskit"``, ``"cirq"``, ``"qutip"``
+            or ``"qulacs"`` (each needs ``qcml[<name>]``), or one added with :func:`register_backend` or by an installed
             package.
 
     Raises:
@@ -140,9 +146,10 @@ def get_backend(name: str = "pennylane") -> Backend:
     try:
         module = import_module(f"{__name__}.{name}")
     except ImportError as error:
-        if name != "qiskit":
+        if name == "pennylane":
             raise
         raise ImportError(
-            f"the Qiskit backend needs Qiskit: pip install 'qcml[qiskit]' ({error})"
+            f"the {name} backend needs its library: "
+            f"pip install 'qcml[{name}]' ({error})"
         ) from error
     return getattr(module, _CLASSES[name])()

@@ -25,10 +25,12 @@ from qcml.backends.pennylane_device import BackendDevice, make_device, qnode_set
 jax.config.update("jax_enable_x64", True)
 
 
-@pytest.fixture(scope="module", params=["pennylane", "qiskit"])
+@pytest.fixture(
+    scope="module", params=["pennylane", "qiskit", "cirq", "qutip", "qulacs"]
+)
 def backend(request):
-    if request.param == "qiskit":
-        pytest.importorskip("qiskit")
+    if request.param != "pennylane":
+        pytest.importorskip(request.param)
     return request.param
 
 

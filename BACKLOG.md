@@ -304,7 +304,7 @@ directly, so they cannot use another simulator or real hardware.
 
 - [x] Quantum kernels go through the backend interface (`backend=`).
 - [x] Quantum classifiers go through the backend interface, with gradients.
-- [ ] One benchmark tool: existing kernels and models run on any backend,
+- [x] One benchmark tool: existing kernels and models run on any backend,
       without changing their results.
 
 ### 2. More simulators as backends
@@ -312,10 +312,10 @@ directly, so they cannot use another simulator or real hardware.
 PennyLane and Qiskit are backends today. Each new one is an optional install and
 must pass `check_backend`.
 
-- [ ] Cirq (Google).
-- [ ] QuTiP, the physics library; it also serves as a second opinion for the
+- [x] Cirq (Google).
+- [x] QuTiP, the physics library; it also serves as a second opinion for the
       Lindblad and pulse simulations.
-- [ ] Qulacs (a fast simulator).
+- [x] Qulacs (a fast simulator).
 
 qcml's circuits use qubits only. Qudits (more than two levels) would change the
 circuit description itself and are not planned yet.

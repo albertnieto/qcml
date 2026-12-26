@@ -58,6 +58,10 @@ nn = ["torch>=2.2", "schedulefree>=1.4"]
 viz = ["matplotlib>=3.8", "seaborn>=0.13", "sympy>=1.12", "ipython>=8.0"]
 # The Qiskit backend (qcml.backends) and kernels from your own Qiskit circuits.
 qiskit = ["qiskit>=1.3"]
+# More simulators for qcml.backends.
+cirq = ["cirq-core>=1.4"]
+qutip = ["qutip>=5.0"]
+qulacs = ["qulacs>=0.6"]
 # Bloch-sphere and state plots that rely on Qiskit / QuTiP.
 bloch = ["qiskit>=1.0", "qutip>=5.0"]
 # Image datasets (MNIST, EuroSAT, DeepSat).
@@ -68,10 +72,11 @@ analysis = ["umap-learn>=0.5"]
 gpu = ["nvidia-ml-py>=12.535", "numba>=0.59"]
 # Optional log sinks used by qcml.utils.log.
 logging = ["slack-sdk>=3.27", "dask>=2024.1"]
-all = ["qcml[torch,nn,qiskit,viz,bloch,datasets,analysis,gpu,logging]"]
+all = ["qcml[torch,nn,qiskit,cirq,qutip,qulacs,viz,bloch,datasets,analysis,gpu,logging]"]
 
 [dependency-groups]
 test = ["qiskit>=1.3",  # feature maps are compared with Qiskit
+    "cirq-core>=1.4", "qutip>=5.0", "qulacs>=0.6",  # their backends are tested
     "pytest>=8.0", "pytest-cov>=5.0"]
 lint = ["ruff>=0.8", "pre-commit>=3.7"]
 docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]

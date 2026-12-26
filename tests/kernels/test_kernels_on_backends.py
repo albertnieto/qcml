@@ -39,10 +39,12 @@ CASES = [
 ]
 
 
-@pytest.fixture(scope="module", params=["pennylane", "qiskit"])
+@pytest.fixture(
+    scope="module", params=["pennylane", "qiskit", "cirq", "qutip", "qulacs"]
+)
 def backend(request):
-    if request.param == "qiskit":
-        pytest.importorskip("qiskit")
+    if request.param != "pennylane":
+        pytest.importorskip(request.param)
     return request.param
 
 

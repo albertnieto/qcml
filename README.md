@@ -18,7 +18,8 @@
 qcml helps you answer one question fairly: **does a quantum model beat a
 classical one on this dataset?** It gives you, in one package:
 
-- **Circuits** — describe a circuit once and run it with PennyLane or Qiskit;
+- **Circuits** — describe a circuit once and run it with PennyLane, Qiskit,
+  Cirq, QuTiP or Qulacs;
   read and write OpenQASM 3
   ([guide](https://albertnieto.github.io/qcml/guides/circuits/)).
 - **Algorithms**
@@ -60,6 +61,9 @@ qcml needs Python 3.11 or newer. Optional features are installed with
 | `nn` | Hybrid and quantum image networks, `qcml.nn` (PyTorch, schedulefree) | `pip install "qcml[nn]"` |
 | `viz` | Plotting helpers (matplotlib, seaborn) | `pip install "qcml[viz]"` |
 | `qiskit` | Qiskit backend and kernels from Qiskit circuits | `pip install "qcml[qiskit]"` |
+| `cirq` | Cirq backend | `pip install "qcml[cirq]"` |
+| `qutip` | QuTiP backend | `pip install "qcml[qutip]"` |
+| `qulacs` | Qulacs backend | `pip install "qcml[qulacs]"` |
 | `bloch` | Bloch-sphere and state plots (Qiskit, QuTiP) | `pip install "qcml[bloch]"` |
 | `analysis` | Dimensionality reduction helpers (UMAP) | `pip install "qcml[analysis]"` |
 | `gpu` | GPU monitoring helpers | `pip install "qcml[gpu]"` |
