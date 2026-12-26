@@ -82,7 +82,7 @@ jobs:
         run: |
           uv pip install -e . --group test \
             "numpy==1.26.*" "scipy==1.11.*" "scikit-learn==1.4.*" "pandas==2.1.*" \
-            "jax==0.4.30" "jaxlib==0.4.30" "optax==0.2.2" "flax==0.8.5" \
+            "jax==0.5.3" "jaxlib==0.5.3" "optax==0.2.2" "flax==0.10.0" \
             "pennylane==0.44.1"
       - name: Fast tests
         run: pytest -m "not slow"

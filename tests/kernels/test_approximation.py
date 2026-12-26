@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import inspect
 import pickle
 
 import numpy as np
@@ -140,4 +141,6 @@ def test_behaves_like_a_scikit_learn_transformer(X, features):
 
 @pytest.mark.parametrize("features", [NystromFeatures(), RandomFourierFeatures()])
 def test_passes_scikit_learns_own_checks(features):
-    check_estimator(features, on_skip=None)
+    # scikit-learn 1.6 added on_skip, to not warn about checks it leaves out.
+    quiet = "on_skip" in inspect.signature(check_estimator).parameters
+    check_estimator(features, **({"on_skip": None} if quiet else {}))

@@ -26,8 +26,9 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
 
 ### Changed
 
-- **PennyLane 0.44.1 or newer is required.** Older versions could not import
-  `qcml.models` (#7). CI now tests the oldest supported versions.
+- **PennyLane 0.44.1, JAX 0.5.3 and Flax 0.10.0 or newer are required.** Older
+  versions allowed before could not import `qcml.models` or failed to run it
+  (#7). CI now tests the oldest supported versions.
 - **Classical kernels raise an error for two matrices.** `rbf_kernel(X, Y)` used
   to compare the rows in pairs, which looks like a Gram matrix but is not. Use
   `compute_gram_matrix(X, Y, rbf_kernel)` for all pairs, or
