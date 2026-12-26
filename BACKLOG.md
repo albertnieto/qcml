@@ -351,7 +351,7 @@ Qiboml and PennyLane with qcml on 2026-12-26.
 - [x] Solve differential equations with quantum circuits and kernels. (sQUlearn)
 - [x] Effective dimension of a quantum neural network: how much it can learn.
       (Qiskit Machine Learning)
-- [ ] Optimizers that save shots, such as QNSPSA and shot-adaptive ones; needed
+- [x] Optimizers that save shots, such as QNSPSA and shot-adaptive ones; needed
       for hardware. (Qiskit, PennyLane, sQUlearn)
 - [ ] Chemistry for any molecule, not only hydrogen atoms: Hartree-Fock in a
       basis set, and qubit tapering. (PennyLane)

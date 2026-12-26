@@ -10,6 +10,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Optimizers that save shots: `minimize(method="qnspsa")` with
+  `circuit_fidelity`, and `qcml.optim.icans`, which chooses the number of shots
+  itself.
 - `fisher_information` and `effective_dimension` in
   `qcml.algorithms.diagnostics`: how many parameters of a model matter.
 - `qcml.algorithms.differential`: solve differential equations with a quantum

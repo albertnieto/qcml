@@ -27,6 +27,12 @@
 ::: qcml.optim.minimize
 ::: qcml.optim.OptimizeResult
 ::: qcml.optim.check_rotosolve
+
+::: qcml.optim.icans
+
+::: qcml.optim.ShotResult
+
+::: qcml.optim.circuit_fidelity
 ::: qcml.algorithms.adapt_vqe
 ::: qcml.algorithms.qubit_pool
 ::: qcml.algorithms.ssvqe

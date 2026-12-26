@@ -234,6 +234,56 @@ print(vqe(energy, method="spsa", max_iterations=400).energy)
 starts with it and takes smaller and smaller steps. If it is too large for the
 number of parameters, SPSA does not settle: try a smaller one.
 
+### Saving shots on real hardware
+
+On a [real computer](real-hardware.md) every measurement costs *shots* (runs of
+the circuit). Two methods are made for this.
+
+**QNSPSA** is `"spsa"` that also learns how the state reacts to each parameter,
+from four extra measurements per step
+([Gacon and others](https://doi.org/10.22331/q-2021-10-20-567)):
+
+```python
+from qcml.backends import get_backend
+from qcml.circuits import Circuit, Parameter
+from qcml.optim import circuit_fidelity, icans, minimize
+
+circuit = Circuit(
+    2,
+    [
+        ("ry", (0,), Parameter(0)),
+        ("ry", (1,), Parameter(1)),
+        ("cx", (0, 1)),
+    ],
+)
+observable = [("ZZ", -1.0), ("XI", -0.5)]
+backend = get_backend("pennylane")
+
+found = minimize(
+    lambda x: float(backend.expectation(circuit, observable, x)),
+    [0.4, 1.1],
+    method="qnspsa",
+    fidelity=circuit_fidelity(circuit),
+    learning_rate=0.05,
+)
+print(found.value)
+```
+
+**iCANS** chooses the number of shots itself: few at the start, when the
+direction is clear, and more near the end
+([Kübler and others](https://doi.org/10.22331/q-2020-05-11-263)). You give the
+total you are willing to spend:
+
+```python
+result = icans(circuit, observable, [0.4, 1.1], total_shots=20_000)
+print(result.shots_used, result.x)
+print(result.shots_per_parameter)  # chosen for the last step
+```
+
+`backend=` takes a hardware backend. Each parameter must be used only once. On
+hardware every word and parameter is its own job, so queues make this slow on
+machines that you wait in line for.
+
 ## Growing the circuit: ADAPT-VQE
 
 VQE uses a circuit you choose. ADAPT-VQE builds one instead: it adds, one at a
