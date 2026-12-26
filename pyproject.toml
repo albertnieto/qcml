@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "qcml"
-version = "0.3.0"
+version = "0.3.1"
 description = "Quantum Computational Methods Library: circuits on several backends, variational algorithms, quantum machine learning and fair benchmarks."
 readme = "README.md"
 license = "Apache-2.0"
@@ -43,7 +43,9 @@ dependencies = [
     "jax>=0.4.30,<0.11",
     "optax>=0.2.2",
     "flax>=0.8.5",
-    "pennylane>=0.42",
+    # 0.42 to 0.44.0 cannot import qcml.models with current releases of their
+    # own dependencies.
+    "pennylane>=0.44.1",
 ]
 
 [project.optional-dependencies]
