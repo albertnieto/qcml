@@ -28,6 +28,7 @@ from qcml.algorithms.common import (
     settings,
     start_points,
 )
+from qcml.algorithms.natural_gradient import metric_tensor
 from qcml.backends import Backend
 from qcml.circuits import Circuit
 from qcml.noise import NoiseModel
@@ -68,6 +69,8 @@ def vqe(
     learning_rate: float = 0.1,
     noise: NoiseModel | None = None,
     shots: int | None = None,
+    metric_approximation: str | None = None,
+    perturbation: float = 0.1,
 ) -> VQEResult:
     """Lowest energy of ``hamiltonian`` over the states the ansatz can make.
 
@@ -89,10 +92,15 @@ def vqe(
         max_iterations: Iteration limit per start.
         tol: Stop when an iteration improves by less than this (default:
             ``1e-9``, or ``1e-3`` with ``shots``).
-        learning_rate: For ``"gradient_descent"``.
+        learning_rate: For ``"gradient_descent"``, ``"natural_gradient"`` and
+            ``"spsa"``.
         noise: Errors to add while simulating.
         shots: Estimate the energy from this many runs per group of words; the
             reported energy is then measured again with new random numbers.
+        metric_approximation: For ``"natural_gradient"``, see
+            :func:`~qcml.algorithms.metric_tensor`. The metric is computed
+            without noise or shots.
+        perturbation: For ``"spsa"``.
 
     Raises:
         ValueError: If the ansatz and the Hamiltonian have different sizes.
@@ -111,6 +119,13 @@ def vqe(
         raise ValueError(f"the ansatz has {ansatz.n_qubits} qubits, not {n}")
     backend = as_backend(backend)
     method, tol = settings(method, tol, shots)
+    extra: dict = {}
+    if method == "natural_gradient":
+        extra["metric"] = lambda x: metric_tensor(
+            ansatz, x, approximation=metric_approximation, backend=backend
+        )
+    elif method == "spsa":
+        extra = {"perturbation": perturbation, "seed": seed}
     best = best_of(
         ansatz,
         backend.expectation_objective(ansatz, hamiltonian, noise, shots, seed),
@@ -119,6 +134,7 @@ def vqe(
         max_iterations=max_iterations,
         tol=tol,
         learning_rate=learning_rate,
+        **extra,
     )
     energy = best.value
     if shots:  # the lowest of many noisy values is too low: measure once more

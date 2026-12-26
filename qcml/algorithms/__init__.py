@@ -64,6 +64,7 @@ from qcml.algorithms.linear_systems import (
     vqls,
     vqls_hadamard_cost,
 )
+from qcml.algorithms.natural_gradient import metric_tensor
 from qcml.algorithms.phase_estimation import (
     PhaseEstimationResult,
     iterative_phase_estimation_circuit,
@@ -178,6 +179,7 @@ __all__ = [
     "iterative_phase_estimation_circuit",
     "krylov_overlap_circuit",
     "layered_ansatz",
+    "metric_tensor",
     "meyer_wallach",
     "modular_adder_circuit",
     "modular_multiplication_circuit",

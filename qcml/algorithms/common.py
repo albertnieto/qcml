@@ -88,6 +88,7 @@ def best_of(
 
     needs_gradient = method not in (
         "rotosolve",
+        "spsa",
         "Nelder-Mead",
         "Powell",
         "COBYLA",
