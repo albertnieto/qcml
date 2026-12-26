@@ -37,7 +37,7 @@ def _apply(rho, matrix, qubits, n: int):
     k = len(qubits)
     if not k:
         return rho * abs(matrix[0, 0]) ** 2
-    tensor = matrix.reshape((2,) * (2 * k))
+    tensor = matrix.reshape((rho.shape[0],) * (2 * k))  # 3 levels with leakage
     inputs = list(range(k, 2 * k))
     rho = np.tensordot(tensor, rho, axes=(inputs, list(qubits)))
     rho = np.moveaxis(rho, range(k), qubits)
@@ -47,7 +47,8 @@ def _apply(rho, matrix, qubits, n: int):
 
 
 def _trace(rho, n: int) -> float:
-    return float(np.trace(rho.reshape(2**n, 2**n)).real)
+    size = rho.shape[0] ** n
+    return float(np.trace(rho.reshape(size, size)).real)
 
 
 class _DensityMatrix:
@@ -65,6 +66,14 @@ class _DensityMatrix:
 
     def channel(self, rho, kraus, qubits: tuple):
         return sum(_apply(rho, matrix, qubits, self.n) for matrix in kraus)
+
+    def reset(self, rho, qubit: int):
+        kraus = [np.array([[1, 0], [0, 0]]), np.array([[0, 1], [0, 0]])]
+        return self.channel(rho, kraus, (qubit,))
+
+    def after_gate(self, rho, qubits: tuple):
+        """Errors of a kind that only some simulators have."""
+        return rho
 
     def weight(self, rho) -> float:
         """The probability of this branch."""
@@ -133,6 +142,12 @@ def _run(gates, branches: dict, noise: NoiseModel, ops) -> dict:
             branches = clock.wait(branches, qubits if name == "barrier" else range(n))
         elif name not in ("delay", "set"):
             branches = clock.wait(branches, qubits)
+            if clock.timed and name != "barrier":
+                # disturbed neighbours must have idled up to the gate's start
+                start = max((clock.free[q] for q in qubits), default=0.0)
+                near = noise.neighbours_of(name, qubits)
+                behind = [q for q in near if clock.free[q] < start]
+                branches = clock.wait(branches, behind, start)
         if name == "barrier":
             out = branches
         elif name == "delay":
@@ -146,8 +161,7 @@ def _run(gates, branches: dict, noise: NoiseModel, ops) -> dict:
             for key, state in branches.items():
                 ops.measure(out, key, state, q, bit, noise)
         elif name == "reset":
-            kraus = [np.array([[1, 0], [0, 0]]), np.array([[0, 1], [0, 0]])]
-            out = {k: ops.channel(x, kraus, qubits) for k, x in branches.items()}
+            out = {k: ops.reset(x, qubits[0]) for k, x in branches.items()}
         elif name == "set":
             index, expression = values
             for key, state in branches.items():
@@ -174,7 +188,7 @@ def _run(gates, branches: dict, noise: NoiseModel, ops) -> dict:
                 if noise.two_qubit_zz and len(qubits) == 2:
                     angle = (noise.two_qubit_zz,)
                     state = ops.gate(state, "rzz", qubits, angle)
-                out[key] = state
+                out[key] = ops.after_gate(state, qubits)
         branches = out
         if clock.timed and name not in ("delay", "set", "barrier", "if", "while"):
             seconds = noise.duration_of(name, qubits)
@@ -229,6 +243,8 @@ def simulate(
     n = n_qubits
     noise = noise or NoiseModel()
     noise.check_qubits(n)
+    if noise.leakage or noise.seepage:
+        raise ValueError("leakage needs three levels: use qcml.leakage")
     rho = np.outer(start, np.conj(start)).reshape((2,) * (2 * n))
     branches = _run(gates, {(0,) * n_bits: rho}, noise, _DensityMatrix(n))
     return {key: rho.reshape(2**n, 2**n) for key, rho in branches.items()}
