@@ -294,7 +294,7 @@ The rules of "methods from papers" apply. Agent A.
 - [ ] Errors that affect neighbouring qubits (crosstalk), and qubits leaking to
       a third level.
 - [ ] Errors that are correlated in time (drift, slow noise).
-- [ ] Noise for more qubits: random trajectories (repeat a state-vector run
+- [x] Noise for more qubits: random trajectories (repeat a state-vector run
       with errors drawn at random) and noisy matrix product states.
 - [ ] Noise from the continuous-time equation of an open system (Lindblad),
       including for pulse schedules.

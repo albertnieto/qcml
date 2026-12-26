@@ -114,6 +114,33 @@ print(backend.expectation(bell, [("ZZ", 1.0)], noise=noise))
 Operations that are not listed take no time, such as `rz` on many devices.
 Without `durations`, `t1` and `t2` act only during `delay`.
 
+### Noise for more qubits
+
+The exact simulation of noise stores a *density matrix* and stops at 12 qubits.
+`simulate_trajectories` instead runs the circuit many times, and at each error
+picks at random what happens, with the right chances. Each run (a *trajectory*)
+needs only a state vector, up to 24 qubits, or a matrix product state
+(`method="mps"`) for more qubits that are not strongly linked.
+
+```python
+from qcml.trajectories import simulate_trajectories
+
+chain = Circuit(30, [("h", (0,))] + [("cx", (q, q + 1)) for q in range(29)])
+both_ends = "Z" + "I" * 28 + "Z"
+result = simulate_trajectories(
+    chain,
+    NoiseModel(depolarizing=0.01),
+    [(both_ends, 1.0)],
+    trajectories=200,
+    method="mps",
+)
+print(result.value, "+/-", result.standard_error)
+print(result.samples.shape)  # one measurement of all qubits per run
+```
+
+The result is an average, so it has a statistical error: four times as many runs
+halve it. When errors are very rare, use enough runs that some of them happen.
+
 ## A limited number of runs
 
 A real computer gives single results, and averages come from repeating the
