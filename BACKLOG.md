@@ -247,9 +247,9 @@ Rules for every box:
 - [x] Linear systems: HHL and VQLS.
 - [x] Energy levels from a subspace: Krylov, subspace expansion, QSCI.
 - [x] Shor's algorithm and quantum arithmetic.
-- [ ] Quantum natural gradient and SPSA (the change to `qcml/optim.py` is agreed
+- [x] Quantum natural gradient and SPSA (the change to `qcml/optim.py` is agreed
       with Agent A).
-- [ ] Circuit drawing (no paper: a display tool).
+- [x] Circuit drawing (no paper: a display tool).
 
 ### Circuits, noise and hardware (Agent A)
 
@@ -279,6 +279,47 @@ Already true today: every algorithm in `qcml.algorithms` accepts your own
 - [x] A check that any backend can run on itself: the same numbers as PennyLane.
 - [ ] Not in this repository: the realsv backend lives in the realsv repository
       and announces itself there. qcml's tests keep working without it.
+
+## 0.3 (continued): advanced noise simulation
+
+Asked for by the user on 2026-12-26. Today one `NoiseModel` applies the same few
+errors to every gate and qubit, and the exact simulation stops at 12 qubits.
+The rules of "methods from papers" apply. Agent A.
+
+- [ ] Any error you like: give a noise channel by its matrices (Kraus
+      operators), and checks that it is a valid one.
+- [ ] Different errors for each qubit, each pair and each kind of gate.
+- [ ] Gates take time, so relaxation (T1, T2) also acts during gates and on
+      qubits that wait.
+- [ ] Errors that affect neighbouring qubits (crosstalk), and qubits leaking to
+      a third level.
+- [ ] Errors that are correlated in time (drift, slow noise).
+- [ ] Noise for more qubits: random trajectories (repeat a state-vector run
+      with errors drawn at random) and noisy matrix product states.
+- [ ] Noise from the continuous-time equation of an open system (Lindblad),
+      including for pulse schedules.
+- [ ] Noise models of real chips, read from their published calibration data.
+- [ ] Learn a noise model from measurements on a device.
+- [ ] A backend may simulate the noise itself (today all use qcml's code), so
+      that fast backends such as realsv can be used.
+
+## 0.3 (continued): a better and larger benchmark engine
+
+Asked for by the user on 2026-12-26. It comes after the item "One benchmark
+tool" above. Existing results must not change. Owner not decided.
+
+- [ ] One file describes a whole experiment (datasets, models, settings,
+      seeds), and running it again gives the same results.
+- [ ] Run on noisy simulators and with a limited number of shots, and report how
+      the scores change with the noise.
+- [ ] Report cost next to the score: time, memory, circuit runs, qubits and
+      gates.
+- [ ] Smarter search of settings than trying every combination.
+- [ ] More datasets and tasks, including data that comes from quantum systems,
+      and time series.
+- [ ] Spread one benchmark over several machines.
+- [ ] A results file with a fixed format, and a report with tables and plots.
+- [ ] Published reference results that anyone can check.
 
 ## 1.0: realsv and a stable library
 

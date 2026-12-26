@@ -101,3 +101,4 @@
 ::: qcml.algorithms.order_finding_circuit
 ::: qcml.algorithms.order_from_measurement
 ::: qcml.algorithms.OrderResult
+::: qcml.algorithms.metric_tensor

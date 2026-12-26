@@ -143,6 +143,43 @@ def _gradient_descent(
     return False
 
 
+def _natural_gradient(
+    f: _Tracked, jac, metric, x, max_iterations: int, tol: float, rate: float
+) -> bool:
+    """Eq. 13 of Stokes et al.: ``x <- x - rate g^+ grad``, with a fixed rate."""
+    value = f(x)
+    for _ in range(max_iterations):
+        gradient = np.asarray(jac(x), dtype=float)
+        if np.max(np.abs(gradient), initial=0.0) < 1e-6:
+            return True
+        # Solve g step = grad (Eq. 12) without forming the inverse.
+        g = np.asarray(metric(x), dtype=float)
+        x = x - rate * np.linalg.lstsq(g, gradient, rcond=1e-6)[0]
+        new = f(x)
+        if 0 <= value - new < tol and np.max(np.abs(gradient)) < 1e-3:
+            return True
+        value = new
+    return False
+
+
+def _spsa(f: _Tracked, x, max_iterations: int, rate: float, size: float, seed: int):
+    """Spall's method: a slope from two calls in one random direction.
+
+    The gains of Spall (1998): ``a_k = a / (A + k + 1)**0.602`` and
+    ``c_k = c / (k + 1)**0.101``, with ``A`` a tenth of the steps, ``c = size``
+    and ``a`` such that the first gain ``a_0`` is ``rate``.
+    """
+    rng = np.random.default_rng(seed)
+    stability = 0.1 * max_iterations
+    for k in range(max_iterations):
+        gain = rate * ((stability + 1) / (stability + k + 1)) ** 0.602
+        reach = size / (k + 1) ** 0.101
+        direction = rng.choice([-1.0, 1.0], size=len(x))
+        rise = f(x + reach * direction) - f(x - reach * direction)
+        x = x - gain * rise / (2 * reach) * direction
+    f(x)
+
+
 def minimize(
     fun: Callable,
     x0,
@@ -153,22 +190,39 @@ def minimize(
     tol: float = 1e-9,
     learning_rate: float = 0.1,
     warn: bool = True,
+    metric: Callable | None = None,
+    perturbation: float = 0.1,
+    seed: int = 0,
 ) -> OptimizeResult:
     """Find a low point of ``fun``.
 
     Args:
         fun: ``fun(x) -> float``.
         x0: Start point.
-        method: ``"gradient_descent"``, ``"rotosolve"`` (only for functions that
-            are a sine wave in each variable) or a SciPy method such as
+        method: ``"gradient_descent"``, ``"natural_gradient"``, ``"spsa"``,
+            ``"rotosolve"`` (only for functions that are a sine wave in each
+            variable) or a SciPy method such as
             ``"L-BFGS-B"``, ``"BFGS"``, ``"COBYLA"`` or ``"Nelder-Mead"``.
         jac: ``jac(x)`` returns the gradient. Needed by gradient descent; SciPy
             estimates it if missing.
         max_iterations: Iteration limit.
         tol: Stop when an iteration improves by less than this.
-        learning_rate: First step size of gradient descent; it is halved after a
-            step that goes up.
+        learning_rate: First step size of gradient descent, which is halved
+            after a step that goes up; the fixed step size of
+            ``"natural_gradient"``; the first step size of ``"spsa"``.
         warn: Raise a ``ConvergenceWarning`` if the limit was reached.
+        metric: ``metric(x)`` returns the matrix of ``"natural_gradient"``, see
+            :func:`~qcml.algorithms.metric_tensor`.
+        perturbation: How far ``"spsa"`` first moves to measure a slope. With
+            noisy functions, about the size of the noise.
+        seed: Seed of the random directions of ``"spsa"``.
+
+    ``"natural_gradient"`` is Eq. 13 of Stokes et al. (arXiv:1909.02108), who
+    minimize half the energy: their step size is twice ``learning_rate``.
+    ``"spsa"`` is Spall's method (IEEE Trans. Aerosp. Electron. Syst. 34, 817,
+    1998): two calls per step whatever the number of variables, which suits
+    noisy functions. Step and probe shrink as that paper advises. It always
+    runs ``max_iterations`` steps and then counts as converged.
 
     Returns:
         An :class:`OptimizeResult`.
@@ -189,6 +243,15 @@ def minimize(
         return f.result(True)
     if method == "rotosolve":
         converged = _rotosolve(f, x, max_iterations, tol)
+    elif method == "spsa":
+        _spsa(f, x, max_iterations, learning_rate, perturbation, seed)
+        converged = True
+    elif method == "natural_gradient":
+        if jac is None or metric is None:
+            raise ValueError("natural_gradient needs a gradient and a metric")
+        converged = _natural_gradient(
+            f, jac, metric, x, max_iterations, tol, learning_rate
+        )
     elif method == "gradient_descent":
         if jac is None:
             raise ValueError("gradient_descent needs a gradient: give jac")

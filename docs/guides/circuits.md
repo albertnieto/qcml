@@ -256,3 +256,28 @@ that make them.
 Files written by Qiskit may describe a state that differs from Qiskit's own by a
 single overall factor of size 1 (the *global phase*). Measurement results are the
 same.
+
+## Drawing a circuit
+
+To see what is in a circuit, draw it as text. Each horizontal line is a qubit,
+time runs from left to right, and `●` marks a control: the gate joined to it
+acts only when that qubit is 1.
+
+```python
+from qcml.circuits import Circuit, Parameter
+from qcml.visualization import draw_circuit
+
+circuit = Circuit(
+    3,
+    [
+        ("h", (0,)),
+        ("cx", (0, 1)),
+        ("ry", (2,), Parameter(0)),
+        ("cz", (0, 2)),
+        ("measure", (0,), 0),
+    ],
+)
+print(draw_circuit(circuit))
+```
+
+A long circuit continues below; `width` sets the longest line.
