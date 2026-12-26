@@ -13,6 +13,10 @@
 ::: qcml.noise.amplitude_damping_channel
 
 ::: qcml.noise.thermal_relaxation_channel
+
+::: qcml.trajectories.simulate_trajectories
+
+::: qcml.trajectories.TrajectoryResult
 ::: qcml.measurement.group_qubit_wise
 ::: qcml.shadows.classical_shadows
 ::: qcml.shadows.estimate_pauli
