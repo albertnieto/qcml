@@ -13,9 +13,10 @@
 # limitations under the License.
 
 
-from ._backend import get_backend
+from ._backend import check_inputs, get_backend
 
 
+@check_inputs
 def histogram_intersection_kernel(x1, x2, backend="numpy"):
     """Histogram intersection kernel.
 

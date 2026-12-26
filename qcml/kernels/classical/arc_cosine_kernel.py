@@ -12,9 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ._backend import get_backend
+from ._backend import check_inputs, get_backend
 
 
+@check_inputs
 def arc_cosine_kernel(x1, x2, backend="numpy", degree=1):
     """Arc-cosine kernel (Cho and Saul, 2009).
 

@@ -13,9 +13,10 @@
 # limitations under the License.
 
 
-from ._backend import get_backend
+from ._backend import check_inputs, get_backend
 
 
+@check_inputs
 def chi_squared_kernel(x1, x2, backend="numpy", eps=1e-8):
     """Additive chi-squared kernel.
 

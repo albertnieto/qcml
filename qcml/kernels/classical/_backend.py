@@ -22,9 +22,14 @@ they are actually used.
 
 from __future__ import annotations
 
+import functools
 import importlib
+import inspect
 import numbers
+from collections.abc import Callable
 from types import ModuleType
+
+import numpy as np
 
 SUPPORTED_BACKENDS: tuple[str, ...] = ("numpy", "jax", "torch")
 
@@ -64,3 +69,70 @@ def get_backend(name: str) -> ModuleType:
 def is_number(value) -> bool:
     """One number (also a zero-dimensional array or tensor), not one per feature."""
     return isinstance(value, numbers.Number) or getattr(value, "ndim", None) == 0
+
+
+def _as_tensors(x1, x2):
+    """``x1`` and ``x2`` as PyTorch tensors; tensors are returned unchanged."""
+    try:
+        import torch
+    except ImportError:
+        return x1, x2  # get_backend reports the missing library
+    given = [x for x in (x1, x2) if isinstance(x, torch.Tensor)]
+    if len(given) == 2:
+        return x1, x2
+    device = given[0].device if given else None
+    x1, x2 = (
+        x
+        if isinstance(x, torch.Tensor)
+        else torch.as_tensor(np.array(x), device=device)
+        for x in (x1, x2)
+    )
+    dtype = torch.promote_types(x1.dtype, x2.dtype)
+    if not dtype.is_floating_point:
+        dtype = torch.float64
+    return x1.to(dtype), x2.to(dtype)
+
+
+def _is_negative(value) -> bool:
+    """Whether ``value`` is one negative number. Traced JAX values are not checked."""
+    if value is None or getattr(value, "ndim", 0) != 0:
+        return False
+    try:
+        return bool(value < 0)
+    except TypeError:  # a value traced by jax.jit or jax.grad
+        return False
+
+
+def check_inputs(kernel: Callable) -> Callable:
+    """Check and convert the arguments of a kernel before it reaches a backend.
+
+    With ``backend="torch"``, inputs that are not tensors are converted. Two
+    matrices are rejected, because the result would hold one value per pair of
+    rows ``(x1[i], x2[i])``, not the Gram matrix that is easy to expect. A
+    negative ``gamma`` is rejected, because the result is then not a kernel.
+    """
+    signature = inspect.signature(kernel)
+
+    @functools.wraps(kernel)
+    def wrapper(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        arguments = bound.arguments
+        x1, x2 = arguments["x1"], arguments["x2"]
+        if arguments.get("backend") == "torch":
+            x1, x2 = _as_tensors(x1, x2)
+            arguments["x1"], arguments["x2"] = x1, x2
+        if np.ndim(x1) == 2 and np.ndim(x2) == 2:
+            name = kernel.__name__
+            raise ValueError(
+                f"{name} compares two vectors, but got two matrices of shapes "
+                f"{tuple(x1.shape)} and {tuple(x2.shape)}. For the matrix of all "
+                f"pairs use qcml.utils.kernel.compute_gram_matrix(X1, X2, {name}); "
+                "with scikit-learn use qcml.models.SVCCustom or "
+                f"SVC(kernel=functools.partial(compute_gram_matrix, "
+                f"kernel_func={name}))."
+            )
+        if _is_negative(arguments.get("gamma")):
+            raise ValueError(f"gamma must be non-negative, got {arguments['gamma']}.")
+        return kernel(*bound.args, **bound.kwargs)
+
+    return wrapper
