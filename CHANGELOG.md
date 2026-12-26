@@ -10,6 +10,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Three more backends: `"cirq"`, `"qutip"` and `"qulacs"`, each an optional
+  install (`pip install "qcml[cirq]"` and so on). The QuTiP library is also
+  used in the tests to check the Lindblad and pulse simulations independently.
 - `run_benchmark(backend=...)` and `python -m qcml.bench --backend` run every
   quantum model of a benchmark on one backend.
 - Every quantum model takes `backend=`, to run its circuits on PennyLane,

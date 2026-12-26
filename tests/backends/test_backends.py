@@ -25,7 +25,7 @@ import pytest
 from qcml.backends import get_backend
 from qcml.circuits import Circuit, Parameter, get_ansatz
 
-BACKENDS = ("pennylane", "qiskit")
+BACKENDS = ("pennylane", "qiskit", "cirq", "qutip", "qulacs")
 
 I = np.eye(2)
 X = np.array([[0, 1], [1, 0]])
@@ -238,7 +238,7 @@ def test_probabilities_expectation_and_sample(backend):
 
 def test_bad_requests():
     with pytest.raises(ValueError, match="unknown backend"):
-        get_backend("cirq")
+        get_backend("nope")
     b = get_backend("pennylane")
     circuit = Circuit(2, [])
     with pytest.raises(ValueError, match="Pauli word"):

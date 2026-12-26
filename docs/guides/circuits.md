@@ -39,7 +39,7 @@ assert same == circuit
 ```python
 from qcml.backends import get_backend
 
-backend = get_backend("pennylane")  # or "qiskit"
+backend = get_backend("pennylane")  # or "qiskit", "cirq", "qutip", "qulacs"
 
 state = backend.state(circuit, [0.3])
 probabilities = backend.probabilities(circuit, [0.3], qubits=[0])
@@ -66,7 +66,17 @@ many = backend.state(circuit, np.array([[0.1], [0.2], [0.3]]))
 assert many.shape == (3, 4)
 ```
 
-The Qiskit backend needs `pip install "qcml[qiskit]"`.
+PennyLane comes with qcml. The other backends are extra installs:
+
+| Name | Library | Install |
+| --- | --- | --- |
+| `"qiskit"` | Qiskit (IBM) | `pip install "qcml[qiskit]"` |
+| `"cirq"` | Cirq (Google) | `pip install "qcml[cirq]"` |
+| `"qutip"` | QuTiP, a physics library | `pip install "qcml[qutip]"` |
+| `"qulacs"` | Qulacs, a fast simulator | `pip install "qcml[qulacs]"` |
+
+All give the same numbers. Only PennyLane computes gradients directly; with the
+others, qcml uses the parameter-shift rule (two extra runs per angle).
 
 ## Your own backend
 

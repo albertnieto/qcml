@@ -18,7 +18,8 @@
 qcml helps you answer one question fairly: **does a quantum model beat a
 classical one on this dataset?** It gives you, in one package:
 
-- **Circuits** — describe a circuit once and run it with PennyLane or Qiskit;
+- **Circuits** — describe a circuit once and run it with PennyLane, Qiskit,
+  Cirq, QuTiP or Qulacs;
   read and write OpenQASM 3
   ([guide](https://albertnieto.github.io/qcml/guides/circuits/)).
 - **Algorithms**
