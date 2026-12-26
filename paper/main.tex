@@ -17,7 +17,7 @@
   and fair comparison with classical machine learning}
 \author{Albert Nieto Morales\\
   \small ORCID: \href{https://orcid.org/0009-0007-5060-6157}{0009-0007-5060-6157}\\
-  \small \todo{affiliation}}
+  \small Universidad Internacional de La Rioja (UNIR), Spain}
 \date{\textcolor{red}{DRAFT. All numbers were measured on a development version and will
   be measured again on release 0.3.}}
 
@@ -388,7 +388,9 @@ quantum classifiers, which follow Bowles et al.\ and rescale their inputs to
 $[-\pi/2,\pi/2]$. The IQP classifier then reached only about 60\% on the ad hoc data, even
 with the matching feature map, although the ZZ kernel separates these data perfectly without
 the rescaling. A hidden preprocessing step was enough to hide the only case where the
-quantum kernel must win. In the final study every kernel is therefore used directly.
+quantum kernel must win. In the final study every
+kernel is therefore used directly, and the classifiers now have an option
+(\texttt{rescale=False}) that turns the rescaling off.
 
 \begin{table}[!tb]
 \centering
