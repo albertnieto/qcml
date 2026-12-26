@@ -25,6 +25,12 @@ from qcml.algorithms.amplitude import (
     phase_oracle,
 )
 from qcml.algorithms.ansatz import hardware_efficient
+from qcml.algorithms.arithmetic import (
+    cuccaro_adder_circuit,
+    draper_adder_circuit,
+    modular_adder_circuit,
+    modular_multiplication_circuit,
+)
 from qcml.algorithms.autoencoder import QuantumAutoencoder, autoencoder_circuit
 from qcml.algorithms.block_encoding import BlockEncoding, block_encode
 from qcml.algorithms.born_machine import (
@@ -48,6 +54,16 @@ from qcml.algorithms.diagnostics import (
     meyer_wallach,
     random_layered_circuit,
 )
+from qcml.algorithms.linear_systems import (
+    HHLResult,
+    VQLSResult,
+    hhl,
+    hhl_circuit,
+    ising_linear_system,
+    layered_ansatz,
+    vqls,
+    vqls_hadamard_cost,
+)
 from qcml.algorithms.phase_estimation import (
     PhaseEstimationResult,
     iterative_phase_estimation_circuit,
@@ -59,6 +75,13 @@ from qcml.algorithms.qaoa import QAOAResult, qaoa, qaoa_circuit
 from qcml.algorithms.qsvt import qsp_phases, qsvt_circuit
 from qcml.algorithms.qubitization import qubitization_walk
 from qcml.algorithms.reservoir import QuantumReservoir
+from qcml.algorithms.shor import (
+    OrderResult,
+    factor,
+    order_finding,
+    order_finding_circuit,
+    order_from_measurement,
+)
 from qcml.algorithms.ssvqe import SSVQEResult, ssvqe
 from qcml.algorithms.state_preparation import (
     dicke_circuit,
@@ -66,6 +89,16 @@ from qcml.algorithms.state_preparation import (
     state_preparation_circuit,
     uniform_circuit,
     w_circuit,
+)
+from qcml.algorithms.subspace import (
+    QSCIResult,
+    SubspaceResult,
+    excitation_operators,
+    krylov_overlap_circuit,
+    qsci,
+    quantum_krylov,
+    solve_subspace,
+    subspace_expansion,
 )
 from qcml.algorithms.surrogate import (
     FourierSurrogate,
@@ -96,16 +129,21 @@ __all__ = [
     "BlockEncoding",
     "EvolutionResult",
     "FourierSurrogate",
+    "HHLResult",
     "MolecularIntegrals",
+    "OrderResult",
     "PhaseEstimationResult",
     "QAOAResult",
+    "QSCIResult",
     "QuantumAutoencoder",
     "QuantumCircuitBornMachine",
     "QuantumReservoir",
     "RandomFourierSurrogate",
     "SSVQEResult",
+    "SubspaceResult",
     "VQDResult",
     "VQEResult",
+    "VQLSResult",
     "WalkResult",
     "adapt_vqe",
     "amplitude_amplification",
@@ -119,20 +157,34 @@ __all__ = [
     "coined_walk",
     "coined_walk_circuit",
     "continuous_walk",
+    "cuccaro_adder_circuit",
     "dicke_circuit",
+    "draper_adder_circuit",
     "entangling_capability",
+    "excitation_operators",
     "excitations",
     "expressibility",
+    "factor",
     "fourier_surrogate",
     "ghz_circuit",
     "gradient_variance",
     "grover",
     "hardware_efficient",
     "hartree_fock_circuit",
+    "hhl",
+    "hhl_circuit",
     "hydrogen_integrals",
+    "ising_linear_system",
     "iterative_phase_estimation_circuit",
+    "krylov_overlap_circuit",
+    "layered_ansatz",
     "meyer_wallach",
+    "modular_adder_circuit",
+    "modular_multiplication_circuit",
     "molecular_hamiltonian",
+    "order_finding",
+    "order_finding_circuit",
+    "order_from_measurement",
     "phase_estimation",
     "phase_estimation_circuit",
     "phase_oracle",
@@ -140,14 +192,18 @@ __all__ = [
     "qaoa_circuit",
     "qdrift_circuit",
     "qft",
+    "qsci",
     "qsp_phases",
     "qsvt_circuit",
+    "quantum_krylov",
     "qubit_operator",
     "qubit_pool",
     "qubitization_walk",
     "random_layered_circuit",
+    "solve_subspace",
     "ssvqe",
     "state_preparation_circuit",
+    "subspace_expansion",
     "szegedy_walk_circuit",
     "trotter_circuit",
     "uccsd_circuit",
@@ -156,5 +212,7 @@ __all__ = [
     "variational_real_time",
     "vqd",
     "vqe",
+    "vqls",
+    "vqls_hadamard_cost",
     "w_circuit",
 ]

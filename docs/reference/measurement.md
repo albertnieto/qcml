@@ -22,3 +22,7 @@
 ## Device tests
 
 ::: qcml.device_tests
+
+## Error correction
+
+::: qcml.error_correction

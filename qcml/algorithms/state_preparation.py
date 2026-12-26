@@ -25,7 +25,7 @@ from math import acos, sqrt
 import numpy as np
 
 from qcml.circuits import Circuit
-from qcml.circuits.decompose import multiplexed
+from qcml.circuits.decompose import _prepare
 
 __all__ = [
     "dicke_circuit",
@@ -164,25 +164,4 @@ def state_preparation_circuit(vector) -> Circuit:
     norm = np.linalg.norm(vector)
     if norm == 0:
         raise ValueError("the vector is all zeros")
-    sizes, phases = np.abs(vector) / norm, np.angle(vector)
-
-    rz_angles = [None] * n
-    for level in reversed(range(n)):
-        pairs = phases.reshape(-1, 2)
-        rz_angles[level] = pairs[:, 1] - pairs[:, 0]
-        phases = pairs.mean(axis=1)
-
-    gates = []
-    for level in range(n):
-        halves = np.linalg.norm(sizes.reshape(2**level, 2, -1), axis=2)
-        ry_angles = 2 * np.arctan2(halves[:, 1], halves[:, 0])
-        controls = list(range(level))
-        ry = multiplexed("ry", ry_angles, controls, level)
-        # Mirrored, so that the CNOT next to the ry gates cancels.
-        rz = multiplexed("rz", rz_angles[level], controls, level)[::-1]
-        if ry and rz and ry[-1] == rz[0]:
-            ry, rz = ry[:-1], rz[1:]
-        gates += ry + rz
-    if abs(phases[0]) > 1e-12:
-        gates.append(("gphase", (), float(phases[0])))
-    return Circuit(n, gates)
+    return Circuit(n, _prepare(vector, range(n)))
