@@ -12,11 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from IPython import get_ipython
 from IPython.core.magic import register_line_magic
 from IPython.display import HTML, display
 
 
-@register_line_magic
 def scroll_output(line):
     """Magic command to enable scrolling in output cells with a specified max height."""
     height = line.strip() or "300px"
@@ -39,3 +39,8 @@ def scroll_output(line):
 
 
 # Now you can use the magic command in your notebook
+
+
+# The magic exists only inside IPython or Jupyter; elsewhere there is no shell.
+if get_ipython() is not None:
+    register_line_magic(scroll_output)
