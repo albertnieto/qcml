@@ -404,3 +404,66 @@ def test_every_sklearn_model_is_recognised_as_a_classifier():
         if name in not_estimators:
             continue
         assert is_classifier(getattr(qm, name)()), f"{name} is not seen as a classifier"
+
+
+RESCALING_MODELS = [
+    "IQPKernelClassifier",
+    "SeparableKernelClassifier",
+    "ProjectedQuantumKernel",
+    "AnsatzEmbeddingKernel",
+]
+
+
+@pytest.mark.parametrize("name", RESCALING_MODELS)
+def test_rescale_false_gives_the_kernel_the_data_unchanged(name):
+    rng = np.random.default_rng(0)
+    X, y = rng.uniform(0, 2 * np.pi, size=(12, 3)), np.tile([-1, 1], 6)
+    raw = getattr(M, name)(rescale=False, scaling=0.5).fit(X, y)
+    np.testing.assert_array_equal(raw.transform(X), 0.5 * X)
+    np.testing.assert_array_equal(raw.transform(X[:3] + 9), 0.5 * (X[:3] + 9))
+
+    default = getattr(M, name)().fit(X, y).transform(X)
+    np.testing.assert_allclose(default.min(axis=0), -np.pi / 2)
+    np.testing.assert_allclose(default.max(axis=0), np.pi / 2)
+
+
+def test_without_rescaling_the_iqp_classifier_separates_the_ad_hoc_data():
+    """The labels come from this feature map, so the kernel separates them exactly."""
+    from sklearn.model_selection import train_test_split
+
+    from qcml.data import generate_adhoc
+    from qcml.kernels import iqp_embedding_kernel
+
+    split = train_test_split(*generate_adhoc(200, random_state=0), random_state=0)
+    X_train, X_test, y_train, y_test = split
+    settings = {"repeats": 2, "feature_map": "havlicek"}
+    model = M.IQPKernelClassifier(C=100, rescale=False, **settings)
+    model.fit(X_train, y_train)
+    assert model.score(X_test, y_test) > 0.95
+
+    same = M.SVCCustom(kernel=iqp_embedding_kernel, C=100, kernel_params=settings)
+    same.fit(X_train, y_train)
+    np.testing.assert_array_equal(model.predict(X_test), same.predict(X_test))
+
+
+@pytest.mark.parametrize("n_features", [1, 2, 3])
+def test_ansatz_embedding_kernel_uses_one_circuit(n_features):
+    """The random angles are drawn once in fit, not for every kernel or chunk."""
+    rng = np.random.default_rng(0)
+    X, y = rng.uniform(-1, 1, size=(12, n_features)), np.tile([-1, 1], 6)
+    model = M.AnsatzEmbeddingKernel(max_vmap=50).fit(X, y)
+    points = model.transform(X)
+    K = np.asarray(model.precompute_kernel(points, points))
+    np.testing.assert_allclose(K, K.T, atol=1e-10)
+    np.testing.assert_allclose(np.diag(K), 1, atol=1e-10)
+    assert np.linalg.eigvalsh(K).min() > -1e-10
+
+    # A new call, another chunk size and a new fit all give the same kernel.
+    np.testing.assert_allclose(model.precompute_kernel(points, points), K, atol=1e-12)
+    np.testing.assert_allclose(
+        model.precompute_kernel(points[5:], points[:4]), K[5:, :4], atol=1e-12
+    )
+    again = M.AnsatzEmbeddingKernel(max_vmap=250).fit(X, y)
+    np.testing.assert_allclose(again.precompute_kernel(points, points), K, atol=1e-12)
+    other = M.AnsatzEmbeddingKernel(random_state=1).fit(X, y)
+    assert np.abs(other.precompute_kernel(points, points) - K).max() > 1e-3

@@ -1,0 +1,15 @@
+dataset,n_features,group
+linearly_separable,2,synthetic or small
+two_curves,2,synthetic or small
+hidden_manifold,4,synthetic or small
+hyperplanes,4,synthetic or small
+moons,2,synthetic or small
+circles,2,synthetic or small
+xor,2,synthetic or small
+spirals,2,synthetic or small
+checkerboard,2,synthetic or small
+iris,4,synthetic or small
+wine,4,reduced
+breast_cancer,4,reduced
+adhoc,2,made for quantum
+engineered,4,made for quantum

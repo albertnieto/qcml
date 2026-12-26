@@ -25,7 +25,12 @@ from sklearn.preprocessing import MinMaxScaler
 
 from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.kernels.quantum_kernels import separable_kernel
-from qcml.utils.model import chunk_vmapped_fn, make_kernel_classifier, train
+from qcml.utils.model import (
+    chunk_vmapped_fn,
+    input_scaler,
+    make_kernel_classifier,
+    train,
+)
 
 jax.config.update("jax_enable_x64", True)
 
@@ -275,6 +280,11 @@ class SeparableKernelClassifier(ClassifierMixin, BaseEstimator):
             directly. Kept for backward compatibility.
         qnode_kwargs (dict): Not used. Kept for backward compatibility.
         scaling (float): Factor by which to scale the input data.
+        rescale (bool): ``True`` (default) first maps every feature of the training
+            data to ``[-pi/2, pi/2]``, as in Bowles et al. (2024). This undoes a
+            scaling of single features done before the model. ``False`` uses the
+            features as they are; choose it to tune the scaling outside the model, for example with
+            ``feature_scaling`` in :func:`qcml.bench.run_benchmark`.
     """
 
     def __init__(
@@ -287,6 +297,7 @@ class SeparableKernelClassifier(ClassifierMixin, BaseEstimator):
         scaling=1.0,
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax", "diff_method": None},
+        rescale=True,
     ):
         # attributes that do not depend on data
         self.encoding_layers = encoding_layers
@@ -297,6 +308,7 @@ class SeparableKernelClassifier(ClassifierMixin, BaseEstimator):
         self.C = C
         self.scaling = scaling
         self.random_state = random_state
+        self.rescale = rescale
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
@@ -361,7 +373,7 @@ class SeparableKernelClassifier(ClassifierMixin, BaseEstimator):
 
         self.initialize(X.shape[1], np.unique(y))
 
-        self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
+        self.scaler = input_scaler(self.rescale)
         self.scaler.fit(X)
         X = self.transform(X)
 
@@ -415,7 +427,7 @@ class SeparableKernelClassifier(ClassifierMixin, BaseEstimator):
         if preprocess:
             if self.scaler is None:
                 # if the model is unfitted, initialise the scaler here
-                self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
+                self.scaler = input_scaler(self.rescale)
                 self.scaler.fit(X)
             X = self.scaler.transform(X)
         return X * self.scaling
