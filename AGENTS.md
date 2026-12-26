@@ -194,6 +194,9 @@ tools/                    developer scripts, not shipped in the wheel
 
 ## Commits and pull requests
 
+- Every commit names both the maintainer and the agent: the maintainer's git
+  identity (as in the history) is the author, and the message ends with a
+  `Co-Authored-By:` line for the agent. Never commit as the agent alone.
 - Small, focused commits with an imperative subject line
   ("Fix rbf_kernel default gamma"). Explain *why* in the body.
 - Add a line under `## [Unreleased]` in `CHANGELOG.md` for every user-visible
