@@ -43,7 +43,7 @@ loss landscapes, and have many settings.
 | `IQPKernelClassifier` | SVM with the IQP fidelity kernel | `repeats`, `C`, `feature_map` |
 | `ProjectedQuantumKernel` | SVM with the projected quantum kernel | `embedding`, `t`, `trotter_steps`, `gamma_factor`, `C` |
 | `SeparableKernelClassifier` | SVM with a kernel without entanglement | `encoding_layers`, `C` |
-| `AnsatzEmbeddingKernel` | SVM with a trainable-ansatz embedding used as a fixed kernel | `repeats`, `C` |
+| `AnsatzEmbeddingKernel` | SVM with a kernel from a circuit with fixed random angles | `repeats`, `C` |
 | `QuantumKitchenSinks` | Random circuit features, then a linear model | `n_episodes`, `n_qfeatures`, `var` |
 
 `classifier="svm"` (default) uses an SVM; `classifier="perceptron"` uses a
