@@ -114,3 +114,7 @@ Each kernel takes `backend="numpy"`, `"jax"` or `"torch"`.
       members:
         - realsv_fidelity_kernel
         - realsv_projected_kernel
+
+## Data encodings
+
+::: qcml.encoding

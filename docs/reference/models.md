@@ -77,6 +77,21 @@ See [Models](../guides/models.md) for an overview.
     options:
       members: [fit, predict, predict_proba]
 
+## Quantum regressors
+
+::: qcml.models.QuantumKernelRidge
+    options:
+      members: [fit, predict]
+::: qcml.models.QuantumSVR
+    options:
+      members: [fit, predict]
+::: qcml.models.QuantumGaussianProcess
+    options:
+      members: [fit, predict]
+::: qcml.models.QuantumNeuralNetworkRegressor
+    options:
+      members: [fit, predict]
+
 ## Classical models
 
 ::: qcml.models.SVCCustom

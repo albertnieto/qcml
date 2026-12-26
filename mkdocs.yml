@@ -38,12 +38,14 @@ nav:
   - Tutorial: tutorials/first-benchmark.md
   - Guides:
       - Kernels: guides/kernels.md
+      - Data encodings: guides/encodings.md
       - Models: guides/models.md
       - Circuits and backends: guides/circuits.md
       - Variational algorithms: guides/algorithms.md
       - Time evolution, phases and search: guides/quantum-algorithms.md
       - Block encoding, QSVT and walks: guides/spectral.md
       - Quantum machine learning methods: guides/quantum-ml.md
+      - Differential equations: guides/differential-equations.md
       - Measurement and noise: guides/measurement.md
       - Preparing for hardware: guides/hardware.md
       - Real quantum computers: guides/real-hardware.md

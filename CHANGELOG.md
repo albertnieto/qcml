@@ -14,6 +14,17 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
 
 ### Added
 
+- `qcml.algorithms.differential`: solve differential equations with a quantum
+  kernel (`KernelODESolver`) or a trained circuit (`CircuitODESolver`, also
+  second-order equations).
+- `qcml.encoding`: data encodings as objects (`AngleEncoding`, `IQPEncoding`,
+  `HardwareEfficientEncoding`, `ChebyshevEncoding`, or your own) that work as
+  quantum kernels in every kernel model, with exact derivatives of states,
+  expectation values and kernels. `QuantumNeuralNetworkRegressor` takes one as
+  `encoding=`.
+- Quantum regression: `QuantumKernelRidge`, `QuantumSVR`,
+  `QuantumGaussianProcess` and `QuantumNeuralNetworkRegressor` in
+  `qcml.models`, also by name in `run_benchmark(task="regression")`.
 - `qcml.hardware`: run circuits, quantum kernels, quantum models and benchmarks
   on real quantum computers through IBM (`pip install "qcml[ibm]"`) or Amazon
   Braket (`qcml[braket]`), or on a `SimulatedDevice` without an account. It
@@ -87,6 +98,8 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
 
 ### Changed
 
+- `qcml.utils.model.train` accepts `model.max_vmap = None` (the whole batch at
+  once).
 - `mitigation.fold` puts barriers between the copies of the circuit, so that a
   hardware compiler cannot delete them. With a timed noise model, values from
   folded circuits (and from zero-noise extrapolation) can change slightly.
