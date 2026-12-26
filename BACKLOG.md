@@ -162,24 +162,9 @@ Planned as 0.5, now part of 0.3 ([design](design/0.3-measurement.md)).
 - [x] The rest of OpenQASM 3 that a simulator can compute: bit operations,
       arrays of numbers, bit strings and `def` subroutines that return a value.
 
-## Two agents working at the same time
-
-Everything up to 1.0 is now part of 0.3. The work is split so that the two agents
-change different files.
-
-- **Agent A** (advanced variational algorithms and hardware preparation) owns
-  `qcml/circuits/`, `qcml/backends/` and `qcml/optim.py`.
-- **Agent B** (algorithms without a training loop, and spectral methods) adds new
-  files under `qcml/algorithms/`. If it needs a change in a file of Agent A, it
-  says what it needs instead of making the change.
-- Each agent works on its own branch. Before merging into `main`: merge `main`
-  into the branch, and the GitHub tests must pass.
-- Files both change (`CHANGELOG.md`, `BACKLOG.md`, docs index, `mkdocs.yml`,
-  the doctest lists): only add your own lines.
-
 ## 0.3 (continued): algorithms without a training loop
 
-Planned as 0.6, now part of 0.3. Agent B.
+Planned as 0.6, now part of 0.3.
 
 - [x] Time evolution: Trotter and qDRIFT.
 - [x] Quantum phase estimation, standard and iterative.
@@ -187,7 +172,7 @@ Planned as 0.6, now part of 0.3. Agent B.
 
 ## 0.3 (continued): advanced variational algorithms
 
-Planned as 0.7, now part of 0.3. Agent A.
+Planned as 0.7, now part of 0.3.
 
 - [x] ADAPT-VQE (builds the circuit step by step).
 - [x] SSVQE (several energies at once).
@@ -195,7 +180,7 @@ Planned as 0.7, now part of 0.3. Agent A.
 
 ## 0.3 (continued): spectral methods
 
-Planned as 0.8, now part of 0.3. Agent B.
+Planned as 0.8, now part of 0.3.
 
 - [x] Block encoding: put a matrix inside a circuit.
 - [x] Qubitization.
@@ -204,7 +189,7 @@ Planned as 0.8, now part of 0.3. Agent B.
 
 ## 0.3 (continued): preparing circuits for hardware
 
-Planned as 0.9, now part of 0.3. Agent A. ([design](design/0.3-hardware.md))
+Planned as 0.9, now part of 0.3. ([design](design/0.3-hardware.md))
 
 - [x] Gate decomposition and circuit simplification.
 - [x] Unitary synthesis.
@@ -229,7 +214,7 @@ Rules for every box:
 - A test checks the paper's formula, an exact answer, or a number the paper
   reports.
 
-### Quantum machine learning (Agent B)
+### Quantum machine learning
 
 - [x] Born machine (a model that creates new data).
 - [x] Quantum autoencoder (compresses data).
@@ -237,21 +222,18 @@ Rules for every box:
 - [x] Barren plateau and expressibility checks.
 - [x] Tests of whether a classical computer can copy a quantum model
       (geometric difference and classical surrogates).
-- [ ] One benchmark tool: existing kernels and models run on any backend,
-      without changing their results.
 
-### Algorithms (Agent B)
+### Algorithms
 
 - [x] Fermion-to-qubit mappings, molecule energies, UCCSD.
 - [x] State preparation (uniform, GHZ, W, Dicke, any vector).
 - [x] Linear systems: HHL and VQLS.
 - [x] Energy levels from a subspace: Krylov, subspace expansion, QSCI.
 - [x] Shor's algorithm and quantum arithmetic.
-- [x] Quantum natural gradient and SPSA (the change to `qcml/optim.py` is agreed
-      with Agent A).
+- [x] Quantum natural gradient and SPSA.
 - [x] Circuit drawing (no paper: a display tool).
 
-### Circuits, noise and hardware (Agent A)
+### Circuits, noise and hardware
 
 - [x] Circuit cutting with shots, and wire cutting.
 - [x] Write `unitary` and `amplitudes` to OpenQASM.
@@ -270,21 +252,21 @@ Another installed package adds a backend; qcml never imports it or depends on
 it. This lets us use realsv privately before it is public. The same idea as the
 `rde.backends` entry points of [RDE](https://github.com/albertnieto/rde).
 Already true today: every algorithm in `qcml.algorithms` accepts your own
-`Backend` object. Agent A (`qcml/backends/`).
+`Backend` object.
 
 - [x] `register_backend`, and an entry point group `qcml.backends`, so that
       `get_backend("name")` finds installed backends. They load only when asked
       for, so a broken one does not affect the others; none can replace a
       built-in one.
 - [x] A check that any backend can run on itself: the same numbers as PennyLane.
-- [ ] Not in this repository: the realsv backend lives in the realsv repository
+- [x] Not in this repository: the realsv backend lives in the realsv repository
       and announces itself there. qcml's tests keep working without it.
 
 ## 0.3 (continued): advanced noise simulation
 
 Asked for by the user on 2026-12-26. Today one `NoiseModel` applies the same few
 errors to every gate and qubit, and the exact simulation stops at 12 qubits.
-The rules of "methods from papers" apply. Agent A.
+The rules of "methods from papers" apply.
 
 - [x] Any error you like: give a noise channel by its matrices (Kraus
       operators), and checks that it is a valid one.
@@ -302,18 +284,76 @@ The rules of "methods from papers" apply. Agent A.
 - [x] Learn a noise model from measurements on a device.
 - [x] A backend may simulate the noise itself (`Backend.apply_kraus`), so
       that fast backends such as realsv can be used.
-- [ ] Not in this repository: realsv needs a fast function that applies any
-      matrix to a density matrix, and its adapter overrides `apply_kraus`.
 
-## 0.3 (continued): a better and larger benchmark engine
+0.3 ends here. What was planned for it and is not done moved to 1.0.
 
-Asked for by the user on 2026-12-26. It comes after the item "One benchmark
-tool" above. Existing results must not change. Owner not decided.
+## 1.0
+
+Planned on 2026-12-26. The parts are done in this order, because each uses the
+one before. Only the last part waits for realsv to be public. The paper in
+`paper/` is left as it is until 1.0 is done; then it is polished and extended.
+
+The rules of "Rules from 0.3 on" and "methods from papers" apply.
+
+### 1. Every model and kernel runs on any backend
+
+Today the quantum classifiers and the built-in quantum kernels call PennyLane
+directly, so they cannot use another simulator or real hardware.
+
+- [ ] Quantum kernels go through the backend interface.
+- [ ] Quantum classifiers go through the backend interface, with gradients.
+- [ ] One benchmark tool: existing kernels and models run on any backend,
+      without changing their results.
+
+### 2. Real quantum hardware
+
+A device gives only measured counts, never the state, and answers after a wait.
+
+- [ ] A hardware kind of backend: send circuits as a job, with a number of shots,
+      wait for it, read the counts; resume a job after a crash.
+- [ ] Rewrite circuits to a device's gates and qubit connections (at first with
+      the provider's own compiler).
+- [ ] IBM devices, through `qiskit-ibm-runtime` (optional install).
+- [ ] A second provider, to prove the interface is not tied to IBM (for example
+      Amazon Braket, which reaches several kinds of hardware).
+- [ ] Before sending: show circuits, shots and the estimated time, and stop at a
+      limit set by the user, because device time costs money.
+- [ ] Error mitigation and the measured noise model of the device work with it.
+- [ ] Tests without an account (simulated devices); one run on a real device,
+      recorded with its date and device. Needs an account of the user.
+
+### 3. Features that other libraries have
+
+Found by comparing the released packages of sQUlearn, Qiskit Machine Learning,
+Qiboml and PennyLane with qcml on 2026-12-26.
+
+- [ ] Quantum regression (predict numbers): quantum neural network regressors,
+      and ready quantum-kernel versions of SVR, kernel ridge and Gaussian
+      processes. (sQUlearn)
+- [ ] Data encodings as objects that any model and kernel can take, with their
+      derivatives. (sQUlearn, Qiskit)
+- [ ] Solve differential equations with quantum circuits and kernels. (sQUlearn)
+- [ ] Effective dimension of a quantum neural network: how much it can learn.
+      (Qiskit Machine Learning)
+- [ ] Optimizers that save shots, such as QNSPSA and shot-adaptive ones; needed
+      for hardware. (Qiskit, PennyLane, sQUlearn)
+- [ ] Chemistry for any molecule, not only hydrogen atoms: Hartree-Fock in a
+      basis set, and qubit tapering. (PennyLane)
+- [ ] Frequencies a quantum model can express (Fourier spectrum). (PennyLane)
+- [ ] Lie algebra of an ansatz, which predicts barren plateaus. (PennyLane)
+
+Not planned unless asked for: continuous-variable (light) and qutrit circuits,
+tools for error-corrected computers, training of pulse shapes, and Keras or
+TensorFlow layers (PyTorch layers exist).
+
+### 4. A better and larger benchmark engine
+
+Existing results must not change.
 
 - [ ] One file describes a whole experiment (datasets, models, settings,
       seeds), and running it again gives the same results.
-- [ ] Run on noisy simulators and with a limited number of shots, and report how
-      the scores change with the noise.
+- [ ] Run on noisy simulators, with a limited number of shots and on hardware,
+      and report how the scores change with the noise.
 - [ ] Report cost next to the score: time, memory, circuit runs, qubits and
       gates.
 - [ ] Smarter search of settings than trying every combination.
@@ -323,13 +363,19 @@ tool" above. Existing results must not change. Owner not decided.
 - [ ] A results file with a fixed format, and a report with tables and plots.
 - [ ] Published reference results that anyone can check.
 
-## 1.0: realsv and a stable library
+### 5. realsv and a stable library
 
 Starts only when realsv is public.
 
 - [ ] Qubit routing (SABRE), written in realsv, not in qcml.
+- [ ] A realsv function that applies any matrix to a density matrix, used by its
+      adapter for noise (`apply_kraus`).
 - [ ] realsv is the default backend.
 - [ ] PennyLane, Qiskit and NumPy become optional backends.
 - [ ] Remove `qcml.simulator`.
 - [ ] Fix the public names; from here on, breaking them needs a new major
       version.
+
+## After 1.0
+
+- [ ] Polish, extend and improve the paper, including its comparison table.
