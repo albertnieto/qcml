@@ -26,6 +26,7 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 from sklearn.exceptions import ConvergenceWarning
+from sklearn.preprocessing import FunctionTransformer, MinMaxScaler
 from sklearn.utils import gen_batches
 
 logger = logging.getLogger(__name__)
@@ -358,6 +359,21 @@ def _probabilistic_precomputed_svc(C=1.0, random_state=None):
 
     svc = SVC(kernel="precomputed", C=C, random_state=random_state)
     return CalibratedClassifierCV(svc, ensemble=False)
+
+
+def input_scaler(rescale: bool):
+    """The first preprocessing step of the quantum kernel classifiers.
+
+    Args:
+        rescale: ``True`` maps every feature to ``[-pi/2, pi/2]``; ``False`` leaves
+            the data unchanged.
+
+    Returns:
+        An unfitted scikit-learn transformer.
+    """
+    if rescale:
+        return MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
+    return FunctionTransformer()
 
 
 def make_kernel_classifier(classifier=None, C=1.0, random_state=None):

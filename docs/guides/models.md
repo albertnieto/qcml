@@ -184,6 +184,32 @@ crashed. Numbers from these models can differ from the original:
 | `CircuitCentricClassifier`, `TreeTensorClassifier` | probabilities stay between 0 and 1 |
 | All | labels are checked, seeds make fits repeatable, not converging is a warning |
 
+## Rescaling in quantum kernel classifiers
+
+`IQPKernelClassifier`, `SeparableKernelClassifier`, `ProjectedQuantumKernel` and
+`AnsatzEmbeddingKernel` first map every feature to the range -π/2 to π/2, as in
+Bowles et al. (2024). This undoes a scaling of single features that you did before.
+Use `rescale=False` when the size of the features matters, or when you want to tune
+the scaling yourself:
+
+```python
+from sklearn.model_selection import train_test_split
+
+from qcml.data import generate_adhoc
+from qcml.models import IQPKernelClassifier
+
+X_train, X_test, y_train, y_test = train_test_split(
+    *generate_adhoc(200, random_state=0), random_state=0
+)
+for rescale in (True, False):
+    model = IQPKernelClassifier(feature_map="havlicek", C=100, rescale=rescale)
+    print(rescale, model.fit(X_train, y_train).score(X_test, y_test))
+```
+
+The labels of this dataset come from the same quantum feature map, so the model can
+only match them when it sees the original features: it scores 1.0 with
+`rescale=False` and 0.52 with the default.
+
 ## Common settings of variational models
 
 | Setting | Meaning |
