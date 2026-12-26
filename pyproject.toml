@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "qcml"
-version = "0.2.1"
+version = "0.3.0"
 description = "Quantum Computational Methods Library: circuits on several backends, variational algorithms, quantum machine learning and fair benchmarks."
 readme = "README.md"
 license = "Apache-2.0"

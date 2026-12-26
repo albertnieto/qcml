@@ -1,16 +1,17 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "qcml: benchmarking quantum and classical machine learning"
+title: "qcml: Quantum Computational Methods Library"
 abstract: >-
-  A Python library for benchmarking quantum and classical machine learning
-  models, with first-class support for kernel methods.
+  A Python library of quantum computational methods: circuits on several
+  backends, quantum algorithms, noise simulation, quantum machine learning and
+  fair benchmarks against classical models.
 type: software
 authors:
   - family-names: "Nieto Morales"
     given-names: "Albert"
     orcid: "https://orcid.org/0009-0007-5060-6157"
-version: 0.2.1
-date-released: "2026-12-24"
+version: 0.3.0
+date-released: "2026-12-26"
 doi: 10.5281/zenodo.13632281
 license: Apache-2.0
 repository-code: "https://github.com/albertnieto/qcml"
