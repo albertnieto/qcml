@@ -349,7 +349,7 @@ Qiboml and PennyLane with qcml on 2026-12-26.
 - [x] Data encodings as objects that any model and kernel can take, with their
       derivatives. (sQUlearn, Qiskit)
 - [x] Solve differential equations with quantum circuits and kernels. (sQUlearn)
-- [ ] Effective dimension of a quantum neural network: how much it can learn.
+- [x] Effective dimension of a quantum neural network: how much it can learn.
       (Qiskit Machine Learning)
 - [ ] Optimizers that save shots, such as QNSPSA and shot-adaptive ones; needed
       for hardware. (Qiskit, PennyLane, sQUlearn)

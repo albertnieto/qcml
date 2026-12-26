@@ -114,6 +114,46 @@ for n in (2, 4, 6):
   shrinks by a fixed factor for each added qubit, large versions of the circuit
   will be very hard to train.
 
+## Effective dimension: how many settings actually matter
+
+A model has adjustable numbers (its *parameters*). Some may do nothing, or do the
+same as others. The **effective dimension** (Abbas and others, 2021) counts the
+directions that really change what the model says. It is built from the *Fisher
+information*, which measures how strongly the outputs react to each parameter.
+
+Give it a function that returns the chance of each outcome, written with JAX:
+
+```python
+import numpy as np
+import pennylane as qml
+
+from qcml.algorithms.diagnostics import effective_dimension, fisher_information
+
+
+@qml.qnode(qml.device("default.qubit", wires=2), interface="jax")
+def model(theta, x):
+    qml.AngleEmbedding(x, wires=[0, 1])
+    qml.RY(theta[0], wires=0)
+    qml.RY(theta[1], wires=1)
+    qml.CNOT(wires=[0, 1])
+    qml.RY(theta[2], wires=0)
+    qml.RZ(theta[3], wires=0)  # right before measuring: it does nothing
+    return qml.probs(wires=[0, 1])
+
+
+data = np.random.default_rng(0).uniform(-1, 1, (20, 2))
+print(fisher_information(model, [0.3, 0.4, 0.5, 0.6], data).round(2))
+print(effective_dimension(model, data, n_params=4, n_data=10_000))
+```
+
+The last row of the first output is zero: the fourth parameter does nothing.
+
+- `n_params=` averages over random parameter values. `params=` uses values you
+  give, for example trained ones.
+- The result depends on `n_data`, the number of data points you would train on.
+  Compare models with the same `n_data`, and divide by the number of parameters.
+- A larger value does **not** by itself mean better predictions.
+
 ## Classical surrogates: can a normal computer copy the model?
 
 A circuit that receives its inputs as rotation angles can only compute a sum of

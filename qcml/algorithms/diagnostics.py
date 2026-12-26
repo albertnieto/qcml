@@ -14,7 +14,8 @@
 
 """Checks of a circuit before training it.
 
-Expressibility and entangling capability follow Sim, Johnson and Aspuru-Guzik
+Fisher information and effective dimension follow Abbas et al.
+(arXiv:2011.00027). Expressibility and entangling capability follow Sim, Johnson and Aspuru-Guzik
 (arXiv:1905.10876); the barren plateau test follows McClean et al.
 (arXiv:1803.11173).
 """
@@ -23,6 +24,8 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
+import jax
+import jax.numpy as jnp
 import numpy as np
 
 from qcml.algorithms.common import as_backend
@@ -228,3 +231,132 @@ def gradient_variance(
             found.append(slopes(made, rng.uniform(0, 2 * np.pi, (1, made.n_params))))
         found = np.concatenate(found)
     return float(np.mean(found)), float(np.var(found))
+
+
+def fisher_information(probabilities: Callable, params, inputs) -> np.ndarray:
+    r"""How strongly the outputs of a model react to each parameter.
+
+    .. math::
+        F(\theta) = \frac1N \sum_x \sum_y
+        \frac{\nabla p(y|x;\theta)\,\nabla p(y|x;\theta)^T}{p(y|x;\theta)}
+
+    Args:
+        probabilities: ``probabilities(params, x)`` returns the chance of each
+            outcome, written with JAX (a PennyLane QNode returning
+            ``qml.probs`` with ``interface="jax"`` works).
+        params: Shape ``(n_params,)``, or ``(n_sets, n_params)`` for one matrix
+            per set.
+        inputs: Data points, shape ``(N, n_features)``.
+
+    Returns:
+        ``(n_params, n_params)``, or ``(n_sets, n_params, n_params)``.
+
+    Raises:
+        ValueError: If the shapes do not fit.
+    """
+    params = np.asarray(params, dtype=float)
+    inputs = np.asarray(inputs, dtype=float)
+    if params.ndim not in (1, 2) or params.size == 0:
+        raise ValueError("params must have shape (n_params,) or (n_sets, n_params)")
+    if inputs.ndim != 2 or len(inputs) == 0:
+        raise ValueError("inputs must have shape (N, n_features)")
+    jax.config.update("jax_enable_x64", True)
+
+    def one(theta, x):
+        p = probabilities(theta, x)
+        slope = jax.jacrev(probabilities)(theta, x)
+        # an outcome that cannot happen tells nothing
+        weight = jnp.where(p > 1e-12, 1 / jnp.where(p > 1e-12, p, 1.0), 0.0)
+        return (slope * weight[:, None]).T @ slope
+
+    over_inputs = jax.jit(
+        lambda theta: jax.vmap(one, in_axes=(None, 0))(theta, inputs).mean(axis=0)
+    )
+    sets = np.atleast_2d(params)
+    out = np.stack([np.asarray(over_inputs(jnp.asarray(t))) for t in sets])
+    return out if params.ndim == 2 else out[0]
+
+
+def effective_dimension(
+    probabilities: Callable,
+    inputs,
+    n_params: int | None = None,
+    params=None,
+    n_data: int | Sequence[int] = 1000,
+    gamma: float = 1.0,
+    n_samples: int = 100,
+    seed: int = 0,
+):
+    r"""How many directions of the parameters matter for ``n_data`` data points.
+
+    Abbas et al. (2021), Eq. 2, with the integral over the parameters replaced
+    by an average over samples:
+
+    .. math::
+        d_{\gamma,n} = \frac{2 \log \mathbb E_\theta
+        \sqrt{\det\big(1 + \kappa \hat F(\theta)\big)}}{\log \kappa},
+        \qquad \kappa = \frac{\gamma n}{2\pi \log n},
+
+    where :math:`\hat F` is the :func:`fisher_information` scaled so that its
+    average trace is the number of parameters. Divide by the number of
+    parameters to compare models of different sizes. Larger means the model
+    uses more of its parameters; it does **not** by itself mean the model will
+    predict better.
+
+    Args:
+        probabilities: As for :func:`fisher_information`.
+        inputs: Data points from the distribution of interest.
+        n_params: Number of parameters; ``n_samples`` sets are drawn uniformly
+            from ``[0, 2 pi)``.
+        params: Instead of ``n_params``, the parameter sets to average over, or
+            one set (such as trained weights) for the value near it.
+        n_data: Number of data points the model would be trained on, or a list.
+        gamma: A constant in ``(0, 1]`` from the paper.
+        n_samples: Number of parameter sets to draw.
+        seed: Seed of the draws.
+
+    Returns:
+        A number, or one per entry of ``n_data``.
+
+    Raises:
+        ValueError: If the arguments do not fit, ``n_data`` is too small for
+            the formula, or the model does not depend on its parameters.
+
+    Examples:
+        >>> import jax.numpy as jnp
+        >>> from qcml.algorithms.diagnostics import effective_dimension
+        >>> def one_angle_used_twice(theta, x):
+        ...     p = jnp.cos((theta[0] + theta[1]) * x[0] / 2) ** 2
+        ...     return jnp.array([p, 1 - p])
+        >>> d = effective_dimension(one_angle_used_twice, [[1.0]], n_params=2)
+        >>> round(float(d), 1)  # two parameters, one direction
+        1.2
+    """
+    if (n_params is None) == (params is None):
+        raise ValueError("give n_params or params, not both")
+    if not 0 < gamma <= 1:
+        raise ValueError(f"gamma must be in (0, 1], got {gamma}")
+    if params is None:
+        if n_params < 1 or n_samples < 1:
+            raise ValueError("n_params and n_samples must be at least 1")
+        rng = np.random.default_rng(seed)
+        params = rng.uniform(0, 2 * np.pi, (n_samples, n_params))
+    sizes = np.atleast_1d(np.asarray(n_data, dtype=float))
+    if np.any(sizes <= 1):
+        raise ValueError("n_data must be above 1")
+    kappa = gamma * sizes / (2 * np.pi * np.log(sizes))
+    if np.any(kappa <= 1):
+        raise ValueError("n_data is too small: gamma n / (2 pi log n) must be above 1")
+    matrices = fisher_information(probabilities, np.atleast_2d(params), inputs)
+    d = matrices.shape[-1]
+    trace = np.trace(matrices, axis1=1, axis2=2).mean()
+    if trace <= 1e-12:
+        raise ValueError("the outputs do not depend on the parameters")
+    eigenvalues = np.clip(np.linalg.eigvalsh(d * matrices / trace), 0, None)
+    out = []
+    for k in kappa:
+        half_logdet = 0.5 * np.log1p(k * eigenvalues).sum(axis=1)
+        top = half_logdet.max()
+        mean = top + np.log(np.exp(half_logdet - top).mean())
+        out.append(2 * mean / np.log(k))
+    return out[0] if np.ndim(n_data) == 0 else np.array(out)
