@@ -272,10 +272,11 @@ it. This lets us use realsv privately before it is public. The same idea as the
 Already true today: every algorithm in `qcml.algorithms` accepts your own
 `Backend` object. Agent A (`qcml/backends/`).
 
-- [ ] `register_backend`, and an entry point group `qcml.backends`, so that
-      `get_backend("name")` finds installed backends. A broken one only warns,
-      and cannot replace a built-in one.
-- [ ] A check that any backend can run on itself: the same numbers as PennyLane.
+- [x] `register_backend`, and an entry point group `qcml.backends`, so that
+      `get_backend("name")` finds installed backends. They load only when asked
+      for, so a broken one does not affect the others; none can replace a
+      built-in one.
+- [x] A check that any backend can run on itself: the same numbers as PennyLane.
 - [ ] Not in this repository: the realsv backend lives in the realsv repository
       and announces itself there. qcml's tests keep working without it.
 
