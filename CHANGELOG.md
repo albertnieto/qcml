@@ -14,6 +14,11 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
 
 ### Added
 
+- Every quantum model takes `backend=`, to run its circuits on PennyLane,
+  Qiskit or your own backend, with parameter-shift gradients. Without it
+  nothing changes. `qcml.backends.pennylane_device.BackendDevice` is the
+  PennyLane device that does this. `QuantumKitchenSinks` draws the same samples
+  on every call with a backend too, so predictions repeat.
 - Every built-in quantum kernel takes `backend=`, to run its circuit on
   PennyLane, Qiskit or your own backend. The circuits are in
   `qcml.kernels.feature_maps`. The default, and its values, are unchanged.

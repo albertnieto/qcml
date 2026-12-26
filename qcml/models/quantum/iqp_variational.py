@@ -20,6 +20,7 @@ import optax
 import pennylane as qml
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -52,6 +53,8 @@ class IQPVariationalClassifier(QuantumClassifier):
         dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
         qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
         random_state (int): Seed used for pseudorandom number generation.
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     def _check_n_features(self, n_features):
@@ -75,6 +78,7 @@ class IQPVariationalClassifier(QuantumClassifier):
         scaling=1.0,
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax"},
+        backend=None,
     ):
         # attributes that do not depend on data
         self.repeats = repeats
@@ -101,14 +105,15 @@ class IQPVariationalClassifier(QuantumClassifier):
         self.n_qubits_ = None
         self.scaler = None  # data scaler will be fitted on training data
         self.circuit = None
+        self.backend = backend
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_model(self):
-        dev = qml.device(self.dev_type, wires=self.n_qubits_)
+        dev = make_device(self.dev_type, wires=self.n_qubits_, backend=self.backend)
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def circuit(params, x):
             """
             The variational circuit from the plots. Uses an IQP data embedding.
@@ -122,7 +127,7 @@ class IQPVariationalClassifier(QuantumClassifier):
 
         self.circuit = circuit
 
-        if self.jit:
+        if self.jit and self.backend is None:
             circuit = jax.jit(circuit)
         self.forward = jax.vmap(circuit, in_axes=(None, 0))
         self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
@@ -184,7 +189,7 @@ class IQPVariationalClassifier(QuantumClassifier):
             probs = (1 - expvals * y) / 2  # the probs of incorrect classification
             return jnp.mean(probs)
 
-        if self.jit:
+        if self.jit and self.backend is None:
             loss_fn = jax.jit(loss_fn)
         self.params_ = train(
             self,

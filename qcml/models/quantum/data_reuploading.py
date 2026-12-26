@@ -22,6 +22,7 @@ import pennylane as qml
 from jax import numpy as jnp
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn, train
@@ -74,6 +75,8 @@ class DataReuploadingClassifier(QuantumClassifier):
         qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
         scaling (float): Factor by which to scale the input data.
         random_state (int): Seed used for pseudorandom number generation.
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     def __init__(
@@ -90,6 +93,7 @@ class DataReuploadingClassifier(QuantumClassifier):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
         random_state=42,
+        backend=None,
     ):
         # attributes that do not depend on data
         self.n_layers = n_layers
@@ -115,6 +119,7 @@ class DataReuploadingClassifier(QuantumClassifier):
         self.n_qubits_ = None
         self.scaler = None  # data preprocessing
         self.circuit = None
+        self.backend = backend
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(100000))
@@ -122,9 +127,9 @@ class DataReuploadingClassifier(QuantumClassifier):
     def construct_model(self):
         """Construct the quantum circuit used in the model."""
 
-        dev = qml.device(self.dev_type, wires=self.n_qubits_)
+        dev = make_device(self.dev_type, wires=self.n_qubits_, backend=self.backend)
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def circuit(params, x):
             """A variational quantum circuit with data reuploading.
 
@@ -172,7 +177,7 @@ class DataReuploadingClassifier(QuantumClassifier):
             # pennylane returns a list in the circuit above, so we need this
             return jnp.array(circuit(params, x))
 
-        if self.jit:
+        if self.jit and self.backend is None:
             circuit_as_array = jax.jit(circuit_as_array)
         self.forward = jax.vmap(circuit_as_array, in_axes=(None, 0))
         self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
@@ -266,7 +271,7 @@ class DataReuploadingClassifier(QuantumClassifier):
             )  # eqn 23 in plots
             return loss / len(y)
 
-        if self.jit:
+        if self.jit and self.backend is None:
             loss_fn = jax.jit(loss_fn)
         self.construct_model()
         self.initialize_params()
@@ -331,9 +336,9 @@ class DataReuploadingClassifierNoScaling(DataReuploadingClassifier):
     def construct_model(self):
         """Construct the quantum circuit used in the model."""
 
-        dev = qml.device(self.dev_type, wires=self.n_qubits_)
+        dev = make_device(self.dev_type, wires=self.n_qubits_, backend=self.backend)
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def circuit(params, x):
             """A variational quantum circuit with data reuploading.
 
@@ -370,7 +375,7 @@ class DataReuploadingClassifierNoScaling(DataReuploadingClassifier):
             # pennylane returns a list in the circuit above, so we need this
             return jnp.array(circuit(params, x))
 
-        if self.jit:
+        if self.jit and self.backend is None:
             circuit_as_array = jax.jit(circuit_as_array)
         self.forward = jax.vmap(circuit_as_array, in_axes=(None, 0))
         self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
@@ -400,9 +405,9 @@ class DataReuploadingClassifierNoTrainableEmbedding(DataReuploadingClassifier):
     def construct_model(self):
         """Construct the quantum circuit used in the model."""
 
-        dev = qml.device(self.dev_type, wires=self.n_qubits_)
+        dev = make_device(self.dev_type, wires=self.n_qubits_, backend=self.backend)
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def circuit(params, x):
             """A variational quantum circuit with data reuploading.
 
@@ -459,7 +464,7 @@ class DataReuploadingClassifierNoTrainableEmbedding(DataReuploadingClassifier):
             # pennylane returns a list in the circuit above, so we need this
             return jnp.array(circuit(params, x))
 
-        if self.jit:
+        if self.jit and self.backend is None:
             circuit_as_array = jax.jit(circuit_as_array)
         self.forward = jax.vmap(circuit_as_array, in_axes=(None, 0))
         self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
@@ -500,7 +505,7 @@ class DataReuploadingClassifierNoCost(DataReuploadingClassifier):
             y01 = (1 + y) / 2
             return -jnp.mean(y01 * jnp.log(p_plus) + (1 - y01) * jnp.log(1 - p_plus))
 
-        if self.jit:
+        if self.jit and self.backend is None:
             loss_fn = jax.jit(loss_fn)
         self.construct_model()
         self.initialize_params()
@@ -530,9 +535,9 @@ class DataReuploadingClassifierSeparable(DataReuploadingClassifier):
     def construct_model(self):
         """Construct the quantum circuit used in the model."""
 
-        dev = qml.device(self.dev_type, wires=self.n_qubits_)
+        dev = make_device(self.dev_type, wires=self.n_qubits_, backend=self.backend)
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def circuit(params, x):
             """A variational quantum circuit with data reuploading.
 
@@ -573,7 +578,7 @@ class DataReuploadingClassifierSeparable(DataReuploadingClassifier):
             # pennylane returns a list in the circuit above, so we need this
             return jnp.array(circuit(params, x))
 
-        if self.jit:
+        if self.jit and self.backend is None:
             circuit_as_array = jax.jit(circuit_as_array)
         self.forward = jax.vmap(circuit_as_array, in_axes=(None, 0))
         self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)

@@ -22,6 +22,7 @@ import optax
 import pennylane as qml
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.kernels.quantum_kernels import separable_kernel
 from qcml.models.quantum._base import QuantumClassifier
@@ -60,6 +61,8 @@ class SeparableVariationalClassifier(QuantumClassifier):
         dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
         qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
         random_state (int): Seed used for pseudorandom number generation
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     def __init__(
@@ -75,6 +78,7 @@ class SeparableVariationalClassifier(QuantumClassifier):
         convergence_interval=200,
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax"},
+        backend=None,
     ):
         # attributes that do not depend on data
         self.encoding_layers = encoding_layers
@@ -99,15 +103,16 @@ class SeparableVariationalClassifier(QuantumClassifier):
         self.n_qubits_ = None
         self.scaler = None  # data scaler will be fitted on training data
         self.circuit = None
+        self.backend = backend
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_model(self):
 
-        dev = qml.device(self.dev_type, wires=1)
+        dev = make_device(self.dev_type, wires=1, backend=self.backend)
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def single_qubit_circuit(weights, x):
             """
             To avoid using large state vectors we define the circuit for a single qubit and combine
@@ -138,7 +143,7 @@ class SeparableVariationalClassifier(QuantumClassifier):
                 )
             )
 
-        if self.jit:
+        if self.jit and self.backend is None:
             circuit = jax.jit(circuit)
         self.forward = jax.vmap(circuit, in_axes=(None, 0))
         self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
@@ -202,7 +207,7 @@ class SeparableVariationalClassifier(QuantumClassifier):
             y = jax.nn.relu(y)  # convert to 0,1
             return jnp.mean(optax.sigmoid_binary_cross_entropy(vals, y))
 
-        if self.jit:
+        if self.jit and self.backend is None:
             loss_fn = jax.jit(loss_fn)
         self.params_ = train(
             self,
@@ -272,6 +277,8 @@ class SeparableKernelClassifier(QuantumClassifier):
             scaling of single features done before the model. ``False`` uses the
             features as they are; choose it to tune the scaling outside the model, for example with
             ``feature_scaling`` in :func:`qcml.bench.run_benchmark`.
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     _compiled = ()
@@ -290,6 +297,7 @@ class SeparableKernelClassifier(QuantumClassifier):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax", "diff_method": None},
         rescale=True,
+        backend=None,
     ):
         # attributes that do not depend on data
         self.encoding_layers = encoding_layers
@@ -308,6 +316,7 @@ class SeparableKernelClassifier(QuantumClassifier):
         self.n_qubits_ = None
         self.scaler = None  # data scaler will be fitted on training data
         self.circuit = None
+        self.backend = backend
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -326,7 +335,9 @@ class SeparableKernelClassifier(QuantumClassifier):
             np.ndarray: Kernel matrix of shape ``(n1, n2)``.
         """
         return np.asarray(
-            separable_kernel.gram_matrix(X1, X2, encoding_layers=self.encoding_layers)
+            separable_kernel.gram_matrix(
+                X1, X2, encoding_layers=self.encoding_layers, backend=self.backend
+            )
         )
 
     def initialize(self, n_features, classes=None):

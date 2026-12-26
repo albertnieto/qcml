@@ -95,7 +95,9 @@ def train(
 
     # jitting through the chunked_grad function can take a long time,
     # so we jit here and chunk after
-    if model.jit:
+    # Circuits on a qcml backend are calls out of JAX: compiling gains nothing
+    # there, and can take very long.
+    if model.jit and getattr(model, "backend", None) is None:
         grad_fn = jax.jit(grad_fn)
 
     # note: assumes that the loss function is a sample mean of

@@ -12,6 +12,8 @@
 ::: qcml.backends.available_backends
 
 ::: qcml.backends.check_backend
+::: qcml.backends.pennylane_device
+
 ::: qcml.backends.Backend
 
 ## Clifford circuits

@@ -23,6 +23,7 @@ import optax
 import pennylane as qml
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.models.quantum._base import QuantumClassifier, image_size
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -112,6 +113,8 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
         dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'
         qnode_kwargs (str): the key word arguments passed to the circuit qnode.
         random_state (int): Seed used for pseudorandom number generation.
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     _compiled = ("circuit", "quanv_layer", "batched_quanv_layer", "cnn")
@@ -150,6 +153,7 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
         scaling=1.0,
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
+        backend=None,
     ):
         # attributes that do not depend on data
         self.learning_rate = learning_rate
@@ -180,6 +184,7 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
         self.params_ = None  # Dictionary containing the trainable parameters
         self.scaler = None  # data scaler will be fitted on training data
         self.circuit = None
+        self.backend = backend
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -200,9 +205,9 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
         """
         weights, layout_seed = drawn_filter or self._draw_filter()
         wires = range(self.qkernel_shape**2)
-        dev = qml.device(self.dev_type, wires=wires)
+        dev = make_device(self.dev_type, wires=wires, backend=self.backend)
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def circuit(x):
             """
             Apply a random circuit and return the probabilities of the output strings.
@@ -216,7 +221,7 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
 
         self.circuit = circuit
 
-        if self.jit:
+        if self.jit and self.backend is None:
             circuit = jax.jit(circuit)
         circuit = chunk_vmapped_fn(jax.vmap(circuit, in_axes=(0)), 0, self.max_vmap)
         return circuit
@@ -363,7 +368,7 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
             loss = jnp.mean(optax.sigmoid_binary_cross_entropy(vals, y))
             return loss
 
-        if self.jit:
+        if self.jit and self.backend is None:
             loss_fn = jax.jit(loss_fn)
 
         optimizer = optax.adam

@@ -21,6 +21,7 @@ import numpy as np
 import optax
 import pennylane as qml
 
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.models.quantum._base import QuantumClassifier, image_size
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -87,6 +88,8 @@ class WeiNet(QuantumClassifier):
         qnode_kwargs (str): the key word arguments passed to the circuit qnode.
         random_state (int): Seed used for pseudorandom number generation.
         scaling (float): Factor by which to scale the input data.
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     _compiled = ("circuit", "circuits", "forward", "chunked_forward")
@@ -113,6 +116,7 @@ class WeiNet(QuantumClassifier):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
         batch_size=32,
+        backend=None,
     ):
         # attributes that do not depend on data
         self.learning_rate = learning_rate
@@ -139,6 +143,7 @@ class WeiNet(QuantumClassifier):
         self.height_ = None  # height of image data
         self.width_ = None  # width of image data
         self.circuit = None
+        self.backend = backend
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -178,13 +183,13 @@ class WeiNet(QuantumClassifier):
         operators.append(qml.Identity(wires=0))
 
         wires = range(self.n_qubits_)
-        dev = qml.device(self.dev_type, wires=wires)
+        dev = make_device(self.dev_type, wires=wires, backend=self.backend)
 
         def make_circuit(nu, mu):
             # Build each circuit in its own scope so it keeps its own (nu, mu).
             # A closure inside the loop would see only the last values (2, 2),
             # which made all nine filters identical.
-            @qml.qnode(dev, **self.qnode_kwargs)
+            @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
             def circuit(x):
                 qml.AmplitudeEmbedding(
                     jnp.reshape(x, -1), wires=wires, normalize=True, pad_with=0.0
@@ -202,7 +207,7 @@ class WeiNet(QuantumClassifier):
             for mu in range(3):
                 circuit = make_circuit(nu, mu)
                 self.circuit = circuit  # the last circuit is kept as an example
-                if self.jit:
+                if self.jit and self.backend is None:
                     circuit = jax.jit(circuit)
                 circuits.append(circuit)
 
@@ -294,7 +299,7 @@ class WeiNet(QuantumClassifier):
             loss = jnp.mean(optax.sigmoid_binary_cross_entropy(vals, y))
             return loss
 
-        if self.jit:
+        if self.jit and self.backend is None:
             loss_fn = jax.jit(loss_fn)
         optimizer = optax.adam
         self.params_ = train(

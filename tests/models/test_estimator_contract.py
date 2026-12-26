@@ -177,3 +177,41 @@ def test_tiny_quanvolutional_images_warn():
     X = np.random.default_rng(0).uniform(-1, 1, size=(8, 4))
     with pytest.warns(UserWarning, match="same prediction"):
         build("QuanvolutionalNeuralNetwork").fit(X, np.arange(8) % 2)
+
+
+BACKEND_MODELS = [
+    n for n in QUANTUM if "backend" in inspect.signature(getattr(M, n)).parameters
+]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        n if n == "VanillaQNN" else pytest.param(n, marks=pytest.mark.slow)
+        for n in BACKEND_MODELS
+    ],
+)
+def test_a_model_on_a_backend_can_be_pickled(name):
+    X, y = _data(name)
+    model = build(name).set_params(backend="pennylane").fit(X, y)
+    copy = pickle.loads(pickle.dumps(model))
+    assert copy.backend == "pennylane"
+    np.testing.assert_allclose(
+        np.asarray(copy.predict_proba(X)),
+        np.asarray(model.predict_proba(X)),
+        atol=1e-6,
+    )
+
+
+def test_a_multiclass_model_keeps_its_backend():
+    X, _ = _data("VanillaQNN", n=9)
+    model = build("VanillaQNN").set_params(backend="pennylane")
+    model.fit(X, np.arange(len(X)) % 3)
+    assert [m.backend for m in model.ovr_.estimators_] == ["pennylane"] * 3
+
+
+def test_kitchen_sinks_on_a_backend_repeats_its_predictions():
+    X, y = _data("QuantumKitchenSinks")
+    model = build("QuantumKitchenSinks").set_params(backend="pennylane").fit(X, y)
+    np.testing.assert_allclose(model.transform(X), model.transform(X))
+    np.testing.assert_allclose(model.predict_proba(X), model.predict_proba(X))
