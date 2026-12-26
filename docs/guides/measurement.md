@@ -168,6 +168,31 @@ print(result.samples.shape)  # one measurement of all qubits per run
 The result is an average, so it has a statistical error: four times as many runs
 halve it. When errors are very rare, use enough runs that some of them happen.
 
+### Errors linked in time
+
+The errors above forget the past. Real qubits also have *slow* noise: their
+frequency wanders, so they turn a little, in a way that stays similar for a
+while. `SlowNoise` has a size (`sigma`, in radians per second) and the time over
+which it forgets (`correlation_time`; by default it stays fixed during a run).
+It needs `simulate_trajectories`.
+
+```python
+from qcml.noise import SlowNoise
+
+wait = Circuit(1, [("h", (0,)), ("delay", (0,), 2.0)])
+echo = Circuit(
+    1, [("h", (0,)), ("delay", (0,), 1.0), ("x", (0,)), ("delay", (0,), 1.0)]
+)
+noise = NoiseModel(slow=[SlowNoise(sigma=1.0)])
+for circuit in (wait, echo):
+    print(simulate_trajectories(circuit, noise, [("X", 1.0)]).value)
+```
+
+The second circuit flips the qubit half way (an *echo*), which undoes noise that
+stayed the same, so it gives 1. `one_over_f_noise` builds the common `1/f` noise
+from several of these. With `time_between_runs`, one run also remembers the one
+before (*drift*).
+
 ## A limited number of runs
 
 A real computer gives single results, and averages come from repeating the

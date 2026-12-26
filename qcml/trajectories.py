@@ -71,6 +71,62 @@ def _mixture(kraus) -> list[float] | None:
     return chances
 
 
+class _SlowProcesses:
+    """The values of the wandering frequencies, sampled exactly.
+
+    Over a step ``dt`` the new value and the integral of the old path are two
+    correlated Gaussians (D. Gillespie, Phys. Rev. E 54, 2084, 1996).
+    """
+
+    def __init__(self, noise: NoiseModel, n: int, rng: np.random.Generator):
+        self.rng = rng
+        self.processes = [
+            (p.sigma, p.correlation_time, q)
+            for p in noise.slow
+            for q in range(n)
+            if p.qubits is None or q in p.qubits
+        ]
+        self.values = np.zeros(len(self.processes))
+        self.start()
+
+    def start(self) -> None:
+        """Values that know nothing of the past."""
+        for i, (sigma, _, _) in enumerate(self.processes):
+            self.values[i] = sigma * self.rng.standard_normal()
+
+    def step(self, i: int, dt: float) -> float:
+        """Move process ``i`` on by ``dt``; returns the angle turned meanwhile."""
+        sigma, tau, _ = self.processes[i]
+        x, a = self.values[i], dt / tau
+        if not a:
+            return x * dt
+        keep = np.exp(-a)
+        gone = -np.expm1(-a)
+        var_x = sigma**2 * -np.expm1(-2 * a)
+        # the exact expression loses all digits for short steps
+        shape = 2 * a**3 / 3 - a**4 / 2 if a < 1e-3 else 2 * a - gone * (2 + gone)
+        var_angle = (sigma * tau) ** 2 * shape
+        both = sigma**2 * tau * gone**2
+        first, second = self.rng.standard_normal(2)
+        kick = np.sqrt(var_x) * first
+        share = both / var_x if var_x else 0.0
+        rest = np.sqrt(max(var_angle - share * both, 0.0))
+        self.values[i] = x * keep + kick
+        return x * tau * gone + share * kick + rest * second
+
+    def angle(self, qubit: int, seconds: float) -> float:
+        return sum(
+            self.step(i, seconds)
+            for i, (_, _, q) in enumerate(self.processes)
+            if q == qubit
+        )
+
+    def pause(self, seconds: float) -> None:
+        """Time between two runs, unseen by the qubits."""
+        for i in range(len(self.processes)):
+            self.step(i, seconds)
+
+
 class _Trajectory:
     """One run; the methods of the density matrix, but errors are drawn."""
 
@@ -91,6 +147,16 @@ class _Trajectory:
             int(np.searchsorted(total, self.rng.random() * total[-1], side="right")),
             len(total) - 1,
         )
+
+    slow = None
+
+    def elapse(self, state, qubit: int, seconds: float):
+        if self.slow is None:
+            return state
+        angle = self.slow.angle(qubit, seconds)
+        if not angle:
+            return state
+        return self.gate(state, "rz", (qubit,), (float(angle),))
 
     def reset(self, state, qubit: int):
         kraus = [np.array([[1, 0], [0, 0]]), np.array([[0, 1], [0, 0]])]
@@ -210,6 +276,7 @@ def simulate_trajectories(
     method: str = "statevector",
     max_bond: int | None = None,
     cutoff: float = 1e-12,
+    time_between_runs: float | None = None,
 ) -> TrajectoryResult:
     """Run a noisy circuit many times with errors drawn at random.
 
@@ -225,6 +292,11 @@ def simulate_trajectories(
         max_bond: For ``"mps"``: largest bond dimension, see
             :func:`qcml.mps.simulate`.
         cutoff: For ``"mps"``: smallest singular value kept.
+        time_between_runs: Seconds from the end of one run to the start of the
+            next, so that slow noise (``noise.slow``) *drifts*: neighbouring
+            runs see similar errors. ``None``: every run is independent. With a
+            value, the runs are not independent samples, and ``standard_error``
+            is too small if the noise changes slowly.
 
     Returns:
         The mean, its statistical error and one measurement per run.
@@ -272,12 +344,21 @@ def simulate_trajectories(
     samples = np.empty((int(trajectories), n), dtype=np.int64)
     truncation = 0.0
     known: dict = {}
+    if time_between_runs is not None and not time_between_runs >= 0:
+        raise ValueError("time_between_runs cannot be negative")
+    slow = _SlowProcesses(noise, n, rng) if noise.slow else None
     for t in range(int(trajectories)):
         ops = (
             _StateVector(n, rng, known)
             if method == "statevector"
             else _MatrixProduct(n, rng, known, max_bond, cutoff)
         )
+        if slow is not None and t:
+            if time_between_runs is None:
+                slow.start()
+            elif time_between_runs:
+                slow.pause(time_between_runs)
+        ops.slow = slow
         state, rest = ops.start(gates)
         branches = density._run(rest, {(0,) * circuit.n_bits: state}, noise, ops)
         (state,) = branches.values()

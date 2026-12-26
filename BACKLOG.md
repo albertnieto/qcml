@@ -293,7 +293,7 @@ The rules of "methods from papers" apply. Agent A.
       qubits that wait.
 - [x] Errors that affect neighbouring qubits (crosstalk), and qubits leaking to
       a third level.
-- [ ] Errors that are correlated in time (drift, slow noise).
+- [x] Errors that are correlated in time (drift, slow noise).
 - [x] Noise for more qubits: random trajectories (repeat a state-vector run
       with errors drawn at random) and noisy matrix product states.
 - [ ] Noise from the continuous-time equation of an open system (Lindblad),

@@ -6,6 +6,10 @@
 
 ::: qcml.noise.GateError
 
+::: qcml.noise.SlowNoise
+
+::: qcml.noise.one_over_f_noise
+
 ::: qcml.noise.pauli_channel
 
 ::: qcml.noise.depolarizing_channel
