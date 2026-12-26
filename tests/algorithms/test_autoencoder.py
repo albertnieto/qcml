@@ -123,6 +123,7 @@ def test_compresses_states_of_the_hydrogen_form(latent):
     assert model.fidelities(new).min() > 1 - 10**-3.5
 
 
+@pytest.mark.slow
 def test_encode_and_decode():
     states = hydrogen_like(np.linspace(0.1, 1.2, 4))
     model = QuantumAutoencoder(n_latent=1, max_iterations=10).fit(states)

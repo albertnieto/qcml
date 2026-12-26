@@ -123,6 +123,57 @@ one or two electrons jump to empty places (Romero and others,
 `"jordan_wigner"`, `"parity"` and `"bravyi_kitaev"` give the same energies
 (Seeley, Richard and Love, [arXiv:1208.5986](https://arxiv.org/abs/1208.5986)).
 
+## Energy levels without (much) training
+
+Another way to find energies: let the quantum computer prepare a few useful
+states, then solve the problem exactly among those states on an ordinary
+computer. Three ways to choose the states:
+
+- **Quantum Krylov**: let a simple state evolve in time, and keep it at several
+  moments ([Stair and others](https://arxiv.org/abs/1911.05163)).
+- **Subspace expansion**: move one or two electrons of a prepared state. This
+  also gives higher energy levels
+  ([McClean and others](https://arxiv.org/abs/1603.05681)).
+- **QSCI**: measure a rough state many times and keep the bit strings that show
+  up most ([Kanno and others](https://arxiv.org/abs/2302.11320)).
+
+```python
+from qcml.algorithms import (
+    excitation_operators,
+    hartree_fock_circuit,
+    hydrogen_integrals,
+    molecular_hamiltonian,
+    qsci,
+    quantum_krylov,
+    subspace_expansion,
+)
+
+# Four hydrogen atoms in a row: 8 qubits.
+atoms = [(0, 0, 1.4 * k) for k in range(4)]
+h4 = hydrogen_integrals(atoms)
+energy = molecular_hamiltonian(h4.one_body, h4.two_body, h4.nuclear_repulsion)
+start = hartree_fock_circuit(4, 8)
+
+print(energy.ground_energy())  # the exact answer
+print(quantum_krylov(energy, start, n_steps=5, time_step=0.5).energies[0])
+
+# The same ideas on two atoms (4 qubits).
+h2 = hydrogen_integrals(atoms[:2])
+small = molecular_hamiltonian(h2.one_body, h2.two_body, h2.nuclear_repulsion)
+half = hartree_fock_circuit(2, 4)
+print(subspace_expansion(small, half, excitation_operators(4, level=2)).energies)
+
+from qcml.algorithms import uccsd_circuit
+
+trial = uccsd_circuit(2, 4).bind([0.0, 0.0, 0.1])  # a rough guess
+print(qsci(small, trial, n_configurations=2, shots=1000).energy)
+```
+
+The answers are never below the true lowest energy when the numbers are exact.
+With measurement noise (`shots`), Krylov and subspace expansion can dip below
+it; raising `threshold` makes them steadier
+([Epperly and others](https://arxiv.org/abs/2110.07492)).
+
 ## Optimizers
 
 `method=` picks the optimizer:

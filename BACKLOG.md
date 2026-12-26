@@ -244,9 +244,9 @@ Rules for every box:
 
 - [x] Fermion-to-qubit mappings, molecule energies, UCCSD.
 - [x] State preparation (uniform, GHZ, W, Dicke, any vector).
-- [ ] Linear systems: HHL and VQLS.
-- [ ] Energy levels from a subspace: Krylov, subspace expansion, QSCI.
-- [ ] Shor's algorithm and quantum arithmetic.
+- [x] Linear systems: HHL and VQLS.
+- [x] Energy levels from a subspace: Krylov, subspace expansion, QSCI.
+- [x] Shor's algorithm and quantum arithmetic.
 - [ ] Quantum natural gradient and SPSA (the change to `qcml/optim.py` is agreed
       with Agent A).
 - [ ] Circuit drawing (no paper: a display tool).
@@ -262,7 +262,23 @@ Rules for every box:
       decoupling, probabilistic error cancellation, Clifford data regression.
 - [x] Device tests: randomized benchmarking, cross-entropy benchmarking, quantum
       volume.
-- [ ] Error correction: repetition and surface codes with a decoder.
+- [x] Error correction: repetition and surface codes with a decoder.
+
+## 0.3 (continued): bring your own backend
+
+Another installed package adds a backend; qcml never imports it or depends on
+it. This lets us use realsv privately before it is public. The same idea as the
+`rde.backends` entry points of [RDE](https://github.com/albertnieto/rde).
+Already true today: every algorithm in `qcml.algorithms` accepts your own
+`Backend` object. Agent A (`qcml/backends/`).
+
+- [x] `register_backend`, and an entry point group `qcml.backends`, so that
+      `get_backend("name")` finds installed backends. They load only when asked
+      for, so a broken one does not affect the others; none can replace a
+      built-in one.
+- [x] A check that any backend can run on itself: the same numbers as PennyLane.
+- [ ] Not in this repository: the realsv backend lives in the realsv repository
+      and announces itself there. qcml's tests keep working without it.
 
 ## 1.0: realsv and a stable library
 

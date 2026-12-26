@@ -10,6 +10,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Your own backends: `register_backend`, entry points in the group
+  `qcml.backends`, `available_backends` and `check_backend`.
 - A quantum circuit Born machine, a model that creates new data
   (`qcml.algorithms.QuantumCircuitBornMachine`, after Liu and Wang, 2018).
 - A quantum autoencoder, which compresses quantum states into fewer qubits
@@ -25,6 +27,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - Chemistry: Jordan-Wigner, parity and Bravyi-Kitaev mappings, molecular
   Hamiltonians, Hartree-Fock for hydrogen atoms (STO-3G) and the UCCSD
   ansatz (`qcml.algorithms`).
+- Energy levels from a subspace: quantum Krylov, quantum subspace expansion
+  and QSCI (`qcml.algorithms`).
+- Quantum arithmetic (adders, modular multiplication) and Shor's algorithm
+  (`qcml.algorithms`).
+- Linear systems: the HHL algorithm and the variational linear solver VQLS
+  (`qcml.algorithms`).
 - Example scripts for the new algorithms: `08_search_and_phase.py` and
   `09_matrix_methods.py`.
 - `qcml.algorithms`: time evolution (`trotter_circuit`, `qdrift_circuit`),
@@ -51,6 +59,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - ADAPT-VQE, SSVQE and variational real and imaginary time evolution.
 - Preparing circuits for hardware: decomposition into `rz`, `ry`, `cx`, unitary
   synthesis, simplification, resource counts and circuit cutting.
+- `qcml.error_correction`: repetition and surface codes with the union-find
+  decoder.
 - `qcml.device_tests`: randomized benchmarking, linear cross-entropy benchmarking
   and quantum volume.
 - Error mitigation: readout calibration, Pauli twirling, dynamical decoupling,
@@ -70,6 +80,7 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Changed
 
+- `decompose` builds the `amplitudes` gate with far fewer gates.
 - qcml now stands for "Quantum Computational Methods Library".
 - The encodings and ansatze of `qcml.circuits` are imported when first used.
 - `classical_shadows` moved to `qcml.shadows`; `qcml.kernels` still has it and it

@@ -149,6 +149,73 @@ state_preparation_circuit([1, 2j, 0, -1])  # any list of 2**n numbers
 The first four need few gates. A general list of numbers needs about `2**n`
 gates, so it only makes sense for a few qubits.
 
+## Solving linear equations
+
+The task: find the list of numbers `x` with `A x = b`, where `A` is a table of
+numbers (a matrix). Both methods below make a quantum state shaped like `x`.
+On hardware you could only measure averages of it; the simulator lets qcml
+return all of `x`.
+
+**HHL** (Harrow, Hassidim and Lloyd,
+[arXiv:0811.3171](https://arxiv.org/abs/0811.3171)) trains nothing. It reads
+the *eigenvalues* of `A` (the factors by which `A` stretches its special
+directions) into extra "clock" qubits and divides by them. More clock qubits
+give a more exact answer and a much longer circuit.
+
+**VQLS** (Bravo-Prieto and others,
+[arXiv:1909.05820](https://arxiv.org/abs/1909.05820)) trains a short circuit
+until `A x` points the same way as `b`.
+
+```python
+import numpy as np
+
+from qcml.algorithms import hhl, vqls
+
+A = np.array([[1.5, 0.5], [0.5, 1.5]])
+b = np.array([1.0, 0.0])
+
+print(np.linalg.solve(A, b))  # the exact answer: 0.75 and -0.25
+print(hhl(A, b, n_clock=8).solution.real)  # close to it
+result = vqls(A, b)
+print(result.solution.real)  # close to it
+print(result.error_bound)  # a promise about how far off the state can be
+```
+
+Both are only useful in theory for now: preparing `b`, running the long HHL
+circuit and reading `x` back are each hard on real hardware.
+
+## Arithmetic and Shor's algorithm
+
+A number can be stored in a row of qubits, one per binary digit. These circuits
+do sums on such numbers:
+
+```python
+from qcml.algorithms import (
+    cuccaro_adder_circuit,
+    draper_adder_circuit,
+    factor,
+    order_finding,
+)
+
+print(cuccaro_adder_circuit(3).n_qubits)  # adds two 3-bit numbers
+print(draper_adder_circuit(3, value=5).n_qubits)  # adds 5 to a 3-bit number
+
+# The order of 7 modulo 15: the smallest r with 7**r = 1 (mod 15).
+print(order_finding(7, 15, shots=10).order)  # 4
+
+# Shor's algorithm: the order gives the factors.
+print(factor(15, a=7))  # (3, 5)
+```
+
+Finding the factors of a large number is very hard for ordinary computers, and
+much of today's internet security relies on that.
+[Shor's algorithm](https://arxiv.org/abs/quant-ph/9508027) does it quickly on a
+large quantum computer without errors. On a simulator it only works for tiny
+numbers (factoring 21 already takes about half a minute). The circuits follow
+[Beauregard](https://arxiv.org/abs/quant-ph/0205095),
+[Draper](https://arxiv.org/abs/quant-ph/0008033) and
+[Cuccaro and others](https://arxiv.org/abs/quant-ph/0410184).
+
 ## Papers
 
 - Suzuki, *General theory of fractal path integrals* (1991): higher-order Trotter.
