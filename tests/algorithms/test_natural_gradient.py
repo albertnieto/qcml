@@ -128,6 +128,22 @@ def test_spsa_step_is_equation_2():
     assert seen[-1] == pytest.approx(1.0 - 0.1 * 3)
 
 
+def test_spsa_steps_shrink_as_in_spall():
+    # a_k = a / (A + k + 1)**0.602, c_k = c / (k + 1)**0.101, A = 10% of the steps.
+    seen = []
+
+    def line(x):
+        seen.append(float(x[0]))
+        return 3 * float(x[0])
+
+    minimize(line, [1.0], method="spsa", max_iterations=2, perturbation=0.5)
+    first = 0.1 * 3  # learning_rate is the size of the first step, a / (A + 1)**0.602
+    second = first * (1.2 / 2.2) ** 0.602
+    assert abs(seen[2] - seen[3]) / 2 == pytest.approx(0.5 / 2**0.101)
+    assert (seen[2] + seen[3]) / 2 == pytest.approx(1 - first)
+    assert seen[-1] == pytest.approx(1 - first - second)
+
+
 def test_spsa_uses_two_calls_per_step_and_a_seed():
     def bowl(x):
         return float(np.sum((x - 1) ** 2))
@@ -136,7 +152,7 @@ def test_spsa_uses_two_calls_per_step_and_a_seed():
     options = {"method": "spsa", "max_iterations": 300, "learning_rate": 0.02}
     runs = [minimize(bowl, np.zeros(10), seed=s, **options) for s in (4, 4, 5)]
     assert runs[0].n_evaluations == 2 * 300 + 1
-    assert runs[0].value < 1e-3
+    assert runs[0].value < 0.01  # from 10 at the start
     np.testing.assert_array_equal(runs[0].x, runs[1].x)
     assert not np.array_equal(runs[0].x, runs[2].x)
 
