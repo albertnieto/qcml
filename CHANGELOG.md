@@ -38,6 +38,7 @@ While the version is below 1.0, minor versions may contain breaking changes.
   (`qcml.algorithms`).
 - Two optimizers: `natural_gradient` (with `qcml.algorithms.metric_tensor`)
   and `spsa`.
+- `qcml.visualization.draw_circuit`: a circuit as a text picture.
 - Linear systems: the HHL algorithm and the variational linear solver VQLS
   (`qcml.algorithms`).
 - Example scripts for the new algorithms: `08_search_and_phase.py` and
