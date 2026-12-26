@@ -103,36 +103,75 @@ def _is_negative(value) -> bool:
         return False
 
 
+_BLOCK = 100  # rows of each input that are compared at once
+
+
+def _join(blocks: list, axis: int, backend: str):
+    if backend == "torch":
+        import torch
+
+        return torch.cat(blocks, dim=axis)
+    if backend == "jax":
+        import jax.numpy as jnp
+
+        return jnp.concatenate(blocks, axis=axis)
+    return np.concatenate(blocks, axis=axis)
+
+
+def _gram(kernel: Callable, arguments: dict, backend: str):
+    """``K[i, j] = k(x1[i], x2[j])``, computed block by block to bound memory."""
+    x1, x2 = arguments["x1"], arguments["x2"]
+    if x1.shape[1] != x2.shape[1]:
+        raise ValueError(
+            "The two inputs have different numbers of features: "
+            f"{x1.shape[1]} and {x2.shape[1]}."
+        )
+    rows = []
+    for i in range(0, max(x1.shape[0], 1), _BLOCK):
+        columns = [
+            kernel(
+                **{
+                    **arguments,
+                    "x1": x1[i : i + _BLOCK, None, :],
+                    "x2": x2[None, j : j + _BLOCK, :],
+                }
+            )
+            for j in range(0, max(x2.shape[0], 1), _BLOCK)
+        ]
+        rows.append(_join(columns, 1, backend))
+    return _join(rows, 0, backend)
+
+
 def check_inputs(kernel: Callable) -> Callable:
     """Check and convert the arguments of a kernel before it reaches a backend.
 
-    With ``backend="torch"``, inputs that are not tensors are converted. Two
-    matrices are rejected, because the result would hold one value per pair of
-    rows ``(x1[i], x2[i])``, not the Gram matrix that is easy to expect. A
-    negative ``gamma`` is rejected, because the result is then not a kernel.
+    Two matrices give the Gram matrix ``K[i, j] = k(x1[i], x2[j])``, which is
+    what scikit-learn expects from ``SVC(kernel=...)``. Arrays of other shapes
+    broadcast over all but the last axis. With ``backend="torch"``, inputs that
+    are not tensors are converted. A negative ``gamma`` is rejected, because the
+    result is then not a kernel.
     """
     signature = inspect.signature(kernel)
 
     @functools.wraps(kernel)
     def wrapper(*args, **kwargs):
         bound = signature.bind(*args, **kwargs)
+        bound.apply_defaults()
         arguments = bound.arguments
+        backend = arguments["backend"]
         x1, x2 = arguments["x1"], arguments["x2"]
-        if arguments.get("backend") == "torch":
+        if backend == "torch":
             x1, x2 = _as_tensors(x1, x2)
             arguments["x1"], arguments["x2"] = x1, x2
-        if np.ndim(x1) == 2 and np.ndim(x2) == 2:
-            name = kernel.__name__
-            raise ValueError(
-                f"{name} compares two vectors, but got two matrices of shapes "
-                f"{tuple(x1.shape)} and {tuple(x2.shape)}. For the matrix of all "
-                f"pairs use qcml.utils.kernel.compute_gram_matrix(X1, X2, {name}); "
-                "with scikit-learn use qcml.models.SVCCustom or "
-                f"SVC(kernel=functools.partial(compute_gram_matrix, "
-                f"kernel_func={name}))."
-            )
         if _is_negative(arguments.get("gamma")):
             raise ValueError(f"gamma must be non-negative, got {arguments['gamma']}.")
+        if np.ndim(x1) == 2 and np.ndim(x2) == 2:
+            # lists and data frames cannot be sliced like arrays
+            for key in ("x1", "x2"):
+                value = arguments[key]
+                if not hasattr(value, "ndim") or hasattr(value, "iloc"):
+                    arguments[key] = np.asarray(value)
+            return _gram(kernel, arguments, backend)
         return kernel(*bound.args, **bound.kwargs)
 
     return wrapper

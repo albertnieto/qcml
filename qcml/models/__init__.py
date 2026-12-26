@@ -357,7 +357,7 @@ class Perceptron(Perceptron_base):
 class KernelPerceptron(KernelPerceptron_base):
     def __init__(
         self,
-        kernel="precomputed",  # The kernel type to be used in the algorithm (default is "precomputed")
+        kernel="rbf",  # "rbf", "precomputed" or a kernel function
         n_iter=200,  # Number of passes over the training data
         random_state=42,  # Seed for the random number generator
         params=None,  # Additional parameters for the kernel function

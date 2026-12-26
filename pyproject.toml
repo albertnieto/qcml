@@ -35,18 +35,17 @@ classifiers = [
 ]
 # Core dependencies: everything needed for kernels, models and the benchmark engine.
 dependencies = [
-    "numpy>=1.26",
-    "scipy>=1.11",
-    "scikit-learn>=1.4",
-    "pandas>=2.1",
+    # The lower bounds are recent releases that support Python 3.11. The CI job
+    # "Oldest supported versions" installs exactly these.
+    "numpy>=2.4",
+    "scipy>=1.17",
+    "scikit-learn>=1.9",
+    "pandas>=2.3",
     # PennyLane <=0.45 calls jax.core.is_concrete, which JAX 0.11 removed.
-    # The lower bounds of jax and flax are the oldest that pass the tests.
-    "jax>=0.5.3,<0.11",
-    "optax>=0.2.2",
-    "flax>=0.10.0",
-    # 0.42 to 0.44.0 cannot import qcml.models with current releases of their
-    # own dependencies.
-    "pennylane>=0.44.1",
+    "jax>=0.10.2,<0.11",
+    "optax>=0.2.9",
+    "flax>=0.12.8",
+    "pennylane>=0.45.1",
 ]
 
 [project.optional-dependencies]

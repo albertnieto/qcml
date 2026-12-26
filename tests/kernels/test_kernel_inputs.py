@@ -77,20 +77,94 @@ def test_gamma_can_still_be_differentiated():
     assert slope < 0
 
 
+def _backends():
+    torch = importlib.util.find_spec("torch") is not None
+    return ["numpy", "jax"] + (["torch"] if torch else [])
+
+
+@pytest.mark.parametrize("backend", _backends())
 @pytest.mark.parametrize("name", KERNEL_NAMES)
-def test_two_matrices_are_not_silently_compared_row_by_row(name):
-    X = np.abs(np.random.default_rng(0).normal(size=(5, 3)))
-    with pytest.raises(ValueError, match="compute_gram_matrix"):
-        getattr(kernels, name)(X, X)
+def test_two_matrices_give_the_gram_matrix(name, backend):
+    rng = np.random.default_rng(0)
+    X, Y = np.abs(rng.normal(size=(5, 3))), np.abs(rng.normal(size=(4, 3)))
+    kernel = getattr(kernels, name)
+    expected = [[float(kernel(x, y, backend=backend)) for y in Y] for x in X]
+    K = kernel(X, Y, backend=backend)
+    np.testing.assert_allclose(np.asarray(K), expected, rtol=1e-5, atol=1e-6)
+    np.testing.assert_allclose(
+        np.asarray(kernel(X.tolist(), Y.tolist(), backend=backend)), np.asarray(K)
+    )
+    # one vector against a matrix: one value per row
+    row = kernel(X[0], Y, backend=backend)
+    np.testing.assert_allclose(np.asarray(row), expected[0], rtol=1e-5, atol=1e-6)
 
 
-def test_scikit_learn_works_the_way_the_error_message_says():
+def test_a_large_gram_matrix_is_built_in_blocks():
+    X = np.random.default_rng(0).normal(size=(230, 3))
+    K = kernels.rbf_kernel(X, X[:105])
+    squared = ((X[:, None, :] - X[None, :105, :]) ** 2).sum(axis=-1)
+    np.testing.assert_allclose(K, np.exp(-squared / 3))
+    with pytest.raises(ValueError, match="features"):
+        kernels.rbf_kernel(X, X[:, :2])
+
+
+@pytest.mark.parametrize("name", [*FEATURE_MAP_KERNELS, "projected_quantum_kernel"])
+def test_quantum_kernels_give_the_gram_matrix_for_two_matrices(name):
+    kernel = getattr(kernels, name)
+    rng = np.random.default_rng(0)
+    X, Y = rng.uniform(0.1, 1, (5, 4)), rng.uniform(0.1, 1, (3, 4))
+    expected = np.asarray(kernel.gram_matrix(X, Y))
+    assert expected.shape == (5, 3)
+    np.testing.assert_allclose(np.asarray(kernel(X, Y)), expected, atol=1e-10)
+    if name != "projected_quantum_kernel":  # one pair needs gamma there
+        np.testing.assert_allclose(np.asarray(kernel(X[0], Y)), expected[0])
+        np.testing.assert_allclose(np.asarray(kernel(X, Y[0])), expected[:, 0])
+        assert np.ndim(kernel(X[0], Y[0])) == 0
+
+
+def test_custom_quantum_kernels_give_the_gram_matrix_for_two_matrices():
+    import pennylane as qml
+
+    def embedding(x, wires, params=None):
+        qml.AngleEmbedding(x, wires=wires, rotation="Y")
+
+    X = np.random.default_rng(0).uniform(-1, 1, (4, 2))
+    built = [
+        kernels.fidelity_kernel(embedding),
+        kernels.noisy_fidelity_kernel(embedding),
+        kernels.projected_kernel(embedding, gamma=1.0),
+    ]
+    for kernel in built:
+        np.testing.assert_allclose(
+            np.asarray(kernel(X, X[:3])), np.asarray(kernel.gram_matrix(X, X[:3]))
+        )
+        assert np.ndim(kernel(X[0], X[1])) == 0
+
+
+@pytest.mark.parametrize(
+    "kernel",
+    [
+        kernels.rbf_kernel,
+        kernels.linear_kernel,
+        functools.partial(kernels.polynomial_kernel, degree=2),
+        kernels.sum_kernel(kernels.rbf_kernel, kernels.linear_kernel),
+        kernels.angle_embedding_kernel,
+        kernels.projected_quantum_kernel,
+    ],
+    ids=["rbf", "linear", "polynomial", "sum", "angle", "projected"],
+)
+def test_kernels_work_in_scikit_learn(kernel):
     X = np.random.default_rng(0).uniform(-1, 1, (24, 4))
     y = np.where(X[:, 0] + X[:, 1] > 0, 1, -1)
-    with pytest.raises(ValueError, match="SVCCustom"):
-        SVC(kernel=kernels.rbf_kernel).fit(X, y)
-    gram = functools.partial(compute_gram_matrix, kernel_func=kernels.rbf_kernel)
-    assert SVC(kernel=gram).fit(X, y).score(X, y) > 0.8
+    assert SVC(kernel=kernel).fit(X, y).score(X, y) > 0.8
+
+
+def test_rbf_in_svc_matches_scikit_learn():
+    X = np.random.default_rng(0).uniform(-1, 1, (24, 4))
+    y = np.where(X[:, 0] + X[:, 1] > 0, 1, -1)
+    ours = SVC(kernel=kernels.rbf_kernel).fit(X, y)
+    theirs = SVC(kernel="rbf", gamma=0.25).fit(X, y)
+    np.testing.assert_allclose(ours.decision_function(X), theirs.decision_function(X))
 
 
 @pytest.mark.skipif(

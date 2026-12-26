@@ -13,7 +13,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import warnings
 
 import flax.linen as nn
 import jax
@@ -120,16 +119,7 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
     _compiled = ("circuit", "quanv_layer", "batched_quanv_layer", "cnn")
 
     def _check_n_features(self, n_features):
-        side = image_size(self, n_features, self.qkernel_shape)
-        # The quantum filter shrinks the image; two 2x2 poolings follow it.
-        if side - self.qkernel_shape + 1 < 4:
-            warnings.warn(
-                f"Images of {side}x{side} pixels are too small for "
-                "QuanvolutionalNeuralNetwork: nothing is left after pooling, so "
-                "every sample gets the same prediction. Use at least "
-                f"{(self.qkernel_shape + 3) ** 2} features.",
-                stacklevel=3,
-            )
+        image_size(self, n_features, self.qkernel_shape)
 
     def _rebuild(self):
         self._build_layers()

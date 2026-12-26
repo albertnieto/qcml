@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import functools
+import warnings
 
 import jax
 import jax.numpy as jnp
@@ -23,6 +24,7 @@ from sklearn.utils import check_array, check_X_y
 from sklearn.utils.multiclass import check_classification_targets
 from sklearn.utils.validation import check_is_fitted
 
+from qcml.kernels.classical import rbf_kernel
 from qcml.utils.kernel import compute_gram_matrix
 
 
@@ -31,8 +33,9 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
     Kernel Perceptron classifier.
 
     Parameters:
-    kernel (str or callable): A kernel ``k(x1, x2, **params)``, for example
-        ``qcml.kernels.rbf_kernel``, or ``"precomputed"`` (default): then ``fit``
+    kernel (str or callable): ``"rbf"`` (default), which is
+        ``qcml.kernels.rbf_kernel`` with ``gamma=1 / n_features``; any kernel
+        ``k(x1, x2, **params)``; or ``"precomputed"``: then ``fit``
         takes the symmetric matrix ``K[i, j] = k(x_i, x_j)`` and ``predict`` the
         matrix between the new points and the training points.
     n_iter (int): Number of iterations for training. If -1, the algorithm will run until convergence or max_iter.
@@ -44,7 +47,7 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
 
     def __init__(
         self,
-        kernel="precomputed",
+        kernel="rbf",
         n_iter=-1,
         random_state=42,
         params=None,
@@ -71,15 +74,16 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
     def _kernel_matrix(self, X1, X2):
         """Kernel values between every row of ``X1`` and every row of ``X2``."""
         params = self.params or {}
-        function = self.kernel
+        kernel = rbf_kernel if self.kernel == "rbf" else self.kernel
+        function = kernel
         while isinstance(function, functools.partial):
             function = function.func
         module = getattr(function, "__module__", None) or type(function).__module__
         if module.startswith("qcml."):
-            return jnp.asarray(compute_gram_matrix(X1, X2, self.kernel, **params))
+            return jnp.asarray(compute_gram_matrix(X1, X2, kernel, **params))
 
         def kernel_func(x_, y_):
-            return self.kernel(x_, y_, **params)
+            return kernel(x_, y_, **params)
 
         return jax.vmap(lambda x: jax.vmap(lambda y: kernel_func(x, y))(X2))(X1)
 
@@ -121,8 +125,10 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
             two, or a precomputed matrix that is not square and symmetric.
         """
         self.fitted = False
-        if not callable(self.kernel) and self.kernel != "precomputed":
-            raise ValueError("No valid kernel function provided.")
+        if not callable(self.kernel) and self.kernel not in ("rbf", "precomputed"):
+            raise ValueError(
+                f'kernel must be "rbf", "precomputed" or a function, got {self.kernel!r}.'
+            )
         X, y = check_X_y(X, y, dtype=[np.float64, np.float32])
         check_classification_targets(y)
         classes = np.unique(y)
@@ -135,6 +141,13 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
             _check_kernel_matrix(X)
             K = jnp.asarray(X)
         else:
+            if self.kernel == "rbf" and _looks_like_kernel_matrix(X):
+                warnings.warn(
+                    "X is square and symmetric with ones on the diagonal, like a "
+                    "kernel matrix, but kernel='rbf' reads it as data. Pass "
+                    "kernel='precomputed' if it is a kernel matrix.",
+                    stacklevel=2,
+                )
             K = self._kernel_matrix(X, X)
 
         y_transformed = jnp.where(jnp.asarray(y == classes[1]), 1, -1)
@@ -228,6 +241,15 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         float: Accuracy of the model.
         """
         return float(np.mean(self.predict(X) == np.asarray(y)))
+
+
+def _looks_like_kernel_matrix(X) -> bool:
+    """Square, symmetric, with a unit diagonal: what ``"precomputed"`` was given."""
+    return (
+        X.shape[0] == X.shape[1]
+        and np.allclose(X, X.T)
+        and np.allclose(np.diag(X), 1.0)
+    )
 
 
 def _check_kernel_matrix(K) -> None:

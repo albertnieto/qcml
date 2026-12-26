@@ -102,10 +102,11 @@ tools/                    developer scripts, not shipped in the wheel
 ## Rules that keep the library correct
 
 1. **Kernels are pairwise and reduce over the last axis.** A kernel takes two
-   vectors of shape `(n_features,)` and returns a scalar. Use
+   vectors of shape `(n_features,)` and returns a scalar; two matrices give the
+   Gram matrix `(n1, n2)`, which `SVC(kernel=...)` needs. Classical kernels use
    `sum(..., axis=-1)` (not `np.dot` / plain `sum`) so batched inputs
-   `(..., n_features)` broadcast. `KernelLayer`, `SVCCustom` and the tests rely
-   on this.
+   `(..., n_features)` broadcast, and are wrapped in `check_inputs`; quantum
+   kernels go through `qcml.kernels._shapes.pairwise`.
 2. **Every classical kernel exists in all three backends with the same
    signature and the same maths.** Add a test case in
    `tests/kernels/test_classical_kernels.py::REFERENCE_CASES` that checks the

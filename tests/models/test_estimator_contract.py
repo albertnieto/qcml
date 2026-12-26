@@ -173,10 +173,10 @@ def test_impossible_feature_counts_say_what_is_needed(name, n_features):
         build(name).fit(X, np.arange(8) % 2)
 
 
-def test_tiny_quanvolutional_images_warn():
+def test_the_smallest_quanvolutional_images_still_use_the_data():
     X = np.random.default_rng(0).uniform(-1, 1, size=(8, 4))
-    with pytest.warns(UserWarning, match="same prediction"):
-        build("QuanvolutionalNeuralNetwork").fit(X, np.arange(8) % 2)
+    model = build("QuanvolutionalNeuralNetwork").fit(X, np.arange(8) % 2)
+    assert np.ptp(model.predict_proba(X)[:, 1]) > 0
 
 
 BACKEND_MODELS = [

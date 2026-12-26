@@ -28,6 +28,8 @@ from collections.abc import Callable
 
 import numpy as np
 
+from qcml.kernels._shapes import pairwise
+
 __all__ = ["qiskit_states", "qiskit_fidelity_kernel", "qiskit_projected_kernel"]
 
 
@@ -117,7 +119,7 @@ def qiskit_fidelity_kernel(circuit, data_parameters=None) -> Callable:
         return np.abs(S1 @ S2.conj().T) ** 2
 
     def kernel(x1, x2, params=None):
-        return gram(np.atleast_2d(x1), np.atleast_2d(x2), params)[0, 0]
+        return pairwise(gram, x1, x2, params)
 
     kernel.gram_matrix = gram
     return kernel
@@ -175,12 +177,12 @@ def qiskit_projected_kernel(
         return np.exp(-width * squared)
 
     def kernel(x1, x2, params=None):
-        if gamma is None:
+        if gamma is None and np.ndim(x2) < 2:
             raise ValueError(
                 "Comparing one pair needs an explicit gamma; without it use "
                 "kernel.gram_matrix."
             )
-        return gram(np.atleast_2d(x1), np.atleast_2d(x2), params)[0, 0]
+        return pairwise(gram, x1, x2, params)
 
     kernel.gram_matrix = gram
     return kernel

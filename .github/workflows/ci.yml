@@ -81,9 +81,9 @@ jobs:
         # Keep these equal to the minimum versions in pyproject.toml.
         run: |
           uv pip install -e . --group test \
-            "numpy==1.26.*" "scipy==1.11.*" "scikit-learn==1.4.*" "pandas==2.1.*" \
-            "jax==0.5.3" "jaxlib==0.5.3" "optax==0.2.2" "flax==0.10.0" \
-            "pennylane==0.44.1"
+            "numpy==2.4.*" "scipy==1.17.*" "scikit-learn==1.9.0" "pandas==2.3.*" \
+            "jax==0.10.2" "jaxlib==0.10.2" "optax==0.2.9" "flax==0.12.8" \
+            "pennylane==0.45.1"
       - name: Fast tests
         run: pytest -m "not slow"
 

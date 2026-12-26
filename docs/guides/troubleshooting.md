@@ -1,23 +1,5 @@
 # Troubleshooting
 
-## `ValueError: ... compares two vectors, but got two matrices`
-
-A classical kernel compares two points. For the matrix of all pairs, use
-`compute_gram_matrix`. To use a kernel in scikit-learn's `SVC`:
-
-```python
-from functools import partial
-
-from sklearn.svm import SVC
-
-from qcml.kernels import rbf_kernel
-from qcml.utils.kernel import compute_gram_matrix
-
-model = SVC(kernel=partial(compute_gram_matrix, kernel_func=rbf_kernel))
-```
-
-`qcml.models.SVCCustom(kernel="rbf")` does the same.
-
 ## `ConvergenceWarning: Model ... has not converged`
 
 Training stopped at `max_steps` before the loss settled. The model keeps the

@@ -110,7 +110,7 @@ the quantum part was not what made the model work.
 | `SVC` | scikit-learn SVC with RBF kernel by default; use `kernel="precomputed"` to pass your own kernel matrix |
 | `SVCCustom` | SVM with a kernel from `qcml.kernels`: `SVCCustom(kernel="laplacian", gamma=0.5)` |
 | `LinearSVC`, `Perceptron`, `MLPClassifier` | scikit-learn models with qcml's benchmark defaults |
-| `PerceptronCustom`, `KernelPerceptron` | Perceptrons that accept any two labels |
+| `PerceptronCustom`, `KernelPerceptron` | Perceptrons that accept any two labels. `KernelPerceptron` uses an RBF kernel by default; use `kernel="precomputed"` to pass your own kernel matrix |
 | `KernelMLPClassifier` | Neural network with kernel layers (`"k"`, `"ck"`) |
 
 The benchmark also accepts four strong scikit-learn classifiers by name, each

@@ -36,17 +36,19 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
 
 ### Changed
 
-- **PennyLane 0.44.1, JAX 0.5.3 and Flax 0.10.0 or newer are required.** Older
-  versions allowed before could not import `qcml.models` or failed to run it
-  (#7). CI now tests the oldest supported versions.
-- **Classical kernels raise an error for two matrices.** `rbf_kernel(X, Y)` used
-  to compare the rows in pairs, which looks like a Gram matrix but is not. Use
-  `compute_gram_matrix(X, Y, rbf_kernel)` for all pairs, or
-  `rbf_kernel(X[:, None, :], Y[None, :, :])`. A negative `gamma` is an error too
-  (#10).
-- `KernelPerceptron(kernel="precomputed")` (the default) rejects a training
-  matrix that is not symmetric, so that square data is not taken for a kernel
-  matrix (#16).
+- **Newer versions of the dependencies are required:** NumPy 2.4, SciPy 1.17,
+  scikit-learn 1.9, pandas 2.3, JAX 0.10.2, Optax 0.2.9, Flax 0.12.8 and
+  PennyLane 0.45.1. Older versions allowed before could not import
+  `qcml.models` or failed to run it (#7). CI tests these oldest versions.
+- **Every kernel returns the Gram matrix for two matrices**, so
+  `SVC(kernel=rbf_kernel)` works (#10). Classical kernels used to compare the
+  rows in pairs (`K[i] = k(X[i], Y[i])`); for that, now use
+  `kernel(X[:, None, :], Y[:, None, :])[:, 0]`. Quantum kernels used to return
+  only `k(X[0], Y[0])`, also for one vector against a matrix. A negative
+  `gamma` is an error.
+- **`KernelPerceptron` uses an RBF kernel by default** instead of
+  `"precomputed"` (#16). If you pass a kernel matrix, set
+  `kernel="precomputed"`; a training matrix that is not symmetric is rejected.
 - `GridSearch` with `datasets=` skips a finished run only if the data and grid
   are the same, and says so. Result files made by 0.3.0 have no record of
   these: the run is done again and the old file is renamed to `.csv.old` (#8).
@@ -59,9 +61,7 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
 - Models reject NaN and infinite data, accept lists, and raise `NotFittedError`
   before `fit`; so do `SVCCustom`, `KernelPerceptron` and
   `qcml.nn.ImageClassifier` (#14).
-- Image and tree models say which feature counts they can use.
-  `QuanvolutionalNeuralNetwork` warns for images so small that the prediction
-  cannot depend on the data (#15).
+- Image and tree models say which feature counts they can use (#15).
 - `KernelPerceptron` works with qcml kernels and any two labels (#16).
 - `compute_gram_matrix` accepts a `functools.partial` kernel.
 - The benchmark command line reports wrong arguments and unreadable CSV files

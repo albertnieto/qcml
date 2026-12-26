@@ -26,6 +26,7 @@ from sklearn.model_selection import GridSearchCV, cross_val_score
 
 import qcml.models as M
 from qcml.kernels import rbf_kernel
+from qcml.models.classical import KernelPerceptron as BaseKernelPerceptron
 
 
 def _data():
@@ -57,9 +58,27 @@ def test_kernel_perceptron_still_takes_a_jax_kernel_for_single_vectors():
 def test_square_raw_data_is_not_taken_for_a_kernel_matrix():
     X, _ = _data()
     with pytest.raises(ValueError, match="symmetric"):
-        M.KernelPerceptron().fit(X[:4], [1, -1, 1, -1])
+        M.KernelPerceptron(kernel="precomputed").fit(X[:4], [1, -1, 1, -1])
     with pytest.raises(ValueError, match="square"):
-        M.KernelPerceptron().fit(X, _data()[1])
+        M.KernelPerceptron(kernel="precomputed").fit(X, _data()[1])
+
+
+@pytest.mark.parametrize("model", [M.KernelPerceptron(), BaseKernelPerceptron()])
+def test_kernel_perceptron_takes_raw_data_by_default(model):
+    X, y = _data()
+    assert model.kernel == "rbf"
+    assert model.fit(X, y).score(X, y) > 0.9
+    expected = clone(model).set_params(kernel=rbf_kernel).fit(X, y).predict_proba(X)
+    np.testing.assert_allclose(model.predict_proba(X), expected)
+    # square data is data too: no error and no kernel-matrix reading
+    assert model.fit(X[:4], [1, -1, 1, -1]).n_features_in_ == 4
+
+
+def test_default_kernel_warns_when_given_a_kernel_matrix():
+    X, y = _data()
+    K = rbf_kernel(X, X)
+    with pytest.warns(UserWarning, match="precomputed"):
+        M.KernelPerceptron().fit(K, y)
 
 
 def test_kernel_perceptron_checks_new_data():
