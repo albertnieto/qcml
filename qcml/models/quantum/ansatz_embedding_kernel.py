@@ -20,10 +20,9 @@ import jax.numpy as jnp
 import numpy as np
 import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.preprocessing import MinMaxScaler
 
 from qcml.utils.circuits import broadcast
-from qcml.utils.model import chunk_vmapped_fn, make_kernel_classifier
+from qcml.utils.model import chunk_vmapped_fn, input_scaler, make_kernel_classifier
 
 jax.config.update("jax_enable_x64", True)
 
@@ -57,6 +56,11 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
         qnode_kwargs (str): the key word arguments passed to the circuit qnode.
         scaling (float): Factor by which to scale the input data.
         random_state (int): seed used for reproducibility.
+        rescale (bool): ``True`` (default) first maps every feature of the training
+            data to ``[-pi/2, pi/2]``, as in Bowles et al. (2024). This undoes a
+            scaling of single features done before the model. ``False`` uses the
+            features as they are; choose it to tune the scaling outside the model, for example with
+            ``feature_scaling`` in :func:`qcml.bench.run_benchmark`.
     """
 
     def __init__(
@@ -70,6 +74,7 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
         max_vmap=250,
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit", "diff_method": None},
+        rescale=True,
     ):
         # attributes that do not depend on data
         self.repeats = repeats
@@ -83,6 +88,7 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
         self.qnode_kwargs = qnode_kwargs
         self.scaling = scaling
         self.random_state = random_state
+        self.rescale = rescale
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
@@ -201,7 +207,7 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
 
         self.initialize(X.shape[1], np.unique(y))
 
-        self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
+        self.scaler = input_scaler(self.rescale)
         self.scaler.fit(X)
         X = self.transform(X)
 
@@ -255,7 +261,7 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
         if preprocess:
             if self.scaler is None:
                 # if the model is unfitted, initialise the scaler here
-                self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
+                self.scaler = input_scaler(self.rescale)
                 self.scaler.fit(X)
             X = self.scaler.transform(X)
 

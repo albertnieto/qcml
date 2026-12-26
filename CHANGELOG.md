@@ -10,6 +10,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `rescale=False` for `IQPKernelClassifier`, `SeparableKernelClassifier`,
+  `ProjectedQuantumKernel` and `AnsatzEmbeddingKernel`: use the features as they are
+  instead of mapping them to -π/2 to π/2 first. The default is unchanged.
 - Your own backends: `register_backend`, entry points in the group
   `qcml.backends`, `available_backends` and `check_backend`.
 - A quantum circuit Born machine, a model that creates new data
