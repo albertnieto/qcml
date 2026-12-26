@@ -138,8 +138,12 @@ def timing(numbers: dict) -> None:
     numbers["HandRatioMax"] = f"{hand.max():.1f}"
     others = ratio.drop(columns="PennyLane (by hand)")
     others = others.div(by_size["median_seconds"]["qcml"], axis=0)
-    numbers["OtherRatioMin"] = f"{np.nanmin(others):.1f}"
-    numbers["OtherRatioMax"] = f"{np.nanmax(others):.0f}"
+    for size, qubits in (("Small", 4), ("Large", 12)):
+        for end, value in (
+            ("Min", np.nanmin(others.loc[qubits])),
+            ("Max", np.nanmax(others.loc[qubits])),
+        ):
+            numbers[f"{size}Ratio{end}"] = f"{value:.{0 if value > 10 else 1}f}"
 
 
 def study(numbers: dict) -> None:
@@ -205,7 +209,8 @@ def study(numbers: dict) -> None:
         "QuantumWorse": int((significant["mean_diff"] < 0)[inside].sum()),
         "QuantumTests": len(quantum) * len(neutral),
         "RankRBF": f"{rank[baseline]:.1f}",
-        "RankProjected": f"{rank['Projected kernel']:.1f}",
+        "RankSeparable": f"{rank['Separable kernel']:.1f}",
+        "EngineeredP": f"{tests.loc[('engineered', 'Projected kernel'), 'p_holm']:.2f}",
         "AdhocZZ": f"{means.loc['adhoc', 'ZZ kernel']:.3f}",
         "AdhocRBF": f"{means.loc['adhoc', baseline]:.3f}",
         "EngineeredProj": f"{means.loc['engineered', 'Projected kernel']:.3f}",

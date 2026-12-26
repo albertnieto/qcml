@@ -54,17 +54,17 @@ classical kernel,spectral_mixture (numpy),formula,1600,0.0,1e-10
 classical kernel,spectral_mixture (jax),formula,1600,2.7755575615628914e-17,1e-10
 classical kernel,spectral_mixture (torch),formula,1600,2.710505431213761e-20,1e-10
 quantum kernel,IQP embedding,direct matrices,144,6.38378239159465e-16,1e-10
-quantum kernel,ZZ feature map,"Havlíček et al., Eq. 26",144,6.661338147750939e-16,1e-10
+quantum kernel,ZZ feature map,direct matrices,144,6.661338147750939e-16,1e-10
 quantum kernel,Z feature map,closed form,144,9.992007221626409e-16,1e-10
 quantum kernel,"Pauli feature map (Y, YZ, ZX)",Qiskit,144,3.219646771412954e-15,1e-10
 quantum kernel,angle embedding,closed form,144,5.551115123125783e-16,1e-10
 quantum kernel,amplitude embedding,closed form,144,6.661338147750939e-16,1e-10
 quantum kernel,separable,direct matrices,144,1.1102230246251565e-15,1e-10
-quantum kernel,projected (IQP),"Huang et al., Eq. 9",144,7.771561172376096e-16,1e-10
+quantum kernel,projected (IQP),direct matrices,144,7.771561172376096e-16,1e-10
 algorithm,"VQE, 3-qubit Ising chain",exact diagonalisation,1,1.5799495045598633e-10,1e-05
 algorithm,"ADAPT-VQE, 3-qubit Ising chain",exact diagonalisation,1,7.549516567451064e-15,1e-05
 algorithm,"VQD, all 4 levels",exact diagonalisation,4,5.229150445984487e-14,0.0001
-algorithm,"QAOA on a ring, 1 and 2 layers",(2p+1)/(2p+2),2,4.440892098500626e-15,1e-05
+algorithm,"QAOA on a ring, 1 and 2 layers",$(2p+1)/(2p+2)$,2,4.440892098500626e-15,1e-05
 algorithm,UCCSD energy of H$_2$,exact diagonalisation,1,7.327471962526033e-15,1e-05
 algorithm,"Trotter, order 4, 40 steps",matrix exponential,64,1.6063914765693227e-08,1e-06
 algorithm,"QFT, 4 qubits",Fourier matrix,256,2.222006751886933e-15,1e-10

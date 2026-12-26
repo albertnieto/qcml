@@ -1,7 +1,8 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,listings,xcolor,tikz}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,listings,xcolor,tikz,array}
+\usepackage[section]{placeins}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[colorlinks,allcolors=blue!50!black]{hyperref}
@@ -31,8 +32,8 @@ interface, and a benchmark engine tunes them with the same rules and compares th
 statistical tests. Second, a circuit is described once and runs on PennyLane or Qiskit,
 and can be read and written as OpenQASM~3. Third, the numbers are checked: we compare
 kernels, algorithms and simulators with \AgreementChecks{} independent references
-(exact solutions, published formulas and other libraries), and every kernel value agrees
-within \KernelWorst{}. We describe the design, measure the time needed to compute quantum
+(exact solutions, published formulas and other libraries), and every compared kernel value
+agrees within \KernelWorst{}. We describe the design, measure the time needed to compute quantum
 kernel matrices against three other packages, and show a benchmark of four quantum kernels
 and five classical models on \StudyDatasets{} datasets. We make no claim of quantum
 advantage: the purpose of the library is to make such claims easy to test. \qcml{} is
@@ -53,9 +54,10 @@ data are scaled before encoding~\cite{canatar}.
 
 The conclusion of a study therefore depends on how the comparison is made. Bowles et
 al.~\cite{bowles} tested 12 quantum models on 160 datasets and found that standard
-classical models did better overall. Other work reports that the choice of
-hyperparameters~\cite{schnabel} and the tuning of the data scale~\cite{bhalgami} matter
-more than the difference between quantum and classical kernels. A fair comparison needs the
+classical models did better overall. A large study of quantum kernels
+shows how strongly their scores depend on the hyperparameters~\cite{schnabel}, and another
+finds that tuning the data scale matters more than any difference between quantum and
+classical kernels~\cite{bhalgami}. A fair comparison needs the
 same tuning effort for both sides, no use of test data during tuning, repeated splits, and
 a statistical test. Each step is simple, but writing all of them again for every study
 invites mistakes.
@@ -86,10 +88,10 @@ Table~\ref{tab:compare} compares \qcml{} with the packages closest to it. We che
 entry in the source code of the stated version, except the row on quantum hardware, which
 follows the paper or documentation of each project.
 
-\begin{table}[t]
+\begin{table}[!tb]
 \centering
-\small
-\setlength{\tabcolsep}{4pt}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{lccccccc}
 \toprule
  & \qcml & sQUlearn & Qiskit & qml- & Penny- & TF & Qiboml \\
@@ -238,10 +240,10 @@ print(compare(results, "quantum", "classical"))
 Table~\ref{tab:content} lists the main methods with the work they follow. The documentation
 gives the formula of each method and says where it differs from its source.
 
-\begin{table}[t]
+\begin{table}[!tb]
 \centering
 \small
-\begin{tabular}{p{3.3cm}p{11.6cm}}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{11.6cm}}
 \toprule
 Area & Methods \\
 \midrule
@@ -291,7 +293,7 @@ come from a numerical solver). All \AgreementChecks{} checks pass. Two kinds of 
 measure something else than rounding. The variational algorithms contain an optimizer, and
 the Trotter formula is an approximation whose error becomes smaller with more steps.
 
-\begin{table}[p]
+\begin{table}[!tb]
 \centering
 \footnotesize
 \input{generated/agreement}
@@ -309,7 +311,7 @@ the circuit goes through OpenQASM~3 text before it reaches the second backend. T
 difference is \BackendWorst{}. The script also checks that a rotation by $10^{-6}$ is
 detected as an error.
 
-\begin{table}[t]
+\begin{table}[!tb]
 \centering
 \small
 \input{generated/backends}
@@ -336,20 +338,22 @@ Everything runs on one CPU core. We report the median of \TimingRepeats{} runs w
 data each time. A time is accepted only if the matrix equals the one from \qcml; the
 largest difference was \TimingWorst.
 
-\begin{table}[t]
+\begin{table}[!tb]
 \centering
 \small
 \input{generated/timing}
 \caption{Median time for one kernel matrix (qubits / data points) on one CPU core, without
-the first call.}
+the first call. When one run takes more than 10 seconds it is not repeated.}
 \label{tab:timing}
 \end{table}
 
 Table~\ref{tab:timing} shows the result. \qcml{} is between \HandRatioMin{} and
-\HandRatioMax{} times as fast as the program written by hand, and between \OtherRatioMin{}
-and \OtherRatioMax{} times as fast as the two other packages. The reason is not a better
-simulator. \qcml{} simulates all points in one compiled batch, while the other packages
-take the points one by one through a general interface that also supports real devices.
+\HandRatioMax{} times as fast as the program written by hand. Against the other packages the
+factor depends strongly on the size: at 12 qubits it is between \LargeRatioMin{} and
+\LargeRatioMax, and at 4 qubits between \SmallRatioMin{} and \SmallRatioMax. The large factors
+come from very short times, where the fixed cost per data point dominates. \qcml{} simulates
+all points in one compiled batch. The state-vector kernel of Qiskit Machine Learning, which
+sQUlearn also uses with Qiskit, simulates them one after the other.
 Compiling has a cost: the first call of \qcml{} for a new matrix size took up to
 \FirstCallMax{}, so for a single small matrix the other packages can be faster. These
 numbers hold for one feature map, small matrices and one machine without a graphics
@@ -386,7 +390,7 @@ with the matching feature map, although the ZZ kernel separates these data perfe
 the rescaling. A hidden preprocessing step was enough to hide the only case where the
 quantum kernel must win. In the final study every kernel is therefore used directly.
 
-\begin{table}[t]
+\begin{table}[!tb]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
@@ -400,24 +404,27 @@ built to favour a quantum kernel and do not count for the mean rank (1 is best).
 
 \paragraph{Result.} Table~\ref{tab:study} shows the scores. On the ordinary datasets we made
 \QuantumTests{} comparisons of a quantum kernel with the RBF kernel. The quantum kernel was
-significantly better in \QuantumBetter{} and significantly worse in \QuantumWorse{} of
-them. In the other cases the test found no difference, which does not prove that the two
-are equal. On the two datasets built for a quantum kernel the matching kernel wins, as
-intended: the ZZ kernel on the ad hoc data (\AdhocZZ{} against \AdhocRBF{} for RBF) and the
-projected kernel on the engineered data (\EngineeredProj{} against \EngineeredRBF). The
-other quantum kernels do not gain from this, so the advantage belongs to the match between
-kernel and data and not to quantum kernels as such.
+significantly better in \QuantumBetter{} cases and significantly worse in \QuantumWorse. In the other cases the test found no significant difference, which does not prove that the two
+are equal. The two datasets built for a quantum kernel behave as intended, but only one
+difference is significant. On the ad hoc data the ZZ kernel reaches \AdhocZZ{} against
+\AdhocRBF{} for RBF, while the IQP and separable kernels are significantly worse than RBF. On
+the engineered data the projected kernel has the best mean (\EngineeredProj{} against
+\EngineeredRBF{} for RBF), but after the correction the difference is not significant
+($p=\EngineeredP$). An advantage therefore comes from the match between one kernel and the
+data, and not from quantum kernels as such.
 
-Among the quantum kernels the projected one has the best mean rank (\RankProjected; RBF:
-\RankRBF). The ranks use \RankDatasets{} datasets, and two mean ranks must differ by more
-than \RankCD{} to be significantly different, so most models cannot be separated.
+Among the quantum kernels the separable one, which has no entanglement, has the best mean
+rank (\RankSeparable; RBF: \RankRBF). Bowles et al.~\cite{bowles} also saw that models without
+entanglement often do as well or better. The ranks use \RankDatasets{} datasets, and two mean
+ranks must differ by more than \RankCD{} to be significantly different, so most pairs of
+models cannot be separated.
 \StudyFailed{} of the \StudyRuns{} runs failed, all for one seed of the \emph{hyperplanes}
 dataset, for which the generator could not make two classes of the requested size. That
 seed is left out for all models.
 
-These results agree with earlier studies~\cite{bowles,schnabel,bhalgami}: with equal
-tuning, simulated quantum kernels are at best as good as classical ones on ordinary small
-datasets.
+In short, with equal tuning we found no ordinary dataset on which a quantum kernel was
+significantly better than the RBF kernel. This agrees with earlier
+studies~\cite{bowles,bhalgami}.
 
 \section{Limitations}
 

@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-26",
+  "python": "3.12.3",
+  "machine": "x86_64",
+  "libraries": {
+    "qcml": "0.2.1",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.10.0",
+    "jax": "0.10.2",
+    "torch": "2.16.0+cpu",
+    "pennylane": "0.45.1",
+    "qiskit": "2.6.3"
+  },
+  "friedman_p": 0.00679988282767265,
+  "critical_difference": 3.4678399455139917,
+  "n_datasets": 12,
+  "failed_runs": 9,
+  "runs": 2520,
+  "seeds": 20,
+  "budget": 24
+}
