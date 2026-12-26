@@ -10,6 +10,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `qcml.algorithms.differential`: solve differential equations with a quantum
+  kernel (`KernelODESolver`) or a trained circuit (`CircuitODESolver`, also
+  second-order equations).
 - `qcml.encoding`: data encodings as objects (`AngleEncoding`, `IQPEncoding`,
   `HardwareEfficientEncoding`, `ChebyshevEncoding`, or your own) that work as
   quantum kernels in every kernel model, with exact derivatives of states,
