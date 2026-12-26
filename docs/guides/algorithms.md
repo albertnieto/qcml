@@ -208,6 +208,32 @@ found = minimize(
 gradient = backend.gradient(ansatz, [("ZZ", 1.0)], found.x)
 ```
 
+### Natural gradient and SPSA
+
+The **gradient** says how the energy changes when each parameter changes a
+little. Two other ways to train:
+
+- `"natural_gradient"` also looks at how much the *state* changes, which is not
+  the same as how much the numbers change
+  ([Stokes and others](https://arxiv.org/abs/1909.02108)).
+- `"spsa"` moves all parameters at once in a random direction, and needs only
+  two energy measurements per step, however many parameters there are
+  ([Spall](https://www.jhuapl.edu/SPSA/PDF-SPSA/Spall_Implementation_of_the_Simultaneous.PDF)).
+
+```python
+from qcml.algorithms import vqe
+from qcml.problems import transverse_field_ising
+
+energy = transverse_field_ising(2)
+print(energy.ground_energy())  # the exact answer
+print(vqe(energy, method="natural_gradient", max_iterations=1000).energy)
+print(vqe(energy, method="spsa", max_iterations=400).energy)
+```
+
+`learning_rate` is the step size. The natural gradient keeps it fixed; SPSA
+starts with it and takes smaller and smaller steps. If it is too large for the
+number of parameters, SPSA does not settle: try a smaller one.
+
 ## Growing the circuit: ADAPT-VQE
 
 VQE uses a circuit you choose. ADAPT-VQE builds one instead: it adds, one at a

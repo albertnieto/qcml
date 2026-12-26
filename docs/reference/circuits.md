@@ -21,3 +21,4 @@
 ## Matrix product states
 
 ::: qcml.mps
+::: qcml.visualization.draw_circuit
