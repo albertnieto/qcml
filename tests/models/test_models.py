@@ -444,3 +444,26 @@ def test_without_rescaling_the_iqp_classifier_separates_the_ad_hoc_data():
     same = M.SVCCustom(kernel=iqp_embedding_kernel, C=100, kernel_params=settings)
     same.fit(X_train, y_train)
     np.testing.assert_array_equal(model.predict(X_test), same.predict(X_test))
+
+
+@pytest.mark.parametrize("n_features", [1, 2, 3])
+def test_ansatz_embedding_kernel_uses_one_circuit(n_features):
+    """The random angles are drawn once in fit, not for every kernel or chunk."""
+    rng = np.random.default_rng(0)
+    X, y = rng.uniform(-1, 1, size=(12, n_features)), np.tile([-1, 1], 6)
+    model = M.AnsatzEmbeddingKernel(max_vmap=50).fit(X, y)
+    points = model.transform(X)
+    K = np.asarray(model.precompute_kernel(points, points))
+    np.testing.assert_allclose(K, K.T, atol=1e-10)
+    np.testing.assert_allclose(np.diag(K), 1, atol=1e-10)
+    assert np.linalg.eigvalsh(K).min() > -1e-10
+
+    # A new call, another chunk size and a new fit all give the same kernel.
+    np.testing.assert_allclose(model.precompute_kernel(points, points), K, atol=1e-12)
+    np.testing.assert_allclose(
+        model.precompute_kernel(points[5:], points[:4]), K[5:, :4], atol=1e-12
+    )
+    again = M.AnsatzEmbeddingKernel(max_vmap=250).fit(X, y)
+    np.testing.assert_allclose(again.precompute_kernel(points, points), K, atol=1e-12)
+    other = M.AnsatzEmbeddingKernel(random_state=1).fit(X, y)
+    assert np.abs(other.precompute_kernel(points, points) - K).max() > 1e-3

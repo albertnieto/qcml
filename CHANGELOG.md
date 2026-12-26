@@ -91,6 +91,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- `AnsatzEmbeddingKernel` drew new random angles each time it computed a kernel, so
+  training and prediction used different kernels, and training data with more than
+  `max_vmap` pairs mixed several. The angles are now drawn once in `fit`. **Its
+  predictions and scores change; repeat earlier results.** It now also works with one
+  or two features.
 - The documentation's examples page shows the example scripts again instead of
   the lines that include them.
 
