@@ -249,7 +249,7 @@ Rules for every box:
 - [x] Shor's algorithm and quantum arithmetic.
 - [x] Quantum natural gradient and SPSA (the change to `qcml/optim.py` is agreed
       with Agent A).
-- [ ] Circuit drawing (no paper: a display tool).
+- [x] Circuit drawing (no paper: a display tool).
 
 ### Circuits, noise and hardware (Agent A)
 
