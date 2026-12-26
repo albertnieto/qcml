@@ -68,6 +68,44 @@ assert many.shape == (3, 4)
 
 The Qiskit backend needs `pip install "qcml[qiskit]"`.
 
+## Your own backend
+
+A backend is what runs a circuit. You can add your own, for example a faster
+simulator: subclass `Backend` and write one method, `state`, which returns the
+amplitudes at the end of the circuit. Everything else (probabilities,
+measurements, noise, gradients) is then available, and you can replace any of it
+with something faster.
+
+```python
+from qcml.backends import Backend, check_backend, get_backend, register_backend
+
+
+class MyBackend(Backend):
+    name = "mine"
+
+    def state(self, circuit, params=None):
+        # Your simulator goes here; this example just asks PennyLane.
+        return get_backend("pennylane").state(circuit, params)
+
+
+register_backend("mine", MyBackend)
+check_backend("mine")  # raises an error if the numbers differ from PennyLane's
+print(get_backend("mine").name)
+```
+
+A separate Python package can announce its backend when it is installed, so that
+`get_backend("mine")` works without importing the package first. In its
+`pyproject.toml`:
+
+```toml
+[project.entry-points."qcml.backends"]
+mine = "mypackage.backend:MyBackend"
+```
+
+`available_backends()` lists the names. A backend is loaded only when you ask for
+it, so a broken one does not affect the others, and none can take the name of a
+built-in one.
+
 ## Training with gradients
 
 The PennyLane backend works inside JAX, so you can compile it and ask for
