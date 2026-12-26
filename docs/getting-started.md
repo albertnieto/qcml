@@ -26,9 +26,8 @@ python -c "import qcml; print(qcml.__version__)"
 
 ## Four rules to know before you start
 
-1. **Quantum models use the labels `-1` and `1`.** If your labels are `0` and
-   `1`, convert them: `y = 2 * y - 1`. Other labels raise a `ValueError`.
-   (The kernel functions and the classical models accept any labels.)
+1. **Models accept any labels.** Numbers or text, two classes or more. Quantum
+   models train one copy per class when there are more than two.
 2. **One feature usually means one qubit.** Simulating `n` qubits costs about
    `2**n` numbers of memory and time, so keep the number of features small
    (up to about 10–15). Reduce bigger data first, for example with PCA.

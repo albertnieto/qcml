@@ -1,12 +1,22 @@
 # Troubleshooting
 
-## `ValueError: ... supports binary labels -1 and 1`
+## `ValueError: ... compares two vectors, but got two matrices`
 
-Quantum models need the labels `-1` and `1`. Convert:
+A classical kernel compares two points. For the matrix of all pairs, use
+`compute_gram_matrix`. To use a kernel in scikit-learn's `SVC`:
 
 ```python
-y = 2 * y - 1  # from 0/1
+from functools import partial
+
+from sklearn.svm import SVC
+
+from qcml.kernels import rbf_kernel
+from qcml.utils.kernel import compute_gram_matrix
+
+model = SVC(kernel=partial(compute_gram_matrix, kernel_func=rbf_kernel))
 ```
+
+`qcml.models.SVCCustom(kernel="rbf")` does the same.
 
 ## `ConvergenceWarning: Model ... has not converged`
 
@@ -75,7 +85,9 @@ pins `jax<0.11`; install it with `pip install "jax<0.11"`.
 ## `GridSearch` skips my run
 
 With `datasets=`, a result file that already exists is skipped (so that
-stopped runs can resume). Delete the CSV, or change `results_path`.
+stopped runs can resume), with a warning. This happens only if the data, the
+grid, `cv`, the split and the seed are the same as before. Delete the CSV, or
+change `results_path`, to run it again.
 
 ## A model raises an error inside `GridSearch`
 

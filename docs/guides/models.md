@@ -8,12 +8,20 @@ All models follow the scikit-learn interface: `fit(X, y)`, `predict(X)`,
 from qcml.models import DataReuploadingClassifier
 
 model = DataReuploadingClassifier(n_layers=2, random_state=0)
-model.fit(X_train, y_train)  # y_train must hold -1 and 1
+model.fit(X_train, y_train)  # any labels, two or more classes
 model.score(X_test, y_test)
 ```
 
 !!! info "Before you fit a quantum model"
-    - Labels must be `-1` and `1` (`y = 2 * y - 1` for 0/1 labels).
+    - Any labels work (numbers or text); `classes_` lists them. With more than
+      two classes, one copy of the model is trained per class, so it takes that
+      many times longer.
+    - `X` must be a 2D table of finite numbers. Image models need square
+      images: `WeiNet` 9, 16, 25, ... features, `ConvolutionalNeuralNetwork`
+      16, 25, 36, ..., `QuanvolutionalNeuralNetwork` 4, 9, 16, ... (below 25
+      it warns, because the image is too small to learn from).
+      `TreeTensorClassifier` and `IQPVariationalClassifier` need at least 2.
+    - A fitted model can be saved with `pickle`.
     - Most models use **one qubit per feature**. Memory and time grow as
       `2**n_features`. Keep to about 10–15 features.
     - Variational models train with Adam for up to `max_steps` steps. If the
