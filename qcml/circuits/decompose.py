@@ -237,17 +237,39 @@ def _decompose(gates) -> list:
 
 
 def _prepare(state, qubits) -> list:
-    """Gates that make ``state`` from all zeros."""
+    """Gates that make ``state`` from all zeros.
+
+    Moettoenen et al. (2004, arXiv:quant-ph/0407010): rotations whose angle
+    depends on the earlier qubits set the sizes of the amplitudes (Eq. 8), then
+    the same kind of ``rz`` rotations sets their phases (Eq. 5). At most
+    ``2**(n+1) - 2n - 2`` CNOT gates.
+    """
     state = np.asarray(state, dtype=complex)
     if state.ndim != 1:
         raise ValueError("a batch of start states cannot be decomposed")
-    state = state / np.linalg.norm(state)
-    # A unitary whose first column is the state (QR keeps it up to a phase).
-    columns = np.column_stack([state, np.eye(len(state), dtype=complex)])
-    matrix, r = np.linalg.qr(columns)
-    matrix = matrix[:, : len(state)]
-    matrix[:, 0] *= r[0, 0] / abs(r[0, 0])
-    return rewrite("unitary", qubits, (matrix,))
+    n = len(qubits)
+    sizes, phases = np.abs(state) / np.linalg.norm(state), np.angle(state)
+
+    rz_angles = [None] * n
+    for level in reversed(range(n)):
+        pairs = phases.reshape(-1, 2)
+        rz_angles[level] = pairs[:, 1] - pairs[:, 0]
+        phases = pairs.mean(axis=1)
+
+    gates = []
+    for level in range(n):
+        halves = np.linalg.norm(sizes.reshape(2**level, 2, -1), axis=2)
+        ry_angles = 2 * np.arctan2(halves[:, 1], halves[:, 0])
+        controls, target = list(qubits[:level]), qubits[level]
+        ry = multiplexed("ry", ry_angles, controls, target)
+        # Mirrored, so that the CNOT next to the ry gates cancels.
+        rz = multiplexed("rz", rz_angles[level], controls, target)[::-1]
+        if ry and rz and ry[-1] == rz[0]:
+            ry, rz = ry[:-1], rz[1:]
+        gates += ry + rz
+    if abs(phases[0]) > 1e-12:
+        gates.append(("gphase", (), float(phases[0])))
+    return gates
 
 
 def decompose(circuit: Circuit) -> Circuit:
