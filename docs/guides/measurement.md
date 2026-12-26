@@ -195,6 +195,35 @@ native = Circuit(2, [("rx", (0,), 3.14159265 / 2), ("cx", (0, 1))])
 print(get_backend("pennylane").probabilities(native, noise=noise).round(3))
 ```
 
+### Learn the noise from measurements
+
+`learn_gate_noise` finds the errors of a gate by running circuits: the gate many
+times in a row, with random `x`, `y`, `z` gates around it. You give it a
+function that runs a circuit and returns the chance of each result, from a real
+device or, as here, from a simulator with a noise we know:
+
+```python
+from qcml.backends import get_backend
+from qcml.noise_learning import learn_gate_noise
+
+hidden = NoiseModel(errors=[GateError(pauli_channel({"IX": 0.02}), ["cx"])])
+backend = get_backend("pennylane")
+
+
+def run(circuit):
+    return backend.probabilities(circuit, noise=hidden)
+
+
+learned = learn_gate_noise("cx", run)
+print(round(learned.rates["IX"], 4))  # the rate of the error we hid
+model = NoiseModel(errors=[learned.error()])
+```
+
+Repeating a gate can only measure some errors in pairs. By default both halves
+of a pair are taken to be equal, which is not true for every error;
+`pairs="single_layer"` also runs the gate once and does not assume it, but then
+errors in preparing the qubits count as errors of the gate.
+
 ### Noise for more qubits
 
 The exact simulation of noise stores a *density matrix* and stops at 12 qubits.

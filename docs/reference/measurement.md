@@ -16,6 +16,12 @@
 
 ::: qcml.calibration.noise_model_from_properties
 
+::: qcml.noise_learning.learn_gate_noise
+
+::: qcml.noise_learning.LearnedNoise
+
+::: qcml.noise_learning.pauli_lindblad_channel
+
 ::: qcml.noise.pauli_channel
 
 ::: qcml.noise.depolarizing_channel

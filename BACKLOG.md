@@ -299,7 +299,7 @@ The rules of "methods from papers" apply. Agent A.
 - [x] Noise from the continuous-time equation of an open system (Lindblad),
       including for pulse schedules.
 - [x] Noise models of real chips, read from their published calibration data.
-- [ ] Learn a noise model from measurements on a device.
+- [x] Learn a noise model from measurements on a device.
 - [ ] A backend may simulate the noise itself (today all use qcml's code), so
       that fast backends such as realsv can be used.
 

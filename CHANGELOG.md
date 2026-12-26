@@ -25,6 +25,7 @@ While the version is below 1.0, minor versions may contain breaking changes.
   decay while pulses play.
 - Noise models of real chips from their calibration files
   (`noise_model_from_properties`), and `NoiseModel(native=...)`.
+- Learning the noise of a gate from measurements (`learn_gate_noise`).
 - Your own backends: `register_backend`, entry points in the group
   `qcml.backends`, `available_backends` and `check_backend`.
 - A quantum circuit Born machine, a model that creates new data
