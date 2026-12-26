@@ -10,6 +10,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Every quantum model takes `backend=`, to run its circuits on PennyLane,
+  Qiskit or your own backend, with parameter-shift gradients. Without it
+  nothing changes. `qcml.backends.pennylane_device.BackendDevice` is the
+  PennyLane device that does this.
 - Every built-in quantum kernel takes `backend=`, to run its circuit on
   PennyLane, Qiskit or your own backend. The circuits are in
   `qcml.kernels.feature_maps`. The default, and its values, are unchanged.

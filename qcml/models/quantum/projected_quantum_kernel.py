@@ -80,6 +80,8 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
             scaling of single features done before the model. ``False`` uses the
             features as they are; choose it to tune the scaling outside the model, for example with
             ``feature_scaling`` in :func:`qcml.bench.run_benchmark`.
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     def __init__(
@@ -97,6 +99,7 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
         qnode_kwargs=None,
         random_state=42,
         rescale=True,
+        backend=None,
     ):
         self.classifier = classifier
         self.gamma_factor = gamma_factor
@@ -111,6 +114,7 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
         self.qnode_kwargs = qnode_kwargs
         self.random_state = random_state
         self.rescale = rescale
+        self.backend = backend
 
     def _features(self, X):
         return np.asarray(
@@ -121,6 +125,7 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
                 trotter_steps=self.trotter_steps,
                 seed=self.seed_,
                 dev_type=self.dev_type,
+                backend=self.backend,
             )
         )
 

@@ -20,6 +20,7 @@ import optax
 import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
 
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
@@ -68,6 +69,8 @@ class CircuitCentricClassifier(ClassifierMixin, BaseEstimator):
         qnode_kwargs (str): Keyword arguments for the circuit qnode.
         scaling (float): Factor by which to scale the input data.
         random_state (int): Seed used for pseudorandom number generation.
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     def __init__(
@@ -84,6 +87,7 @@ class CircuitCentricClassifier(ClassifierMixin, BaseEstimator):
         random_state=42,
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
+        backend=None,
     ):
         # attributes that do not depend on data
         self.n_input_copies = n_input_copies
@@ -109,6 +113,7 @@ class CircuitCentricClassifier(ClassifierMixin, BaseEstimator):
         self.n_qubits_ = None
         self.scaler = None
         self.circuit = None
+        self.backend = backend
 
     def generate_key(self) -> jax.Array:
         """
@@ -121,9 +126,9 @@ class CircuitCentricClassifier(ClassifierMixin, BaseEstimator):
 
     def construct_model(self):
 
-        dev = qml.device(self.dev_type, wires=self.n_qubits_)
+        dev = make_device(self.dev_type, wires=self.n_qubits_, backend=self.backend)
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def circuit(params, x):
             # classically compute the copies of inputs
             # since AmplitudeEmbedding cannot be called
@@ -138,13 +143,13 @@ class CircuitCentricClassifier(ClassifierMixin, BaseEstimator):
 
         self.circuit = circuit
 
-        if self.jit:
+        if self.jit and self.backend is None:
             circuit = jax.jit(circuit)
 
         def circuit_plus_bias(params, x):
             return circuit(params, x) + params["b"]
 
-        if self.jit:
+        if self.jit and self.backend is None:
             circuit_plus_bias = jax.jit(circuit_plus_bias)
         self.forward = jax.vmap(circuit_plus_bias, in_axes=(None, 0))
         self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
@@ -206,7 +211,7 @@ class CircuitCentricClassifier(ClassifierMixin, BaseEstimator):
             )  # jnp.stack([self.forward(params, x) for x in X])
             return jnp.mean(optax.l2_loss(pred, y))
 
-        if self.jit:
+        if self.jit and self.backend is None:
             loss_fn = jax.jit(loss_fn)
         self.params_ = train(
             self,

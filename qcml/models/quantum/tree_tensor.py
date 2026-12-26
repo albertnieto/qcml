@@ -20,6 +20,7 @@ import optax
 import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
 
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -53,6 +54,8 @@ class TreeTensorClassifier(ClassifierMixin, BaseEstimator):
         scaling (float): Factor by which to scale the input data.
         dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'
         qnode_kwargs (str): the key word arguments passed to the circuit qnode
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     def __init__(
@@ -67,6 +70,7 @@ class TreeTensorClassifier(ClassifierMixin, BaseEstimator):
         scaling=1.0,
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
+        backend=None,
     ):
         # attributes that do not depend on data
         self.learning_rate = learning_rate
@@ -88,15 +92,16 @@ class TreeTensorClassifier(ClassifierMixin, BaseEstimator):
         # which will be initialised by calling "fit"
         self.params_ = None  # Dictionary containing the trainable parameters
         self.circuit = None
+        self.backend = backend
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_model(self):
-        dev = qml.device(self.dev_type, wires=self.n_qubits)
+        dev = make_device(self.dev_type, wires=self.n_qubits, backend=self.backend)
         n_layers = int(jnp.log2(self.n_qubits))
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def circuit(params, x):
             """
             The tree tensor QNN from the plots
@@ -120,7 +125,7 @@ class TreeTensorClassifier(ClassifierMixin, BaseEstimator):
 
         self.circuit = circuit
 
-        if self.jit:
+        if self.jit and self.backend is None:
             circuit = jax.jit(circuit)
 
         def circuit_plus_bias(params, x):
@@ -193,7 +198,7 @@ class TreeTensorClassifier(ClassifierMixin, BaseEstimator):
             predictions = self.forward(params, X)
             return jnp.mean((predictions - y) ** 2)
 
-        if self.jit:
+        if self.jit and self.backend is None:
             loss_fn = jax.jit(loss_fn)
         optimizer = optax.adam
         self.params_ = train(

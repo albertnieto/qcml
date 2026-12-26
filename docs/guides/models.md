@@ -223,6 +223,33 @@ only match them when it sees the original features: it scores 1.0 with
 | `scaling` | Factor applied to the standardised features. |
 | `random_state` | Seed for the initial parameters and the batches. |
 
+## Running a quantum model on another backend
+
+A **backend** is the library that runs a circuit. Every quantum model takes
+`backend=`: `"pennylane"`, `"qiskit"`, or [your own](circuits.md). The model
+learns the same as without it.
+
+```python
+import numpy as np
+
+from qcml.models import IQPVariationalClassifier
+
+X = np.random.default_rng(0).uniform(-1, 1, (8, 2))
+y = np.where(X[:, 0] > 0, 1, -1)
+model = IQPVariationalClassifier(
+    n_layers=1, max_steps=2, batch_size=4, backend="pennylane"
+)
+print(model.fit(X, y).predict(X))
+```
+
+(Two steps are far too few to learn, so the example also warns that training did
+not converge.)
+
+This is how models will reach real hardware, and it is much slower than the
+default. The gradient is found with the **parameter-shift rule**: each trainable
+angle needs the circuit to be run twice more. `QuantumBoltzmannMachine` and
+`ConvolutionalNeuralNetwork` run no circuit, so they have no `backend`.
+
 ## Writing your own model
 
 A model that follows these rules works with everything in qcml:

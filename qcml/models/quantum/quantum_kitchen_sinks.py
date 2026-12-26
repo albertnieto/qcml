@@ -23,6 +23,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 from sklearn.utils.extmath import softmax
 
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn
 
@@ -83,6 +84,8 @@ class QuantumKitchenSinks(ClassifierMixin, BaseEstimator):
         dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'
         qnode_kwargs (str): the key word arguments passed to the circuit qnode.
         random_state (int): Seed used for pseudorandom number generation.
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     def __init__(
@@ -97,6 +100,7 @@ class QuantumKitchenSinks(ClassifierMixin, BaseEstimator):
         qnode_kwargs={"interface": "jax", "diff_method": None},
         scaling=1.0,
         random_state=42,
+        backend=None,
     ):
         # attributes that do not depend on data
         self.linear_model = linear_model
@@ -121,6 +125,7 @@ class QuantumKitchenSinks(ClassifierMixin, BaseEstimator):
         self.scaler = None  # data scaler for inputs
         self.scaler2 = None  # data scaler for quantum generated features
         self.circuit = None
+        self.backend = backend
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -134,14 +139,15 @@ class QuantumKitchenSinks(ClassifierMixin, BaseEstimator):
 
         pattern = [[i, i + 2] for i in range(0, self.n_qubits_ - 2)]
 
-        dev = qml.device(
+        dev = make_device(
             self.dev_type,
             wires=self.n_qubits_,
             seed=self.generate_key(),
+            backend=self.backend,
         )
 
         @qml.set_shots(1)
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def circuit(Q):
 
             for i, q in enumerate(Q):
@@ -153,7 +159,7 @@ class QuantumKitchenSinks(ClassifierMixin, BaseEstimator):
 
         self.circuit = circuit
 
-        if self.jit:
+        if self.jit and self.backend is None:
             circuit = jax.jit(circuit)
         circuit = chunk_vmapped_fn(jax.vmap(circuit), 0, self.max_vmap)
 

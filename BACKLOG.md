@@ -303,7 +303,7 @@ Today the quantum classifiers and the built-in quantum kernels call PennyLane
 directly, so they cannot use another simulator or real hardware.
 
 - [x] Quantum kernels go through the backend interface (`backend=`).
-- [ ] Quantum classifiers go through the backend interface, with gradients.
+- [x] Quantum classifiers go through the backend interface, with gradients.
 - [ ] One benchmark tool: existing kernels and models run on any backend,
       without changing their results.
 

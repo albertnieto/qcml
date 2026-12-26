@@ -21,6 +21,7 @@ import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import StandardScaler
 
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -49,6 +50,8 @@ class DressedQuantumCircuitClassifier(ClassifierMixin, BaseEstimator):
         qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
         scaling (float): Factor by which to scale the input data.
         random_state (int): Seed used for pseudorandom number generation.
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     def __init__(
@@ -64,6 +67,7 @@ class DressedQuantumCircuitClassifier(ClassifierMixin, BaseEstimator):
         qnode_kwargs={"interface": "jax-jit"},
         scaling=1.0,
         random_state=42,
+        backend=None,
     ):
         # attributes that do not depend on data
         self.n_layers = n_layers
@@ -88,6 +92,7 @@ class DressedQuantumCircuitClassifier(ClassifierMixin, BaseEstimator):
         self.n_qubits_ = None
         self.n_features_ = None
         self.scaler = None  # data scaler will be fitted on training data
+        self.backend = backend
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -108,9 +113,9 @@ class DressedQuantumCircuitClassifier(ClassifierMixin, BaseEstimator):
         return x
 
     def construct_model(self):
-        dev = qml.device(self.dev_type, wires=self.n_qubits_)
+        dev = make_device(self.dev_type, wires=self.n_qubits_, backend=self.backend)
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def circuit(params, x):
             """
             The variational circuit taken from the plots
@@ -135,7 +140,7 @@ class DressedQuantumCircuitClassifier(ClassifierMixin, BaseEstimator):
             x = self.output_transform(params, x)
             return x
 
-        if self.jit:
+        if self.jit and self.backend is None:
             dressed_circuit = jax.jit(dressed_circuit)
         self.forward = jax.vmap(dressed_circuit, in_axes=(None, 0))
         self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
@@ -213,7 +218,7 @@ class DressedQuantumCircuitClassifier(ClassifierMixin, BaseEstimator):
             labels = jax.nn.one_hot(jax.nn.relu(y), 2)
             return jnp.mean(optax.softmax_cross_entropy(vals, labels))
 
-        if self.jit:
+        if self.jit and self.backend is None:
             loss_fn = jax.jit(loss_fn)
         self.params_ = train(
             self,
@@ -284,7 +289,7 @@ class DressedQuantumCircuitClassifierOnlyNN(DressedQuantumCircuitClassifier):
             x = self.output_transform(params, x)
             return x
 
-        if self.jit:
+        if self.jit and self.backend is None:
             dressed_circuit = jax.jit(dressed_circuit)
         self.forward = jax.vmap(dressed_circuit, in_axes=(None, 0))
         self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
@@ -329,9 +334,9 @@ class DressedQuantumCircuitClassifierSeparable(DressedQuantumCircuitClassifier):
     """
 
     def construct_model(self):
-        dev = qml.device(self.dev_type, wires=self.n_qubits_)
+        dev = make_device(self.dev_type, wires=self.n_qubits_, backend=self.backend)
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def circuit(params, x):
             """
             The variational circuit taken from the plots
@@ -355,7 +360,7 @@ class DressedQuantumCircuitClassifierSeparable(DressedQuantumCircuitClassifier):
             x = self.output_transform(params, x)
             return x
 
-        if self.jit:
+        if self.jit and self.backend is None:
             dressed_circuit = jax.jit(dressed_circuit)
         self.forward = jax.vmap(dressed_circuit, in_axes=(None, 0))
         self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)

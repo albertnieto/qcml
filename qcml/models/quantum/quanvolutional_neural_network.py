@@ -22,6 +22,7 @@ import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
@@ -110,6 +111,8 @@ class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
         dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'
         qnode_kwargs (str): the key word arguments passed to the circuit qnode.
         random_state (int): Seed used for pseudorandom number generation.
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     def __init__(
@@ -131,6 +134,7 @@ class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
         scaling=1.0,
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
+        backend=None,
     ):
         # attributes that do not depend on data
         self.learning_rate = learning_rate
@@ -161,6 +165,7 @@ class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
         self.params_ = None  # Dictionary containing the trainable parameters
         self.scaler = None  # data scaler will be fitted on training data
         self.circuit = None
+        self.backend = backend
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -170,7 +175,7 @@ class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
         construct a random circuit to be used as a filter in the quanvolutional layer
         """
         wires = range(self.qkernel_shape**2)
-        dev = qml.device(self.dev_type, wires=wires)
+        dev = make_device(self.dev_type, wires=wires, backend=self.backend)
         weights = (
             jnp.pi
             * 2
@@ -185,7 +190,7 @@ class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
         # types and wires from `seed`, which would otherwise be 42 for every filter).
         layout_seed = int(self.rng_.integers(2**31 - 1))
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def circuit(x):
             """
             Apply a random circuit and return the probabilities of the output strings.
@@ -199,7 +204,7 @@ class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
 
         self.circuit = circuit
 
-        if self.jit:
+        if self.jit and self.backend is None:
             circuit = jax.jit(circuit)
         circuit = chunk_vmapped_fn(jax.vmap(circuit, in_axes=(0)), 0, self.max_vmap)
         return circuit
@@ -340,7 +345,7 @@ class QuanvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
             loss = jnp.mean(optax.sigmoid_binary_cross_entropy(vals, y))
             return loss
 
-        if self.jit:
+        if self.jit and self.backend is None:
             loss_fn = jax.jit(loss_fn)
 
         optimizer = optax.adam

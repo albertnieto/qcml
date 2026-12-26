@@ -23,6 +23,7 @@ from jax import numpy as jnp
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
@@ -91,6 +92,8 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
         dev_type (str): Wtring specifying the pennylane device type; e.g. 'default.qubit'
         qnode_kwargs (str): The keyword arguments passed to the circuit qnode
         scaling (float): Factor by which to scale the input data.
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
 
     """
 
@@ -108,6 +111,7 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
         scaling=1.0,
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit"},
+        backend=None,
     ):
         # attributes that do not depend on data
         self.n_examples_predict = n_examples_predict
@@ -134,15 +138,16 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
         self.n_features_ = None
         self.scaler = None  # data scaler will be fitted on training data
         self.circuit = None
+        self.backend = backend
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_model(self):
-        dev = qml.device(self.dev_type, wires=self.n_qubits_)
+        dev = make_device(self.dev_type, wires=self.n_qubits_, backend=self.backend)
         wires = range(self.n_qubits_)
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def circuit(params, x1, x2):
             qml.QAOAEmbedding(features=x1, weights=params["weights"], wires=wires)
             qml.adjoint(qml.QAOAEmbedding)(
@@ -154,7 +159,7 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
 
         self.circuit = circuit
 
-        if self.jit:
+        if self.jit and self.backend is None:
             circuit = jax.jit(circuit)
         overlaps = jax.vmap(circuit, in_axes=(None, 0, 0))
         chunked_overlaps = chunk_vmapped_fn(overlaps, start=1, max_vmap=self.max_vmap)
@@ -234,7 +239,7 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
             d_hs = -ab + 0.5 * (aa + bb)
             return 1 - d_hs
 
-        if self.jit:
+        if self.jit and self.backend is None:
             loss_fn = jax.jit(loss_fn)
 
         optimizer = optax.adam

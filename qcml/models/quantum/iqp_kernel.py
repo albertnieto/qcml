@@ -65,6 +65,8 @@ class IQPKernelClassifier(ClassifierMixin, BaseEstimator):
             scaling of single features done before the model. ``False`` uses the
             features as they are; choose it to tune the scaling outside the model, for example with
             ``feature_scaling`` in :func:`qcml.bench.run_benchmark`.
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     def __init__(
@@ -80,6 +82,7 @@ class IQPKernelClassifier(ClassifierMixin, BaseEstimator):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit", "diff_method": None},
         rescale=True,
+        backend=None,
     ):
         # attributes that do not depend on data
         self.repeats = repeats
@@ -100,6 +103,7 @@ class IQPKernelClassifier(ClassifierMixin, BaseEstimator):
         self.n_qubits_ = None
         self.scaler = None  # data scaler will be fitted on training data
         self.circuit = None
+        self.backend = backend
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -125,6 +129,7 @@ class IQPKernelClassifier(ClassifierMixin, BaseEstimator):
                 repeats=self.repeats,
                 feature_map=self.feature_map,
                 dev_type=self.dev_type,
+                backend=self.backend,
             )
         )
 

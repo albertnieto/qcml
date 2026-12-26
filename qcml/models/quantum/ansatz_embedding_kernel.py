@@ -21,6 +21,7 @@ import numpy as np
 import pennylane as qml
 from sklearn.base import BaseEstimator, ClassifierMixin
 
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn, input_scaler, make_kernel_classifier
 
@@ -65,6 +66,8 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
             scaling of single features done before the model. ``False`` uses the
             features as they are; choose it to tune the scaling outside the model, for example with
             ``feature_scaling`` in :func:`qcml.bench.run_benchmark`.
+        backend: qcml backend (a name or a ``Backend``) that runs the circuits
+            instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
     def __init__(
@@ -79,6 +82,7 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
         dev_type="default.qubit",
         qnode_kwargs={"interface": "jax-jit", "diff_method": None},
         rescale=True,
+        backend=None,
     ):
         # attributes that do not depend on data
         self.repeats = repeats
@@ -100,6 +104,7 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
         self.n_qubits_ = None
         self.scaler = None  # data scaler will be fitted on training data
         self.circuit = None
+        self.backend = backend
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -130,10 +135,10 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
 
         num_wires = self.n_qubits_
 
-        dev = qml.device(self.dev_type, wires=num_wires)
+        dev = make_device(self.dev_type, wires=num_wires, backend=self.backend)
         wires = dev.wires.tolist()
 
-        @qml.qnode(dev, **self.qnode_kwargs)
+        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
         def kernel_circuit(x):
             params = self.ansatz_params_
             ansatz(x[: self.n_qubits_], params, wires=wires)
@@ -143,7 +148,7 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
 
         self.circuit = kernel_circuit
 
-        if self.jit:
+        if self.jit and self.backend is None:
             kernel_circuit = jax.jit(kernel_circuit)
         return kernel_circuit
 
