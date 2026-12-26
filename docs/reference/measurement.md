@@ -1,6 +1,18 @@
 # Measurement, noise and errors
 
 ::: qcml.noise.NoiseModel
+
+::: qcml.noise.Channel
+
+::: qcml.noise.GateError
+
+::: qcml.noise.pauli_channel
+
+::: qcml.noise.depolarizing_channel
+
+::: qcml.noise.amplitude_damping_channel
+
+::: qcml.noise.thermal_relaxation_channel
 ::: qcml.measurement.group_qubit_wise
 ::: qcml.shadows.classical_shadows
 ::: qcml.shadows.estimate_pauli

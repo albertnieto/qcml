@@ -368,7 +368,12 @@ def probabilistic_error_cancellation(
         raise ValueError("bind the parameters of the circuit first")
     if int(samples) != samples or samples < 2:
         raise ValueError(f"samples must be an integer above 1, got {samples!r}")
-    if noise.amplitude_damping or noise.two_qubit_zz:
+    if (
+        noise.amplitude_damping
+        or noise.two_qubit_zz
+        or noise.errors
+        or noise.durations is not None
+    ):
         raise ValueError("only depolarizing noise can be cancelled")
     one = noise.depolarizing
     two = noise.two_qubit_depolarizing

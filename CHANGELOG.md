@@ -10,6 +10,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Noise: your own error channels (`Channel`, `GateError`), errors per gate and
+  per qubit, readout errors per qubit and direction, and gate durations, so that
+  `t1` and `t2` also act during gates and while qubits wait.
 - Your own backends: `register_backend`, entry points in the group
   `qcml.backends`, `available_backends` and `check_backend`.
 - A quantum circuit Born machine, a model that creates new data
