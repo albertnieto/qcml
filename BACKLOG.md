@@ -104,9 +104,9 @@ The rest of 0.3 and the later versions follow. 0.2.1 above is finished first.
   dependency. We may read it and copy or adapt its code (Apache 2.0). A copied
   file keeps its copyright header, says what we changed, and we pass on the
   notices in its `NOTICE` file.
-- realsv becomes the default backend in 1.0. All other backends, NumPy
-  included, are then optional. Nothing before 1.0 may require realsv, because it
-  is not public yet.
+- realsv is on hold and not part of this backlog. Any library, realsv included,
+  plugs in as your own backend (`register_backend`); nothing in qcml needs it.
+  We talk about it again when realsv is public.
 - Algorithms exist twice on purpose. qcml has them in Python, readable and
   able to run on any backend. realsv has its own fast versions in Rust. We may
   start the Python version from realsv or openQARP code. When both have an
@@ -285,13 +285,15 @@ The rules of "methods from papers" apply.
 - [x] A backend may simulate the noise itself (`Backend.apply_kraus`), so
       that fast backends such as realsv can be used.
 
-0.3 ends here. What was planned for it and is not done moved to 1.0.
+0.3 ends here (released as `v0.3.0`). What was planned for it and is not done is
+below.
 
-## 1.0
+## After 0.3
 
 Planned on 2026-12-26. The parts are done in this order, because each uses the
-one before. Only the last part waits for realsv to be public. The paper in
-`paper/` is left as it is until 1.0 is done; then it is polished and extended.
+one before, and all of them are done end to end. Finishing them does **not** mean
+releasing 1.0: then we audit and evaluate, and decide what comes next. The paper
+in `paper/` is left as it is until then.
 
 The rules of "Rules from 0.3 on" and "methods from papers" apply.
 
@@ -305,7 +307,20 @@ directly, so they cannot use another simulator or real hardware.
 - [ ] One benchmark tool: existing kernels and models run on any backend,
       without changing their results.
 
-### 2. Real quantum hardware
+### 2. More simulators as backends
+
+PennyLane and Qiskit are backends today. Each new one is an optional install and
+must pass `check_backend`.
+
+- [ ] Cirq (Google).
+- [ ] QuTiP, the physics library; it also serves as a second opinion for the
+      Lindblad and pulse simulations.
+- [ ] Qulacs (a fast simulator).
+
+qcml's circuits use qubits only. Qudits (more than two levels) would change the
+circuit description itself and are not planned yet.
+
+### 3. Real quantum hardware
 
 A device gives only measured counts, never the state, and answers after a wait.
 
@@ -322,7 +337,7 @@ A device gives only measured counts, never the state, and answers after a wait.
 - [ ] Tests without an account (simulated devices); one run on a real device,
       recorded with its date and device. Needs an account of the user.
 
-### 3. Features that other libraries have
+### 4. Features that other libraries have
 
 Found by comparing the released packages of sQUlearn, Qiskit Machine Learning,
 Qiboml and PennyLane with qcml on 2026-12-26.
@@ -346,7 +361,7 @@ Not planned unless asked for: continuous-variable (light) and qutrit circuits,
 tools for error-corrected computers, training of pulse shapes, and Keras or
 TensorFlow layers (PyTorch layers exist).
 
-### 4. A better and larger benchmark engine
+### 5. A better and larger benchmark engine
 
 Existing results must not change.
 
@@ -363,19 +378,9 @@ Existing results must not change.
 - [ ] A results file with a fixed format, and a report with tables and plots.
 - [ ] Published reference results that anyone can check.
 
-### 5. realsv and a stable library
+### 6. Audit and evaluation
 
-Starts only when realsv is public.
-
-- [ ] Qubit routing (SABRE), written in realsv, not in qcml.
-- [ ] A realsv function that applies any matrix to a density matrix, used by its
-      adapter for noise (`apply_kraus`).
-- [ ] realsv is the default backend.
-- [ ] PennyLane, Qiskit and NumPy become optional backends.
-- [ ] Remove `qcml.simulator`.
-- [ ] Fix the public names; from here on, breaking them needs a new major
-      version.
-
-## After 1.0
-
-- [ ] Polish, extend and improve the paper, including its comparison table.
+- [ ] Audit the whole library: correctness, names and arguments, docs, speed.
+- [ ] Evaluate what is missing, and decide about 1.0 (and about removing
+      `qcml.simulator`, which warns that it goes in 1.0).
+- [ ] Then polish, extend and improve the paper, including its comparison table.
