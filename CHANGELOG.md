@@ -56,7 +56,8 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
   `kernel="precomputed"`; a training matrix that is not symmetric is rejected.
 - `GridSearch` with `datasets=` skips a finished run only if the data and grid
   are the same, and says so. Result files made by 0.3.0 have no record of
-  these: the run is done again and the old file is renamed to `.csv.old` (#8).
+  these: the run is done again and the old file is renamed to `.csv.old` (then
+  `.old2`, ...), so no result is lost (#8).
 
 ### Fixed
 
@@ -67,7 +68,15 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
   before `fit`; so do `SVCCustom`, `KernelPerceptron` and
   `qcml.nn.ImageClassifier` (#14).
 - Image and tree models say which feature counts they can use (#15).
-- `KernelPerceptron` works with qcml kernels and any two labels (#16).
+- `KernelPerceptron` works with qcml kernels and any two labels, and
+  cross-validation works with `kernel="precomputed"` (#16).
+- `QuantumMetricLearner` gives the same predictions on every call. It used to
+  compare with other training examples each time, so `predict` could change.
+- The kernel layers of `KernelMLPClassifier` (`"k"`, `"ck"`) crashed and could
+  never be trained. They now work, and a row's prediction does not depend on
+  the other rows.
+- The benchmark rejects impossible numbers, such as `--cv 1` or negative
+  `--n-samples`, instead of printing a table of `nan` (#18).
 - `compute_gram_matrix` accepts a `functools.partial` kernel.
 - The benchmark command line reports wrong arguments and unreadable CSV files
   in one message; an empty grid is an error (#8, #18).

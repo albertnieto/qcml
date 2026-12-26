@@ -28,43 +28,46 @@ from sklearn.utils import check_array, check_X_y
 from sklearn.utils.multiclass import check_classification_targets
 from sklearn.utils.validation import check_is_fitted
 
+from qcml.kernels.classical import rbf_kernel
+
 logger = logging.getLogger(__name__)
 
 
 class CenterKernelLayer(nn.Module):
+    """``k(x, c)`` for each input ``x``; the centre ``c`` starts at a training input."""
+
     kernel_func: Callable
     kernel_params: dict
 
-    def __call__(self, x, rng):
-        if x.ndim == 1:
-            x = x.reshape(-1, 1)  # Reshape to (batch_size, 1)
-
-        batch_size, input_dim = x.shape
-
-        centers_idx = jax.random.choice(
-            rng, jnp.arange(x.shape[0]), shape=(batch_size,)
+    @nn.compact
+    def __call__(self, x):
+        center = self.param(
+            "center",
+            lambda key: jnp.asarray(x)[jax.random.randint(key, (), 0, x.shape[0])],
         )
-        centers = x[centers_idx]  # Shape: (batch_size, input_dim)
-
-        def compute_kernel(x_i, centers_i):
-            return self.kernel_func(x_i, centers_i, **self.kernel_params)
-
-        kernel_output = jax.vmap(compute_kernel, in_axes=(0, 0))(x, centers)
-
-        return kernel_output
+        return _kernel_column(self.kernel_func, self.kernel_params, x, center)
 
 
 class KernelMappingLayer(nn.Module):
+    """``k(x, w)`` for each input ``x``, with a trainable vector ``w``."""
+
     kernel_func: Callable
     kernel_params: dict
 
-    def __call__(self, x, w):
-        # Calculate kernel value between input x and weight vector w for each sample in the batch
-        kernel_output = jax.vmap(
-            lambda x_i: self.kernel_func(x_i, w, **self.kernel_params), in_axes=(0)
-        )(x)
+    @nn.compact
+    def __call__(self, x):
+        w = self.param("w", jax.nn.initializers.lecun_normal(), (1, x.shape[-1]))
+        return _kernel_column(self.kernel_func, self.kernel_params, x, w[0])
 
-        return kernel_output
+
+def _kernel_column(kernel_func, kernel_params, x, center):
+    """``k(x_i, center)`` for every row ``x_i``, as a column of shape ``(n, 1)``."""
+    kernel = rbf_kernel if kernel_func is None else kernel_func
+    params = dict(kernel_params)
+    module = getattr(kernel, "__module__", "")
+    if module.startswith("qcml.kernels.classical"):
+        params.setdefault("backend", "jax")
+    return jax.vmap(lambda x_i: kernel(x_i, center, **params))(x)[:, None]
 
 
 class KernelMLPClassifierModule(nn.Module):
@@ -102,18 +105,10 @@ class KernelMLPClassifierModule(nn.Module):
         self.layers = layers
         self.output_layer = nn.Dense(features=self.num_classes)
 
-    def __call__(self, x, rng=None):
-        if rng is None:
-            rng = self.make_rng("params")
-
-        for i, layer in enumerate(self.layers):
-            if isinstance(layer, CenterKernelLayer):
-                x = layer(x, rng=rng)
-            elif isinstance(layer, KernelMappingLayer):
-                w = self.param(
-                    f"w_{i}", jax.nn.initializers.lecun_normal(), (x.shape[-1],)
-                )
-                x = layer(x, w)
+    def __call__(self, x):
+        for layer in self.layers:
+            if isinstance(layer, (CenterKernelLayer, KernelMappingLayer)):
+                x = layer(x)
             else:
                 x = layer(x)
                 x = nn.relu(x)
@@ -129,8 +124,9 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
     - an ``int`` ``n``: a dense layer with ``n`` units and ReLU activation;
     - ``"k"``: a kernel layer that maps each input ``x`` to ``k(x, w)``, with a
       trainable vector ``w`` and ``k = kernel_func(..., **kernel_params)``;
-    - a string ending in ``"k"`` (e.g. ``"ck"``): a kernel layer that compares
-      each input with a randomly chosen input of the same batch.
+      it has one output per input;
+    - a string ending in ``"k"`` (e.g. ``"ck"``): the same, but the vector starts
+      at a randomly chosen training input (a "centre") and is then trained.
 
     The output is a dense layer with ``num_classes`` logits, trained with Adam
     on the softmax cross entropy. 10 % of the training data
@@ -144,7 +140,8 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
         learning_rate_init: Adam learning rate.
         num_classes: Number of output logits; at least the number of classes.
             ``None`` (default) takes the number of classes in ``y``.
-        kernel_func: Kernel used by kernel layers, from :mod:`qcml.kernels`.
+        kernel_func: Kernel used by kernel layers, from :mod:`qcml.kernels` or
+            written with JAX. ``None``: :func:`~qcml.kernels.rbf_kernel`.
         kernel_params: Keyword arguments for ``kernel_func``.
         max_iter: Maximum number of epochs.
         batch_size: Mini-batch size.
@@ -179,14 +176,14 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
         self.early_stopping_rounds = early_stopping_rounds
         self.validation_fraction = validation_fraction
 
-    def create_train_state(self, rng, input_shape):
+    def create_train_state(self, rng, sample):
         model = KernelMLPClassifierModule(
             hidden_layer_sizes=self.hidden_layer_sizes,
             num_classes=self.n_outputs_,
             kernel_func=self.kernel_func,
             kernel_params=self.kernel_params or {},
         )
-        params = model.init(rng, jnp.ones(input_shape))["params"]
+        params = model.init(rng, sample)["params"]
         tx = optax.adam(self.learning_rate_init)
         return (
             train_state.TrainState.create(apply_fn=model.apply, params=params, tx=tx),
@@ -195,9 +192,9 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
 
     @staticmethod
     @jax.jit
-    def train_step(state, batch, rng):
+    def train_step(state, batch):
         def loss_fn(params):
-            logits = state.apply_fn({"params": params}, batch["x"], rng=rng)
+            logits = state.apply_fn({"params": params}, batch["x"])
             loss = jnp.mean(
                 optax.softmax_cross_entropy(logits=logits, labels=batch["y"])
             )
@@ -209,8 +206,8 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
 
     @staticmethod
     @jax.jit
-    def eval_step(state, batch, rng):
-        logits = state.apply_fn({"params": state.params}, batch["x"], rng=rng)
+    def eval_step(state, batch):
+        logits = state.apply_fn({"params": state.params}, batch["x"])
         loss = jnp.mean(optax.softmax_cross_entropy(logits=logits, labels=batch["y"]))
         return loss
 
@@ -241,9 +238,8 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
             X_train, y_train, test_size=self.validation_fraction, random_state=42
         )
 
-        input_shape = (self.batch_size, X_train.shape[-1])
         rng = jax.random.PRNGKey(0)
-        state, model = self.create_train_state(rng, input_shape)
+        state, model = self.create_train_state(rng, X_train[: self.batch_size])
 
         best_loss = float("inf")
         best_state = None
@@ -276,8 +272,8 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
                         )
 
                 batch = {"x": batch_X, "y": batch_y}
-                rng, batch_rng = jax.random.split(rng)
-                state, loss_value = self.train_step(state, batch, batch_rng)
+                rng, _ = jax.random.split(rng)  # a new order next epoch
+                state, loss_value = self.train_step(state, batch)
                 epoch_loss += loss_value
 
             epoch_loss /= len(X_train) // self.batch_size
@@ -322,8 +318,7 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
                     batch_y = jnp.pad(batch_y, ((0, padding_size),), mode="constant")
 
             batch = {"x": batch_X, "y": batch_y}
-            rng = jax.random.PRNGKey(1)
-            loss = self.eval_step(state, batch, rng)
+            loss = self.eval_step(state, batch)
             total_loss += loss
             num_batches += 1
 
@@ -359,10 +354,7 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
                 logger.debug(f"Padded batch size to {batch_X.shape}")
 
             # Predict logits for the batch
-            rng = jax.random.PRNGKey(2)
-            batch_logits = self.model.apply(
-                {"params": self.state.params}, batch_X, rng=rng
-            )
+            batch_logits = self.model.apply({"params": self.state.params}, batch_X)
 
             logger.debug(f"batch_logits shape: {batch_logits.shape}")
 
@@ -410,6 +402,7 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
         super().__setstate__(state)
         if params is not None:
             self.state, self.model = self.create_train_state(
-                jax.random.PRNGKey(0), (self.batch_size, self.n_features_in_)
+                jax.random.PRNGKey(0),
+                jnp.ones((self.batch_size, self.n_features_in_)),
             )
             self.state = self.state.replace(params=params)

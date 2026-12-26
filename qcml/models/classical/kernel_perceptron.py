@@ -68,6 +68,12 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         """Check if the model is fitted."""
         return self.fitted
 
+    def __sklearn_tags__(self):
+        tags = super().__sklearn_tags__()
+        # With a kernel matrix, cross-validation must split rows and columns.
+        tags.input_tags.pairwise = self.kernel == "precomputed"
+        return tags
+
     def __sklearn_is_fitted__(self):
         return self.fitted
 

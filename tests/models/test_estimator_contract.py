@@ -88,9 +88,8 @@ def test_any_two_labels_and_lists(name):
     assert model.n_features_in_ == X.shape[1]
     proba = np.asarray(reference.predict_proba(X))
     np.testing.assert_allclose(np.asarray(model.predict_proba(X)), proba, atol=1e-6)
-    if name != "QuantumMetricLearner":  # draws new reference points on every call
-        expected = np.where(reference.predict(X) == 1, "yes", "no")
-        np.testing.assert_array_equal(model.predict(X), expected)
+    expected = np.where(reference.predict(X) == 1, "yes", "no")
+    np.testing.assert_array_equal(model.predict(X), expected)
 
 
 @pytest.mark.parametrize("name", EVERY)
@@ -215,3 +214,27 @@ def test_kitchen_sinks_on_a_backend_repeats_its_predictions():
     model = build("QuantumKitchenSinks").set_params(backend="pennylane").fit(X, y)
     np.testing.assert_allclose(model.transform(X), model.transform(X))
     np.testing.assert_allclose(model.predict_proba(X), model.predict_proba(X))
+
+
+@pytest.mark.parametrize("name", EVERY)
+def test_predictions_repeat_and_do_not_depend_on_the_other_rows(name):
+    X, y = _data(name)
+    model = build(name).fit(X, y)
+    if name == "QuantumMetricLearner":
+        model.set_params(n_examples_predict=3)  # fewer than a class holds
+    proba = np.asarray(model.predict_proba(X))
+    np.testing.assert_allclose(np.asarray(model.predict_proba(X)), proba, atol=1e-6)
+    np.testing.assert_allclose(
+        np.asarray(model.predict_proba(X[5:7])), proba[5:7], atol=1e-6
+    )
+    copy = pickle.loads(pickle.dumps(model))
+    np.testing.assert_allclose(np.asarray(copy.predict_proba(X)), proba, atol=1e-6)
+
+
+def test_three_class_metric_learner_predicts_the_same_every_time():
+    X = np.random.default_rng(0).uniform(-1, 1, size=(36, 4))
+    y = np.digitize(X[:, 0], [-0.3, 0.3])
+    model = M.QuantumMetricLearner(max_steps=5, n_examples_predict=4).fit(X, y)
+    first = model.predict_proba(X)
+    np.testing.assert_allclose(model.predict_proba(X), first)
+    np.testing.assert_array_equal(model.predict(X), model.classes_[first.argmax(1)])

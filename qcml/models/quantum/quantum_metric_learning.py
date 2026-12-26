@@ -80,7 +80,7 @@ class QuantumMetricLearner(QuantumClassifier):
     circuits for prediction.
 
     Args:
-        n_examples_predict (int): Number of examples from each class of the training set used for prediction.
+        n_examples_predict (int): Number of examples from each class of the training set used for prediction. They are chosen in ``fit``, so predictions repeat.
         n_layers (int): Number of layers used in the trainable embedding.
         convergence_interval (int): The number of loss values to consider to decide convergence.
         max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
@@ -256,6 +256,8 @@ class QuantumMetricLearner(QuantumClassifier):
 
         self.params_["examples_-1"] = A
         self.params_["examples_+1"] = B
+        # Fixes which examples predictions are compared with.
+        self.reference_seed_ = int(self.rng_.integers(1_000_000))
 
         return self
 
@@ -291,7 +293,7 @@ class QuantumMetricLearner(QuantumClassifier):
             n_examples,
             self.params_["examples_-1"],
             self.params_["examples_+1"],
-            [self.generate_key(), self.generate_key()],
+            jax.random.split(jax.random.PRNGKey(self.reference_seed_)),
         )
 
         predictions = []

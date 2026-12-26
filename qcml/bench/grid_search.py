@@ -59,6 +59,15 @@ def _fingerprint(arrays, *settings) -> str:
     return digest.hexdigest()
 
 
+def _backup_path(path: str) -> str:
+    """``path.old``, or ``path.old2`` and so on: a name that is still free."""
+    backup, number = f"{path}.old", 1
+    while os.path.exists(backup):
+        number += 1
+        backup = f"{path}.old{number}"
+    return backup
+
+
 def _same_run(result_filepath: str, fingerprint: str) -> bool:
     try:
         with open(result_filepath + ".fingerprint", encoding="utf-8") as f:
@@ -285,7 +294,8 @@ class GridSearch:
           seed, is skipped with a warning, so an interrupted run can resume.
           These are recorded in a ``.fingerprint`` file next to the CSV. If they
           differ, or there is no such file, the run is done again and the old
-          CSV is kept as ``<name>.csv.old``.
+          CSV is kept as ``<name>.csv.old`` (then ``.old2``, ``.old3``, ...;
+          no backup is overwritten).
 
         Returns:
             With ``return_best=False``: a list with the results of every
@@ -400,15 +410,16 @@ class GridSearch:
                         result_filepath,
                     )
                     return (None, None, None) if return_best else []
+                backup = _backup_path(result_filepath)
                 logger.warning(
                     "%s was made with other data, another grid or an older qcml. "
-                    "Running %s on %s again; the old file is now %s.old.",
+                    "Running %s on %s again; the old file is now %s.",
                     result_filepath,
                     classifier_name,
                     full_name,
-                    result_filepath,
+                    backup,
                 )
-                os.replace(result_filepath, result_filepath + ".old")
+                os.replace(result_filepath, backup)
 
         X_train, X_val, y_train, y_val = validate_input_data(
             X=X,

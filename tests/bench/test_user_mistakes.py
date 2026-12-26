@@ -101,3 +101,32 @@ def test_command_line_reports_an_unknown_backend_in_one_message(capsys):
         main(["--models", "SVC", "--datasets", "two_curves", "--backend", "nope"])
     assert error.value.code == 2
     assert "nope" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["--cv", "1"],
+        ["--n-samples", "-5"],
+        ["--n-samples", "0"],
+        ["--n-jobs", "0"],
+        ["--outer-cv", "1"],
+    ],
+)
+def test_command_line_rejects_impossible_numbers(arguments, capsys):
+    with pytest.raises(SystemExit) as error:
+        main(
+            ["--models", "SVC", "--datasets", "two_curves", "--seeds", "1", *arguments]
+        )
+    assert error.value.code == 2
+    assert "must" in capsys.readouterr().err
+
+
+def test_grid_search_never_overwrites_a_backup(tmp_path):
+    X = np.random.default_rng(0).uniform(-1, 1, (30, 3))
+    y = (X[:, 0] > 0).astype(int)
+    for C in (1.0, 2.0, 3.0):
+        search = GridSearch([SVC], {"C": [C]}, results_path=str(tmp_path))
+        search.run(datasets=[{"name": "d", "X": X, "y": y}])
+    backups = sorted(p.name.split(".csv")[1] for p in tmp_path.rglob("*.old*"))
+    assert backups == [".old", ".old2"]

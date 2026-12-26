@@ -578,8 +578,17 @@ def run_benchmark(
         raise ValueError(
             f"task must be 'classification' or 'regression', got {task!r}."
         )
-    if budget is not None and budget < 1:
-        raise ValueError(f"budget must be at least 1, got {budget}.")
+    for name, value, smallest in (
+        ("n_samples", n_samples, 2),
+        ("cv", cv, 2),
+        ("outer_cv", outer_cv, 2),
+        ("n_train", n_train, 1),
+        ("budget", budget, 1),
+    ):
+        if isinstance(value, numbers.Real) and value < smallest:
+            raise ValueError(f"{name} must be at least {smallest}, got {value}.")
+    if n_jobs == 0:
+        raise ValueError("n_jobs must not be 0: use None, a number or -1.")
     if n_workers is not None and n_workers < 1:
         raise ValueError(f"n_workers must be at least 1, got {n_workers}.")
     if time_limit is not None and not time_limit > 0:

@@ -114,3 +114,33 @@ def test_kernel_mlp_takes_the_number_of_classes_from_y():
     assert set(wide.predict(X)) <= {0, 1, 2}
     copy = pickle.loads(pickle.dumps(wide))
     np.testing.assert_allclose(copy.predict_proba(X), wide.predict_proba(X))
+
+
+@pytest.mark.parametrize("layers", [["k"], [8, "k"], ["k", 8], ["ck"], [8, "ck"]])
+def test_kernel_mlp_kernel_layers_train_and_judge_each_row_alone(layers):
+    X = np.random.default_rng(0).uniform(-1, 1, (64, 4))
+    y = np.where(X[:, 0] + X[:, 1] > 0, 1, -1)
+    model = M.KernelMLPClassifier(layers, max_iter=60, learning_rate_init=0.01)
+    assert model.fit(X, y).score(X, y) > 0.7
+    proba = model.predict_proba(X)
+    np.testing.assert_allclose(model.predict_proba(X[5:7]), proba[5:7], atol=1e-6)
+    copy = pickle.loads(pickle.dumps(model))
+    np.testing.assert_allclose(copy.predict_proba(X), proba, atol=1e-6)
+
+
+def test_mlp_with_a_kernel_layer_works():
+    X, y = _data()
+    model = M.MLPClassifierCustom([8], kernel_layer=True, num_classes=2, max_iter=30)
+    assert model.fit(X, y).predict(X).shape == y.shape
+
+
+def test_cross_validation_splits_a_precomputed_kernel_on_both_sides():
+    X, y = _data()
+    K = rbf_kernel(X, X)
+    model = M.KernelPerceptron(kernel="precomputed")
+    assert model.__sklearn_tags__().input_tags.pairwise
+    assert not M.KernelPerceptron().__sklearn_tags__().input_tags.pairwise
+    np.testing.assert_allclose(
+        cross_val_score(model, K, y, cv=3),
+        cross_val_score(M.KernelPerceptron(), X, y, cv=3),
+    )
