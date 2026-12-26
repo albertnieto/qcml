@@ -156,6 +156,45 @@ noise = NoiseModel(errors=[GateError(during_cx, ["cx"])])
 
 To solve it while pulses play, see [the hardware guide](hardware.md#pulses).
 
+### The noise of a real chip
+
+IBM publishes the measured errors of its chips. `noise_model_from_properties`
+turns such a file (or `backend.properties().to_dict()` from Qiskit) into a
+`NoiseModel`. A chip has only a few gates of its own, so the model refuses any
+other gate. This small made-up chip has two qubits:
+
+```python
+from qcml.calibration import noise_model_from_properties
+
+
+def number(name, value, unit=""):
+    return {"name": name, "value": value, "unit": unit}
+
+
+qubit = [number("T1", 100, "us"), number("T2", 80, "us"), number("readout_error", 0.02)]
+chip = {
+    "qubits": [qubit, qubit],
+    "gates": [
+        {
+            "gate": name,
+            "qubits": qubits,
+            "parameters": [
+                number("gate_error", error),
+                number("gate_length", length, "ns"),
+            ],
+        }
+        for name, qubits, error, length in [
+            ("sx", [0], 0.0002, 40),
+            ("cx", [0, 1], 0.008, 300),
+        ]
+    ],
+}
+noise = noise_model_from_properties(chip)
+# sx is rx(pi/2); rz is free
+native = Circuit(2, [("rx", (0,), 3.14159265 / 2), ("cx", (0, 1))])
+print(get_backend("pennylane").probabilities(native, noise=noise).round(3))
+```
+
 ### Noise for more qubits
 
 The exact simulation of noise stores a *density matrix* and stops at 12 qubits.

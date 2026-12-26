@@ -14,6 +14,8 @@
 
 ::: qcml.lindblad.relaxation_operators
 
+::: qcml.calibration.noise_model_from_properties
+
 ::: qcml.noise.pauli_channel
 
 ::: qcml.noise.depolarizing_channel

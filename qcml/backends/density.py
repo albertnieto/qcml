@@ -190,6 +190,7 @@ def _run(gates, branches: dict, noise: NoiseModel, ops) -> dict:
         elif name == "while":
             out = _loop(values[0], values[1], branches, noise, ops)
         else:
+            noise.check_gate(name, qubits)
             channels = noise.gate_channels(name, qubits)
             for key, state in branches.items():
                 state = ops.gate(state, name, qubits, values)
