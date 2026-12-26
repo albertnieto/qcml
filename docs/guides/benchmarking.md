@@ -169,6 +169,10 @@ print(results["best_params"])
 `standard` gives mean 0 and variance 1, `minmax` the range 0 to 1, `angle` the range
 0 to π. It multiplies the number of settings, so think about `budget` too.
 
+The quantum kernel classifiers rescale their inputs themselves, which undoes these
+choices. Give them `"rescale": [False]` in their grid to make `feature_scaling` work
+([details](models.md#rescaling-in-quantum-kernel-classifiers)).
+
 ## Long runs
 
 - `n_workers=4` runs 4 (model, dataset, seed) runs at the same time.

@@ -1,0 +1,10 @@
+model,mean_rank
+SVM (RBF),3.0833333333333335
+SVM (Matérn),3.5416666666666665
+Separable kernel,4.333333333333333
+IQP kernel,4.75
+Projected kernel,4.75
+Random forest,5.416666666666667
+ZZ kernel,5.791666666666667
+Logistic regression,6.291666666666667
+Gradient boosting,7.041666666666667
