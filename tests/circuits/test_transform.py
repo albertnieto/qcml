@@ -329,3 +329,17 @@ def test_simplify_does_not_move_gates_through(name):
     middle = ("measure", (0,), 0) if name == "measure" else ("barrier", (0,))
     circuit = Circuit(1, [("rz", (0,), 0.3), middle, ("rz", (0,), 0.3)])
     assert len(simplify(circuit).gates) == 3
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 5])
+def test_amplitudes_become_few_gates(n):
+    """Moettoenen et al.: at most ``2**(n+1) - 2n - 2`` CNOT gates."""
+    rng = np.random.default_rng(n)
+    state = rng.normal(size=2**n) + 1j * rng.normal(size=2**n)
+    state /= np.linalg.norm(state)
+    order = tuple(int(q) for q in rng.permutation(n))
+    circuit = Circuit(n, [("amplitudes", order, state)])
+    plain = decompose(circuit)
+    assert sum(g[0] == "cx" for g in plain.gates) <= 2 ** (n + 1) - 2 * n - 2
+    backend = get_backend("pennylane")
+    np.testing.assert_allclose(backend.state(plain), backend.state(circuit), atol=1e-9)

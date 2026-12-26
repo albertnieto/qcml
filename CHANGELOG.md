@@ -10,6 +10,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Your own backends: `register_backend`, entry points in the group
+  `qcml.backends`, `available_backends` and `check_backend`.
 - A quantum circuit Born machine, a model that creates new data
   (`qcml.algorithms.QuantumCircuitBornMachine`, after Liu and Wang, 2018).
 - A quantum autoencoder, which compresses quantum states into fewer qubits
@@ -76,6 +78,7 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Changed
 
+- `decompose` builds the `amplitudes` gate with far fewer gates.
 - qcml now stands for "Quantum Computational Methods Library".
 - The encodings and ansatze of `qcml.circuits` are imported when first used.
 - `classical_shadows` moved to `qcml.shadows`; `qcml.kernels` still has it and it
