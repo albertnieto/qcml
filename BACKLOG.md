@@ -245,7 +245,7 @@ Rules for every box:
 - [x] Fermion-to-qubit mappings, molecule energies, UCCSD.
 - [x] State preparation (uniform, GHZ, W, Dicke, any vector).
 - [x] Linear systems: HHL and VQLS.
-- [ ] Energy levels from a subspace: Krylov, subspace expansion, QSCI.
+- [x] Energy levels from a subspace: Krylov, subspace expansion, QSCI.
 - [ ] Shor's algorithm and quantum arithmetic.
 - [ ] Quantum natural gradient and SPSA (the change to `qcml/optim.py` is agreed
       with Agent A).
