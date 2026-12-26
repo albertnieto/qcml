@@ -237,8 +237,9 @@ class Backend(ABC):
             rho = self.density_matrix(circuit, params, noise)
             probs = np.clip(np.diagonal(rho, axis1=-2, axis2=-1).real, 0, None)
             if noise is not None and noise.readout:
+                errors = [noise.readout_of(q) for q in range(n)]
                 probs = np.apply_along_axis(
-                    density.flip_probabilities, -1, probs, noise.readout
+                    density.flip_probabilities, -1, probs, errors
                 )
         batch = probs.shape[:-1]
         lead = len(batch)
