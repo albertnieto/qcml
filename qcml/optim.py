@@ -163,12 +163,20 @@ def _natural_gradient(
 
 
 def _spsa(f: _Tracked, x, max_iterations: int, rate: float, size: float, seed: int):
-    """Spall's method: a slope from two calls in one random direction."""
+    """Spall's method: a slope from two calls in one random direction.
+
+    The gains of Spall (1998): ``a_k = a / (A + k + 1)**0.602`` and
+    ``c_k = c / (k + 1)**0.101``, with ``A`` a tenth of the steps, ``c = size``
+    and ``a`` such that the first gain ``a_0`` is ``rate``.
+    """
     rng = np.random.default_rng(seed)
-    for _ in range(max_iterations):
+    stability = 0.1 * max_iterations
+    for k in range(max_iterations):
+        gain = rate * ((stability + 1) / (stability + k + 1)) ** 0.602
+        reach = size / (k + 1) ** 0.101
         direction = rng.choice([-1.0, 1.0], size=len(x))
-        rise = f(x + size * direction) - f(x - size * direction)
-        x = x - rate * rise / (2 * size) * direction
+        rise = f(x + reach * direction) - f(x - reach * direction)
+        x = x - gain * rise / (2 * reach) * direction
     f(x)
 
 
@@ -201,17 +209,19 @@ def minimize(
         tol: Stop when an iteration improves by less than this.
         learning_rate: First step size of gradient descent, which is halved
             after a step that goes up; the fixed step size of
-            ``"natural_gradient"`` and ``"spsa"``.
+            ``"natural_gradient"``; the first step size of ``"spsa"``.
         warn: Raise a ``ConvergenceWarning`` if the limit was reached.
         metric: ``metric(x)`` returns the matrix of ``"natural_gradient"``, see
             :func:`~qcml.algorithms.metric_tensor`.
-        perturbation: How far ``"spsa"`` moves to measure a slope.
+        perturbation: How far ``"spsa"`` first moves to measure a slope. With
+            noisy functions, about the size of the noise.
         seed: Seed of the random directions of ``"spsa"``.
 
     ``"natural_gradient"`` is Eq. 13 of Stokes et al. (arXiv:1909.02108), who
     minimize half the energy: their step size is twice ``learning_rate``.
-    ``"spsa"`` is Eq. 2 of Gacon et al. (arXiv:2103.09232): two calls per step
-    whatever the number of variables, which suits noisy functions. It always
+    ``"spsa"`` is Spall's method (IEEE Trans. Aerosp. Electron. Syst. 34, 817,
+    1998): two calls per step whatever the number of variables, which suits
+    noisy functions. Step and probe shrink as that paper advises. It always
     runs ``max_iterations`` steps and then counts as converged.
 
     Returns:

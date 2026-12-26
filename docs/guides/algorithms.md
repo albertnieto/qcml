@@ -218,7 +218,7 @@ little. Two other ways to train:
   ([Stokes and others](https://arxiv.org/abs/1909.02108)).
 - `"spsa"` moves all parameters at once in a random direction, and needs only
   two energy measurements per step, however many parameters there are
-  ([Gacon and others](https://arxiv.org/abs/2103.09232), Eq. 2).
+  ([Spall](https://www.jhuapl.edu/SPSA/PDF-SPSA/Spall_Implementation_of_the_Simultaneous.PDF)).
 
 ```python
 from qcml.algorithms import vqe
@@ -230,8 +230,9 @@ print(vqe(energy, method="natural_gradient", max_iterations=1000).energy)
 print(vqe(energy, method="spsa", max_iterations=400).energy)
 ```
 
-Both use a fixed step size, `learning_rate`. If it is too large for the number of
-parameters, SPSA does not settle: try a smaller one.
+`learning_rate` is the step size. The natural gradient keeps it fixed; SPSA
+starts with it and takes smaller and smaller steps. If it is too large for the
+number of parameters, SPSA does not settle: try a smaller one.
 
 ## Growing the circuit: ADAPT-VQE
 
