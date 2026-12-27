@@ -49,6 +49,8 @@ from qcml.bench.benchmark import (
     _resolve_model,
     run_benchmark,
 )
+from qcml.bench.conditions import compare_backends, noisy_backends
+from qcml.noise import NoiseModel
 
 __all__ = ["load_experiment", "run_experiment"]
 
@@ -134,6 +136,24 @@ def _dataset(entry: dict, task: str, folder: Path) -> tuple[str, Any]:
     return entry.get("label", name), spec
 
 
+def _backends(data: dict) -> dict:
+    """The ``noise`` table of a file as backends."""
+    noise = data["noise"]
+    if not isinstance(noise, dict) or not all(
+        isinstance(value, dict) for value in noise.values()
+    ):
+        raise ValueError("noise is a table of tables: {label = {depolarizing = 0.01}}")
+    if "backend" in data:
+        raise ValueError("give either backend or noise")
+    models = {}
+    for label, settings in noise.items():
+        try:  # an empty table: no noise, only the limited shots
+            models[label] = NoiseModel(**settings) if settings else None
+        except TypeError as error:
+            raise ValueError(f"noise {label!r}: {error}") from None
+    return noisy_backends(models, shots=data.get("shots", 1024))
+
+
 def load_experiment(path: str | os.PathLike) -> dict[str, Any]:
     """Read an experiment file.
 
@@ -145,10 +165,14 @@ def load_experiment(path: str | os.PathLike) -> dict[str, Any]:
             ``name`` or ``csv`` (last column is the label), ``label`` and
             ``params``. Other keys are the arguments of
             :func:`~qcml.bench.benchmark.run_benchmark`, and ``results``, the
-            CSV file to write. Paths are relative to the experiment file.
+            CSV file to write. ``noise``, a table ``{label: NoiseModel
+            settings}``, with ``shots``, compares noisy simulations with the
+            exact one. Paths are relative to the experiment file.
 
     Returns:
-        Keyword arguments for :func:`~qcml.bench.benchmark.run_benchmark`.
+        Keyword arguments for :func:`~qcml.bench.benchmark.run_benchmark`,
+        or with ``noise`` for
+        :func:`~qcml.bench.conditions.compare_backends`.
 
     Raises:
         ValueError: For another file type, unknown keys or names, or two
@@ -163,7 +187,8 @@ def load_experiment(path: str | os.PathLike) -> dict[str, Any]:
         raise ValueError(f"an experiment file ends in .toml or .json: {path.name}")
     if not isinstance(data, dict):
         raise ValueError("an experiment file is a table of settings")
-    unknown = set(data) - {"models", "datasets", "results", *_SETTINGS}
+    others = {"models", "datasets", "results", "noise", "shots"}
+    unknown = set(data) - others - set(_SETTINGS)
     if unknown:
         raise ValueError(f"unknown settings: {sorted(unknown)}")
     missing = {"models", "datasets"} - set(data)
@@ -185,9 +210,19 @@ def load_experiment(path: str | os.PathLike) -> dict[str, Any]:
         ],
         "dataset",
     )
+    if "noise" in data:
+        out["backends"] = _backends(data)
+    elif "shots" in data:
+        raise ValueError("shots goes with a noise table")
     if "results" in data:
         out["results_path"] = path.parent / data["results"]
     return out
+
+
+def run_loaded(options: dict) -> pd.DataFrame:
+    """Run what :func:`load_experiment` returned."""
+    run = compare_backends if "backends" in options else run_benchmark
+    return run(**options)
 
 
 def run_experiment(path: str | os.PathLike, **overrides) -> pd.DataFrame:
@@ -200,6 +235,7 @@ def run_experiment(path: str | os.PathLike, **overrides) -> pd.DataFrame:
             the file, such as ``results_path`` or ``n_workers``.
 
     Returns:
-        The table of :func:`~qcml.bench.benchmark.run_benchmark`.
+        The table of :func:`~qcml.bench.benchmark.run_benchmark`, or with
+        ``noise`` of :func:`~qcml.bench.conditions.compare_backends`.
     """
-    return run_benchmark(**{**load_experiment(path), **overrides})
+    return run_loaded({**load_experiment(path), **overrides})

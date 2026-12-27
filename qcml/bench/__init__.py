@@ -25,6 +25,7 @@ from .checkpoint import (
     load_checkpoint,
     save_checkpoint,
 )
+from .conditions import compare_backends, noisy_backends
 from .experiment import load_experiment, run_experiment
 from .grid_search import GridSearch
 from .grids.kernel_grid import (
@@ -46,6 +47,8 @@ __all__ = [
     "run_benchmark",
     "load_experiment",
     "run_experiment",
+    "compare_backends",
+    "noisy_backends",
     "learning_curve",
     "summarize",
     "compare",

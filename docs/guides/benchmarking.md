@@ -224,6 +224,49 @@ such as `task`, `cv`, `budget` or `backend`. A misspelled key is an error, not
 ignored. With a `results` file, the settings and library versions are saved next
 to it, and runs already done are not repeated.
 
+## Noise, shots and real hardware
+
+A real quantum computer makes errors (*noise*), and it gives no exact numbers:
+each circuit is run a limited number of times (*shots*) and the results are
+counted. `compare_backends` runs the same benchmark under each condition, so you
+can see how much each model loses:
+
+```python
+from qcml.bench import compare_backends, noisy_backends, summarize, to_markdown
+from qcml.noise import NoiseModel
+
+backends = noisy_backends(
+    {
+        "shots only": None,
+        "noisy": NoiseModel(depolarizing=0.05, readout=0.03),
+    },
+    shots=200,
+)  # plus "ideal": exact, no noise
+results = compare_backends(
+    ["SVC", "IQPKernelClassifier"],
+    ["two_curves"],
+    backends,
+    seeds=[0, 1],
+    n_samples=30,
+    cv=2,
+)
+print(to_markdown(summarize(results)))
+```
+
+Training and testing both run on the noisy machine. The column `affected` is
+`False` for models that have no circuits to move, such as `SVC`. A few quantum
+models cannot run on a backend; they are warned about, because their scores
+would look immune to noise. To use a real computer, put a
+[`HardwareBackend`](real-hardware.md) in the dictionary; its limit on shots
+applies. Rankings and paired comparisons are made within one condition.
+
+In an experiment file, add:
+
+```toml
+shots = 500
+noise = { "shots only" = {}, noisy = { depolarizing = 0.05, readout = 0.03 } }
+```
+
 ## Another backend
 
 `backend=` runs the circuits of every quantum model on another **backend** (the

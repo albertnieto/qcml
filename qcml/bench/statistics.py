@@ -109,6 +109,11 @@ def rank_models(
     """
     from scipy.stats import friedmanchisquare, studentized_range
 
+    if "condition" in results and results["condition"].nunique() > 1:
+        raise ValueError(
+            "These results have several backends. Select one first, for "
+            'example results[results["condition"] == "ideal"].'
+        )
     if "n_train" in results and results["n_train"].nunique() > 1:
         raise ValueError("These results have several training sizes; select one.")
     models = list(dict.fromkeys(results["model"]))

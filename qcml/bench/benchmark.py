@@ -47,6 +47,7 @@ import sys
 import time
 import warnings
 from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -281,15 +282,21 @@ def _resolve_model(spec, task: str) -> tuple[Any, dict[str, list]]:
     return estimator, dict(grid)
 
 
-def _on_backend(estimator, backend):
-    """A copy of ``estimator`` whose qcml quantum models run on ``backend``."""
+def _backend_parameters(estimator) -> list[str]:
+    """The ``backend`` parameters of the qcml parts of ``estimator``."""
     params = estimator.get_params(deep=True)
-    changes = {}
+    keys = []
     for key in params:
         owner_key, _, name = key.rpartition("__")
         owner = params[owner_key] if owner_key else estimator
         if name == "backend" and type(owner).__module__.startswith("qcml."):
-            changes[key] = backend
+            keys.append(key)
+    return keys
+
+
+def _on_backend(estimator, backend):
+    """A copy of ``estimator`` whose qcml quantum models run on ``backend``."""
+    changes = dict.fromkeys(_backend_parameters(estimator), backend)
     if not changes:
         logger.info("%s does not use a backend", type(estimator).__name__)
         return estimator
@@ -619,6 +626,15 @@ def run_benchmark(
                 raise ValueError(_unknown_dataset(name, task))
 
     if results_path is not None:
+        # a machine's name alone does not say what was run on it
+        machine = {}
+        if getattr(backend, "counts_only", False):
+            noise = getattr(backend.device, "noise", None)
+            machine["machine"] = {
+                "shots": backend.shots,
+                "seed": getattr(backend.device, "seed", None),
+                "noise": None if noise is None else asdict(noise),
+            }
         update_record(
             results_path,
             {
@@ -641,6 +657,7 @@ def run_benchmark(
                 "budget": budget,
                 "n_train": n_train,
                 "backend": getattr(backend, "name", backend),
+                **machine,
             },
         )
     if backend is not None:
@@ -774,6 +791,11 @@ def learning_curve(
 
 
 def _one_size(results: pd.DataFrame) -> None:
+    if "condition" in results and results["condition"].nunique() > 1:
+        raise ValueError(
+            "These results have several backends. Select one first, for "
+            'example results[results["condition"] == "ideal"].'
+        )
     if "n_train" in results and results["n_train"].nunique() > 1:
         raise ValueError(
             "These results have several training sizes. Select one first, for "
@@ -790,9 +812,11 @@ def summarize(results: pd.DataFrame, metric: str = "test_score") -> pd.DataFrame
     ``n_failed``.
     """
     ok = results["error"].eq("")
-    keys = ["dataset", "n_train", "model"]
-    if "n_train" not in results:
-        keys.remove("n_train")
+    keys = [
+        key
+        for key in ("dataset", "n_train", "condition", "model")
+        if key in results or key in ("dataset", "model")
+    ]
     grouped = results.assign(ok=ok).groupby(keys, sort=False)
     summary = grouped[metric].agg(mean="mean", std="std")
     summary["std"] = summary["std"].fillna(0.0)
@@ -881,7 +905,7 @@ def to_markdown(summary: pd.DataFrame, digits: int = 3) -> str:
     metric = summary.attrs.get("metric", "").removeprefix("test_")
     higher_is_better = HIGHER_IS_BETTER.get(metric, True)
     models = list(dict.fromkeys(summary["model"]))
-    keys = ["dataset", "n_train"] if "n_train" in summary else ["dataset"]
+    keys = ["dataset"] + [k for k in ("n_train", "condition") if k in summary]
     lines = [
         "| " + " | ".join(keys + models) + " |",
         "|" + "---|" * (len(keys) + len(models)),
@@ -1002,7 +1026,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ]
         if given:
             parser.error(f"put {', '.join(given)} in the experiment file")
-        from qcml.bench.experiment import load_experiment
+        from qcml.bench.experiment import load_experiment, run_loaded
 
         options = load_experiment(args.experiment)
         if args.output is not None:
@@ -1010,7 +1034,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         for key in ("n_jobs", "n_workers"):
             if getattr(args, key) is not None:
                 options[key] = getattr(args, key)
-        results = run_benchmark(**options)
+        results = run_loaded(options)
         args.task = options.get("task", "classification")
         args.metrics = list(options.get("metrics", []))
         return _report(results, args)
@@ -1054,7 +1078,8 @@ def _report(results: pd.DataFrame, args) -> int:
     table[score] = [
         f"{m:.3f} ± {s:.3f}" for m, s in zip(table["mean"], table["std"], strict=True)
     ]
-    cols = ["dataset", "model", score, "n_runs", "n_failed"]
+    where = ["dataset"] + (["condition"] if "condition" in table else [])
+    cols = [*where, "model", score, "n_runs", "n_failed"]
     sys.stdout.write(table[cols].to_string(index=False) + "\n")
     for name in args.metrics:
         extra = summarize(results, metric=f"test_{name}")
@@ -1063,7 +1088,7 @@ def _report(results: pd.DataFrame, args) -> int:
             for m, s in zip(extra["mean"], extra["std"], strict=True)
         ]
         sys.stdout.write(
-            "\n" + extra[["dataset", "model", name]].to_string(index=False) + "\n"
+            "\n" + extra[[*where, "model", name]].to_string(index=False) + "\n"
         )
     if args.rank:
         try:
@@ -1079,7 +1104,13 @@ def _report(results: pd.DataFrame, args) -> int:
                 f"{ranking.critical_difference:.2f}\n"
             )
     if args.compare:
-        sys.stdout.write(compare(results, *args.compare).to_string(index=False) + "\n")
+        groups = [(None, results)]
+        if "condition" in results:
+            groups = list(results.groupby("condition", sort=False))
+        for condition, block in groups:
+            title = "" if condition is None else f"\n{condition}\n"
+            paired = compare(block, *args.compare)
+            sys.stdout.write(title + paired.to_string(index=False) + "\n")
     return 1 if table["n_runs"].eq(0).any() else 0
 
 

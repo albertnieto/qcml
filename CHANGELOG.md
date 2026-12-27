@@ -10,6 +10,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Benchmarks under noise, limited shots or on hardware:
+  `qcml.bench.compare_backends` and `noisy_backends`, and a `noise` table in
+  experiment files.
 - Experiment files: one TOML or JSON file describes a benchmark;
   `python -m qcml.bench --experiment file.toml` or `qcml.bench.run_experiment`.
 - `qcml.algorithms.spectrum`: the frequencies a data re-uploading circuit can
