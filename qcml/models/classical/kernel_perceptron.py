@@ -12,10 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import functools
+import warnings
+
 import jax
 import jax.numpy as jnp
+import numpy as np
 from jax import jit
 from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.utils import check_array, check_X_y
+from sklearn.utils.multiclass import check_classification_targets
+from sklearn.utils.validation import check_is_fitted
+
+from qcml.kernels.classical import rbf_kernel
+from qcml.utils.kernel import compute_gram_matrix
 
 
 class KernelPerceptron(ClassifierMixin, BaseEstimator):
@@ -23,7 +33,11 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
     Kernel Perceptron classifier.
 
     Parameters:
-    kernel (str or callable): The kernel function to use. If "precomputed", a precomputed kernel matrix is expected.
+    kernel (str or callable): ``"rbf"`` (default), which is
+        ``qcml.kernels.rbf_kernel`` with ``gamma=1 / n_features``; any kernel
+        ``k(x1, x2, **params)``; or ``"precomputed"``: then ``fit``
+        takes the symmetric matrix ``K[i, j] = k(x_i, x_j)`` and ``predict`` the
+        matrix between the new points and the training points.
     n_iter (int): Number of iterations for training. If -1, the algorithm will run until convergence or max_iter.
     random_state (int): Not used (training is deterministic). Kept for
         backward compatibility.
@@ -33,7 +47,7 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
 
     def __init__(
         self,
-        kernel="precomputed",
+        kernel="rbf",
         n_iter=-1,
         random_state=42,
         params=None,
@@ -54,14 +68,30 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         """Check if the model is fitted."""
         return self.fitted
 
-    def _compute_kernel_matrix(self, X):
-        """Compute the kernel matrix for the input data X."""
+    def __sklearn_tags__(self):
+        tags = super().__sklearn_tags__()
+        # With a kernel matrix, cross-validation must split rows and columns.
+        tags.input_tags.pairwise = self.kernel == "precomputed"
+        return tags
+
+    def __sklearn_is_fitted__(self):
+        return self.fitted
+
+    def _kernel_matrix(self, X1, X2):
+        """Kernel values between every row of ``X1`` and every row of ``X2``."""
+        params = self.params or {}
+        kernel = rbf_kernel if self.kernel == "rbf" else self.kernel
+        function = kernel
+        while isinstance(function, functools.partial):
+            function = function.func
+        module = getattr(function, "__module__", None) or type(function).__module__
+        if module.startswith("qcml."):
+            return jnp.asarray(compute_gram_matrix(X1, X2, kernel, **params))
 
         def kernel_func(x_, y_):
-            return self.kernel(x_, y_, **(self.params or {}))
+            return kernel(x_, y_, **params)
 
-        K = jax.vmap(lambda x: jax.vmap(lambda y: kernel_func(x, y))(X))(X)
-        return K
+        return jax.vmap(lambda x: jax.vmap(lambda y: kernel_func(x, y))(X2))(X1)
 
     @staticmethod
     @jit
@@ -92,30 +122,41 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         Fit the model to the training data.
 
         Parameters:
-        X (array): Training data.
-        y (array): Training labels.
+        X (array): Training data, or the kernel matrix with
+            ``kernel="precomputed"``.
+        y (array): Training labels: any two different values.
+
+        Raises:
+        ValueError: For NaN or infinite values, a number of classes other than
+            two, or a precomputed matrix that is not square and symmetric.
         """
-        # Store original labels for correct prediction transformation later
-        self.original_labels = jnp.unique(y)
-
-        # Transform labels 0 -> -1, 1 -> 1 if necessary
-        if jnp.array_equal(self.original_labels, jnp.array([0, 1])):
-            y_transformed = jnp.where(y == 0, -1, 1)
-        elif jnp.array_equal(self.original_labels, jnp.array([-1, 1])):
-            y_transformed = y
-        else:
-            raise ValueError("y should contain only 0 and 1, or -1 and 1.")
-
-        if not callable(self.kernel) and self.kernel != "precomputed":
-            raise ValueError("No valid kernel function provided.")
+        self.fitted = False
+        if not callable(self.kernel) and self.kernel not in ("rbf", "precomputed"):
+            raise ValueError(
+                f'kernel must be "rbf", "precomputed" or a function, got {self.kernel!r}.'
+            )
+        X, y = check_X_y(X, y, dtype=[np.float64, np.float32])
+        check_classification_targets(y)
+        classes = np.unique(y)
+        if len(classes) != 2:
+            raise ValueError(
+                f"KernelPerceptron needs exactly two classes, got {classes.tolist()}."
+            )
 
         if self.kernel == "precomputed":
-            if X.shape[0] != X.shape[1]:
-                raise ValueError("Precomputed kernel must be a square matrix")
-            K = X
+            _check_kernel_matrix(X)
+            K = jnp.asarray(X)
         else:
-            K = self._compute_kernel_matrix(X)
+            if self.kernel == "rbf" and _looks_like_kernel_matrix(X):
+                warnings.warn(
+                    "X is square and symmetric with ones on the diagonal, like a "
+                    "kernel matrix, but kernel='rbf' reads it as data. Pass "
+                    "kernel='precomputed' if it is a kernel matrix.",
+                    stacklevel=2,
+                )
+            K = self._kernel_matrix(X, X)
 
+        y_transformed = jnp.where(jnp.asarray(y == classes[1]), 1, -1)
         alpha = jnp.zeros(K.shape[0])
         converged = False
         iter_idx = 0
@@ -130,12 +171,12 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
                 alpha = alpha_new
                 iter_idx += 1
 
-        self.alpha = alpha
-
-        sv = self.alpha > 1e-5
-        self.alpha = self.alpha[sv]
-        self.sv = X[sv] if self.kernel != "precomputed" else jnp.arange(K.shape[0])[sv]
+        sv = np.asarray(alpha > 1e-5)
+        self.alpha = alpha[sv]
+        self.sv = X[sv] if self.kernel != "precomputed" else np.arange(K.shape[0])[sv]
         self.sv_y = y_transformed[sv]
+        self.classes_ = self.original_labels = classes
+        self.n_features_in_ = X.shape[1]
         self.fitted = True
         return self
 
@@ -149,42 +190,34 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         Returns:
         array: Projected values.
         """
+        check_is_fitted(self)
+        X = check_array(X, dtype=[np.float64, np.float32])
+        if X.shape[1] != self.n_features_in_:
+            raise ValueError(
+                f"X has {X.shape[1]} features, but KernelPerceptron is expecting "
+                f"{self.n_features_in_} features as input."
+            )
         if self.kernel == "precomputed":
-            y_predict = jnp.asarray(X)[:, self.sv] @ (self.alpha * self.sv_y)
-        elif callable(self.kernel):
-
-            def kernel_func(x_, y_):
-                return self.kernel(x_, y_, **(self.params or {}))
-
-            y_predict = jax.vmap(
-                lambda x: jnp.sum(
-                    self.alpha
-                    * self.sv_y
-                    * jax.vmap(lambda sv: kernel_func(x, sv))(self.sv)
-                )
-            )(X)
+            K = jnp.asarray(X)[:, self.sv]
         else:
-            raise ValueError("No valid kernel function provided.")
-        return y_predict
+            K = self._kernel_matrix(X, self.sv)
+        return K @ (self.alpha * self.sv_y)
 
     def predict(self, X):
         """
         Predict the class labels for the input data.
 
         Parameters:
-        X (array): Input data.
+        X (array): Input data. One sample may be given as a 1D array.
 
         Returns:
-        array: Predicted class labels.
+        array: Predicted class labels, taken from ``classes_``.
         """
-        X = jnp.atleast_2d(X)
-        decision_values = self.project(X)
-
-        # Transform back to the original label set
-        if jnp.array_equal(self.original_labels, jnp.array([0, 1])):
-            return jnp.where(decision_values >= 0, 1, 0)
-        elif jnp.array_equal(self.original_labels, jnp.array([-1, 1])):
-            return jnp.where(decision_values >= 0, 1, -1)
+        check_is_fitted(self)
+        if np.ndim(X) == 1:
+            X = np.reshape(X, (1, -1))
+        positive = np.asarray(self.project(X) >= 0)
+        return self.classes_[positive.astype(int)]
 
     def predict_proba(self, X):
         """
@@ -213,6 +246,33 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         Returns:
         float: Accuracy of the model.
         """
-        y_pred = self.predict(X)
-        accuracy = jnp.mean(y_pred == y)
-        return accuracy
+        return float(np.mean(self.predict(X) == np.asarray(y)))
+
+
+def _looks_like_kernel_matrix(X) -> bool:
+    """Square, symmetric, with a unit diagonal: what ``"precomputed"`` was given."""
+    return (
+        X.shape[0] == X.shape[1]
+        and np.allclose(X, X.T)
+        and np.allclose(np.diag(X), 1.0)
+    )
+
+
+def _check_kernel_matrix(K) -> None:
+    """A precomputed training matrix is square and symmetric.
+
+    Without the second check, data with as many samples as features would
+    silently be used as a kernel matrix.
+    """
+    hint = (
+        "kernel='precomputed' expects K[i, j] = k(x_i, x_j). To pass the data "
+        "itself, set a kernel, for example kernel=qcml.kernels.rbf_kernel."
+    )
+    if K.shape[0] != K.shape[1]:
+        raise ValueError(f"Precomputed kernel must be a square matrix. {hint}")
+    tolerance = 1e-5 * max(1.0, float(np.abs(K).max()))
+    if not np.allclose(K, K.T, rtol=0.0, atol=tolerance):
+        raise ValueError(
+            f"Precomputed kernel must be symmetric. {hint} For a kernel estimated "
+            "with random noise, pass (K + K.T) / 2."
+        )

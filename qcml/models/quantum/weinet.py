@@ -20,10 +20,9 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 import pennylane as qml
-from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.utils.validation import check_is_fitted
 
 from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.models.quantum._base import QuantumClassifier, image_size
 from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
@@ -52,7 +51,7 @@ def _filter_mask(filter_name):
     return np.array(_FILTER_MASKS[filter_name])
 
 
-class WeiNet(ClassifierMixin, BaseEstimator):
+class WeiNet(QuantumClassifier):
     """
     Quantum convolutional neural network from https://arxiv.org/abs/2104.06918v3  (see fig 2 of plots)
 
@@ -92,6 +91,17 @@ class WeiNet(ClassifierMixin, BaseEstimator):
         backend: qcml backend (a name or a ``Backend``) that runs the circuits
             instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
+
+    _compiled = ("circuit", "circuits", "forward", "chunked_forward")
+
+    def _check_n_features(self, n_features):
+        image_size(self, n_features, 3)
+
+    def _rebuild(self):
+        self.construct_unitaries()
+        self.construct_models()
+        self.forward = jax.vmap(self.forward_fn, in_axes=(None, 0))
+        self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
 
     def __init__(
         self,
@@ -134,10 +144,6 @@ class WeiNet(ClassifierMixin, BaseEstimator):
         self.width_ = None  # width of image data
         self.circuit = None
         self.backend = backend
-
-    def __sklearn_is_fitted__(self):
-        # params_ exists from the start, as None, until the model is fitted
-        return self.params_ is not None
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -267,7 +273,7 @@ class WeiNet(ClassifierMixin, BaseEstimator):
             / n_expvals,
         }
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y.
 
         Args:
@@ -308,21 +314,7 @@ class WeiNet(ClassifierMixin, BaseEstimator):
 
         return self
 
-    def predict(self, X):
-        """Predict labels for data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-
-        Returns:
-            y_pred (np.ndarray): Predicted labels of shape (n_samples,)
-        """
-        check_is_fitted(self)
-        predictions = self.predict_proba(X)
-        mapped_predictions = np.argmax(predictions, axis=1)
-        return np.take(self.classes_, mapped_predictions)
-
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data X.
 
         Args:
@@ -332,7 +324,6 @@ class WeiNet(ClassifierMixin, BaseEstimator):
             y_pred_proba (np.ndarray): Predicted label probabilities of shape
             (n_samples, n_classes)
         """
-        check_is_fitted(self)
         X = self.transform(X)
         p1 = jax.nn.sigmoid(self.chunked_forward(self.params_, X))
         predictions_2d = jnp.c_[1 - p1, p1]

@@ -61,7 +61,19 @@ qcml needs Python 3.11 or newer. Optional features are installed with
 | Extra | Adds | Install |
 | --- | --- | --- |
 | `torch` | PyTorch backend for kernels and the simulator | `pip install "qcml[torch]"` |
+| `nn` | Hybrid and quantum image networks, `qcml.nn` (PyTorch, schedulefree) | `pip install "qcml[nn]"` |
 | `viz` | Plotting helpers (matplotlib, seaborn) | `pip install "qcml[viz]"` |
+| `qiskit` | Qiskit backend and kernels from Qiskit circuits | `pip install "qcml[qiskit]"` |
+| `cirq` | Cirq backend | `pip install "qcml[cirq]"` |
+| `qutip` | QuTiP backend | `pip install "qcml[qutip]"` |
+| `qulacs` | Qulacs backend | `pip install "qcml[qulacs]"` |
+| `ibm` | Run on IBM quantum computers | `pip install "qcml[ibm]"` |
+| `braket` | Run on Amazon Braket devices | `pip install "qcml[braket]"` |
+| `chemistry` | More basis sets for molecule calculations | `pip install "qcml[chemistry]"` |
+| `bloch` | Bloch-sphere and state plots (Qiskit, QuTiP) | `pip install "qcml[bloch]"` |
+| `analysis` | Dimensionality reduction helpers (UMAP) | `pip install "qcml[analysis]"` |
+| `gpu` | GPU monitoring helpers | `pip install "qcml[gpu]"` |
+| `logging` | Extra log outputs (Slack, Dask) | `pip install "qcml[logging]"` |
 | `datasets` | Image datasets (MNIST, EuroSAT, DeepSat) | `pip install "qcml[datasets]"` |
 | `all` | Everything above and more | `pip install "qcml[all]"` |
 

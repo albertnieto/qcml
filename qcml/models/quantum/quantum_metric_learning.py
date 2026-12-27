@@ -20,11 +20,10 @@ import numpy as np
 import optax
 import pennylane as qml
 from jax import numpy as jnp
-from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
-from sklearn.utils.validation import check_is_fitted
 
 from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
@@ -60,7 +59,7 @@ def _random_pairs(A, B, key, batch_size):
     return A[idx_a], B[idx_b]
 
 
-class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
+class QuantumMetricLearner(QuantumClassifier):
     """
     Following https://arxiv.org/abs/2001.03622.
 
@@ -81,7 +80,7 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
     circuits for prediction.
 
     Args:
-        n_examples_predict (int): Number of examples from each class of the training set used for prediction.
+        n_examples_predict (int): Number of examples from each class of the training set used for prediction. They are chosen in ``fit``, so predictions repeat.
         n_layers (int): Number of layers used in the trainable embedding.
         convergence_interval (int): The number of loss values to consider to decide convergence.
         max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
@@ -140,10 +139,6 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
         self.scaler = None  # data scaler will be fitted on training data
         self.circuit = None
         self.backend = backend
-
-    def __sklearn_is_fitted__(self):
-        # params_ exists from the start, as None, until the model is fitted
-        return self.params_ is not None
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -212,7 +207,7 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
         weights = jax.random.normal(key=self.generate_key(), shape=shape) * 0.1
         self.params_ = {"weights": weights}
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y.
 
         Args:
@@ -261,21 +256,12 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
 
         self.params_["examples_-1"] = A
         self.params_["examples_+1"] = B
+        # Fixes which examples predictions are compared with.
+        self.reference_seed_ = int(self.rng_.integers(1_000_000))
 
         return self
 
-    def predict(self, X):
-        """Predict labels for batch of data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-        """
-        check_is_fitted(self)
-        predictions = self.predict_proba(X)
-        mapped_predictions = np.argmax(predictions, axis=1)
-        return np.take(self.classes_, mapped_predictions)
-
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data X using a batch of training examples.
         The examples are stored in the parameter dictionary.
 
@@ -286,7 +272,6 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
             y_pred_proba (np.ndarray): Predicted label probabilities of shape
             (n_samples, n_classes)
         """
-        check_is_fitted(self)
         if "examples_-1" not in self.params_:
             raise ValueError("Model cannot predict without fitting to data first.")
 
@@ -308,7 +293,7 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
             n_examples,
             self.params_["examples_-1"],
             self.params_["examples_+1"],
-            [self.generate_key(), self.generate_key()],
+            jax.random.split(jax.random.PRNGKey(self.reference_seed_)),
         )
 
         predictions = []

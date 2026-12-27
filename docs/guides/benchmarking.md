@@ -302,7 +302,8 @@ order of the runs, so those scores differ a little from a single-machine run.)
 A grid tries every combination of settings on all the training data.
 `search="halving"` first tries them all on a small part, keeps the best third,
 gives those three times more data, and repeats
-([Jamieson and Talwalkar](https://arxiv.org/abs/1502.07943)):
+([Jamieson and Talwalkar](https://arxiv.org/abs/1502.07943)). A small
+round still holds every class, and at least 20 training samples per fold:
 
 ```python
 from qcml.bench import run_benchmark
@@ -508,7 +509,10 @@ df.head()
 ## Resuming and parallel runs
 
 - **Resume.** With `datasets=`, a model and dataset whose CSV already exists is
-  skipped. Delete the file to run it again. For checkpoints inside one long
+  skipped with a warning, if the data, grid, `cv`, split and seed are unchanged
+  (they are recorded in a `.fingerprint` file next to the CSV). Otherwise it is
+  run again and the old CSV is renamed to `.csv.old`. Delete the file to run an
+  unchanged search again. For checkpoints inside one long
   search, see `qcml.bench.save_checkpoint` and `load_checkpoint`.
 - **Parallel.** `n_jobs=4` evaluates 4 combinations at once with joblib;
   `n_jobs=-1` uses every CPU. Do not combine this with models that already

@@ -18,10 +18,9 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import optax
-from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import StandardScaler
-from sklearn.utils.validation import check_is_fitted
 
+from qcml.models.quantum._base import QuantumClassifier, image_size
 from qcml.utils.model import train
 
 jax.config.update("jax_enable_x64", True)
@@ -57,7 +56,7 @@ def construct_cnn(output_channels, kernel_shape):
     return CNN()
 
 
-class ConvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
+class ConvolutionalNeuralNetwork(QuantumClassifier):
     r"""
     This implements a vanilla convolutional neural network (CNN) two-class classifier with JAX and flax
     (https://github.com/google/flax).
@@ -95,6 +94,16 @@ class ConvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
         scaling (float): Factor by which to scale the input data.
     """
 
+    _compiled = ("cnn", "forward")
+
+    def _check_n_features(self, n_features):
+        # Two 2x2 pooling layers need a side of at least 4.
+        image_size(self, n_features, 4)
+
+    def _rebuild(self):
+        self.cnn = construct_cnn(self.output_channels, self.kernel_shape)
+        self.forward = self.cnn
+
     def __init__(
         self,
         kernel_shape=3,
@@ -129,10 +138,6 @@ class ConvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
         self.params_ = None  # Dictionary containing the trainable parameters
         self.scaler = None  # data scaler will be fitted on training data
 
-    def __sklearn_is_fitted__(self):
-        # params_ exists from the start, as None, until the model is fitted
-        return self.params_ is not None
-
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
 
@@ -165,7 +170,7 @@ class ConvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
         # initialise the trainable parameters
         self.params_ = self.cnn.init(self.generate_key(), X)
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y.
 
         Args:
@@ -204,21 +209,7 @@ class ConvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
 
         return self
 
-    def predict(self, X):
-        """Predict labels for data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-
-        Returns:
-            y_pred (np.ndarray): Predicted labels of shape (n_samples,)
-        """
-        check_is_fitted(self)
-        predictions = self.predict_proba(X)
-        mapped_predictions = np.argmax(predictions, axis=1)
-        return np.take(self.classes_, mapped_predictions)
-
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data X.
 
         Args:
@@ -228,7 +219,6 @@ class ConvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
             y_pred_proba (np.ndarray): Predicted label probabilities of shape
             (n_samples, n_classes)
         """
-        check_is_fitted(self)
         X = self.transform(X)
         # get probabilities of y=1
         p1 = jax.nn.sigmoid(self.forward.apply(self.params_, X)[:, 0])

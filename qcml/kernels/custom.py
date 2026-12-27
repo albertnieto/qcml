@@ -59,6 +59,7 @@ import jax.numpy as jnp
 import numpy as np
 import pennylane as qml
 
+from qcml.kernels._shapes import pairwise
 from qcml.kernels.analysis import classical_shadows, shadow_gram
 from qcml.kernels.quantum_kernels import (
     DEFAULT_DEVICE,
@@ -200,7 +201,7 @@ def fidelity_kernel(
         return _fidelity_gram(states1, states2)
 
     def kernel(x1, x2, params=None):
-        return gram(jnp.atleast_2d(x1), jnp.atleast_2d(x2), params)[0, 0]
+        return pairwise(gram, x1, x2, params)
 
     return _with_gram(kernel, gram)
 
@@ -326,7 +327,7 @@ def noisy_fidelity_kernel(
         return K
 
     def kernel(x1, x2, params=None):
-        return gram(jnp.atleast_2d(x1), jnp.atleast_2d(x2), params)[0, 0]
+        return pairwise(gram, x1, x2, params)
 
     return _with_gram(kernel, gram)
 
@@ -416,7 +417,7 @@ def shadow_kernel(
         )
 
     def kernel(x1, x2, params=None):
-        return gram(jnp.atleast_2d(x1), jnp.atleast_2d(x2), params)[0, 0]
+        return pairwise(gram, x1, x2, params)
 
     return _with_gram(kernel, gram)
 
@@ -532,12 +533,12 @@ def projected_kernel(
         return jnp.exp(-gamma_factor * g * _squared_distances(F1, F2))
 
     def kernel(x1, x2, params=None):
-        if gamma is None:
+        if gamma is None and np.ndim(x2) < 2:
             raise ValueError(
                 "The pairwise form needs gamma: a single pair carries no information "
                 "about the data. Pass gamma, or use kernel.gram_matrix."
             )
-        return gram(jnp.atleast_2d(x1), jnp.atleast_2d(x2), params)[0, 0]
+        return pairwise(gram, x1, x2, params)
 
     kernel.features = features
     return _with_gram(kernel, gram)

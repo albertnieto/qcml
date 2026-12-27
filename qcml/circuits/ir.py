@@ -28,7 +28,8 @@ merged across them.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import operator
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -182,12 +183,42 @@ def _check_matrix(matrix, n_qubits: int) -> None:
         raise error
 
 
+def _check_angle(name: str, value) -> None:
+    """A number, a batch of numbers or a :class:`Parameter`, and finite."""
+    if isinstance(value, Parameter):
+        return
+    numbers = _numbers(value)
+    if numbers is None:  # traced by JAX: there are no numbers to check yet
+        return
+    if numbers.dtype.kind not in "iufc" or not np.all(np.isfinite(numbers)):
+        raise ValueError(f"{name!r} needs finite numbers, got {value!r}")
+
+
+def _qubits(name: str, qubits) -> tuple:
+    """``qubits`` as a tuple of integers."""
+    if isinstance(qubits, str) or not isinstance(qubits, Iterable):
+        raise ValueError(
+            f"{name!r}: give the qubits as a tuple, for example (0,), got {qubits!r}"
+        )
+    try:
+        return tuple(operator.index(q) for q in qubits)
+    except TypeError:
+        raise ValueError(
+            f"{name!r}: qubit numbers must be integers, got {qubits!r}"
+        ) from None
+
+
 def _check_values(name: str, qubits: tuple, values: tuple) -> None:
     n_qubits, n_values = GATES[name]
     if n_qubits is not None and len(qubits) != n_qubits:
         raise ValueError(f"{name!r} acts on {n_qubits} qubits, got {len(qubits)}")
     if n_values is not None and len(values) != n_values:
         raise ValueError(f"{name!r} takes {n_values} value(s), got {len(values)}")
+    if name in _NEGATE or name in ("u", "cu"):
+        for value in values:
+            _check_angle(name, value)
+    elif name in ("pauli_rot", "delay"):
+        _check_angle(name, values[0])
     if name == "pauli_rot":
         word = values[1]
         if len(word) != len(qubits) or set(word) - set("IXYZ"):
@@ -284,7 +315,7 @@ def _checked(gates, n_qubits: int, top: bool) -> tuple:
         name, qubits, *values = gate
         if name not in GATES:
             raise ValueError(f"unknown gate {name!r}")
-        qubits = tuple(int(q) for q in qubits)
+        qubits = _qubits(name, qubits)
         if len(set(qubits)) != len(qubits):
             raise ValueError(f"{name!r} repeats a qubit: {qubits}")
         if any(q < 0 or q >= n_qubits for q in qubits):
@@ -414,6 +445,9 @@ class Circuit:
                 f"the circuit needs {self.n_params} parameter(s), "
                 f"got shape {params.shape}"
             )
+        numbers = _numbers(params)
+        if numbers is not None and not np.all(np.isfinite(numbers)):
+            raise ValueError("the circuit parameters must be finite numbers")
         return params
 
     def resolved(self, params):

@@ -233,7 +233,7 @@ class SVCCustom(_KernelModel, ClassifierMixin, BaseEstimator):
 
     def fit(self, X, y):
         """Compute the training kernel matrix and fit the SVC on it."""
-        X = np.asarray(X, dtype=float)
+        X = check_array(X, dtype=float)
         self._prepare_kernel(X)
         self.svc_ = SVC_base(
             C=self.C,

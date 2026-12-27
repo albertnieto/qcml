@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "qcml"
-version = "0.3.0"
+version = "0.3.1"
 description = "Quantum Computational Methods Library: circuits on several backends, variational algorithms, quantum machine learning and fair benchmarks."
 readme = "README.md"
 license = "Apache-2.0"
@@ -35,15 +35,17 @@ classifiers = [
 ]
 # Core dependencies: everything needed for kernels, models and the benchmark engine.
 dependencies = [
-    "numpy>=1.26",
-    "scipy>=1.11",
-    "scikit-learn>=1.4",
-    "pandas>=2.1",
+    # The lower bounds are recent releases that support Python 3.11. The CI job
+    # "Oldest supported versions" installs exactly these.
+    "numpy>=2.4",
+    "scipy>=1.17",
+    "scikit-learn>=1.9",
+    "pandas>=2.3",
     # PennyLane <=0.45 calls jax.core.is_concrete, which JAX 0.11 removed.
-    "jax>=0.4.30,<0.11",
-    "optax>=0.2.2",
-    "flax>=0.8.5",
-    "pennylane>=0.42",
+    "jax>=0.10.2,<0.11",
+    "optax>=0.2.9",
+    "flax>=0.12.8",
+    "pennylane>=0.45.1",
 ]
 
 [project.optional-dependencies]

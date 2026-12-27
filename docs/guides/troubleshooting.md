@@ -1,16 +1,5 @@
 # Troubleshooting
 
-## `ValueError: ... supports binary labels -1 and 1`
-
-Quantum models need the labels `-1` and `1`. Convert:
-
-```python
-import numpy as np
-
-y = np.array([0, 1, 1, 0])
-y = 2 * y - 1  # from 0/1 to -1/1
-```
-
 ## `ConvergenceWarning: Model ... has not converged`
 
 Training stopped at `max_steps` before the loss settled. The model keeps the
@@ -78,7 +67,9 @@ pins `jax<0.11`; install it with `pip install "jax<0.11"`.
 ## `GridSearch` skips my run
 
 With `datasets=`, a result file that already exists is skipped (so that
-stopped runs can resume). Delete the CSV, or change `results_path`.
+stopped runs can resume), with a warning. This happens only if the data, the
+grid, `cv`, the split and the seed are the same as before. Delete the CSV, or
+change `results_path`, to run it again.
 
 ## A model raises an error inside `GridSearch`
 

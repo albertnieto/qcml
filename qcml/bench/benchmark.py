@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import numbers
 import os
 import sys
 import time
@@ -58,6 +59,7 @@ import pandas as pd
 from sklearn.base import clone, is_classifier, is_regressor
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import get_scorer_names
 from sklearn.model_selection import (
     GridSearchCV,
     KFold,
@@ -76,7 +78,7 @@ from qcml.bench.record import describe, update_record
 from qcml.bench.statistics import holm, rank_models
 from qcml.bench.workers import run_in_workers
 from qcml.data.registry import REGISTRY, REGRESSION_REGISTRY
-from qcml.metrics import HIGHER_IS_BETTER, compute_metrics
+from qcml.metrics import HIGHER_IS_BETTER, METRICS, compute_metrics
 
 logger = logging.getLogger(__name__)
 
@@ -438,14 +440,14 @@ def _fit_and_score(
         "error_score": "raise",
     }
     if search_method == "halving":
-        from sklearn.experimental import enable_halving_search_cv  # noqa: F401
-        from sklearn.model_selection import HalvingGridSearchCV
+        from qcml.bench.halving import HalvingSearch
 
-        search = HalvingGridSearchCV(
+        search = HalvingSearch(
             model,
             candidates,
+            classification=task == "classification",
+            ordered=ordered,
             random_state=seed,
-            return_train_score=False,  # never used, and it costs time
             **shared,
         )
     else:
@@ -618,7 +620,8 @@ def run_benchmark(
             (then the seed changes only the train/test split). With more than two
             classes, the qcml quantum models are trained one-vs-rest (one model
             per class, see :class:`qcml.bench.multiclass.OneVsRest`).
-        seeds: One run per seed. The seed sets the data, the split and the
+        seeds: One run per seed; a number ``n`` means the seeds ``0`` to
+            ``n - 1``. The seed sets the data, the split and the
             model's ``random_state`` (when the model has one).
         n_samples: Number of points generated per dataset.
         cv: Number of cross-validation folds used to choose settings on the
@@ -713,12 +716,39 @@ def run_benchmark(
         raise ValueError(
             f"task must be 'classification' or 'regression', got {task!r}."
         )
-    if budget is not None and budget < 1:
-        raise ValueError(f"budget must be at least 1, got {budget}.")
+    for name, value, smallest in (
+        ("n_samples", n_samples, 2),
+        ("cv", cv, 2),
+        ("outer_cv", outer_cv, 2),
+        ("n_train", n_train, 1),
+        ("budget", budget, 1),
+    ):
+        if isinstance(value, numbers.Real) and value < smallest:
+            raise ValueError(f"{name} must be at least {smallest}, got {value}.")
+    if n_jobs == 0:
+        raise ValueError("n_jobs must not be 0: use None, a number or -1.")
     if search not in ("grid", "halving"):
         raise ValueError(f"search must be 'grid' or 'halving', got {search!r}.")
     if n_workers is not None and n_workers < 1:
         raise ValueError(f"n_workers must be at least 1, got {n_workers}.")
+    if time_limit is not None and not time_limit > 0:
+        raise ValueError(f"time_limit must be above 0 seconds, got {time_limit}.")
+    if isinstance(seeds, numbers.Integral):
+        seeds = range(seeds)
+    seeds = list(seeds)
+    if not seeds:
+        raise ValueError("Give at least one seed: seeds is empty.")
+    for name in metrics:
+        if name not in METRICS and name not in get_scorer_names():
+            raise ValueError(
+                f"Unknown metric {name!r}. Use one of qcml.metrics.METRICS "
+                f"({', '.join(sorted(METRICS))}) or a scikit-learn scoring name."
+            )
+    if results_path is not None and not Path(results_path).parent.is_dir():
+        raise ValueError(
+            f"Cannot write {results_path}: the directory "
+            f"{Path(results_path).parent} does not exist."
+        )
     if cost and n_jobs not in (None, 1):
         raise ValueError(
             "cost=True needs n_jobs=1: circuits run in other processes cannot "
@@ -1087,7 +1117,17 @@ def to_markdown(summary: pd.DataFrame, digits: int = 3) -> str:
 
 
 def _load_csv_dataset(path: str):
-    arr = np.loadtxt(path, delimiter=",", ndmin=2)
+    try:
+        arr = np.loadtxt(path, delimiter=",", ndmin=2)
+    except ValueError as exc:
+        raise ValueError(
+            f"Cannot read {path}: it must hold only comma-separated numbers, with "
+            f"no header and no text labels ({exc})."
+        ) from exc
+    if arr.shape[0] == 0 or arr.shape[1] < 2:
+        raise ValueError(
+            f"Cannot read {path}: it needs rows with at least one feature and a label."
+        )
     return arr[:, :-1], arr[:, -1]
 
 
@@ -1197,7 +1237,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.merge:
         from qcml.bench.shards import merge_results
 
-        results = merge_results(args.merge, args.output)
+        try:
+            results = merge_results(args.merge, args.output)
+        except (ValueError, OSError) as exc:  # arguments or files
+            parser.error(str(exc))
         args.cost = "peak_memory_mb" in results
         args.metrics = [
             name.removeprefix("test_")
@@ -1229,18 +1272,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error(f"put {', '.join(given)} in the experiment file")
         from qcml.bench.experiment import load_experiment, run_loaded
 
-        options = load_experiment(args.experiment)
-        if args.output is not None:
-            options["results_path"] = args.output
-        for key in ("n_jobs", "n_workers"):
-            if getattr(args, key) is not None:
-                options[key] = getattr(args, key)
-        if args.shard is not None:
-            options["shard"] = args.shard
-        if args.cost:
-            options["cost"] = True
-        args.cost = options.get("cost", False)
-        results = run_loaded(options)
+        try:
+            options = load_experiment(args.experiment)
+            if args.output is not None:
+                options["results_path"] = args.output
+            for key in ("n_jobs", "n_workers"):
+                if getattr(args, key) is not None:
+                    options[key] = getattr(args, key)
+            if args.shard is not None:
+                options["shard"] = args.shard
+            if args.cost:
+                options["cost"] = True
+            args.cost = options.get("cost", False)
+            results = run_loaded(options)
+        except (ValueError, OSError, ImportError) as exc:  # arguments or files
+            parser.error(str(exc))
         args.task = options.get("task", "classification")
         args.metrics = list(options.get("metrics", []))
         return _report(results, args)
@@ -1252,28 +1298,31 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.datasets is None:
         args.datasets = ["friedman1" if regression else "linearly_separable"]
     datasets: dict[str, Any] = {} if args.csv_data else {d: d for d in args.datasets}
-    for path in args.csv_data:
-        datasets[os.path.basename(path)] = _load_csv_dataset(path)
-    results = run_benchmark(
-        args.models,
-        datasets,
-        seeds=range(args.seeds),
-        n_samples=args.n_samples,
-        cv=args.cv,
-        n_jobs=args.n_jobs,
-        results_path=args.output,
-        metrics=args.metrics,
-        task=args.task,
-        outer_cv=args.outer_cv,
-        budget=args.budget,
-        feature_scaling=args.feature_scaling,
-        n_workers=args.n_workers,
-        time_limit=args.time_limit,
-        backend=args.backend,
-        cost=args.cost,
-        search=args.search,
-        shard=args.shard,
-    )
+    try:
+        for path in args.csv_data:
+            datasets[os.path.basename(path)] = _load_csv_dataset(path)
+        results = run_benchmark(
+            args.models,
+            datasets,
+            seeds=args.seeds,
+            n_samples=args.n_samples,
+            cv=args.cv,
+            n_jobs=args.n_jobs,
+            results_path=args.output,
+            metrics=args.metrics,
+            task=args.task,
+            outer_cv=args.outer_cv,
+            budget=args.budget,
+            feature_scaling=args.feature_scaling,
+            n_workers=args.n_workers,
+            time_limit=args.time_limit,
+            backend=args.backend,
+            cost=args.cost,
+            search=args.search,
+            shard=args.shard,
+        )
+    except (ValueError, OSError, ImportError) as exc:  # arguments or files
+        parser.error(str(exc))
     return _report(results, args)
 
 

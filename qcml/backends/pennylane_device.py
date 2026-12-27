@@ -21,6 +21,8 @@ runs it.
 
 from __future__ import annotations
 
+import hashlib
+
 import numpy as np
 import pennylane as qml
 
@@ -104,6 +106,9 @@ class BackendDevice(qml.devices.Device):
         backend: A backend name or a :class:`~qcml.backends.base.Backend`.
         wires: Number of qubits.
         seed: Seed for circuits that are sampled with shots.
+        repeatable: ``True`` draws the same samples every time the same circuit
+            is run, like a PennyLane device seeded with a JAX key. ``False``
+            draws new samples on every run.
 
     Example:
         >>> import pennylane as qml
@@ -116,10 +121,13 @@ class BackendDevice(qml.devices.Device):
         1.0
     """
 
-    def __init__(self, backend, wires: int, seed: int | None = 0):
+    def __init__(
+        self, backend, wires: int, seed: int | None = 0, repeatable: bool = False
+    ):
         super().__init__(wires=wires)
         self.backend = get_backend(backend) if isinstance(backend, str) else backend
         self._rng = np.random.default_rng(seed)
+        self._key = seed if repeatable else None
 
     def preprocess_transforms(self, execution_config=None):
         """Split batches and reduce every circuit to gates the backend knows."""
@@ -217,8 +225,8 @@ class BackendDevice(qml.devices.Device):
     def _measure(self, run: _OneRun, measurement, shots):
         qubits = [self.wires.index(w) for w in measurement.wires]
         name = type(measurement).__name__
-        seed = int(self._rng.integers(2**31))
         if name == "SampleMP":
+            seed = self._sample_seed(run.circuit)
             bits = self.backend.sample(run.circuit, shots=shots, seed=seed)
             return bits[:, qubits] if qubits else bits
         if shots is not None:
@@ -230,6 +238,19 @@ class BackendDevice(qml.devices.Device):
         if name == "ExpectationMP":
             return self._expectation(run, measurement.obs)
         raise ValueError(f"BackendDevice cannot measure {name}")
+
+    def _sample_seed(self, circuit: Circuit) -> int:
+        """The seed for one sampled run."""
+        if self._key is None:
+            return int(self._rng.integers(2**31))
+        # Made from the key and the gates, so it does not depend on which
+        # circuits were run before or on how they were batched.
+        digest = hashlib.sha256(np.asarray(self._key).tobytes())
+        for gate in circuit.gates:
+            for part in gate:
+                array = isinstance(part, np.ndarray)
+                digest.update(part.tobytes() if array else repr(part).encode())
+        return int.from_bytes(digest.digest()[:4], "little") % 2**31
 
     def _expectation(self, run: _OneRun, observable):
         if observable.name == "Projector":
@@ -258,13 +279,15 @@ def make_device(dev_type: str, wires, backend=None, **kwargs):
         wires: Number of qubits.
         backend: A qcml backend (name or object) to run the circuits on instead.
         **kwargs: Passed to ``qml.device``; ``seed`` also to the backend device.
+            A JAX random key as ``seed`` makes sampling repeatable.
     """
     if backend is None:
         return qml.device(dev_type, wires=wires, **kwargs)
     seed = kwargs.get("seed", 0)
-    if seed is not None and not isinstance(seed, int):
+    repeatable = seed is not None and not isinstance(seed, int)
+    if repeatable:
         seed = [int(v) for v in np.asarray(seed).ravel()]  # a JAX random key
-    return BackendDevice(backend, wires, seed=seed)
+    return BackendDevice(backend, wires, seed=seed, repeatable=repeatable)
 
 
 def qnode_settings(qnode_kwargs: dict, backend=None) -> dict:

@@ -81,6 +81,7 @@ import pennylane as qml
 from qcml.backends import get_backend
 from qcml.backends.base import expectation_of_state
 from qcml.kernels import feature_maps
+from qcml.kernels._shapes import pairwise
 
 logger = logging.getLogger(__name__)
 jax.config.update("jax_enable_x64", True)
@@ -122,6 +123,15 @@ def _as_matrix(X) -> jnp.ndarray:
             f"Expected a 2D array of shape (n_samples, n_features), got {X.shape}."
         )
     return X
+
+
+def _check_same_features(x1, x2) -> None:
+    """Both inputs of a kernel must have the same number of features."""
+    n1, n2 = (np.shape(x)[-1] if np.ndim(x) else 1 for x in (x1, x2))
+    if n1 != n2:
+        raise ValueError(
+            f"The two inputs have different numbers of features: {n1} and {n2}."
+        )
 
 
 def _map_in_chunks(fn: Callable, X: jnp.ndarray) -> jnp.ndarray:
@@ -180,16 +190,16 @@ def _product_fidelity_gram(states1: jnp.ndarray, states2: jnp.ndarray) -> jnp.nd
 def _with_gram_matrix(gram_fn: Callable) -> Callable:
     """Attach ``gram_fn`` to a pairwise kernel as ``kernel.gram_matrix``."""
 
+    @functools.wraps(gram_fn)
+    def gram_matrix(X1, X2, *args, **kwargs):
+        _check_same_features(X1, X2)
+        return gram_fn(X1, X2, *args, **kwargs)
+
     def decorator(kernel: Callable) -> Callable:
-        kernel.gram_matrix = gram_fn
+        kernel.gram_matrix = gram_matrix
         return kernel
 
     return decorator
-
-
-def _pairwise(gram_fn: Callable, x1, x2, **params):
-    """Evaluate a kernel on one pair of vectors through its Gram function."""
-    return gram_fn(jnp.atleast_2d(x1), jnp.atleast_2d(x2), **params)[0, 0]
 
 
 # --------------------------------------------------------------------------- #
@@ -280,7 +290,7 @@ def separable_kernel(
         >>> float(separable_kernel(x, x))
         1.0
     """
-    return _pairwise(
+    return pairwise(
         _separable_gram,
         x1,
         x2,
@@ -355,7 +365,7 @@ def angle_embedding_kernel(
         >>> round(float(angle_embedding_kernel(np.array([0.0]), np.array([np.pi / 2]))), 6)
         0.5
     """
-    return _pairwise(
+    return pairwise(
         _angle_gram, x1, x2, rotation=rotation, scale=scale, backend=backend
     )
 
@@ -368,6 +378,15 @@ def _amplitude_states(X, pad_with: float, normalize: bool):
         X, ((0, 0), (0, 2**n_qubits - n_features)), constant_values=pad_with
     )
     norms = jnp.linalg.norm(states, axis=1, keepdims=True)
+    try:
+        has_zero = bool(np.any(np.asarray(norms) == 0))
+    except jax.errors.TracerArrayConversionError:
+        has_zero = False  # cannot check traced values
+    if has_zero:
+        raise ValueError(
+            "Amplitude embedding needs a vector that is not all zeros: a quantum "
+            "state has length 1."
+        )
     if not normalize:
         try:
             unit = np.allclose(np.asarray(norms), 1.0, atol=1e-7)
@@ -429,7 +448,7 @@ def amplitude_embedding_kernel(
         >>> round(float(amplitude_embedding_kernel(np.array([1.0, 0.0]), np.array([1.0, 1.0]))), 6)
         0.5
     """
-    return _pairwise(
+    return pairwise(
         _amplitude_gram, x1, x2, pad_with=pad_with, normalize=normalize, backend=backend
     )
 
@@ -571,7 +590,7 @@ def iqp_embedding_kernel(
         >>> round(float(iqp_embedding_kernel(x, x)), 6)
         1.0
     """
-    return _pairwise(
+    return pairwise(
         _iqp_gram,
         x1,
         x2,
@@ -750,7 +769,7 @@ def pauli_feature_map_kernel(
         >>> round(float(pauli_feature_map_kernel(x, x, paulis=("X", "YZ"))), 6)
         1.0
     """
-    return _pairwise(
+    return pairwise(
         _pauli_gram,
         x1,
         x2,
@@ -788,7 +807,7 @@ def z_feature_map_kernel(x1, x2, repeats: int = 2, scale: float = 1.0, backend=N
     Returns:
         A scalar in ``[0, 1]``.
     """
-    return _pairwise(_z_gram, x1, x2, repeats=repeats, scale=scale, backend=backend)
+    return pairwise(_z_gram, x1, x2, repeats=repeats, scale=scale, backend=backend)
 
 
 def _zz_gram(
@@ -838,7 +857,7 @@ def zz_feature_map_kernel(
     Returns:
         A scalar in ``[0, 1]``.
     """
-    return _pairwise(
+    return pairwise(
         _zz_gram,
         x1,
         x2,
@@ -955,7 +974,7 @@ def hardware_efficient_kernel(
         >>> round(float(hardware_efficient_kernel(x, x)), 6)
         1.0
     """
-    return _pairwise(
+    return pairwise(
         _hardware_efficient_gram,
         x1,
         x2,
@@ -1074,7 +1093,7 @@ def covariant_kernel(
         >>> round(float(covariant_kernel(x, x)), 6)
         1.0
     """
-    return _pairwise(
+    return pairwise(
         _covariant_gram,
         x1,
         x2,
@@ -1452,13 +1471,13 @@ def projected_quantum_kernel(
     Raises:
         ValueError: If ``gamma`` is not given, or a setting is unknown.
     """
-    if gamma is None:
+    if gamma is None and np.ndim(x2) < 2:
         raise ValueError(
             "projected_quantum_kernel(x1, x2) needs an explicit gamma. To use the "
             "data-dependent default of Huang et al., compute the whole matrix with "
             "projected_quantum_kernel.gram_matrix(X1, X2) or compute_gram_matrix."
         )
-    return _pairwise(
+    return pairwise(
         _projected_gram,
         x1,
         x2,

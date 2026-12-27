@@ -15,7 +15,9 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
+from sklearn.neighbors import KNeighborsRegressor
 from sklearn.svm import SVC
 
 from qcml.bench import run_benchmark
@@ -81,3 +83,39 @@ def test_command_line_and_wrong_name(capsys):
     assert main([*arguments, "--search", "halving"]) == 0
     with pytest.raises(ValueError, match="halving"):
         _run(search="random")
+
+
+def test_halving_never_trains_on_one_class_only():
+    # seed 1 failed with "got 1 class" (#22)
+    result = run_benchmark(
+        ["SVC"], ["linearly_separable"], seeds=range(5), search="halving"
+    )
+    assert result["error"].eq("").all()
+
+
+def test_halving_keeps_a_very_rare_class():
+    X = np.random.default_rng(0).uniform(-1, 1, (120, 3))
+    y = np.where(np.arange(120) % 15 == 0, 1, 0)
+    result = run_benchmark(["SVC"], {"rare": (X, y)}, seeds=range(5), search="halving")
+    assert result["error"].eq("").all()
+
+
+def test_halving_trains_on_enough_samples_for_neighbours():
+    grid = {"n_neighbors": [3, 5, 7, 9, 11], "weights": ["uniform", "distance"]}
+    result = run_benchmark(
+        {"knn": (KNeighborsRegressor(), grid)},
+        ["friedman1"],
+        task="regression",
+        seeds=range(3),
+        search="halving",
+    )
+    assert result["error"].eq("").all()
+
+
+def test_halving_on_data_in_time_order_keeps_both_classes():
+    X = np.random.default_rng(0).uniform(-1, 1, (160, 3))
+    y = (np.arange(160) // 20) % 2  # long runs of one class
+    result = run_benchmark(
+        ["SVC"], {"runs": (X, y)}, seeds=[0], ordered=True, search="halving"
+    )
+    assert result["error"].eq("").all()

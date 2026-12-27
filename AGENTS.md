@@ -105,10 +105,11 @@ tools/                    developer scripts, not shipped in the wheel
 ## Rules that keep the library correct
 
 1. **Kernels are pairwise and reduce over the last axis.** A kernel takes two
-   vectors of shape `(n_features,)` and returns a scalar. Use
+   vectors of shape `(n_features,)` and returns a scalar; two matrices give the
+   Gram matrix `(n1, n2)`, which `SVC(kernel=...)` needs. Classical kernels use
    `sum(..., axis=-1)` (not `np.dot` / plain `sum`) so batched inputs
-   `(..., n_features)` broadcast. `KernelLayer`, `SVCCustom` and the tests rely
-   on this.
+   `(..., n_features)` broadcast, and are wrapped in `check_inputs`; quantum
+   kernels go through `qcml.kernels._shapes.pairwise`.
 2. **Every classical kernel exists in all three backends with the same
    signature and the same maths.** Add a test case in
    `tests/kernels/test_classical_kernels.py::REFERENCE_CASES` that checks the
@@ -133,8 +134,12 @@ tools/                    developer scripts, not shipped in the wheel
    in `_`; never create shared mutable objects (estimators, dicts you mutate)
    as default arguments — build them in `fit` (see `make_kernel_classifier`
    in `qcml/utils/model.py`). `sklearn.base.clone(model)` must work.
-6. **Quantum models use labels `-1` and `1`.** Validate input with
-   `raise ValueError(...)`, not `assert` (asserts vanish under `python -O`).
+6. **Quantum models inherit `QuantumClassifier`**
+   (`qcml/models/quantum/_base.py`). It accepts any labels, more than two
+   classes, and handles input checks and pickling; a model implements `_fit`
+   (labels `-1` and `1`) and `_predict_proba`, and lists compiled circuits in
+   `_compiled`. Validate input with `raise ValueError(...)`, not `assert`
+   (asserts vanish under `python -O`).
 7. **Non-convergence is a warning, not an error.** `qcml.utils.model.train`
    emits `ConvergenceWarning` and returns the parameters, like scikit-learn.
 8. **Reproducibility**: functions that use randomness accept a seed

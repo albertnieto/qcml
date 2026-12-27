@@ -31,6 +31,8 @@ from typing import Any
 
 import numpy as np
 
+from qcml.kernels._shapes import pairwise
+
 __all__ = ["realsv_fidelity_kernel", "realsv_projected_kernel", "require_realsv"]
 
 
@@ -77,7 +79,7 @@ def realsv_fidelity_kernel(feature_map="iqp", n_qubits: int | None = None, **opt
         return qml.fidelity_gram(feature_map, X1, X2, n_qubits=n_qubits, **options)
 
     def kernel(x1, x2):
-        return gram(np.atleast_2d(x1), np.atleast_2d(x2))[0, 0]
+        return pairwise(gram, x1, x2)
 
     return _attach(kernel, gram)
 
@@ -117,11 +119,11 @@ def realsv_projected_kernel(
         )
 
     def kernel(x1, x2):
-        if gamma is None:
+        if gamma is None and np.ndim(x2) < 2:
             raise ValueError(
                 "A single pair has no data to set the bandwidth: pass gamma=..., "
                 "or use kernel.gram_matrix(X1, X2)."
             )
-        return gram(np.atleast_2d(x1), np.atleast_2d(x2))[0, 0]
+        return pairwise(gram, x1, x2)
 
     return _attach(kernel, gram)

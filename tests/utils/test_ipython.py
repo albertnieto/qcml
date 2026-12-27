@@ -15,6 +15,9 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
+
 import pytest
 
 pytest.importorskip("IPython")
@@ -39,3 +42,9 @@ def test_the_command_is_added_to_a_notebook(monkeypatch):
     monkeypatch.setattr(ipython, "display", shown.append)
     ipython.scroll_output("120px")
     assert "max-height: 120px" in shown[0].data
+
+
+def test_import_in_a_fresh_interpreter_outside_ipython():
+    # issue #20: a new process, so that nothing has imported IPython before
+    code = "from qcml.utils.ipython import scroll_output"
+    subprocess.run([sys.executable, "-c", code], check=True)

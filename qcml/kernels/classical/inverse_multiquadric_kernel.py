@@ -12,9 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ._backend import get_backend
+from ._backend import check_inputs, get_backend
 
 
+@check_inputs
 def inverse_multiquadric_kernel(x1, x2, backend="numpy", c=1.0, beta=0.5):
     """Inverse multiquadric kernel.
 

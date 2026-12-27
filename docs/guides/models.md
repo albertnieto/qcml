@@ -12,12 +12,20 @@ X, y = generate_two_curves(60, 2, 3, 0.1, 0.01, random_state=0)
 X_train, X_test, y_train, y_test = X[:45], X[45:], y[:45], y[45:]
 
 model = DataReuploadingClassifier(n_layers=2, random_state=0)
-model.fit(X_train, y_train)  # y_train must hold -1 and 1
+model.fit(X_train, y_train)  # any labels, two or more classes
 model.score(X_test, y_test)
 ```
 
 !!! info "Before you fit a quantum model"
-    - Labels must be `-1` and `1` (`y = 2 * y - 1` for 0/1 labels).
+    - Any labels work (numbers or text); `classes_` lists them. With more than
+      two classes, one copy of the model is trained per class, so it takes that
+      many times longer.
+    - `X` must be a 2D table of finite numbers. Image models need square
+      images: `WeiNet` 9, 16, 25, ... features, `ConvolutionalNeuralNetwork`
+      16, 25, 36, ..., `QuanvolutionalNeuralNetwork` 4, 9, 16, ... (below 25
+      it warns, because the image is too small to learn from).
+      `TreeTensorClassifier` and `IQPVariationalClassifier` need at least 2.
+    - A fitted model can be saved with `pickle`.
     - Most models use **one qubit per feature**. Memory and time grow as
       `2**n_features`. Keep to about 10–15 features.
     - Variational models train with Adam for up to `max_steps` steps. If the
@@ -150,7 +158,7 @@ side with [`run_benchmark`](benchmarking.md) and `task="regression"`.
 | `SVC` | scikit-learn SVC with RBF kernel by default; use `kernel="precomputed"` to pass your own kernel matrix |
 | `SVCCustom` | SVM with a kernel from `qcml.kernels`: `SVCCustom(kernel="laplacian", gamma=0.5)` |
 | `LinearSVC`, `Perceptron`, `MLPClassifier` | scikit-learn models with qcml's benchmark defaults |
-| `PerceptronCustom`, `KernelPerceptron` | Perceptrons that accept any two labels |
+| `PerceptronCustom`, `KernelPerceptron` | Perceptrons that accept any two labels. `KernelPerceptron` uses an RBF kernel by default; use `kernel="precomputed"` to pass your own kernel matrix |
 | `KernelMLPClassifier` | Neural network with kernel layers (`"k"`, `"ck"`) |
 
 The benchmark also accepts four strong scikit-learn classifiers by name, each

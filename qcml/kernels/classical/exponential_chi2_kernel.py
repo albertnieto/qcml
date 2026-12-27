@@ -12,9 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ._backend import get_backend
+from ._backend import check_inputs, get_backend
 
 
+@check_inputs
 def exponential_chi2_kernel(x1, x2, backend="numpy", gamma=1.0):
     """Exponential chi-squared kernel.
 

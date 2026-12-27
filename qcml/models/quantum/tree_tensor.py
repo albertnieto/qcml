@@ -18,17 +18,16 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 import pennylane as qml
-from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.utils.validation import check_is_fitted
 
 from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
 
 
-class TreeTensorClassifier(ClassifierMixin, BaseEstimator):
+class TreeTensorClassifier(QuantumClassifier):
     r"""
     Tree tensor network classifier from https://arxiv.org/abs/2011.06258v2 (see figure 1)
 
@@ -58,6 +57,12 @@ class TreeTensorClassifier(ClassifierMixin, BaseEstimator):
         backend: qcml backend (a name or a ``Backend``) that runs the circuits
             instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
+
+    def _check_n_features(self, n_features):
+        if n_features < 2:
+            raise ValueError(
+                f"TreeTensorClassifier needs at least 2 features, got {n_features}."
+            )
 
     def __init__(
         self,
@@ -94,10 +99,6 @@ class TreeTensorClassifier(ClassifierMixin, BaseEstimator):
         self.params_ = None  # Dictionary containing the trainable parameters
         self.circuit = None
         self.backend = backend
-
-    def __sklearn_is_fitted__(self):
-        # params_ exists from the start, as None, until the model is fitted
-        return self.params_ is not None
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -186,7 +187,7 @@ class TreeTensorClassifier(ClassifierMixin, BaseEstimator):
         bias = 0.1 * jax.random.normal(shape=(1,), key=self.generate_key())
         self.params_ = {"weights": weights, "bias": bias}
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y.
 
         Args:
@@ -218,21 +219,7 @@ class TreeTensorClassifier(ClassifierMixin, BaseEstimator):
 
         return self
 
-    def predict(self, X):
-        """Predict labels for data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-
-        Returns:
-            y_pred (np.ndarray): Predicted labels of shape (n_samples,)
-        """
-        check_is_fitted(self)
-        predictions = self.predict_proba(X)
-        mapped_predictions = np.argmax(predictions, axis=1)
-        return np.take(self.classes_, mapped_predictions)
-
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data X.
 
         Args:
@@ -242,7 +229,6 @@ class TreeTensorClassifier(ClassifierMixin, BaseEstimator):
             y_pred_proba (np.ndarray): Predicted label probabilities of shape
             (n_samples, n_classes)
         """
-        check_is_fitted(self)
         X = self.transform(X)
         predictions = self.chunked_forward(self.params_, X)
         # The circuit value plus the trainable bias can leave [-1, 1]; clip it so the

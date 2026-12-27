@@ -138,9 +138,25 @@ Every classical kernel takes `backend="numpy"` (default), `"jax"` or `"torch"`
 and returns an array of that backend. A backend is only imported when you ask
 for it.
 
-Classical kernels **reduce over the last axis**, so they also work on
-batches: `rbf_kernel(X[:, None, :], Y[None, :, :])` returns the whole matrix.
-Write your own kernels the same way (use `sum(..., axis=-1)`).
+Every kernel, classical or quantum, takes vectors or matrices:
+
+| You give | You get |
+| --- | --- |
+| two vectors | one number |
+| two matrices, one point per row | the Gram matrix: `K[i, j] = k(X[i], Y[j])` |
+| a vector and a matrix | one number per row of the matrix |
+
+So a kernel can go straight into scikit-learn:
+
+```python
+from sklearn.svm import SVC
+from qcml.kernels import rbf_kernel
+
+SVC(kernel=rbf_kernel)
+```
+
+If you write your own classical kernel, reduce over the last axis
+(`sum(..., axis=-1)`), so that it works on batches too.
 
 ## Using a kernel in a model
 

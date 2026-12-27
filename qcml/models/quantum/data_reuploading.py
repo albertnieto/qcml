@@ -20,18 +20,17 @@ import numpy as np
 import optax
 import pennylane as qml
 from jax import numpy as jnp
-from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
-from sklearn.utils.validation import check_is_fitted
 
 from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn, train
 
 jax.config.update("jax_enable_x64", True)
 
 
-class DataReuploadingClassifier(ClassifierMixin, BaseEstimator):
+class DataReuploadingClassifier(QuantumClassifier):
     r"""
     Data reuploading classifier from https://arxiv.org/abs/1907.02085. Here we code the 'multi-qubit classifier'.
     The model consists of layers of trainable data encoding unitaries. Each subsequent sequence of 3 elements of
@@ -121,10 +120,6 @@ class DataReuploadingClassifier(ClassifierMixin, BaseEstimator):
         self.scaler = None  # data preprocessing
         self.circuit = None
         self.backend = backend
-
-    def __sklearn_is_fitted__(self):
-        # params_ exists from the start, as None, until the model is fitted
-        return self.params_ is not None
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(100000))
@@ -234,7 +229,7 @@ class DataReuploadingClassifier(ClassifierMixin, BaseEstimator):
         alphas = jnp.ones(shape=(2, self.observable_weight))
         self.params_ = {"thetas": thetas, "omegas": omegas, "alphas": alphas}
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y.
 
         Args:
@@ -294,18 +289,7 @@ class DataReuploadingClassifier(ClassifierMixin, BaseEstimator):
 
         return self
 
-    def predict(self, X):
-        """Predict labels for batch of data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-        """
-        check_is_fitted(self)
-        predictions = self.predict_proba(X)
-        mapped_predictions = np.argmax(predictions, axis=1)
-        return np.take(self.classes_, mapped_predictions)
-
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data X.
 
         Args:
@@ -315,7 +299,6 @@ class DataReuploadingClassifier(ClassifierMixin, BaseEstimator):
             y_pred_proba (np.ndarray): Predicted label probabilities of shape
             (n_samples, n_classes)
         """
-        check_is_fitted(self)
         X = self.transform(X)
         predictions = self.chunked_forward(self.params_, X)
         predictions = jnp.mean(
@@ -497,7 +480,7 @@ class DataReuploadingClassifierNoCost(DataReuploadingClassifier):
     on the predicted class probabilities.
     """
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y.
 
         Args:

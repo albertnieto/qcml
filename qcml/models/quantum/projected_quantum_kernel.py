@@ -16,18 +16,17 @@
 import time
 
 import numpy as np
-from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.utils.validation import check_is_fitted
 
 from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.kernels.quantum_kernels import (
     default_projected_gamma,
     projected_quantum_features,
 )
+from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.model import input_scaler, make_kernel_classifier
 
 
-class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
+class ProjectedQuantumKernel(QuantumClassifier):
     r"""Projected quantum kernel classifier (Huang et al., 2021, arXiv:2011.01938).
 
     The kernel is
@@ -84,6 +83,11 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
         backend: qcml backend (a name or a ``Backend``) that runs the circuits
             instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
+
+    _compiled = ()
+
+    def _rebuild(self):
+        pass
 
     def __init__(
         self,
@@ -157,7 +161,7 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
         """
         return self._rbf(self._features(X1), self._features(X2))
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the classifier on data ``X`` and labels ``y`` in ``{-1, 1}``.
 
         Args:
@@ -211,7 +215,7 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
             raise ValueError("Model cannot predict without fitting to data first.")
         return self._kernel_from_features(self._features(self.transform(X)))
 
-    def predict(self, X):
+    def _predict(self, X):
         """Predict labels for data ``X``.
 
         Args:
@@ -220,10 +224,9 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
         Returns:
             np.ndarray: Predicted labels of shape ``(n_samples,)``.
         """
-        check_is_fitted(self)
         return self.classifier_.predict(self._test_kernel(X))
 
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data ``X``.
 
         This may be inconsistent with ``predict``; see the scikit-learn
@@ -235,7 +238,6 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
         Returns:
             np.ndarray: Probabilities of shape ``(n_samples, 2)``.
         """
-        check_is_fitted(self)
         return self.classifier_.predict_proba(self._test_kernel(X))
 
     def transform(self, X):

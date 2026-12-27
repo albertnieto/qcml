@@ -22,45 +22,52 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 from flax.training import train_state
+from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.model_selection import train_test_split
+from sklearn.utils import check_array, check_X_y
+from sklearn.utils.multiclass import check_classification_targets
+from sklearn.utils.validation import check_is_fitted
+
+from qcml.kernels.classical import rbf_kernel
 
 logger = logging.getLogger(__name__)
 
 
 class CenterKernelLayer(nn.Module):
+    """``k(x, c)`` for each input ``x``; the centre ``c`` starts at a training input."""
+
     kernel_func: Callable
     kernel_params: dict
 
-    def __call__(self, x, rng):
-        if x.ndim == 1:
-            x = x.reshape(-1, 1)  # Reshape to (batch_size, 1)
-
-        batch_size, input_dim = x.shape
-
-        centers_idx = jax.random.choice(
-            rng, jnp.arange(x.shape[0]), shape=(batch_size,)
+    @nn.compact
+    def __call__(self, x):
+        center = self.param(
+            "center",
+            lambda key: jnp.asarray(x)[jax.random.randint(key, (), 0, x.shape[0])],
         )
-        centers = x[centers_idx]  # Shape: (batch_size, input_dim)
-
-        def compute_kernel(x_i, centers_i):
-            return self.kernel_func(x_i, centers_i, **self.kernel_params)
-
-        kernel_output = jax.vmap(compute_kernel, in_axes=(0, 0))(x, centers)
-
-        return kernel_output
+        return _kernel_column(self.kernel_func, self.kernel_params, x, center)
 
 
 class KernelMappingLayer(nn.Module):
+    """``k(x, w)`` for each input ``x``, with a trainable vector ``w``."""
+
     kernel_func: Callable
     kernel_params: dict
 
-    def __call__(self, x, w):
-        # Calculate kernel value between input x and weight vector w for each sample in the batch
-        kernel_output = jax.vmap(
-            lambda x_i: self.kernel_func(x_i, w, **self.kernel_params), in_axes=(0)
-        )(x)
+    @nn.compact
+    def __call__(self, x):
+        w = self.param("w", jax.nn.initializers.lecun_normal(), (1, x.shape[-1]))
+        return _kernel_column(self.kernel_func, self.kernel_params, x, w[0])
 
-        return kernel_output
+
+def _kernel_column(kernel_func, kernel_params, x, center):
+    """``k(x_i, center)`` for every row ``x_i``, as a column of shape ``(n, 1)``."""
+    kernel = rbf_kernel if kernel_func is None else kernel_func
+    params = dict(kernel_params)
+    module = getattr(kernel, "__module__", "")
+    if module.startswith("qcml.kernels.classical"):
+        params.setdefault("backend", "jax")
+    return jax.vmap(lambda x_i: kernel(x_i, center, **params))(x)[:, None]
 
 
 class KernelMLPClassifierModule(nn.Module):
@@ -98,18 +105,10 @@ class KernelMLPClassifierModule(nn.Module):
         self.layers = layers
         self.output_layer = nn.Dense(features=self.num_classes)
 
-    def __call__(self, x, rng=None):
-        if rng is None:
-            rng = self.make_rng("params")
-
-        for i, layer in enumerate(self.layers):
-            if isinstance(layer, CenterKernelLayer):
-                x = layer(x, rng=rng)
-            elif isinstance(layer, KernelMappingLayer):
-                w = self.param(
-                    f"w_{i}", jax.nn.initializers.lecun_normal(), (x.shape[-1],)
-                )
-                x = layer(x, w)
+    def __call__(self, x):
+        for layer in self.layers:
+            if isinstance(layer, (CenterKernelLayer, KernelMappingLayer)):
+                x = layer(x)
             else:
                 x = layer(x)
                 x = nn.relu(x)
@@ -117,7 +116,7 @@ class KernelMLPClassifierModule(nn.Module):
         return self.output_layer(x)
 
 
-class KernelMLPClassifier:
+class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
     """Multi-layer perceptron (Flax) whose layers can include kernel layers.
 
     ``hidden_layer_sizes`` lists the layers in order. Each entry is:
@@ -125,8 +124,9 @@ class KernelMLPClassifier:
     - an ``int`` ``n``: a dense layer with ``n`` units and ReLU activation;
     - ``"k"``: a kernel layer that maps each input ``x`` to ``k(x, w)``, with a
       trainable vector ``w`` and ``k = kernel_func(..., **kernel_params)``;
-    - a string ending in ``"k"`` (e.g. ``"ck"``): a kernel layer that compares
-      each input with a randomly chosen input of the same batch.
+      it has one output per input;
+    - a string ending in ``"k"`` (e.g. ``"ck"``): the same, but the vector starts
+      at a randomly chosen training input (a "centre") and is then trained.
 
     The output is a dense layer with ``num_classes`` logits, trained with Adam
     on the softmax cross entropy. 10 % of the training data
@@ -139,7 +139,9 @@ class KernelMLPClassifier:
         hidden_layer_sizes: Layer specification, see above.
         learning_rate_init: Adam learning rate.
         num_classes: Number of output logits; at least the number of classes.
-        kernel_func: Kernel used by kernel layers, from :mod:`qcml.kernels`.
+            ``None`` (default) takes the number of classes in ``y``.
+        kernel_func: Kernel used by kernel layers, from :mod:`qcml.kernels` or
+            written with JAX. ``None``: :func:`~qcml.kernels.rbf_kernel`.
         kernel_params: Keyword arguments for ``kernel_func``.
         max_iter: Maximum number of epochs.
         batch_size: Mini-batch size.
@@ -152,9 +154,9 @@ class KernelMLPClassifier:
 
     def __init__(
         self,
-        hidden_layer_sizes: list[int | str],
-        learning_rate_init: float,
-        num_classes: int,
+        hidden_layer_sizes: list[int | str] = (100,),
+        learning_rate_init: float = 0.001,
+        num_classes: int | None = None,
         kernel_func: Callable | None = None,
         kernel_params: dict | None = None,
         max_iter: int = 3000,
@@ -174,14 +176,14 @@ class KernelMLPClassifier:
         self.early_stopping_rounds = early_stopping_rounds
         self.validation_fraction = validation_fraction
 
-    def create_train_state(self, rng, input_shape):
+    def create_train_state(self, rng, sample):
         model = KernelMLPClassifierModule(
             hidden_layer_sizes=self.hidden_layer_sizes,
-            num_classes=self.num_classes,
+            num_classes=self.n_outputs_,
             kernel_func=self.kernel_func,
             kernel_params=self.kernel_params or {},
         )
-        params = model.init(rng, jnp.ones(input_shape))["params"]
+        params = model.init(rng, sample)["params"]
         tx = optax.adam(self.learning_rate_init)
         return (
             train_state.TrainState.create(apply_fn=model.apply, params=params, tx=tx),
@@ -190,9 +192,9 @@ class KernelMLPClassifier:
 
     @staticmethod
     @jax.jit
-    def train_step(state, batch, rng):
+    def train_step(state, batch):
         def loss_fn(params):
-            logits = state.apply_fn({"params": params}, batch["x"], rng=rng)
+            logits = state.apply_fn({"params": params}, batch["x"])
             loss = jnp.mean(
                 optax.softmax_cross_entropy(logits=logits, labels=batch["y"])
             )
@@ -204,29 +206,40 @@ class KernelMLPClassifier:
 
     @staticmethod
     @jax.jit
-    def eval_step(state, batch, rng):
-        logits = state.apply_fn({"params": state.params}, batch["x"], rng=rng)
+    def eval_step(state, batch):
+        logits = state.apply_fn({"params": state.params}, batch["x"])
         loss = jnp.mean(optax.softmax_cross_entropy(logits=logits, labels=batch["y"]))
         return loss
 
     def fit(self, X_train, y_train):
         # Train on class indices 0..k-1, whatever the labels are (e.g. -1 and 1).
+        vars(self).pop("state", None)
+        X_train, y_train = check_X_y(X_train, y_train, dtype=[np.float64, np.float32])
+        check_classification_targets(y_train)
         self.classes_ = np.unique(y_train)
-        if len(self.classes_) > self.num_classes:
+        if len(self.classes_) < 2:
+            raise ValueError(
+                f"KernelMLPClassifier needs at least two classes, got "
+                f"{self.classes_.tolist()}."
+            )
+        self.n_outputs_ = (
+            len(self.classes_) if self.num_classes is None else self.num_classes
+        )
+        if len(self.classes_) > self.n_outputs_:
             raise ValueError(
                 f"Found {len(self.classes_)} classes but num_classes={self.num_classes}."
             )
+        self.n_features_in_ = X_train.shape[1]
         y_train = np.searchsorted(self.classes_, y_train)
         if self.one_hot_encode:
-            y_train = jax.nn.one_hot(y_train, num_classes=self.num_classes)
+            y_train = jax.nn.one_hot(y_train, num_classes=self.n_outputs_)
 
         X_train, X_val, y_train, y_val = train_test_split(
             X_train, y_train, test_size=self.validation_fraction, random_state=42
         )
 
-        input_shape = (self.batch_size, X_train.shape[-1])
         rng = jax.random.PRNGKey(0)
-        state, model = self.create_train_state(rng, input_shape)
+        state, model = self.create_train_state(rng, X_train[: self.batch_size])
 
         best_loss = float("inf")
         best_state = None
@@ -259,8 +272,8 @@ class KernelMLPClassifier:
                         )
 
                 batch = {"x": batch_X, "y": batch_y}
-                rng, batch_rng = jax.random.split(rng)
-                state, loss_value = self.train_step(state, batch, batch_rng)
+                rng, _ = jax.random.split(rng)  # a new order next epoch
+                state, loss_value = self.train_step(state, batch)
                 epoch_loss += loss_value
 
             epoch_loss /= len(X_train) // self.batch_size
@@ -305,16 +318,22 @@ class KernelMLPClassifier:
                     batch_y = jnp.pad(batch_y, ((0, padding_size),), mode="constant")
 
             batch = {"x": batch_X, "y": batch_y}
-            rng = jax.random.PRNGKey(1)
-            loss = self.eval_step(state, batch, rng)
+            loss = self.eval_step(state, batch)
             total_loss += loss
             num_batches += 1
 
         average_loss = total_loss / num_batches
         return average_loss
 
-    def predict(self, X):
-        num_samples = X.shape[0]  # Total number of samples in X
+    def _logits(self, X):
+        check_is_fitted(self)
+        X = check_array(X, dtype=[np.float64, np.float32])
+        if X.shape[1] != self.n_features_in_:
+            raise ValueError(
+                f"X has {X.shape[1]} features, but {type(self).__name__} is "
+                f"expecting {self.n_features_in_} features as input."
+            )
+        num_samples = X.shape[0]
         logits_list = []
 
         logger.debug(f"Number of samples: {num_samples}")
@@ -335,10 +354,7 @@ class KernelMLPClassifier:
                 logger.debug(f"Padded batch size to {batch_X.shape}")
 
             # Predict logits for the batch
-            rng = jax.random.PRNGKey(2)
-            batch_logits = self.model.apply(
-                {"params": self.state.params}, batch_X, rng=rng
-            )
+            batch_logits = self.model.apply({"params": self.state.params}, batch_X)
 
             logger.debug(f"batch_logits shape: {batch_logits.shape}")
 
@@ -357,4 +373,36 @@ class KernelMLPClassifier:
                 f"Expected {num_samples} predictions, but got {logits.shape[0]}"
             )
 
+        # Outputs beyond the classes seen in ``fit`` have no label.
+        return logits[:, : len(self.classes_)]
+
+    def predict(self, X):
+        """Predicted labels, taken from ``classes_``."""
+        logits = self._logits(X)
         return self.classes_[np.asarray(jnp.argmax(logits, axis=1))]
+
+    def predict_proba(self, X):
+        """Probability of every class, one column per entry of ``classes_``."""
+        return np.asarray(jax.nn.softmax(self._logits(X), axis=1))
+
+    def __sklearn_is_fitted__(self):
+        return "state" in vars(self)
+
+    def __getstate__(self):
+        # The training state and the module hold functions that cannot be saved;
+        # the trained weights are enough to build them again.
+        state = dict(super().__getstate__())
+        if "state" in state:
+            state["state"] = state["state"].params
+            state.pop("model", None)
+        return state
+
+    def __setstate__(self, state):
+        params = state.pop("state", None)
+        super().__setstate__(state)
+        if params is not None:
+            self.state, self.model = self.create_train_state(
+                jax.random.PRNGKey(0),
+                jnp.ones((self.batch_size, self.n_features_in_)),
+            )
+            self.state = self.state.replace(params=params)

@@ -8,6 +8,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
+Fixes for problems found in 0.3.0 (issues #7 to #20).
+
 ### Added
 
 - Published reference results (`benchmarks/`), checked by
@@ -22,7 +26,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
   latest one and cross-validation never learns from the future. Always used for
   the time series datasets.
 - `run_benchmark(search="halving")` (and `--search halving`): successive
-  halving instead of trying every combination on all the data.
+  halving instead of trying every combination on all the data. Every round
+  keeps every class and at least 20 training samples per fold (#22).
 - `run_benchmark(cost=True)` (and `--cost`) reports prediction time, memory,
   circuit runs, qubits, gates and shots next to the scores.
 - Benchmarks under noise, limited shots or on hardware:
@@ -67,13 +72,37 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - Every quantum model takes `backend=`, to run its circuits on PennyLane,
   Qiskit or your own backend, with parameter-shift gradients. Without it
   nothing changes. `qcml.backends.pennylane_device.BackendDevice` is the
-  PennyLane device that does this.
+  PennyLane device that does this. `QuantumKitchenSinks` draws the same samples
+  on every call with a backend too, so predictions repeat.
 - Every built-in quantum kernel takes `backend=`, to run its circuit on
   PennyLane, Qiskit or your own backend. The circuits are in
   `qcml.kernels.feature_maps`. The default, and its values, are unchanged.
+- All quantum models accept any labels (numbers or text) and more than two
+  classes (one copy of the model per class), and can be saved with `pickle`
+  (#12, #13).
+- `KernelMLPClassifier` is a scikit-learn estimator with default settings,
+  `predict_proba` and `score`; `num_classes` is taken from `y` (#17).
+- `run_benchmark(seeds=3)` means the seeds 0, 1 and 2 (#18).
 
 ### Changed
 
+- **Newer versions of the dependencies are required:** NumPy 2.4, SciPy 1.17,
+  scikit-learn 1.9, pandas 2.3, JAX 0.10.2, Optax 0.2.9, Flax 0.12.8 and
+  PennyLane 0.45.1. Older versions allowed before could not import
+  `qcml.models` or failed to run it (#7). CI tests these oldest versions.
+- **Every kernel returns the Gram matrix for two matrices**, so
+  `SVC(kernel=rbf_kernel)` works (#10). Classical kernels used to compare the
+  rows in pairs (`K[i] = k(X[i], Y[i])`); for that, now use
+  `kernel(X[:, None, :], Y[:, None, :])[:, 0]`. Quantum kernels used to return
+  only `k(X[0], Y[0])`, also for one vector against a matrix. A negative
+  `gamma` is an error.
+- **`KernelPerceptron` uses an RBF kernel by default** instead of
+  `"precomputed"` (#16). If you pass a kernel matrix, set
+  `kernel="precomputed"`; a training matrix that is not symmetric is rejected.
+- `GridSearch` with `datasets=` skips a finished run only if the data and grid
+  are the same, and says so. Result files made by 0.3.0 have no record of
+  these: the run is done again and the old file is renamed to `.csv.old` (then
+  `.old2`, ...), so no result is lost (#8).
 - `import qcml.bench` is much faster: the kernel grids, which load PennyLane, are
   imported when first used.
 - `best_params` is now written to results files as JSON instead of Python's
@@ -86,12 +115,31 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- Feature-map kernels reject vectors of different length, and amplitude
+  embedding rejects an all-zero vector, instead of returning a number (#9).
+- `backend="torch"` works with NumPy arrays and lists (#11).
+- Models reject NaN and infinite data, accept lists, and raise `NotFittedError`
+  before `fit`; so do `SVCCustom`, `KernelPerceptron` and
+  `qcml.nn.ImageClassifier` (#14).
+- Image and tree models say which feature counts they can use (#15).
+- `KernelPerceptron` works with qcml kernels and any two labels, and
+  cross-validation works with `kernel="precomputed"` (#16).
+- `QuantumMetricLearner` gives the same predictions on every call. It used to
+  compare with other training examples each time, so `predict` could change.
+- The kernel layers of `KernelMLPClassifier` (`"k"`, `"ck"`) crashed and could
+  never be trained. They now work, and a row's prediction does not depend on
+  the other rows.
+- The benchmark rejects impossible numbers, such as `--cv 1` or negative
+  `--n-samples`, instead of printing a table of `nan` (#18).
+- `compute_gram_matrix` accepts a `functools.partial` kernel.
+- The benchmark command line reports wrong arguments and unreadable CSV files
+  in one message; an empty grid is an error (#8, #18).
+- `Circuit` rejects qubit numbers that are not integers and angles that are not
+  finite numbers (#19).
+- `qcml.utils.ipython` can be imported outside IPython, and the README lists all
+  extras (#20).
 - `compute_gram_matrix` shows a kernel's own error (such as "the features must
   be non-negative") instead of an internal JAX error.
-- Predicting with a model that is not fitted raises scikit-learn's
-  `NotFittedError` for every model. `SVCCustom` also says when the number of
-  features is wrong.
-- Importing `qcml.utils.ipython` outside a notebook no longer crashes.
 
 ## [0.3.0] - 2026-12-26
 
@@ -639,7 +687,8 @@ suite, CI and contributor documentation.
 
 Last release of the 0.1 series on PyPI.
 
-[Unreleased]: https://github.com/albertnieto/qcml/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/albertnieto/qcml/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/albertnieto/qcml/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/albertnieto/qcml/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/albertnieto/qcml/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/albertnieto/qcml/compare/v.0.1.0-alpha...HEAD

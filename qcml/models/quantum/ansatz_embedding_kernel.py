@@ -19,17 +19,16 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pennylane as qml
-from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.utils.validation import check_is_fitted
 
 from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn, input_scaler, make_kernel_classifier
 
 jax.config.update("jax_enable_x64", True)
 
 
-class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
+class AnsatzEmbeddingKernel(QuantumClassifier):
     r"""
     Kernel version of the classifier from https://arxiv.org/pdf/1804.11326v2.pdf.
     The kernel function is given by
@@ -71,6 +70,11 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
             instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
+    _compiled = ("circuit", "batched_circuit")
+
+    def _rebuild(self):
+        self.construct_circuit()
+
     def __init__(
         self,
         classifier=None,
@@ -106,10 +110,6 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
         self.scaler = None  # data scaler will be fitted on training data
         self.circuit = None
         self.backend = backend
-
-    def __sklearn_is_fitted__(self):
-        # params_ exists from the start, as None, until the model is fitted
-        return self.params_ is not None
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -207,7 +207,7 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
 
         self.construct_circuit()
 
-    def fit(self, X, y):
+    def _fit(self, X, y):
         """Fit the model to data X and labels y. Uses sklearn's SVM classifier
 
         Args:
@@ -241,7 +241,7 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
 
         return self
 
-    def predict(self, X):
+    def _predict(self, X):
         """Predict labels for data X.
 
         Args:
@@ -250,12 +250,11 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
         Returns:
             y_pred (np.ndarray): Predicted labels of shape (n_samples,)
         """
-        check_is_fitted(self)
         X = self.transform(X)
         kernel_matrix = self.precompute_kernel(X, self.params_["x_train"])
         return self.classifier_.predict(kernel_matrix)
 
-    def predict_proba(self, X):
+    def _predict_proba(self, X):
         """Predict label probabilities for data X.
         note that this may be inconsistent with predict; see the sklearn docummentation for details.
 
@@ -267,7 +266,6 @@ class AnsatzEmbeddingKernel(ClassifierMixin, BaseEstimator):
             (n_samples, n_classes)
         """
 
-        check_is_fitted(self)
         if "x_train" not in self.params_:
             raise ValueError("Model cannot predict without fitting to data first.")
 
