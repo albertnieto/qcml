@@ -66,6 +66,7 @@ LIBRARIES = (
     "qutip",
     "qulacs",
     "keel-ds",
+    "pyscf",
 )
 
 I2 = np.eye(2)

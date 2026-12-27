@@ -100,13 +100,17 @@ def agreement(numbers: dict) -> None:
 
 def backends(numbers: dict) -> None:
     data = pd.read_csv(DATA / "backends.csv")
+    others = list(dict.fromkeys(data["backend"]))
+    names = {"qiskit": "Qiskit", "cirq": "Cirq", "qutip": "QuTiP", "qulacs": "Qulacs"}
+    worst = data.pivot(index="name", columns="backend", values="max_abs_diff")
+    size = data.groupby("name")["n_values"].first()
     table(
         "backends",
-        "lrr",
-        ["Circuit", "Amplitudes", "Largest difference"],
+        "lr" + "r" * len(others),
+        ["Circuit", "Amplitudes", *(names[b] for b in others)],
         [
-            [r["name"], f"{r['n_values']:,}", scientific(r["max_abs_diff"])]
-            for _, r in data.iterrows()
+            [name, f"{size[name]:,}", *(scientific(worst.loc[name, b]) for b in others)]
+            for name in dict.fromkeys(data["name"])
         ],
     )
     numbers["BackendWorst"] = scientific(data["max_abs_diff"].max())
@@ -114,114 +118,238 @@ def backends(numbers: dict) -> None:
 
 def timing(numbers: dict) -> None:
     data = pd.read_csv(DATA / "timing.csv")
-    sizes = data[["qubits", "points"]].drop_duplicates().sort_values(["qubits"])
-    cells = data.set_index(["library", "qubits", "points"])
+    qubits = sorted(data["qubits"].unique())
     libraries = list(dict.fromkeys(data["library"]))
-    median = cells["median_seconds"]
-    table(
-        "timing",
-        "l" + "r" * len(sizes),
-        ["Library", *(f"{q} / {p}" for q, p in sizes.to_numpy())],
-        [
-            [library, *(seconds(median[library, q, p]) for q, p in sizes.to_numpy())]
+    cells = data.set_index(["library", "qubits"])
+    rows = []
+    for title, column in (
+        ("Later calls (median)", "median_seconds"),
+        ("First call", "first_seconds"),
+    ):
+        rows += [None] if rows else []
+        rows.append([rf"\emph{{{title}}}", *[""] * len(qubits)])
+        rows += [
+            [library, *(seconds(cells.loc[(library, q), column]) for q in qubits)]
             for library in libraries
-        ],
+        ]
+    table(
+        "timing", "l" + "r" * len(qubits), ["Qubits", *(str(q) for q in qubits)], rows
     )
-    first = data[data["library"] == "qcml"]["first_seconds"]
-    numbers["FirstCallMax"] = seconds(first.max())
+    info = meta("timing")
+    numbers["TimingProcessor"] = info["processor"].split(" @")[0].replace("(R)", "")
+    numbers["TimingPoints"] = int(data["points"].max())
+    numbers["TimingLimit"] = f"{info['limit']:.0f}"
     numbers["TimingWorst"] = scientific(data["max_abs_diff"].max())
     numbers["TimingRepeats"] = int(data["repeats"].max())
-    by_size = data.pivot(index=["qubits", "points"], columns="library")
-    ratio = by_size["median_seconds"].drop(columns="qcml")
-    hand = ratio["PennyLane (by hand)"] / by_size["median_seconds"]["qcml"]
-    numbers["HandRatioMin"] = f"{hand.min():.1f}"
-    numbers["HandRatioMax"] = f"{hand.max():.1f}"
-    others = ratio.drop(columns="PennyLane (by hand)")
-    others = others.div(by_size["median_seconds"]["qcml"], axis=0)
-    for size, qubits in (("Small", 4), ("Large", 12)):
-        for end, value in (
-            ("Min", np.nanmin(others.loc[qubits])),
-            ("Max", np.nanmax(others.loc[qubits])),
-        ):
+    spread = data["max_seconds"] / data["min_seconds"]
+    numbers["TimingSpread"] = f"{spread.median():.1f}"
+    median = data.pivot(index="qubits", columns="library", values="median_seconds")
+    first = data.pivot(index="qubits", columns="library", values="first_seconds")
+    ratio = median.drop(columns="qcml").div(median["qcml"], axis=0)
+    for size, q in (("Small", qubits[0]), ("Large", qubits[-1])):
+        numbers[f"{size}Qubits"] = q
+        for end, value in (("Min", ratio.loc[q].min()), ("Max", ratio.loc[q].max())):
             numbers[f"{size}Ratio{end}"] = f"{value:.{0 if value > 10 else 1}f}"
+        numbers[f"FirstCall{size}"] = seconds(first.loc[q, "qcml"])
 
 
-def study(numbers: dict) -> None:
-    scores = pd.read_csv(DATA / "study_scores.csv")
-    tests = pd.read_csv(DATA / "study_tests.csv").set_index(["dataset", "model"])
-    info, ranks = meta("study_ranks"), pd.read_csv(DATA / "study_ranks.csv")
+SHORT = {
+    "ZZ kernel": "ZZ",
+    "IQP kernel": "IQP",
+    "Projected kernel": "Proj.",
+    "Separable kernel": "Sep.",
+    "SVM (RBF)": "RBF",
+    "SVM (Matérn)": "Matérn",
+    "Logistic regression": "LogReg",
+    "Random forest": "Forest",
+    "Gradient boosting": "Boost.",
+    "Data re-uploading": "Re-up.",
+    "Data re-uploading, no entanglement": "Re-up. (sep.)",
+    "Neural network": "MLP",
+}
+QUANTUM = ["ZZ kernel", "IQP kernel", "Projected kernel", "Separable kernel"]
+MADE = "made for quantum"
+
+
+def verdicts(name: str) -> pd.DataFrame:
+    """The tests of a study with one word per comparison."""
+    tests = pd.read_csv(DATA / f"{name}_tests.csv")
+    better = (tests["p_holm"] < 0.05) & (tests["mean_diff"] > 0)
+    worse = (tests["p_holm"] < 0.05) & (tests["mean_diff"] < 0)
+    equal = tests["p_equivalent_holm"] < 0.05
+    # A difference can be real and still smaller than the margin; report it as real.
+    tests["verdict"] = np.select(
+        [better, worse, equal], ["better", "worse", "equal"], "open"
+    )
+    tests["small"] = equal
+    return tests.merge(pd.read_csv(DATA / "study_datasets.csv"), on="dataset")
+
+
+def score_table(name: str) -> pd.DataFrame:
+    """Mean scores, with the marks of the tests against the baseline."""
+    scores = pd.read_csv(DATA / f"{name}_scores.csv")
+    tests = verdicts(name).set_index(["dataset", "model"])["verdict"]
+    info, ranks = meta(f"{name}_ranks"), pd.read_csv(DATA / f"{name}_ranks.csv")
     sets = pd.read_csv(DATA / "study_datasets.csv")
+    sets = sets[sets["dataset"].isin(scores["dataset"])]
     models = list(dict.fromkeys(scores["model"]))
-    baseline = "SVM (RBF)"
     means = scores.pivot_table(index="dataset", columns="model", values="test_score")
+    marks = {"better": "$^{+}$", "worse": "$^{-}$", "equal": "$^{=}$", "open": ""}
     rows = []
-    for group, block in sets.groupby("group", sort=False):
-        if group == "made for quantum":
-            rows.append(None)
+    for _, block in sets.groupby("group", sort=False):
+        rows += [None] if rows else []
         for _, dataset in block.iterrows():
-            name = dataset["dataset"]
-            row = [escape(name), str(dataset["n_features"])]
-            best = means.loc[name].round(3).max()
+            key, d = dataset["dataset"], dataset["n_features"]
+            star = r"$^{*}$" if d < dataset["original_features"] else ""
+            row = [escape(key), f"{d}{star}"]
+            best = means.loc[key].round(3).max()
             for model in models:
-                value = means.loc[name, model]
+                value = means.loc[key, model]
                 cell = f"{value:.3f}"[1:] if value < 0.9995 else "1.00"
                 if round(value, 3) == best:
                     cell = rf"\textbf{{{cell}}}"
-                if model != baseline and tests.loc[(name, model), "p_holm"] < 0.05:
-                    better = tests.loc[(name, model), "mean_diff"] > 0
-                    cell += r"$^{+}$" if better else r"$^{-}$"
+                if model != info["baseline"]:
+                    cell += marks[tests[key, model]]
                 row.append(cell)
             rows.append(row)
     rank = ranks.set_index("model")["mean_rank"]
-    rows += [None, ["mean rank", ""] + [f"{rank[model]:.1f}" for model in models]]
-    short = {
-        "ZZ kernel": "ZZ",
-        "IQP kernel": "IQP",
-        "Projected kernel": "Proj.",
-        "Separable kernel": "Sep.",
-        baseline: "RBF",
-        "SVM (Matérn)": "Matérn",
-        "Logistic regression": "LogReg",
-        "Random forest": "Forest",
-        "Gradient boosting": "Boost.",
-    }
-    table(
-        "study",
-        "lr" + "l" * len(models),
-        ["Dataset", "$d$", *(short[model] for model in models)],
-        rows,
-    )
-    quantum = ["ZZ kernel", "IQP kernel", "Projected kernel", "Separable kernel"]
-    neutral = set(sets.loc[sets["group"] != "made for quantum", "dataset"])
-    significant = tests[tests["p_holm"] < 0.05].reset_index()
-    significant = significant[significant["model"].isin(quantum)]
-    inside = significant["dataset"].isin(neutral)
+    rows += [None, ["mean rank", "", *(f"{rank[model]:.1f}" for model in models)]]
+    head = ["Dataset", "$d$", *(SHORT[model] for model in models)]
+    table(name, "lr" + "l" * len(models), head, rows)
+    return means
+
+
+def counts(numbers: dict, prefix: str, tests: pd.DataFrame) -> None:
+    numbers[f"{prefix}Tests"] = len(tests)
+    for word in ("better", "worse", "equal", "open"):
+        numbers[f"{prefix}{word.title()}"] = int((tests["verdict"] == word).sum())
+
+
+def study(numbers: dict) -> None:
+    means = score_table("study")
+    tests, info = verdicts("study"), meta("study_ranks")
+    rank = pd.read_csv(DATA / "study_ranks.csv").set_index("model")["mean_rank"]
+    neutral = tests[tests["group"] != MADE]
+    counts(numbers, "Quantum", neutral[neutral["model"].isin(QUANTUM)])
+    counts(numbers, "SeparableStudy", neutral[neutral["model"] == "Separable kernel"])
+    entangled = [m for m in QUANTUM if m != "Separable kernel"]
+    counts(numbers, "Entangled", neutral[neutral["model"].isin(entangled)])
+    real = neutral[neutral["group"] == "KEEL"]
+    counts(numbers, "Keel", real[real["model"].isin(QUANTUM)])
+    keyed = tests.set_index(["dataset", "model"])
     numbers |= {
         "StudySeeds": info["seeds"],
         "StudyBudget": info["budget"],
+        "StudySamples": info["n_samples"],
+        "StudyMargin": f"{100 * info['margin']:.0f}",
         "StudyRuns": f"{info['runs']:,}",
         "StudyFailed": info["failed_runs"],
-        "StudyDatasets": len(sets),
+        "StudyDatasets": len(means),
+        "StudyKeel": real["dataset"].nunique(),
+        "StudyAllTests": len(tests),
         "RankDatasets": info["n_datasets"],
         "RankFriedman": scientific(info["friedman_p"]),
         "RankCD": f"{info['critical_difference']:.1f}",
-        "QuantumBetter": int((significant["mean_diff"] > 0)[inside].sum()),
-        "QuantumWorse": int((significant["mean_diff"] < 0)[inside].sum()),
-        "QuantumTests": len(quantum) * len(neutral),
-        "RankRBF": f"{rank[baseline]:.1f}",
-        "RankSeparable": f"{rank['Separable kernel']:.1f}",
-        "EngineeredP": f"{tests.loc[('engineered', 'Projected kernel'), 'p_holm']:.2f}",
         "AdhocZZ": f"{means.loc['adhoc', 'ZZ kernel']:.3f}",
-        "AdhocRBF": f"{means.loc['adhoc', baseline]:.3f}",
+        "AdhocRBF": f"{means.loc['adhoc', 'SVM (RBF)']:.3f}",
         "EngineeredProj": f"{means.loc['engineered', 'Projected kernel']:.3f}",
-        "EngineeredRBF": f"{means.loc['engineered', baseline]:.3f}",
+        "EngineeredRBF": f"{means.loc['engineered', 'SVM (RBF)']:.3f}",
+        "EngineeredP": f"{keyed.loc[('engineered', 'Projected kernel'), 'p_holm']:.2g}",
     }
+    for name, model in (
+        ("RBF", "SVM (RBF)"),
+        ("Matern", "SVM (Matérn)"),
+        ("ZZ", "ZZ kernel"),
+        ("IQP", "IQP kernel"),
+        ("Projected", "Projected kernel"),
+        ("Separable", "Separable kernel"),
+        ("Forest", "Random forest"),
+        ("Boosting", "Gradient boosting"),
+        ("Logistic", "Logistic regression"),
+    ):
+        numbers[f"Rank{name}"] = f"{rank[model]:.1f}"
+
+
+def networks(numbers: dict) -> None:
+    means = score_table("networks")
+    tests, info = verdicts("networks"), meta("networks_ranks")
+    rank = pd.read_csv(DATA / "networks_ranks.csv").set_index("model")["mean_rank"]
+    neutral = tests[tests["group"] != MADE]
+    names = {
+        "Reup": "Data re-uploading",
+        "ReupSep": "Data re-uploading, no entanglement",
+        "Mlp": "Neural network",
+    }
+    for prefix, model in names.items():
+        counts(numbers, f"Net{prefix}", neutral[neutral["model"] == model])
+        numbers[f"NetRank{prefix}"] = f"{rank[model]:.1f}"
+        gap = (means[model] - means["SVM (RBF)"])[neutral["dataset"].unique()]
+        numbers[f"NetGap{prefix}"] = f"{100 * gap.mean():+.1f}".replace("-", "$-$")
+    scores = pd.read_csv(DATA / "networks_scores.csv")
+    cost = scores.groupby("model")["fit_seconds"].median()
+    numbers |= {
+        "NetSeeds": info["seeds"],
+        "NetBudget": info["budget"],
+        "NetSamples": info["n_samples"],
+        "NetDatasets": len(means),
+        "NetNeutral": info["n_datasets"],
+        "NetRuns": f"{info['runs']:,}",
+        "NetFailed": info["failed_runs"],
+        "NetRankRBF": f"{rank['SVM (RBF)']:.1f}",
+        "NetCD": f"{info['critical_difference']:.1f}",
+        "NetSecondsReup": f"{cost['Data re-uploading']:.0f}",
+        "NetSecondsRBF": f"{cost['SVM (RBF)']:.1f}",
+    }
+
+
+def noise_changes() -> pd.DataFrame:
+    """Accuracy in points minus the exact simulation, on the same data and split."""
+    data = pd.read_csv(DATA / "noise.csv")
+    keys = ["model", "dataset", "seed"]
+    exact = data[data["condition"] == "exact"].set_index(keys)["test_score"]
+    rest = data[data["condition"] != "exact"].copy()
+    rest["change"] = (
+        100
+        * (
+            rest["test_score"].to_numpy()
+            - exact.loc[rest[keys].itertuples(index=False)]
+        ).to_numpy()
+    )
+    groups = rest.groupby(["model", "noise", "shots"], sort=False)["change"]
+    out = groups.agg(["mean", "std", "size"]).reset_index()
+    out["half"] = 1.96 * out["std"] / np.sqrt(out["size"])
+    return out
+
+
+def noise(numbers: dict) -> None:
+    changes, info = noise_changes(), meta("noise")
+    exact = pd.read_csv(DATA / "noise.csv").query("condition == 'exact'")
+    numbers["NoiseSeeds"], numbers["NoiseSamples"] = info["seeds"], info["n_samples"]
+    numbers["NoiseDatasets"] = exact["dataset"].nunique()
+    keyed = changes.set_index(["model", "noise", "shots"])
+    for prefix, model in (
+        ("IQP", "IQP kernel"),
+        ("Sep", "Separable kernel"),
+        ("Proj", "Projected kernel"),
+    ):
+        base = 100 * exact[exact["model"] == model]["test_score"].mean()
+        numbers[f"NoiseExact{prefix}"] = f"{base:.1f}"
+        for tag, key in (
+            ("FewShots", (0.0, 100)),
+            ("Shots", (0.0, 1000)),
+            ("Low", (0.001, 1000)),
+            ("Mid", (0.005, 1000)),
+            ("High", (0.02, 1000)),
+        ):
+            row = keyed.loc[(model, *key)]
+            text = rf"{row['mean']:+.1f} $\pm$ {row['half']:.1f}".replace("-", "$-$", 1)
+            numbers[f"Noise{tag}{prefix}"] = text
 
 
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     numbers: dict = {}
-    for write in (agreement, backends, timing, study):
+    for write in (agreement, backends, timing, study, networks, noise):
         write(numbers)
     libraries = meta("timing")["libraries"]
     for command, name in (
@@ -231,9 +359,13 @@ def main() -> None:
         ("VersionQiskitML", "qiskit-machine-learning"),
         ("VersionSqulearn", "squlearn"),
         ("VersionJax", "jax"),
+        ("VersionCirq", "cirq-core"),
+        ("VersionQutip", "qutip"),
+        ("VersionQulacs", "qulacs"),
         ("VersionSklearn", "scikit-learn"),
     ):
         numbers[command] = libraries[name]
+    numbers["Commit"] = meta("timing")["commit"]
     (OUT / "numbers.tex").write_text(
         "".join(rf"\newcommand{{\{k}}}{{{v}}}" + "\n" for k, v in numbers.items())
     )
