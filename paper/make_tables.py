@@ -285,6 +285,17 @@ def networks(numbers: dict) -> None:
         numbers[f"NetRank{prefix}"] = f"{rank[model]:.1f}"
         gap = (means[model] - means["SVM (RBF)"])[neutral["dataset"].unique()]
         numbers[f"NetGap{prefix}"] = f"{100 * gap.mean():+.1f}".replace("-", "$-$")
+    # The model puts three features on a qubit, so with fewer than four features there is
+    # one qubit and both circuits are the same.
+    entangled = (
+        tests.set_index("dataset")["n_features"].loc[lambda d: d > 3].index.unique()
+    )
+    gain = 100 * (means[names["Reup"]] - means[names["ReupSep"]])
+    numbers["NetOneQubit"] = len(means) - len(entangled)
+    numbers["NetTwoQubits"] = len(entangled)
+    numbers["NetEntangledHigher"] = int((gain[entangled] > 0).sum())
+    numbers["NetGainLow"] = f"{gain[entangled].min():.1f}"
+    numbers["NetGainHigh"] = f"{gain[entangled].max():.1f}"
     scores = pd.read_csv(DATA / "networks_scores.csv")
     cost = scores.groupby("model")["fit_seconds"].median()
     numbers |= {
@@ -296,8 +307,12 @@ def networks(numbers: dict) -> None:
         "NetRuns": f"{info['runs']:,}",
         "NetFailed": info["failed_runs"],
         "NetRankRBF": f"{rank['SVM (RBF)']:.1f}",
+        "NetRankSeparable": f"{rank['Separable kernel']:.1f}",
+        "NetRankLogistic": f"{rank['Logistic regression']:.1f}",
+        "NetFriedman": f"{info['friedman_p']:.3f}",
         "NetCD": f"{info['critical_difference']:.1f}",
         "NetSecondsReup": f"{cost['Data re-uploading']:.0f}",
+        "NetSecondsMlp": f"{cost['Neural network']:.0f}",
         "NetSecondsRBF": f"{cost['SVM (RBF)']:.1f}",
     }
 

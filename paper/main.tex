@@ -37,7 +37,11 @@ kernel value agrees within \KernelWorst{}. We describe the design, measure
 the time needed to compute quantum kernel matrices against three other packages, and use
 the library in three studies: four quantum kernels against five classical models on
 \StudyDatasets{} datasets, trained quantum circuits on \NetDatasets{} datasets, and quantum
-kernels with a limited number of measurements and noise. ABSTRACTRESULT We make no claim of quantum
+kernels with a limited number of measurements and noise. No quantum kernel is
+significantly better than a tuned Gaussian (RBF) kernel on any of the \RankDatasets{} datasets that
+were not built for a quantum kernel, and no trained circuit on any of \NetNeutral. On two
+datasets that were built for a quantum kernel, the matching kernel wins, so the setup can find
+an advantage when there is one. We make no claim of quantum
 advantage: the purpose of the library is to make such claims easy to test. \qcml{} is
 available on PyPI under the Apache~2.0 licence.
 \end{abstract}
@@ -524,7 +528,31 @@ separable quantum kernel; MLP: classical neural network.}
 \label{tab:networks}
 \end{table}
 
-NETRESULT
+Table~\ref{tab:networks} shows the scores of the \NetRuns{} runs; none failed. On the
+\NetNeutral{} datasets that were not built for a quantum kernel, no trained circuit is
+significantly better or worse than the RBF kernel on any dataset. With \NetSeeds{} seeds this
+is expected, and it is not evidence that the models are equal. The mean ranks differ (Friedman test,
+$p=$~\NetFriedman), and here two of them differ significantly when they are more than \NetCD{}
+apart. The classical neural network has the best rank (\NetRankMlp), followed by the RBF kernel
+(\NetRankRBF), the re-uploading circuit (\NetRankReup), the separable kernel
+(\NetRankSeparable), the circuit without entangling gates (\NetRankReupSep) and logistic
+regression (\NetRankLogistic). The re-uploading circuit is not significantly worse than the two
+best models. The circuit without entangling gates is significantly worse than the neural
+network, but not than the RBF kernel.
+
+The two circuits can be compared only on part of the data. The model puts three features on
+one qubit, so for the \NetOneQubit{} datasets with two features there is a single qubit,
+nothing can be entangled, and both versions are the same circuit. The other \NetTwoQubits{}
+datasets use two qubits. There the version with entangling gates has the higher mean accuracy
+on \NetEntangledHigher{} of \NetTwoQubits, by \NetGainLow{} to \NetGainHigh{} points. We did not
+plan a test for this comparison, and two qubits are easy to simulate, so it does not show a
+quantum advantage.
+
+The cost differs much more than the accuracy. Tuning and training on one dataset took
+\NetSecondsReup~s (median) for the re-uploading circuit, \NetSecondsMlp~s for the neural
+network and \NetSecondsRBF~s for the RBF kernel, with four runs in parallel on the same
+processor. The circuits were simulated, so this says nothing about the time on a quantum
+computer.
 
 \subsection{Limited measurements and noise}
 \label{sec:noise}
