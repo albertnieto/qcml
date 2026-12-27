@@ -15,8 +15,16 @@ While the version is below 1.0, minor versions may contain breaking changes.
   its guide. Other engines plug in through `register_backend` or the
   `qcml.backends` entry point (#27).
 
+### Changed
+
+- Faster: quantum kernels with `backend="pennylane"` use the built-in path
+  (about 30 times faster on small data), and gate matrices are cached, which
+  made Qulacs about 1.5 to 2 times faster in a measurement (#28).
+
 ### Added
 
+- `tools/speed.py` times every backend and math library, and a guide explains
+  the results and why some choices are slow (#28).
 - The benchmark trains one copy per class of any two-class estimator that sets
   `classifier_tags.multi_class = False`, and records the versions of packages
   that add a backend (#27).
