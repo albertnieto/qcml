@@ -15,6 +15,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
   its guide. Other engines plug in through `register_backend` or the
   `qcml.backends` entry point (#27).
 
+### Fixed
+
+- A backend of your own that returns a state of the wrong shape or not of
+  length 1 raises `ValueError` instead of giving wrong numbers (#30).
+
 ### Changed
 
 - Faster: quantum kernels with `backend="pennylane"` use the built-in path

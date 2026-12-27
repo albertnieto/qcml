@@ -25,6 +25,7 @@ import qcml.backends
 from qcml.backends import Backend, get_backend, register_backend
 from qcml.bench import run_benchmark
 from qcml.bench.multiclass import needs_one_vs_rest
+from qcml.circuits import Circuit, Parameter
 from qcml.kernels import iqp_embedding_kernel
 from qcml.models import VanillaQNN
 
@@ -79,3 +80,30 @@ class TwoClassOnly(ClassifierMixin, BaseEstimator):
 
 def test_a_two_class_model_of_your_own_says_so_with_a_tag():
     assert needs_one_vs_rest(TwoClassOnly())
+
+
+@pytest.mark.parametrize(
+    ("state", "message"),
+    [
+        (lambda n, batch: np.ones(3), "shape"),
+        (lambda n, batch: np.ones((*batch, 2**n)), "length 1"),
+        (lambda n, batch: np.full((*batch, 2**n), np.nan), "length 1"),
+        (lambda n, batch: np.eye(1, 2**n)[0] if batch else np.eye(2**n), "shape"),
+    ],
+)
+def test_a_wrong_state_is_an_error(state, message):
+    # issue #30
+    class Wrong(Backend):
+        name = "wrong"
+
+        def state(self, circuit, params=None):
+            params = np.asarray(circuit.check_params(params))
+            return state(circuit.n_qubits, params.shape[:-1])
+
+    X = np.random.default_rng(0).uniform(-1, 1, (4, 3))
+    expected = f"'wrong'.*{message}.*check_backend"
+    with pytest.raises(ValueError, match=expected):
+        iqp_embedding_kernel(X, X, backend=Wrong())
+    one_angle = Circuit(1, [("ry", (0,), Parameter(0))])
+    with pytest.raises(ValueError, match=expected):
+        Wrong().state(one_angle, np.zeros((2, 1)))  # a batch of parameters

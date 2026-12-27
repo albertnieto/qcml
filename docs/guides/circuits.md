@@ -86,6 +86,9 @@ amplitudes at the end of the circuit. Everything else (probabilities,
 measurements, noise, gradients) is then available, and you can replace any of it
 with something faster.
 
+`state` must return `2**n` amplitudes (one row per set of parameters in a batch)
+of length 1; anything else is an error. Test a new backend with `check_backend`.
+
 ```python
 from qcml.backends import Backend, check_backend, get_backend, register_backend
 

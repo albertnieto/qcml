@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import functools
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from typing import NamedTuple
@@ -30,6 +31,41 @@ from qcml.noise import NoiseModel
 
 # Gates whose values need four extra runs for the gradient instead of two.
 _CONTROLLED = frozenset({"crz", "cu", "controlled"})
+
+
+def _checked_state(state: Callable) -> Callable:
+    """``state`` with an error for a wrong shape or a length that is not 1."""
+
+    @functools.wraps(state)
+    def checked(self, circuit, params=None):
+        result = state(self, circuit, params)
+        batch = () if params is None else np.shape(params)[:-1]
+        want = (*batch, 2**circuit.n_qubits)
+        problem = None
+        if np.shape(result) != want:
+            problem = f"an array of shape {np.shape(result)}, not {want}"
+        elif (values := _concrete(result)) is not None:
+            norms = np.linalg.norm(values, axis=-1)
+            if not np.all(np.abs(norms - 1) < 1e-4):  # also catches NaN
+                problem = "a state that does not have length 1"
+        if problem:
+            raise ValueError(
+                f"the backend {self.name!r} returned {problem}; test it with "
+                "qcml.backends.check_backend"
+            )
+        return result
+
+    return checked
+
+
+def _concrete(array) -> np.ndarray | None:
+    """The numbers of ``array``, or ``None`` while JAX is only tracing it."""
+    try:
+        return np.asarray(array)
+    except Exception as error:
+        if type(error).__name__ != "TracerArrayConversionError":
+            raise
+        return None
 
 
 def _array_module(array):
@@ -149,9 +185,19 @@ class Backend(ABC):
 
     name: str
 
+    def __init_subclass__(cls, **kwargs):
+        """Check what ``state`` returns in backends that are not part of qcml."""
+        super().__init_subclass__(**kwargs)
+        if "state" in cls.__dict__ and not cls.__module__.startswith("qcml."):
+            cls.state = _checked_state(cls.__dict__["state"])
+
     @abstractmethod
     def state(self, circuit: Circuit, params=None):
-        """The final state, shape ``(2**n,)`` or ``(batch, 2**n)``."""
+        """The final state, shape ``(2**n,)`` or ``(batch, 2**n)``.
+
+        It has length (norm) 1. A backend of your own that returns anything else
+        raises ``ValueError``.
+        """
 
     def apply_kraus(
         self, rho: np.ndarray, kraus: Sequence[np.ndarray], qubits: tuple[int, ...]
