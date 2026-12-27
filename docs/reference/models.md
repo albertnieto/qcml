@@ -98,6 +98,11 @@ See [Models](../guides/models.md) for an overview.
     options:
       members: [fit, predict]
 ::: qcml.models.KernelPerceptron
+::: qcml.models.classical.perceptron.Perceptron
+::: qcml.models.SVC
+::: qcml.models.LinearSVC
+::: qcml.models.Perceptron
+::: qcml.models.MLPClassifier
     options:
       members: [fit, predict]
 ::: qcml.models.KernelMLPClassifier

@@ -12,13 +12,22 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from IPython.core.magic import register_line_magic
+"""A notebook command: ``%scroll_output 200px`` limits the height of outputs.
+
+In a notebook, ``import qcml.utils.ipython`` (or
+``%load_ext qcml.utils.ipython``) adds the command.
+"""
+
+from IPython import get_ipython
 from IPython.display import HTML, display
 
 
-@register_line_magic
-def scroll_output(line):
-    """Magic command to enable scrolling in output cells with a specified max height."""
+def scroll_output(line: str = "") -> None:
+    """Make output cells scroll, with at most the height in ``line``.
+
+    Args:
+        line: A CSS height such as ``"200px"`` (default ``"300px"``).
+    """
     height = line.strip() or "300px"
     display(
         HTML(
@@ -38,4 +47,10 @@ def scroll_output(line):
     )
 
 
-# Now you can use the magic command in your notebook
+def load_ipython_extension(ipython) -> None:
+    """Add ``%scroll_output`` to a notebook."""
+    ipython.register_magic_function(scroll_output, "line")
+
+
+if get_ipython() is not None:  # outside a notebook, importing does nothing
+    load_ipython_extension(get_ipython())

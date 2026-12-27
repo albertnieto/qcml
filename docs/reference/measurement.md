@@ -37,6 +37,7 @@
 ::: qcml.leakage.simulate_leakage
 
 ::: qcml.leakage.LeakageResult
+::: qcml.leakage.leakage_kraus
 ::: qcml.measurement.group_qubit_wise
 ::: qcml.shadows.classical_shadows
 ::: qcml.shadows.estimate_pauli

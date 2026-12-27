@@ -82,6 +82,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
   hardware compiler cannot delete them. With a timed noise model, values from
   folded circuits (and from zero-noise extrapolation) can change slightly.
 
+### Fixed
+
+- Importing `qcml.utils.ipython` outside a notebook no longer crashes.
+
 ## [0.3.0] - 2026-12-26
 
 qcml is now the Quantum Computational Methods Library: circuits that run on

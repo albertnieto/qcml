@@ -34,6 +34,8 @@
 
 ::: qcml.optim.circuit_fidelity
 ::: qcml.algorithms.adapt_vqe
+::: qcml.algorithms.adapt.AdaptVQEResult
+::: qcml.algorithms.variational_time.EvolutionResult
 ::: qcml.algorithms.qubit_pool
 ::: qcml.algorithms.ssvqe
 ::: qcml.algorithms.variational_imaginary_time
