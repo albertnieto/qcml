@@ -177,16 +177,25 @@ def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
             import torch
 
             A, B = torch.as_tensor(np.asarray(A)), torch.as_tensor(np.asarray(B))
+        broadcast_error = None
         try:
             Gram_matrix = _blocked_broadcast_gram(A, B, kernel_func, **kernel_params)
             if tuple(Gram_matrix.shape) != (A.shape[0], B.shape[0]):
                 Gram_matrix = None
-        except Exception:  # not a broadcasting kernel: fall back to vmap
+        except Exception as error:  # not a broadcasting kernel: fall back to vmap
+            broadcast_error = error
             Gram_matrix = None
         if Gram_matrix is None:
-            Gram_matrix = _blocked_vmap_gram(
-                jnp.asarray(X1), jnp.asarray(X2), kernel_func, **kernel_params
-            )
+            try:
+                Gram_matrix = _blocked_vmap_gram(
+                    jnp.asarray(X1), jnp.asarray(X2), kernel_func, **kernel_params
+                )
+            except jax.errors.JAXTypeError as error:
+                # The kernel is not written with JAX, so what it said the first
+                # time (for example about the data) is the useful message.
+                if broadcast_error is None:
+                    raise
+                raise broadcast_error from error
 
     # Log details about the computation after the matrix has been computed
     logger.debug(

@@ -27,6 +27,7 @@ import warnings
 import numpy as np
 import pytest
 from sklearn.base import clone
+from sklearn.exceptions import NotFittedError
 
 import qcml.models as M
 
@@ -457,3 +458,24 @@ def test_ansatz_embedding_kernel_uses_one_circuit(n_features):
     np.testing.assert_allclose(again.precompute_kernel(points, points), K, atol=1e-12)
     other = M.AnsatzEmbeddingKernel(random_state=1).fit(X, y)
     assert np.abs(other.precompute_kernel(points, points) - K).max() > 1e-3
+
+
+@pytest.mark.parametrize(
+    "name",
+    [n for n in M.__all__ if n != "KernelMLPClassifier" and n not in PRECOMPUTED],
+)
+def test_predicting_before_fitting_says_so(name):
+    model = getattr(M, name)()
+    X = np.zeros((2, 4))
+    for method in ("predict", "predict_proba", "decision_function"):
+        if not hasattr(model, method):
+            continue
+        with pytest.raises(NotFittedError):
+            getattr(model, method)(X)
+
+
+def test_svc_custom_checks_the_number_of_features():
+    X = np.random.default_rng(0).normal(size=(12, 3))
+    model = M.SVCCustom().fit(X, np.where(X[:, 0] > 0, 1, -1))
+    with pytest.raises(ValueError, match="3 features"):
+        model.predict(X[:, :2])

@@ -22,4 +22,8 @@
 ::: qcml.bench.save_checkpoint
 ::: qcml.bench.load_checkpoint
 ::: qcml.bench.delete_checkpoints
+::: qcml.bench.checkpoint.get_highest_batch_checkpoint
+::: qcml.bench.statistics.Ranking
+::: qcml.bench.cost.CountingBackend
+::: qcml.bench.grids.transformation_grid.get_kernel_transform
 ::: qcml.bench.select_kernels

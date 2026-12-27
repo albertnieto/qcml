@@ -8,7 +8,7 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
-## [0.3.1] - 2026-12-26
+## [0.3.1] - 2026-12-27
 
 Fixes for problems found in 0.3.0 (issues #7 to #20).
 
@@ -103,6 +103,8 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
   are the same, and says so. Result files made by 0.3.0 have no record of
   these: the run is done again and the old file is renamed to `.csv.old` (then
   `.old2`, ...), so no result is lost (#8).
+- `import qcml.bench` is much faster: the kernel grids, which load PennyLane, are
+  imported when first used.
 - `best_params` is now written to results files as JSON instead of Python's
   printed form. Scores are unchanged; `load_results` reads both.
 - `qcml.utils.model.train` accepts `model.max_vmap = None` (the whole batch at
@@ -136,6 +138,8 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
   finite numbers (#19).
 - `qcml.utils.ipython` can be imported outside IPython, and the README lists all
   extras (#20).
+- `compute_gram_matrix` shows a kernel's own error (such as "the features must
+  be non-negative") instead of an internal JAX error.
 
 ## [0.3.0] - 2026-12-26
 

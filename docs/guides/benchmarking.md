@@ -24,6 +24,22 @@ With `cv=3`, `search.results` has for every combination `accuracy`,
 
 ## Giving the data
 
+First make a search and some data; the examples below use them:
+
+```python
+from sklearn.svm import SVC
+
+from qcml.bench import GridSearch
+from qcml.data import generate_two_curves
+from qcml.models import IQPKernelClassifier
+
+search = GridSearch([SVC], {"C": [1, 10]}, results_path="results/")
+X, y = generate_two_curves(40, 2, 3, 0.1, 0.01, random_state=0)
+X1, y1 = generate_two_curves(40, 2, 3, 0.1, 0.01, random_state=1)
+X2, y2 = generate_two_curves(40, 2, 5, 0.1, 0.01, random_state=2)
+X_train, X_test, y_train, y_test = X[:30], X[30:], y[:30], y[30:]
+```
+
 === "One dataset X, y"
 
     ```python
@@ -50,6 +66,16 @@ With `cv=3`, `search.results` has for every combination `accuracy`,
 === "Several datasets from CSV files"
 
     ```python
+    from pathlib import Path
+
+    import numpy as np
+
+    Path("datasets/two_curves").mkdir(parents=True, exist_ok=True)
+    np.savetxt(  # one sample per row, the label last
+        "datasets/two_curves/two_curves_10.csv",
+        np.column_stack([X, y]),
+        delimiter=",",
+    )
     search.run(datasets=[{"name": "two_curves", "parameters": {"d": 10}}])
     # reads datasets/two_curves/two_curves_10[_train|_test].csv
     ```
@@ -124,8 +150,8 @@ with a [regression dataset](datasets.md#regression) or your own data. The score 
 predicting the average). `KernelRidge` subtracts the average of the target before
 fitting (scikit-learn's version does not). Models can be named: `SVR`, `KernelRidge`, `Ridge`,
 `RandomForestRegressor`, `KNeighborsRegressor`, `DummyRegressor` (always predicts
-the average), or be any scikit-learn regressor. qcml has no quantum regression
-models yet.
+the average), or be any scikit-learn regressor. The quantum regression models of
+[Models](models.md) can be named too.
 
 ```python
 import numpy as np
@@ -464,7 +490,7 @@ about 10 datasets (qcml warns you).
 One CSV is written per model and dataset:
 
 ```
-results/two_curves/SVC-default_dataset_best-hypa.csv
+results/SVC-default_dataset_best-hypa.csv
 ```
 
 sorted from best to worst, with the parameters, scores and times. The file
@@ -475,7 +501,8 @@ name uses the dataset's `name` when you pass `datasets=`, and
 ```python
 import pandas as pd
 
-df = pd.read_csv("results/two_curves/SVC-default_dataset_best-hypa.csv")
+search.run(datasets=[{"name": "curves_d3", "X": X1, "y": y1}])
+df = pd.read_csv("results/SVC-curves_d3_best-hypa.csv")
 df.head()
 ```
 

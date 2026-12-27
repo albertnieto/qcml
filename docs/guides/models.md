@@ -5,7 +5,11 @@ All models follow the scikit-learn interface: `fit(X, y)`, `predict(X)`,
 `GridSearch`, `cross_val_score`, `Pipeline` and `clone`.
 
 ```python
+from qcml.data import generate_two_curves
 from qcml.models import DataReuploadingClassifier
+
+X, y = generate_two_curves(60, 2, 3, 0.1, 0.01, random_state=0)
+X_train, X_test, y_train, y_test = X[:45], X[45:], y[:45], y[45:]
 
 model = DataReuploadingClassifier(n_layers=2, random_state=0)
 model.fit(X_train, y_train)  # any labels, two or more classes

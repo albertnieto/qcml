@@ -7,7 +7,14 @@ accept the same names (`run_benchmark(metrics=...)`, `GridSearch(metrics=...)`,
 `ModelEvaluator(metrics=...)`).
 
 ```python
+from sklearn.svm import SVC
+
+from qcml.data import generate_two_curves
 from qcml.metrics import compute_metrics
+
+X, y = generate_two_curves(80, 2, 3, 0.1, 0.01, random_state=0)
+model = SVC().fit(X[:60], y[:60])
+X_test, y_test = X[60:], y[60:]
 
 scores = compute_metrics(
     model, X_test, y_test, ["accuracy", "balanced_accuracy", "f1", "roc_auc"]

@@ -164,7 +164,11 @@ If you write your own classical kernel, reduce over the last axis
 
     ```python
     from sklearn.svm import SVC
+    from qcml.data import generate_two_curves
     from qcml.kernels import projected_quantum_kernel
+
+    X, y = generate_two_curves(40, 2, 3, 0.1, 0.01, random_state=0)
+    X_train, X_test, y_train, y_test = X[:30], X[30:], y[:30], y[30:]
 
     K_train = projected_quantum_kernel.gram_matrix(X_train, X_train)
     K_test = projected_quantum_kernel.gram_matrix(X_test, X_train)
@@ -213,6 +217,7 @@ A function is a valid kernel when its Gram matrix is symmetric and has no
 negative eigenvalues. Quick check:
 
 ```python
+my_kernel = iqp_embedding_kernel  # put your kernel here
 K = my_kernel.gram_matrix(X, X)
 assert np.allclose(K, K.T)
 assert np.linalg.eigvalsh(K).min() > -1e-9

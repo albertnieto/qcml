@@ -76,6 +76,17 @@ KERNELS = {
 }
 
 
+def _check_new(model, X) -> np.ndarray:
+    check_is_fitted(model)
+    X = check_array(X, dtype=float)
+    if X.shape[1] != model.n_features_in_:
+        raise ValueError(
+            f"X has {X.shape[1]} features, but {type(model).__name__} is "
+            f"expecting {model.n_features_in_} features as input."
+        )
+    return X
+
+
 class _KernelModel:
     """Turns ``kernel``, ``gamma``, ``degree``, ``coef0`` and ``kernel_params``
     into Gram matrices; shared by the kernel models."""
@@ -240,28 +251,18 @@ class SVCCustom(_KernelModel, ClassifierMixin, BaseEstimator):
 
     def decision_function(self, X):
         """Signed distance of each sample to the separating hyperplane."""
-        K = self._test_gram(X)
-        return self.svc_.decision_function(K)
+        X = _check_new(self, X)
+        return self.svc_.decision_function(self._gram(X, self.X_fit_))
 
     def predict(self, X):
         """Predict the class of each sample."""
-        K = self._test_gram(X)
-        return self.svc_.predict(K)
+        X = _check_new(self, X)
+        return self.svc_.predict(self._gram(X, self.X_fit_))
 
     def predict_proba(self, X):
         """Class probabilities (needs ``probability=True``)."""
-        K = self._test_gram(X)
-        return self.svc_.predict_proba(K)
-
-    def _test_gram(self, X):
-        check_is_fitted(self, "svc_")
-        X = check_array(X, dtype=float)
-        if X.shape[1] != self.n_features_in_:
-            raise ValueError(
-                f"X has {X.shape[1]} features, but {type(self).__name__} is "
-                f"expecting {self.n_features_in_} features as input."
-            )
-        return self._gram(X, self.X_fit_)
+        X = _check_new(self, X)
+        return self.svc_.predict_proba(self._gram(X, self.X_fit_))
 
     @property
     def support_(self):

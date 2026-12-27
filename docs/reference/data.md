@@ -16,6 +16,7 @@
 ::: qcml.data.generate_blobs
 ::: qcml.data.generate_gaussian_quantiles
 ::: qcml.data.list_datasets
+::: qcml.data.registry.DatasetInfo
 ::: qcml.data.discrete_log_kernel
 ::: qcml.data.engineered_labels
 ::: qcml.data.generate_adhoc
