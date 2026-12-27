@@ -24,9 +24,10 @@ qubits store:
   molecules (Seeley, Richard and Love, 2012, arXiv:1208.5986).
 
 Integrals use *chemists' notation*, ``(pq|rs)``, as PySCF returns them.
-Energies are in hartree and lengths in bohr. The integrals computed here cover
-hydrogen atoms in the STO-3G basis only; for other molecules pass integrals from
-a chemistry program to :func:`molecular_hamiltonian`.
+Energies are in hartree and lengths in bohr. :func:`hydrogen_integrals` covers
+hydrogen atoms in the STO-3G basis; :func:`qcml.algorithms.integrals.
+molecule_integrals` other molecules. Integrals from a chemistry program can be
+passed to :func:`molecular_hamiltonian` too.
 """
 
 from __future__ import annotations

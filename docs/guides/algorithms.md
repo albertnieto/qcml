@@ -95,8 +95,8 @@ print(result.energies, small.eigenvalues()[:3])
 VQE can find the lowest energy of a molecule. The electrons sit in *orbitals*
 (places an electron can be). A *mapping* says how the qubits record which places
 are filled. `hydrogen_integrals` computes the numbers that describe molecules
-made of hydrogen atoms. For other atoms, get the integrals from a chemistry
-program and pass them to `molecular_hamiltonian`.
+made of hydrogen atoms, and `molecule_integrals` (below) those of other
+molecules.
 
 ```python
 import numpy as np
@@ -122,6 +122,48 @@ one or two electrons jump to empty places (Romero and others,
 [arXiv:1701.02691](https://arxiv.org/abs/1701.02691)). The mappings
 `"jordan_wigner"`, `"parity"` and `"bravyi_kitaev"` give the same energies
 (Seeley, Richard and Love, [arXiv:1208.5986](https://arxiv.org/abs/1208.5986)).
+
+### Any small molecule
+
+`molecule_integrals` takes the atoms and their places. Bigger atoms have many
+electrons, which would need many qubits. An **active space** keeps only the
+electrons and orbitals that matter for chemistry (the outer ones) and treats the
+rest as fixed:
+
+```python
+from qcml.algorithms import molecular_hamiltonian
+from qcml.algorithms.integrals import molecule_integrals
+from qcml.algorithms.tapering import taper
+
+lih = molecule_integrals(
+    [("Li", (0, 0, 0)), ("H", (0, 0, 3.015))],  # positions in bohr
+    active_electrons=2,
+    active_orbitals=3,
+)
+full = molecular_hamiltonian(lih.one_body, lih.two_body, lih.nuclear_repulsion)
+print(full.n_qubits)  # 6
+```
+
+**Tapering** removes qubits whose value is already fixed by a symmetry of the
+molecule. The energies stay exactly the same
+([Bravyi and others](https://arxiv.org/abs/1701.08213)):
+
+```python
+small = taper(full, occupied=[0, 1])  # the qubits filled in Hartree-Fock
+print(small.hamiltonian.n_qubits)  # fewer than 6
+print(small.hamiltonian.ground_energy(), full.ground_energy())
+print(small.bits("110000"))  # the Hartree-Fock state on the small qubits
+```
+
+`taper` returns the levels of one *sector* (one set of values of the
+symmetries), here that of the Hartree-Fock state. Without `occupied=` it tries
+all sectors and takes the lowest.
+
+The `"sto-3g"` basis (the simplest description of each atom's orbitals) is built
+in for hydrogen to neon. For others install `pip install "qcml[chemistry]"` and
+pass, for example, `basis="6-31g"`. This code is meant for small molecules; for
+serious chemistry use a chemistry program such as PySCF and give its integrals
+to `molecular_hamiltonian`.
 
 ## Energy levels without (much) training
 

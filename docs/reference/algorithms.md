@@ -116,3 +116,9 @@
 ## Checks of a model
 
 ::: qcml.algorithms.diagnostics
+
+## Molecules and tapering
+
+::: qcml.algorithms.integrals
+
+::: qcml.algorithms.tapering

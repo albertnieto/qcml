@@ -10,6 +10,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Chemistry for any small molecule: `qcml.algorithms.integrals.
+  molecule_integrals` (Gaussian integrals, Hartree-Fock, active spaces; STO-3G
+  built in, other basis sets with `qcml[chemistry]`) and
+  `qcml.algorithms.tapering.taper`, which removes qubits without changing the
+  energies.
 - Optimizers that save shots: `minimize(method="qnspsa")` with
   `circuit_fidelity`, and `qcml.optim.icans`, which chooses the number of shots
   itself.
