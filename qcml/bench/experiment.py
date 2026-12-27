@@ -72,6 +72,7 @@ _SETTINGS = (
     "time_limit",
     "backend",
     "cost",
+    "search",
 )
 
 

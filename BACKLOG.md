@@ -372,7 +372,7 @@ Existing results must not change.
       and report how the scores change with the noise.
 - [x] Report cost next to the score: time, memory, circuit runs, qubits and
       gates.
-- [ ] Smarter search of settings than trying every combination.
+- [x] Smarter search of settings than trying every combination.
 - [ ] More datasets and tasks, including data that comes from quantum systems,
       and time series.
 - [ ] Spread one benchmark over several machines.

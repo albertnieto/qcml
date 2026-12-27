@@ -376,6 +376,7 @@ def _fit_and_score(
     budget,
     nested,
     cost=False,
+    search_method="grid",
 ) -> dict[str, Any]:
     """Choose the settings on the training part, then score the test part once."""
     combinations = list(ParameterGrid(grid))
@@ -407,14 +408,14 @@ def _fit_and_score(
         if scaled:
             candidate["scale"] = [_scaler(combination.get("feature_scaling", "none"))]
         candidates.append(candidate)
-    search = GridSearchCV(
-        model,
-        candidates,
-        cv=cv,
-        scoring=scoring,
-        n_jobs=n_jobs,
-        error_score="raise",
-    )
+    shared = {"cv": cv, "scoring": scoring, "n_jobs": n_jobs, "error_score": "raise"}
+    if search_method == "halving":
+        from sklearn.experimental import enable_halving_search_cv  # noqa: F401
+        from sklearn.model_selection import HalvingGridSearchCV
+
+        search = HalvingGridSearchCV(model, candidates, random_state=seed, **shared)
+    else:
+        search = GridSearchCV(model, candidates, **shared)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", ConvergenceWarning)
         search.fit(X_train, y_train)
@@ -427,9 +428,19 @@ def _fit_and_score(
         "test_score": score,
         "cv_score": float(search.best_score_),
         "n_settings": len(candidates),
-        "best_params": combinations[search.best_index_],
+        "best_params": combinations[_chosen(search.best_params_, candidates)],
         **{f"test_{name}": value for name, value in extra.items()},
     }
+
+
+def _chosen(best: dict, candidates: list[dict]) -> int:
+    """Which candidate the search picked (its own numbering depends on the method)."""
+    for number, candidate in enumerate(candidates):
+        if candidate.keys() == best.keys() and all(
+            candidate[key][0] is value for key, value in best.items()
+        ):
+            return number
+    raise RuntimeError(f"the search returned unknown settings: {best}")
 
 
 def _run_one(estimator, grid, X, y, splits, options) -> dict[str, Any]:
@@ -544,6 +555,7 @@ def run_benchmark(
     time_limit: float | None = None,
     backend=None,
     cost: bool = False,
+    search: str = "grid",
 ) -> pd.DataFrame:
     """Benchmark models on datasets, one row per (model, dataset, seed).
 
@@ -621,6 +633,14 @@ def run_benchmark(
             ``outer_cv``, times and counts are totals over the folds. A model's
             own simulation cannot be watched: use ``backend="pennylane"`` to
             count its circuits. Scores are not changed.
+        search: How settings are chosen. ``"grid"``: every combination is
+            cross-validated on the whole training part. ``"halving"``:
+            successive halving (:class:`~sklearn.model_selection.
+            HalvingGridSearchCV`): every combination is tried on a small part of
+            the training data, the best third moves on to three times more data,
+            and so on. Much cheaper for large grids, but it can drop a
+            combination that only does well with more data, and ``cv_score`` is
+            that of the last round.
 
     Returns:
         A table with the columns ``model``, ``dataset``, ``seed``, ``test_score``,
@@ -637,6 +657,8 @@ def run_benchmark(
         )
     if budget is not None and budget < 1:
         raise ValueError(f"budget must be at least 1, got {budget}.")
+    if search not in ("grid", "halving"):
+        raise ValueError(f"search must be 'grid' or 'halving', got {search!r}.")
     if n_workers is not None and n_workers < 1:
         raise ValueError(f"n_workers must be at least 1, got {n_workers}.")
     if cost and n_jobs not in (None, 1):
@@ -676,8 +698,9 @@ def run_benchmark(
                 raise ValueError(_unknown_dataset(name, task))
 
     if results_path is not None:
+        # only recorded when used, so that older records still match
+        machine = {} if search == "grid" else {"search": search}
         # a machine's name alone does not say what was run on it
-        machine = {}
         if getattr(backend, "counts_only", False):
             noise = getattr(backend.device, "noise", None)
             machine["machine"] = {
@@ -756,6 +779,7 @@ def run_benchmark(
                     "budget": budget,
                     "nested": outer_cv is not None,
                     "cost": cost,
+                    "search_method": search,
                 }
                 for label in pending:
                     estimator, grid = resolved[label]
@@ -1018,6 +1042,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--n-workers", type=int, default=None, help="runs at the same time"
     )
+    parser.add_argument("--search", choices=["grid", "halving"], default="grid")
     parser.add_argument(
         "--cost", action="store_true", help="also report memory and circuits"
     )
@@ -1129,6 +1154,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         time_limit=args.time_limit,
         backend=args.backend,
         cost=args.cost,
+        search=args.search,
     )
     return _report(results, args)
 

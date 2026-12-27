@@ -10,6 +10,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `run_benchmark(search="halving")` (and `--search halving`): successive
+  halving instead of trying every combination on all the data.
 - `run_benchmark(cost=True)` (and `--cost`) reports prediction time, memory,
   circuit runs, qubits, gates and shots next to the scores.
 - Benchmarks under noise, limited shots or on hardware:

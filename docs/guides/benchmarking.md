@@ -224,6 +224,33 @@ such as `task`, `cv`, `budget` or `backend`. A misspelled key is an error, not
 ignored. With a `results` file, the settings and library versions are saved next
 to it, and runs already done are not repeated.
 
+## Large grids: successive halving
+
+A grid tries every combination of settings on all the training data.
+`search="halving"` first tries them all on a small part, keeps the best third,
+gives those three times more data, and repeats
+([Jamieson and Talwalkar](https://arxiv.org/abs/1502.07943)):
+
+```python
+from qcml.bench import run_benchmark
+
+grid = {"C": [0.01, 0.1, 1, 10, 100, 1000], "gamma": [0.01, 0.1, 1, 10]}
+results = run_benchmark(
+    {"SVC": ("SVC", grid)},
+    ["two_curves"],
+    seeds=[0],
+    n_samples=200,
+    search="halving",
+)
+print(results[["test_score", "best_params", "n_settings"]])
+```
+
+It saves most for slow models with large grids, quantum kernels above all. It
+can drop a setting that only does well with more data: with little data (a few
+dozen samples) the first rounds are too small to judge, and the chosen settings
+can be clearly worse than the full grid's. Compare both on a small case, and say
+which search you used. `budget=` (try only some combinations, picked at random) works with both.
+
 ## What a score costs
 
 `cost=True` adds what each run needed, so a small gain in score can be weighed
