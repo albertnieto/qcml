@@ -381,7 +381,13 @@ Existing results must not change.
 
 ### 6. Audit and evaluation
 
-- [ ] Audit the whole library: correctness, names and arguments, docs, speed.
+- [x] Audit the whole library: correctness, names and arguments, docs, speed.
+      Done: every documentation example runs (now tested), the API reference is
+      complete, every model was checked against the scikit-learn rules, importing
+      `qcml.bench` is about four times faster, and four bugs were fixed. Not done:
+      a line-by-line review of the maths beyond what the tests compare. Left to
+      decide for 1.0: a few arguments have unusual names (`num_qubits` and
+      `num_shots` in `qcml.simulator`, `n_iter` in the perceptrons).
 - [ ] Evaluate what is missing, and decide about 1.0 (and about removing
       `qcml.simulator`, which warns that it goes in 1.0).
 - [ ] Then polish, extend and improve the paper, including its comparison table.
