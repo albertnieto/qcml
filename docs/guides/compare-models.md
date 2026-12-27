@@ -104,12 +104,21 @@ columns, with the best mean in each row in bold:
 
 Give `--output runs.csv` (or `results_path="runs.csv"`). The table is saved after every
 run. If you start the same command again, runs that already finished are skipped, so a
-crash or a closed laptop costs only the run in progress. Use the same settings when you
-continue, because the file is matched by model, dataset and seed only.
+crash or a closed laptop costs only the run in progress. The settings are saved next to
+the file (`runs.meta.json`), and continuing with different ones is an error.
 
 ## Your own data
 
 ```python
+from sklearn.datasets import make_moons
+
+X, y = make_moons(60, noise=0.1, random_state=0)
+
+
+def my_function(n_samples, random_state):
+    return make_moons(n_samples, noise=0.3, random_state=random_state)
+
+
 results = run_benchmark(
     ["SVC"],
     {

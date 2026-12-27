@@ -35,6 +35,10 @@ def embedding(x, wires):
 kernel = fidelity_kernel(embedding)
 X = np.array([[0.1, 0.2], [0.8, 0.3], [1.5, 2.0]])
 K = np.asarray(kernel.gram_matrix(X, X))  # K[i, j] = |<phi(x_j)|phi(x_i)>|^2
+
+# some data to train on: two features, labels -1 and 1
+X_train = np.random.default_rng(0).uniform(0, 3, size=(20, 2))
+y_train = np.where(X_train[:, 0] > X_train[:, 1], 1, -1)
 ```
 
 `fidelity_kernel` computes `k(x, x') = |⟨φ(x')|φ(x)⟩|²` for the state `|φ(x)⟩` that your
@@ -87,6 +91,7 @@ comes from JAX through the simulation), and each step simulates every training p
 ```python
 from qcml.kernels import train_kernel_alignment
 
+start_params = np.array([0.3, 1.2])
 params, history = train_kernel_alignment(
     kernel, X_train, y_train, start_params, steps=60, learning_rate=0.1
 )

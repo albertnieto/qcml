@@ -220,9 +220,13 @@ for the quantum kernel to gain.
 ## A difficulty sweep
 
 ```python
-import numpy as np
-from qcml.bench import GridSearch
+from sklearn.svm import SVC
 
+from qcml.bench import GridSearch
+from qcml.data import generate_two_curves
+from qcml.models import IQPKernelClassifier
+
+param_grid = {SVC: {"C": [1, 10]}, IQPKernelClassifier: {"C": [1, 10]}}
 for degree in (2, 4, 6, 8):
     X, y = generate_two_curves(80, 3, degree, 0.1, 0.01, random_state=0)
     search = GridSearch(

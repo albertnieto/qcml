@@ -20,9 +20,14 @@ randomness.
 Use at least 5–10 seeds. Change the seed of the data **and** of the search:
 
 ```python
+from sklearn.svm import SVC
+
+from qcml.bench import GridSearch
+from qcml.data import generate_two_curves
+
 for seed in range(10):
     X, y = generate_two_curves(80, 3, 3, 0.1, 0.01, random_state=seed)
-    GridSearch(..., cv=3, random_state=seed).run(X=X, y=y)
+    GridSearch([SVC], {"C": [1, 10]}, cv=3, random_state=seed).run(X=X, y=y)
 ```
 
 ## What can still differ

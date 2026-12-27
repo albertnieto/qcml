@@ -5,7 +5,10 @@
 Quantum models need the labels `-1` and `1`. Convert:
 
 ```python
-y = 2 * y - 1  # from 0/1
+import numpy as np
+
+y = np.array([0, 1, 1, 0])
+y = 2 * y - 1  # from 0/1 to -1/1
 ```
 
 ## `ConvergenceWarning: Model ... has not converged`
