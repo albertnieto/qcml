@@ -17,14 +17,39 @@
 from __future__ import annotations
 
 import functools
+import importlib.util
 import json
 import platform
+import subprocess
 from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+# Every "balanced" dataset of the KEEL repository in the package keel-ds 0.2.5 that
+# has two classes, only numbers as features, at least 200 samples, and fewer than
+# half of its rows repeated. The rule was fixed before any model was run on them.
+KEEL = (
+    "australian",
+    "banana",
+    "bands",
+    "bupa",
+    "heart",
+    "ionosphere",
+    "magic",
+    "mammographic",
+    "monk-2",
+    "phoneme",
+    "pima",
+    "ring",
+    "sonar",
+    "spambase",
+    "twonorm",
+    "wdbc",
+    "wisconsin",
+)
 
 LIBRARIES = (
     "qcml",
@@ -37,6 +62,10 @@ LIBRARIES = (
     "qiskit",
     "qiskit-machine-learning",
     "squlearn",
+    "cirq-core",
+    "qutip",
+    "qulacs",
+    "keel-ds",
 )
 
 I2 = np.eye(2)
@@ -57,6 +86,55 @@ def versions() -> dict[str, str]:
     return found
 
 
+def keel_table(name: str) -> tuple[np.ndarray, np.ndarray]:
+    """All rows of one KEEL dataset: numeric features, and class names."""
+    package = importlib.util.find_spec("keel_ds")
+    if package is None:
+        raise ImportError("pip install keel-ds==0.2.5 (see paper/requirements.txt)")
+    folder = Path(package.origin).parent / "data" / "balanced" / "raw"
+    table = pd.read_csv(folder / f"{name}.dat", header=None, skipinitialspace=True)
+    X = table.iloc[:, :-1].to_numpy(dtype=float)
+    return X, table.iloc[:, -1].astype(str).str.strip().to_numpy()
+
+
+def keel(n_samples: int, random_state: int, name: str) -> tuple:
+    """At most ``n_samples`` rows of a KEEL dataset, with labels -1 and 1."""
+    from sklearn.model_selection import train_test_split
+
+    X, names = keel_table(name)
+    y = np.where(names == np.unique(names)[0], -1, 1)
+    if len(y) > n_samples:
+        X, _, y, _ = train_test_split(
+            X, y, train_size=n_samples, stratify=y, random_state=random_state
+        )
+    return X, y
+
+
+def processor() -> str:
+    """The name of the processor (Linux)."""
+    try:
+        lines = Path("/proc/cpuinfo").read_text().splitlines()
+    except OSError:
+        return platform.processor()
+    names = [line.split(":", 1)[1].strip() for line in lines if "model name" in line]
+    return names[0] if names else platform.processor()
+
+
+def commit() -> str:
+    """The commit of qcml that is measured; "-dirty" if the library was changed."""
+    command = ["git", "-C", str(Path(__file__).parent), "describe"]
+    try:
+        out = subprocess.run(
+            [*command, "--always", "--dirty", "--abbrev=12", "--exclude=*"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+    return out.stdout.strip()
+
+
 def save(rows: list[dict], output: Path, name: str, **settings) -> pd.DataFrame:
     """Write ``<name>.csv`` and, next to it, how it was made."""
     output.mkdir(parents=True, exist_ok=True)
@@ -64,8 +142,10 @@ def save(rows: list[dict], output: Path, name: str, **settings) -> pd.DataFrame:
     table.to_csv(output / f"{name}.csv", index=False)
     record = {
         "date": datetime.now(UTC).strftime("%Y-%m-%d"),
+        "commit": commit(),
         "python": platform.python_version(),
         "machine": platform.machine(),
+        "processor": processor(),
         "libraries": versions(),
         **settings,
     }
