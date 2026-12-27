@@ -145,17 +145,16 @@ def test_kernel_transform_caps_centers_at_number_of_samples(rng):
 # --------------------------------------------------------------------------- #
 def test_default_kernel_classifier_is_a_probabilistic_precomputed_svc(rng):
     clf = make_kernel_classifier(None, C=2.0, random_state=1)
-    # Older scikit-learn: SVC(probability=True); newer: CalibratedClassifierCV(SVC).
-    svc = clf if isinstance(clf, SVC) else clf.estimator
-    assert isinstance(svc, SVC)
-    assert svc.kernel == "precomputed"
-    assert svc.C == 2.0
-    assert svc.random_state == 1
+    assert clf.C == 2.0
+    assert clf.random_state == 1
 
     X = rng.normal(size=(30, 3))
     y = (X[:, 0] > 0).astype(int)
     proba = clf.fit(X @ X.T, y).predict_proba(X @ X.T)
     np.testing.assert_allclose(proba.sum(axis=1), 1.0)
+    assert isinstance(clf.svc_, SVC)
+    assert clf.svc_.kernel == "precomputed"
+    assert clf.svc_.C == 2.0
 
 
 def test_perceptron_option():
