@@ -35,6 +35,15 @@ PAGES = sorted(
 )
 
 
+def _missing_package(error: BaseException | None) -> str | None:
+    """The optional package behind an ImportError, also when qcml re-raised it."""
+    while error is not None:
+        if isinstance(error, ModuleNotFoundError) and error.name:
+            return None if error.name.split(".")[0] == "qcml" else error.name
+        error = error.__cause__ or error.__context__
+    return None
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("page", PAGES, ids=lambda p: str(p.relative_to(ROOT)))
 def test_the_code_of_a_page_runs(page, tmp_path, monkeypatch):
@@ -45,7 +54,8 @@ def test_the_code_of_a_page_runs(page, tmp_path, monkeypatch):
         code = compile(textwrap.dedent(block), f"{page.name}, block {number}", "exec")
         try:
             exec(code, names)
-        except ModuleNotFoundError as error:
-            if error.name and error.name.startswith("qcml"):
+        except ImportError as error:
+            package = _missing_package(error)
+            if package is None:
                 raise
-            pytest.skip(f"needs the optional package {error.name}")
+            pytest.skip(f"needs the optional package {package}")
