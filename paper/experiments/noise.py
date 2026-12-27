@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import multiprocessing
 import warnings
 from concurrent.futures import ProcessPoolExecutor
 from itertools import repeat
@@ -53,10 +54,16 @@ CONDITIONS = [("exact", None, None)] + [
         (0.02, 1000),
     )
 ]
+# One fixed setting each. The empty dictionary matters: without it, run_benchmark
+# tunes the model on its default grid. The settings are the best of a small grid in
+# the exact simulation, on seeds 100 to 109, which are not used here.
 MODELS = {
-    "IQP kernel": IQPKernelClassifier(repeats=2, C=10, rescale=True),
-    "Separable kernel": SeparableKernelClassifier(encoding_layers=2, C=10),
-    "Projected kernel": ProjectedQuantumKernel(C=10),
+    "IQP kernel": (IQPKernelClassifier(repeats=2, C=10, rescale=False), {}),
+    "Separable kernel": (
+        SeparableKernelClassifier(encoding_layers=1, C=10, rescale=True),
+        {},
+    ),
+    "Projected kernel": (ProjectedQuantumKernel(C=10, rescale=False), {}),
 }
 DATASETS = ["linearly_separable", "moons", "xor", "hidden_manifold", "hyperplanes"]
 
@@ -78,8 +85,18 @@ def one(seed: int, dataset: str, n_samples: int) -> pd.DataFrame:
             else noisy_backends({name: noise_model(p)}, shots, seed=seed, ideal=False)
         )
         table = compare_backends(
-            MODELS, [dataset], backends, seeds=[seed], n_samples=n_samples, cv=2
+            MODELS,
+            [dataset],
+            backends,
+            seeds=[seed],
+            n_samples=n_samples,
+            test_size=0.25,
+            cv=2,
         )
+        if table["error"].str.startswith("data generation failed").all():
+            return pd.DataFrame()  # no data for this seed, so no model gets it
+        if (table["n_settings"] != 1).any():
+            raise RuntimeError(f"tuned or failed: {table['error'].tolist()}")
         tables.append(table.assign(noise=p or 0.0, shots=shots or 0))
     return pd.concat(tables)
 
@@ -88,13 +105,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("output", type=Path)
     parser.add_argument("--seeds", type=int, default=10)
-    parser.add_argument("--n-samples", type=int, default=40)
+    parser.add_argument("--n-samples", type=int, default=60)
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
     logging.basicConfig(level=logging.ERROR)
     jobs = [(s, d) for d in DATASETS for s in range(args.seeds)]
-    with ProcessPoolExecutor(args.workers) as pool:
-        tables = list(pool.map(one, *zip(*jobs, strict=True), repeat(args.n_samples)))
+    # Fresh processes: a copy of this one can block forever, because JAX has threads.
+    context = multiprocessing.get_context("spawn")
+    tables = []
+    with ProcessPoolExecutor(args.workers, mp_context=context) as pool:
+        for table in pool.map(one, *zip(*jobs, strict=True), repeat(args.n_samples)):
+            tables.append(table)
+            print(f"{len(tables)} of {len(jobs)} done", flush=True)
     results = pd.concat(tables, ignore_index=True)
     if (results["error"] != "").any():
         raise RuntimeError(results.loc[results["error"] != "", "error"].iloc[0])
@@ -105,6 +127,7 @@ def main() -> None:
         "noise",
         seeds=args.seeds,
         n_samples=args.n_samples,
+        skipped=sum(table.empty for table in tables),
     )
     print(results.groupby(["model", "condition"], sort=False)["test_score"].mean())
 

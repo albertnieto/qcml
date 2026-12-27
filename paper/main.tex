@@ -533,8 +533,8 @@ A real quantum computer returns counts and not exact kernel values, and its gate
 errors. We trained and tested three quantum kernels with values estimated from 100 or 1000
 measurements (``shots'') per circuit, and added noise. In the noise model each qubit of a
 two-qubit gate has a depolarizing error with probability $p$, a one-qubit gate one with
-probability $p/10$, and each measured bit is wrong with probability $p$. The settings of the
-models are fixed, so only the device changes. We use \NoiseDatasets{} generated datasets
+probability $p/10$, and each measured bit is wrong with probability $p$. Each kernel has one fixed setting, the best one of
+a small grid in the exact simulation on other random seeds, so only the device changes. We use \NoiseDatasets{} generated datasets
 with \NoiseSamples{} samples and \NoiseSeeds{} seeds. No error mitigation is applied.
 
 \begin{figure}[!tb]
