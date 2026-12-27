@@ -95,6 +95,7 @@ qcml/
   utils/                  kernel.py (Gram matrices), model.py (training loop, helpers),
                           circuits.py (broadcast helper), logging, plotting, GPU helpers
   scripts/                command-line scripts (not imported by the library)
+benchmarks/               the reference experiment and its saved scores
 docs/                     MkDocs site: guides, tutorial, API reference (mkdocs.yml)
 examples/                 runnable scripts, run by tests/test_examples.py and shown in the docs
 tests/                    mirrors qcml/; conftest.py has shared fixtures
@@ -214,6 +215,8 @@ tools/                    developer scripts, not shipped in the wheel
   in the changelog, it changes published benchmark results.
 - Don't add heavy dependencies to the core `dependencies` list; use an extra.
 - Don't commit datasets, results, checkpoints, logs or notebooks with outputs
-  (see `.gitignore`).
+  (see `.gitignore`). The one exception is `benchmarks/`, the reference results
+  that `tools/check_reference.py` verifies; replace them only on purpose, and say
+  so in the changelog.
 - Don't bump the version or publish releases unless asked; releases are made
   by pushing a `vX.Y.Z` tag (see `.github/workflows/release.yml`).

@@ -1,0 +1,276 @@
+{
+  "format": 1,
+  "settings": {
+    "models": {
+      "SVC": [
+        {
+          "class": "SVC",
+          "params": {
+            "C": 1.0,
+            "coef0": 0.0,
+            "degree": 3,
+            "gamma": "scale",
+            "kernel": "rbf",
+            "max_iter": 2000,
+            "probability": "deprecated",
+            "random_state": null,
+            "shrinking": true,
+            "tol": 0.001
+          }
+        },
+        {
+          "C": [
+            0.1,
+            1,
+            10,
+            100
+          ],
+          "gamma": [
+            "scale",
+            0.1,
+            1
+          ]
+        }
+      ],
+      "LinearSVC": [
+        {
+          "class": "LinearSVC",
+          "params": {
+            "C": 1.0,
+            "class_weight": null,
+            "fit_intercept": true,
+            "intercept_scaling": 1,
+            "loss": "squared_hinge",
+            "max_iter": 2000,
+            "random_state": null,
+            "tol": 0.0001,
+            "verbose": 0
+          }
+        },
+        {
+          "C": [
+            0.1,
+            1,
+            10
+          ]
+        }
+      ],
+      "MLPClassifier": [
+        {
+          "class": "MLPClassifier",
+          "params": {
+            "activation": "relu",
+            "alpha": 0.0001,
+            "batch_size": "auto",
+            "beta_1": 0.9,
+            "beta_2": 0.999,
+            "early_stopping": false,
+            "epsilon": 1e-08,
+            "hidden_layer_sizes": [
+              100,
+              100
+            ],
+            "learning_rate": "constant",
+            "learning_rate_init": 0.001,
+            "max_fun": 15000,
+            "max_iter": 3000,
+            "momentum": 0.9,
+            "n_iter_no_change": 10,
+            "nesterovs_momentum": true,
+            "power_t": 0.5,
+            "random_state": null,
+            "shuffle": true,
+            "solver": "adam",
+            "tol": 0.0001,
+            "validation_fraction": 0.1,
+            "verbose": false,
+            "warm_start": false
+          }
+        },
+        {
+          "hidden_layer_sizes": [
+            [
+              16
+            ],
+            [
+              32,
+              16
+            ]
+          ],
+          "alpha": [
+            0.0001,
+            0.01
+          ]
+        }
+      ],
+      "IQPKernelClassifier": [
+        {
+          "class": "IQPKernelClassifier",
+          "params": {
+            "C": 1.0,
+            "classifier": null,
+            "dev_type": "default.qubit",
+            "feature_map": "pennylane",
+            "jit": false,
+            "max_vmap": 250,
+            "qnode_kwargs": {
+              "interface": "jax-jit",
+              "diff_method": null
+            },
+            "random_state": 42,
+            "repeats": 2,
+            "rescale": true,
+            "scaling": 1.0
+          }
+        },
+        {
+          "C": [
+            1,
+            10,
+            100
+          ],
+          "repeats": [
+            1,
+            2
+          ]
+        }
+      ],
+      "ProjectedQuantumKernel": [
+        {
+          "class": "ProjectedQuantumKernel",
+          "params": {
+            "C": 1.0,
+            "classifier": null,
+            "dev_type": "default.qubit",
+            "embedding": "Hamiltonian",
+            "gamma_factor": 1.0,
+            "jit": true,
+            "max_vmap": null,
+            "qnode_kwargs": null,
+            "random_state": 42,
+            "rescale": true,
+            "scaling": 1.0,
+            "t": 0.3333333333333333,
+            "trotter_steps": 5
+          }
+        },
+        {}
+      ],
+      "SeparableKernelClassifier": [
+        {
+          "class": "SeparableKernelClassifier",
+          "params": {
+            "C": 1.0,
+            "classifier": null,
+            "dev_type": "default.qubit",
+            "encoding_layers": 1,
+            "jit": true,
+            "qnode_kwargs": {
+              "interface": "jax",
+              "diff_method": null
+            },
+            "random_state": 42,
+            "rescale": true,
+            "scaling": 1.0
+          }
+        },
+        {}
+      ],
+      "QuantumKitchenSinks": [
+        {
+          "class": "QuantumKitchenSinks",
+          "params": {
+            "dev_type": "default.qubit",
+            "jit": true,
+            "linear_model": null,
+            "max_vmap": 100000,
+            "n_episodes": 100,
+            "n_qfeatures": "full",
+            "qnode_kwargs": {
+              "interface": "jax",
+              "diff_method": null
+            },
+            "random_state": 42,
+            "scaling": 1.0,
+            "var": 1.0
+          }
+        },
+        {}
+      ]
+    },
+    "datasets": {
+      "linearly_separable": [
+        "linearly_separable",
+        {
+          "n_features": 2,
+          "margin": 0.1
+        }
+      ],
+      "moons": [
+        "moons",
+        {
+          "noise": 0.1
+        }
+      ],
+      "xor": [
+        "xor",
+        {
+          "n_features": 2,
+          "noise": 0.05
+        }
+      ],
+      "two_curves": [
+        "two_curves",
+        {
+          "n_features": 2,
+          "degree": 3,
+          "offset": 0.1,
+          "noise": 0.01
+        }
+      ],
+      "hidden_manifold": [
+        "hidden_manifold",
+        {
+          "n_features": 4,
+          "manifold_dimension": 2
+        }
+      ],
+      "hyperplanes": [
+        "hyperplanes",
+        {
+          "n_features": 4,
+          "n_hyperplanes": 3,
+          "dim_hyperplanes": 2
+        }
+      ]
+    },
+    "n_samples": 100,
+    "cv": 3,
+    "test_size": 0.25,
+    "scoring": "accuracy",
+    "metrics": [],
+    "task": "classification",
+    "outer_cv": null,
+    "budget": null,
+    "n_train": null,
+    "backend": null
+  },
+  "sessions": [
+    {
+      "date": "2026-12-27T03:21:49.522942+00:00",
+      "python": "3.12.3",
+      "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+      "packages": {
+        "qcml": "0.3.0",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.10.0",
+        "pandas": "3.1.2",
+        "jax": "0.10.2",
+        "pennylane": "0.45.1",
+        "torch": "2.16.0",
+        "realsv": "0.4.0"
+      }
+    }
+  ]
+}

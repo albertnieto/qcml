@@ -10,6 +10,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Published reference results (`benchmarks/`), checked by
+  `tools/check_reference.py`.
 - Results files have a numbered format; `qcml.bench.load_results` reads them and
   `write_report` (or `--report`) makes a report with tables and plots.
 - Benchmarks spread over machines: `run_benchmark(shard=(n, count))`,

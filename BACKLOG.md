@@ -377,7 +377,7 @@ Existing results must not change.
       and time series.
 - [x] Spread one benchmark over several machines.
 - [x] A results file with a fixed format, and a report with tables and plots.
-- [ ] Published reference results that anyone can check.
+- [x] Published reference results that anyone can check.
 
 ### 6. Audit and evaluation
 
