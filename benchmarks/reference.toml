@@ -1,0 +1,29 @@
+# The reference benchmark of qcml.
+#
+#   python -m qcml.bench --experiment benchmarks/reference.toml
+#   python tools/check_reference.py    # rerun and compare with the saved scores
+#
+# Do not change this file without also making new reference results.
+
+seeds = [0, 1, 2, 3, 4]
+n_samples = 100
+cv = 3
+test_size = 0.25
+
+models = [
+    "SVC",
+    "LinearSVC",
+    "MLPClassifier",
+    "IQPKernelClassifier",
+    "ProjectedQuantumKernel",
+    "SeparableKernelClassifier",
+    "QuantumKitchenSinks",
+]
+datasets = [
+    "linearly_separable",
+    "moons",
+    "xor",
+    "two_curves",
+    "hidden_manifold",
+    "hyperplanes",
+]

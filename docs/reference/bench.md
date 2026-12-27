@@ -6,6 +6,7 @@
 ::: qcml.bench.compare_backends
 ::: qcml.bench.noisy_backends
 ::: qcml.bench.merge_results
+::: qcml.bench.report
 ::: qcml.bench.learning_curve
 ::: qcml.bench.multiclass.OneVsRest
 ::: qcml.bench.summarize

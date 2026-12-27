@@ -60,7 +60,7 @@ def _join(records: list[dict], paths: list[Path]) -> dict:
     versions = {json.dumps(s["packages"], sort_keys=True) for s in sessions}
     if len(versions) > 1:
         logger.warning("the machines had different package versions")
-    return {"settings": settings, "sessions": sessions}
+    return {**records[0], "settings": settings, "sessions": sessions}
 
 
 def merge_results(

@@ -1,0 +1,211 @@
+model,dataset,seed,test_score,cv_score,n_settings,best_params,error,fit_seconds
+SVC,linearly_separable,0,1.0,1.0,12,"{""C"": 1, ""gamma"": ""scale""}",,0.07590340000024298
+LinearSVC,linearly_separable,0,1.0,1.0,3,"{""C"": 0.1}",,0.021613551998598268
+MLPClassifier,linearly_separable,0,1.0,1.0,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [16]}",,1.9690403029999288
+IQPKernelClassifier,linearly_separable,0,1.0,0.9866666666666667,6,"{""C"": 10, ""repeats"": 1}",,4.630815586002427
+ProjectedQuantumKernel,linearly_separable,0,0.76,0.6666666666666666,1,{},,2.404356330000155
+SeparableKernelClassifier,linearly_separable,0,1.0,0.96,1,{},,2.1491380959996604
+QuantumKitchenSinks,linearly_separable,0,1.0,0.9733333333333333,1,{},,6.27675016899957
+SVC,linearly_separable,1,1.0,1.0,12,"{""C"": 1, ""gamma"": 0.1}",,0.08725363000121433
+LinearSVC,linearly_separable,1,1.0,1.0,3,"{""C"": 0.1}",,0.03261354200003552
+MLPClassifier,linearly_separable,1,1.0,0.9733333333333333,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,1.7797465530020418
+IQPKernelClassifier,linearly_separable,1,0.96,1.0,6,"{""C"": 100, ""repeats"": 1}",,1.1263596629978565
+ProjectedQuantumKernel,linearly_separable,1,0.76,0.7066666666666667,1,{},,2.2264467519999016
+SeparableKernelClassifier,linearly_separable,1,1.0,0.9733333333333333,1,{},,0.15667007500087493
+QuantumKitchenSinks,linearly_separable,1,1.0,1.0,1,{},,5.350909958000557
+SVC,linearly_separable,2,1.0,0.96,12,"{""C"": 10, ""gamma"": ""scale""}",,0.06976134500291664
+LinearSVC,linearly_separable,2,1.0,0.9866666666666667,3,"{""C"": 10}",,0.02182129100037855
+MLPClassifier,linearly_separable,2,1.0,0.9733333333333333,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,1.9210264449975512
+IQPKernelClassifier,linearly_separable,2,1.0,0.9199999999999999,6,"{""C"": 10, ""repeats"": 1}",,0.9887870279999333
+ProjectedQuantumKernel,linearly_separable,2,0.48,0.5866666666666668,1,{},,2.149677162000444
+SeparableKernelClassifier,linearly_separable,2,1.0,0.8933333333333332,1,{},,0.33007361700219917
+QuantumKitchenSinks,linearly_separable,2,1.0,0.9066666666666667,1,{},,4.940234475998295
+SVC,linearly_separable,3,1.0,1.0,12,"{""C"": 1, ""gamma"": 0.1}",,0.10547108700120589
+LinearSVC,linearly_separable,3,1.0,1.0,3,"{""C"": 0.1}",,0.02714043599917204
+MLPClassifier,linearly_separable,3,1.0,1.0,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [16]}",,1.948592410000856
+IQPKernelClassifier,linearly_separable,3,1.0,0.96,6,"{""C"": 10, ""repeats"": 1}",,0.9349527099984698
+ProjectedQuantumKernel,linearly_separable,3,0.68,0.6533333333333334,1,{},,2.127822937000019
+SeparableKernelClassifier,linearly_separable,3,1.0,0.96,1,{},,0.15803190400038147
+QuantumKitchenSinks,linearly_separable,3,1.0,0.9866666666666667,1,{},,4.159594352997374
+SVC,linearly_separable,4,1.0,1.0,12,"{""C"": 0.1, ""gamma"": ""scale""}",,0.09600572799899965
+LinearSVC,linearly_separable,4,1.0,1.0,3,"{""C"": 0.1}",,0.02074741899923538
+MLPClassifier,linearly_separable,4,1.0,1.0,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [16]}",,1.9270210070026224
+IQPKernelClassifier,linearly_separable,4,1.0,0.9866666666666667,6,"{""C"": 1, ""repeats"": 1}",,0.861747020000621
+ProjectedQuantumKernel,linearly_separable,4,0.76,0.7466666666666667,1,{},,1.89402455200252
+SeparableKernelClassifier,linearly_separable,4,0.96,1.0,1,{},,0.1345938019985624
+QuantumKitchenSinks,linearly_separable,4,0.96,1.0,1,{},,5.134929062998708
+SVC,moons,0,1.0,0.9866666666666667,12,"{""C"": 10, ""gamma"": ""scale""}",,0.08378057200025069
+LinearSVC,moons,0,0.92,0.8666666666666666,3,"{""C"": 1}",,0.02488983500006725
+MLPClassifier,moons,0,1.0,0.9333333333333332,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,2.0339070340014587
+IQPKernelClassifier,moons,0,0.92,0.8933333333333332,6,"{""C"": 100, ""repeats"": 1}",,0.5142707609993522
+ProjectedQuantumKernel,moons,0,0.76,0.8933333333333334,1,{},,0.14527100100167445
+SeparableKernelClassifier,moons,0,0.92,0.8533333333333332,1,{},,0.16827271199872484
+QuantumKitchenSinks,moons,0,1.0,0.9466666666666667,1,{},,4.836501353998756
+SVC,moons,1,0.96,1.0,12,"{""C"": 10, ""gamma"": ""scale""}",,0.09192617100052303
+LinearSVC,moons,1,0.8,0.8666666666666667,3,"{""C"": 0.1}",,0.023076309997122735
+MLPClassifier,moons,1,0.96,0.9866666666666667,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,2.1099290890015254
+IQPKernelClassifier,moons,1,0.92,0.92,6,"{""C"": 100, ""repeats"": 2}",,0.8916127269985736
+ProjectedQuantumKernel,moons,1,0.88,0.9466666666666667,1,{},,0.09298243800003547
+SeparableKernelClassifier,moons,1,0.84,0.8666666666666667,1,{},,0.09308663100091508
+QuantumKitchenSinks,moons,1,0.96,1.0,1,{},,4.632475346999854
+SVC,moons,2,1.0,1.0,12,"{""C"": 10, ""gamma"": ""scale""}",,0.07592743699933635
+LinearSVC,moons,2,0.88,0.8533333333333334,3,"{""C"": 0.1}",,0.02300207100051921
+MLPClassifier,moons,2,1.0,0.9733333333333333,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,2.1650406750013644
+IQPKernelClassifier,moons,2,0.88,0.88,6,"{""C"": 100, ""repeats"": 2}",,0.6676564209992648
+ProjectedQuantumKernel,moons,2,0.92,0.8666666666666667,1,{},,0.08638865100147086
+SeparableKernelClassifier,moons,2,0.84,0.84,1,{},,0.09268262000114191
+QuantumKitchenSinks,moons,2,1.0,0.9866666666666667,1,{},,4.20991057199717
+SVC,moons,3,1.0,1.0,12,"{""C"": 100, ""gamma"": ""scale""}",,0.10678650999761885
+LinearSVC,moons,3,0.84,0.88,3,"{""C"": 10}",,0.029253305001475383
+MLPClassifier,moons,3,1.0,0.9866666666666667,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,3.7205869630015513
+IQPKernelClassifier,moons,3,0.92,0.8933333333333332,6,"{""C"": 100, ""repeats"": 1}",,0.9885291489990777
+ProjectedQuantumKernel,moons,3,0.72,0.8933333333333332,1,{},,0.1503103420000116
+SeparableKernelClassifier,moons,3,0.84,0.8666666666666667,1,{},,0.1102652859990485
+QuantumKitchenSinks,moons,3,1.0,0.9866666666666667,1,{},,4.6500914890020795
+SVC,moons,4,1.0,0.9866666666666667,12,"{""C"": 10, ""gamma"": 1}",,0.07281347199750599
+LinearSVC,moons,4,0.96,0.8266666666666667,3,"{""C"": 0.1}",,0.021705494000343606
+MLPClassifier,moons,4,1.0,0.9199999999999999,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,2.807678835000843
+IQPKernelClassifier,moons,4,0.84,0.8533333333333334,6,"{""C"": 100, ""repeats"": 1}",,0.5797660030002589
+ProjectedQuantumKernel,moons,4,0.92,0.7866666666666667,1,{},,0.1738328379979066
+SeparableKernelClassifier,moons,4,0.96,0.8133333333333334,1,{},,0.1315284780030197
+QuantumKitchenSinks,moons,4,0.96,0.9333333333333332,1,{},,4.6775794999994105
+SVC,xor,0,1.0,0.9866666666666667,12,"{""C"": 10, ""gamma"": 1}",,0.08269187100086128
+LinearSVC,xor,0,0.32,0.5466666666666667,3,"{""C"": 0.1}",,0.021228956000413746
+MLPClassifier,xor,0,1.0,0.9866666666666667,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,3.100433695999527
+IQPKernelClassifier,xor,0,1.0,0.9733333333333333,6,"{""C"": 1, ""repeats"": 1}",,0.5984905099976459
+ProjectedQuantumKernel,xor,0,0.88,0.7866666666666666,1,{},,0.15197540799999842
+SeparableKernelClassifier,xor,0,0.84,0.7466666666666667,1,{},,0.1390567779999401
+QuantumKitchenSinks,xor,0,1.0,0.9466666666666667,1,{},,4.063887401000102
+SVC,xor,1,0.96,0.9733333333333333,12,"{""C"": 10, ""gamma"": 1}",,0.0745276970010309
+LinearSVC,xor,1,0.52,0.6000000000000001,3,"{""C"": 1}",,0.02054823300204589
+MLPClassifier,xor,1,1.0,0.9466666666666667,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [16]}",,3.3493041030014865
+IQPKernelClassifier,xor,1,0.96,0.96,6,"{""C"": 10, ""repeats"": 1}",,1.2697877809987403
+ProjectedQuantumKernel,xor,1,0.88,0.6666666666666666,1,{},,0.13414843999998993
+SeparableKernelClassifier,xor,1,0.92,0.7733333333333334,1,{},,0.3389456490003795
+QuantumKitchenSinks,xor,1,1.0,0.9333333333333332,1,{},,5.44175099000131
+SVC,xor,2,0.84,0.8933333333333334,12,"{""C"": 100, ""gamma"": 1}",,0.07795715300017036
+LinearSVC,xor,2,0.6,0.4666666666666666,3,"{""C"": 1}",,0.03015859999868553
+MLPClassifier,xor,2,0.84,0.88,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,3.0589475270026014
+IQPKernelClassifier,xor,2,0.8,0.9066666666666666,6,"{""C"": 1, ""repeats"": 1}",,0.48919261600167374
+ProjectedQuantumKernel,xor,2,0.68,0.7866666666666666,1,{},,0.13894196000183
+SeparableKernelClassifier,xor,2,0.72,0.7333333333333334,1,{},,0.19640658600110328
+QuantumKitchenSinks,xor,2,0.8,0.8666666666666667,1,{},,4.699915260000125
+SVC,xor,3,0.92,0.96,12,"{""C"": 10, ""gamma"": ""scale""}",,0.09231993300272734
+LinearSVC,xor,3,0.72,0.5733333333333334,3,"{""C"": 0.1}",,0.023896997001429554
+MLPClassifier,xor,3,0.92,0.96,4,"{""alpha"": 0.01, ""hidden_layer_sizes"": [32, 16]}",,4.798726896999142
+IQPKernelClassifier,xor,3,0.96,0.9466666666666667,6,"{""C"": 100, ""repeats"": 1}",,1.427759097001399
+ProjectedQuantumKernel,xor,3,0.8,0.7333333333333334,1,{},,0.24059678699995857
+SeparableKernelClassifier,xor,3,0.76,0.8000000000000002,1,{},,0.252296064998518
+QuantumKitchenSinks,xor,3,0.92,0.9733333333333333,1,{},,4.758500390998961
+SVC,xor,4,1.0,0.9466666666666667,12,"{""C"": 10, ""gamma"": 1}",,0.10176585599765531
+LinearSVC,xor,4,0.56,0.6266666666666666,3,"{""C"": 0.1}",,0.022666139997454593
+MLPClassifier,xor,4,0.92,0.9199999999999999,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [16]}",,3.886753968999983
+IQPKernelClassifier,xor,4,1.0,0.9333333333333332,6,"{""C"": 10, ""repeats"": 1}",,0.6707635279999522
+ProjectedQuantumKernel,xor,4,0.76,0.8533333333333334,1,{},,0.37756962700223085
+SeparableKernelClassifier,xor,4,0.72,0.8666666666666667,1,{},,0.10443353700247826
+QuantumKitchenSinks,xor,4,1.0,0.9333333333333332,1,{},,4.728082075002021
+SVC,two_curves,0,0.88,0.6933333333333334,12,"{""C"": 100, ""gamma"": 1}",,0.09090379600093001
+LinearSVC,two_curves,0,0.68,0.5733333333333334,3,"{""C"": 1}",,0.02133631699689431
+MLPClassifier,two_curves,0,0.88,0.6666666666666666,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,6.07753420500012
+IQPKernelClassifier,two_curves,0,0.84,0.7066666666666667,6,"{""C"": 100, ""repeats"": 2}",,0.7895693179998489
+ProjectedQuantumKernel,two_curves,0,0.92,0.6266666666666668,1,{},,0.2676594170006865
+SeparableKernelClassifier,two_curves,0,0.72,0.5466666666666667,1,{},,0.12662427500254125
+QuantumKitchenSinks,two_curves,0,0.92,0.6666666666666666,1,{},,4.362550041001668
+SVC,two_curves,1,0.6,0.68,12,"{""C"": 10, ""gamma"": 1}",,0.08393818200056558
+LinearSVC,two_curves,1,0.52,0.6,3,"{""C"": 10}",,0.023988195000129053
+MLPClassifier,two_curves,1,0.72,0.68,4,"{""alpha"": 0.01, ""hidden_layer_sizes"": [32, 16]}",,4.9086790649998875
+IQPKernelClassifier,two_curves,1,0.4,0.64,6,"{""C"": 10, ""repeats"": 1}",,0.7428178980007942
+ProjectedQuantumKernel,two_curves,1,0.6,0.6666666666666666,1,{},,0.11169322699788609
+SeparableKernelClassifier,two_curves,1,0.52,0.52,1,{},,0.11806442599845468
+QuantumKitchenSinks,two_curves,1,0.72,0.68,1,{},,4.354535452002892
+SVC,two_curves,2,0.52,0.6133333333333334,12,"{""C"": 100, ""gamma"": 1}",,0.07559636100268108
+LinearSVC,two_curves,2,0.44,0.5466666666666667,3,"{""C"": 1}",,0.02230850100022508
+MLPClassifier,two_curves,2,0.76,0.6533333333333333,4,"{""alpha"": 0.01, ""hidden_layer_sizes"": [32, 16]}",,4.254740433996631
+IQPKernelClassifier,two_curves,2,0.6,0.6000000000000001,6,"{""C"": 1, ""repeats"": 1}",,0.7399550749978516
+ProjectedQuantumKernel,two_curves,2,0.56,0.6133333333333334,1,{},,0.12018943000293802
+SeparableKernelClassifier,two_curves,2,0.44,0.5733333333333334,1,{},,0.13081841199891642
+QuantumKitchenSinks,two_curves,2,0.64,0.6,1,{},,4.742932312001358
+SVC,two_curves,3,0.88,0.8000000000000002,12,"{""C"": 100, ""gamma"": 1}",,0.0882647629987332
+LinearSVC,two_curves,3,0.32,0.52,3,"{""C"": 1}",,0.022307768998871325
+MLPClassifier,two_curves,3,0.92,0.7600000000000001,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,5.023687697997957
+IQPKernelClassifier,two_curves,3,0.6,0.6133333333333334,6,"{""C"": 10, ""repeats"": 2}",,0.5703957619989524
+ProjectedQuantumKernel,two_curves,3,0.8,0.7733333333333333,1,{},,0.24783259199830354
+SeparableKernelClassifier,two_curves,3,0.48,0.4266666666666667,1,{},,0.08768667500044103
+QuantumKitchenSinks,two_curves,3,0.88,0.7333333333333334,1,{},,4.465977864001616
+SVC,two_curves,4,0.84,0.8266666666666667,12,"{""C"": 100, ""gamma"": ""scale""}",,0.07653205500173499
+LinearSVC,two_curves,4,0.56,0.5333333333333333,3,"{""C"": 1}",,0.022786240002460545
+MLPClassifier,two_curves,4,0.92,0.8933333333333334,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,4.812184273996536
+IQPKernelClassifier,two_curves,4,0.8,0.8133333333333335,6,"{""C"": 100, ""repeats"": 1}",,0.8704988889985543
+ProjectedQuantumKernel,two_curves,4,0.92,0.6933333333333334,1,{},,0.22118507499908446
+SeparableKernelClassifier,two_curves,4,0.52,0.48,1,{},,0.08569930199882947
+QuantumKitchenSinks,two_curves,4,0.88,0.7333333333333334,1,{},,4.12582359299995
+SVC,hidden_manifold,0,0.96,0.9866666666666667,12,"{""C"": 100, ""gamma"": 0.1}",,0.07266657000218402
+LinearSVC,hidden_manifold,0,0.96,0.9866666666666667,3,"{""C"": 10}",,0.020571876000758493
+MLPClassifier,hidden_manifold,0,0.96,0.96,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,2.1621439599985024
+IQPKernelClassifier,hidden_manifold,0,0.96,0.9066666666666667,6,"{""C"": 10, ""repeats"": 1}",,5.481783530001849
+ProjectedQuantumKernel,hidden_manifold,0,0.96,0.8266666666666668,1,{},,3.554044235002948
+SeparableKernelClassifier,hidden_manifold,0,0.92,0.9066666666666666,1,{},,1.6312870099973225
+QuantumKitchenSinks,hidden_manifold,0,0.96,0.9333333333333332,1,{},,7.822698883999692
+SVC,hidden_manifold,1,0.96,0.9866666666666667,12,"{""C"": 10, ""gamma"": 0.1}",,0.06855993999852217
+LinearSVC,hidden_manifold,1,0.84,0.9866666666666667,3,"{""C"": 10}",,0.0281176440003037
+MLPClassifier,hidden_manifold,1,0.84,0.9866666666666667,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [16]}",,1.4923801080003614
+IQPKernelClassifier,hidden_manifold,1,0.92,0.9466666666666667,6,"{""C"": 1, ""repeats"": 1}",,0.6989731120011129
+ProjectedQuantumKernel,hidden_manifold,1,0.88,0.8533333333333334,1,{},,2.9808983110015106
+SeparableKernelClassifier,hidden_manifold,1,0.96,0.9466666666666667,1,{},,0.09520767499998328
+QuantumKitchenSinks,hidden_manifold,1,1.0,0.9466666666666667,1,{},,6.183866393999779
+SVC,hidden_manifold,2,1.0,0.9866666666666667,12,"{""C"": 100, ""gamma"": 0.1}",,0.08223207199989702
+LinearSVC,hidden_manifold,2,1.0,0.9466666666666667,3,"{""C"": 10}",,0.020174221997876884
+MLPClassifier,hidden_manifold,2,1.0,0.9466666666666667,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,1.781984363002266
+IQPKernelClassifier,hidden_manifold,2,0.96,0.8933333333333334,6,"{""C"": 10, ""repeats"": 1}",,1.4007114580017515
+ProjectedQuantumKernel,hidden_manifold,2,0.84,0.7733333333333333,1,{},,4.339577875998657
+SeparableKernelClassifier,hidden_manifold,2,1.0,0.9199999999999999,1,{},,0.23365612799898372
+QuantumKitchenSinks,hidden_manifold,2,1.0,0.9333333333333332,1,{},,5.88568206799755
+SVC,hidden_manifold,3,0.92,0.9066666666666666,12,"{""C"": 10, ""gamma"": ""scale""}",,0.07477698599905125
+LinearSVC,hidden_manifold,3,0.96,0.9333333333333332,3,"{""C"": 1}",,0.021290555003361078
+MLPClassifier,hidden_manifold,3,0.96,0.9199999999999999,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [16]}",,2.7761290359994746
+IQPKernelClassifier,hidden_manifold,3,0.88,0.8666666666666667,6,"{""C"": 10, ""repeats"": 1}",,1.2578885500006436
+ProjectedQuantumKernel,hidden_manifold,3,0.92,0.8133333333333334,1,{},,3.507282309998118
+SeparableKernelClassifier,hidden_manifold,3,0.92,0.8933333333333332,1,{},,0.38655431600273005
+QuantumKitchenSinks,hidden_manifold,3,0.96,0.8933333333333334,1,{},,6.367061395998462
+SVC,hidden_manifold,4,1.0,0.9866666666666667,12,"{""C"": 100, ""gamma"": 0.1}",,0.07801385600032518
+LinearSVC,hidden_manifold,4,1.0,0.9733333333333333,3,"{""C"": 10}",,0.021091189999424387
+MLPClassifier,hidden_manifold,4,1.0,0.9733333333333333,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,2.214343290001125
+IQPKernelClassifier,hidden_manifold,4,0.96,0.9733333333333333,6,"{""C"": 10, ""repeats"": 2}",,1.5813723260034749
+ProjectedQuantumKernel,hidden_manifold,4,0.88,0.8133333333333334,1,{},,4.220669893002196
+SeparableKernelClassifier,hidden_manifold,4,1.0,0.9466666666666667,1,{},,0.2951473020002595
+QuantumKitchenSinks,hidden_manifold,4,1.0,0.9466666666666667,1,{},,5.784340299000178
+SVC,hyperplanes,0,0.96,0.9733333333333333,12,"{""C"": 10, ""gamma"": 0.1}",,0.07197916899895063
+LinearSVC,hyperplanes,0,0.92,0.9733333333333333,3,"{""C"": 0.1}",,0.021190527000726433
+MLPClassifier,hyperplanes,0,0.96,0.96,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [16]}",,1.839736277997872
+IQPKernelClassifier,hyperplanes,0,0.84,0.8933333333333334,6,"{""C"": 10, ""repeats"": 1}",,1.2041842429971439
+ProjectedQuantumKernel,hyperplanes,0,0.88,0.8533333333333334,1,{},,0.29109012499975506
+SeparableKernelClassifier,hyperplanes,0,0.92,0.96,1,{},,0.37759948200255167
+QuantumKitchenSinks,hyperplanes,0,0.88,0.96,1,{},,6.9769924729989725
+SVC,hyperplanes,1,0.96,0.9466666666666667,12,"{""C"": 0.1, ""gamma"": ""scale""}",,0.07019687200227054
+LinearSVC,hyperplanes,1,0.8,0.9199999999999999,3,"{""C"": 0.1}",,0.02178045799882966
+MLPClassifier,hyperplanes,1,0.92,0.96,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,2.7695071249981993
+IQPKernelClassifier,hyperplanes,1,0.96,0.9333333333333332,6,"{""C"": 10, ""repeats"": 1}",,0.7043901520009967
+ProjectedQuantumKernel,hyperplanes,1,0.84,0.84,1,{},,0.2014391720003914
+SeparableKernelClassifier,hyperplanes,1,0.88,0.9466666666666667,1,{},,0.15989203400022234
+QuantumKitchenSinks,hyperplanes,1,0.92,0.96,1,{},,5.156786458999704
+SVC,hyperplanes,2,0.96,0.8933333333333334,12,"{""C"": 1, ""gamma"": ""scale""}",,0.07515426499958267
+LinearSVC,hyperplanes,2,0.96,0.8666666666666667,3,"{""C"": 0.1}",,0.02089292999880854
+MLPClassifier,hyperplanes,2,1.0,0.9199999999999999,4,"{""alpha"": 0.01, ""hidden_layer_sizes"": [32, 16]}",,2.5919962199986912
+IQPKernelClassifier,hyperplanes,2,0.96,0.88,6,"{""C"": 1, ""repeats"": 1}",,0.8894223190000048
+ProjectedQuantumKernel,hyperplanes,2,0.96,0.7866666666666666,1,{},,0.14142474500113167
+SeparableKernelClassifier,hyperplanes,2,0.88,0.8666666666666667,1,{},,0.13081006900029024
+QuantumKitchenSinks,hyperplanes,2,1.0,0.88,1,{},,5.316407046997483
+SVC,hyperplanes,3,0.84,0.9333333333333332,12,"{""C"": 1, ""gamma"": 0.1}",,0.07166074400083744
+LinearSVC,hyperplanes,3,0.88,0.9199999999999999,3,"{""C"": 0.1}",,0.021441484001115896
+MLPClassifier,hyperplanes,3,0.96,0.9199999999999999,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [16]}",,1.815471414996864
+IQPKernelClassifier,hyperplanes,3,0.92,0.9066666666666667,6,"{""C"": 1, ""repeats"": 2}",,0.5043422880007711
+ProjectedQuantumKernel,hyperplanes,3,0.84,0.7733333333333334,1,{},,0.12154090200056089
+SeparableKernelClassifier,hyperplanes,3,0.96,0.9333333333333332,1,{},,0.10448381699825404
+QuantumKitchenSinks,hyperplanes,3,0.96,0.9199999999999999,1,{},,5.07208251100019
+SVC,hyperplanes,4,0.96,0.8666666666666667,12,"{""C"": 100, ""gamma"": 1}",,0.07173642899942934
+LinearSVC,hyperplanes,4,0.84,0.7466666666666667,3,"{""C"": 0.1}",,0.02087067200045567
+MLPClassifier,hyperplanes,4,0.92,0.9466666666666667,4,"{""alpha"": 0.0001, ""hidden_layer_sizes"": [32, 16]}",,3.3172644049991504
+IQPKernelClassifier,hyperplanes,4,0.84,0.7866666666666667,6,"{""C"": 1, ""repeats"": 1}",,0.5772490449999168
+ProjectedQuantumKernel,hyperplanes,4,0.88,0.88,1,{},,0.16729596000004676
+SeparableKernelClassifier,hyperplanes,4,0.88,0.7866666666666667,1,{},,0.24074408799788216
+QuantumKitchenSinks,hyperplanes,4,0.88,0.8666666666666667,1,{},,5.936894203998236

@@ -41,6 +41,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import numbers
 import os
@@ -73,7 +74,7 @@ from sklearn.preprocessing import MinMaxScaler, StandardScaler
 from qcml.backends import get_backend
 from qcml.bench.cost import CountingBackend, PeakMemory
 from qcml.bench.multiclass import OneVsRest, needs_one_vs_rest
-from qcml.bench.record import update_record
+from qcml.bench.record import describe, update_record
 from qcml.bench.statistics import holm, rank_models
 from qcml.bench.workers import run_in_workers
 from qcml.data.registry import REGISTRY, REGRESSION_REGISTRY
@@ -532,7 +533,12 @@ def _failed(message: str) -> dict[str, Any]:
 def _save(rows: list, path) -> None:
     """Write the table so that a crash never leaves half a file."""
     temporary = f"{path}.tmp"
-    pd.DataFrame(rows).to_csv(temporary, index=False)
+    table = pd.DataFrame(rows)
+    if "best_params" in table:  # JSON; rows read back from a file are text
+        table["best_params"] = table["best_params"].map(
+            lambda v: v if isinstance(v, str) else json.dumps(describe(v))
+        )
+    table.to_csv(temporary, index=False)
     os.replace(temporary, path)
 
 
@@ -1164,6 +1170,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--n-workers", type=int, default=None, help="runs at the same time"
     )
     parser.add_argument(
+        "--report", metavar="FOLDER", help="write a report with tables and plots"
+    )
+    parser.add_argument(
         "--shard",
         type=_shard,
         metavar="N/COUNT",
@@ -1252,6 +1261,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "n_workers",
             "cost",
             "shard",
+            "report",
         }
         given = [
             "--" + key.replace("_", "-")
@@ -1318,6 +1328,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 def _report(results: pd.DataFrame, args) -> int:
     """Print what the command line asked for; the exit code."""
+    if args.report:
+        from qcml.bench.report import write_report
+
+        # from the file when there is one: it also says how the runs were made
+        saved = args.output and os.path.exists(args.output)
+        source = args.output if saved and "condition" not in results else results
+        write_report(source, args.report)
     table = summarize(results)
     if args.markdown:
         sys.stdout.write(to_markdown(table) + "\n")

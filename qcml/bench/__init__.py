@@ -41,6 +41,7 @@ from .grids.kernel_grid import (
 from .grids.transformation_grid import get_kernel_transform
 from .model_evaluator import ModelEvaluator
 from .parameter_grid import ParameterGrid
+from .report import load_results, write_report
 from .shards import merge_results
 from .statistics import rank_models
 
@@ -51,6 +52,8 @@ __all__ = [
     "compare_backends",
     "noisy_backends",
     "merge_results",
+    "load_results",
+    "write_report",
     "learning_curve",
     "summarize",
     "compare",
