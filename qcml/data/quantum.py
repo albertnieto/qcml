@@ -447,6 +447,104 @@ def generate_ising_phases(
     return X, y
 
 
+_PAULIS = (
+    np.eye(2),
+    np.array([[0, 1], [1, 0]]),
+    np.array([[0, -1j], [1j, 0]]),
+    np.diag([1, -1]),
+)
+
+
+def generate_entanglement(n_samples, random_state=None):
+    r"""Is a state of two qubits entangled?
+
+    Each sample is a random mixed state :math:`\rho` of two qubits, and the
+    label is ``1`` if it is entangled and ``-1`` if not. For two qubits there is
+    an exact test (Peres, 1996; Horodecki et al., 1996): the state is entangled
+    exactly when transposing one qubit gives a negative eigenvalue. The features
+    are the 15 expectation values :math:`\mathrm{tr}(\rho\, P_a \otimes P_b)`,
+    all Pauli pairs but ``II``, which determine the state. Half of the samples
+    are of each class.
+
+    Args:
+        n_samples (int): Number of samples.
+        random_state (int, RandomState or None): Seed.
+
+    Returns:
+        tuple[ndarray, ndarray]: ``X`` of shape ``(n_samples, 15)`` and ``y`` in
+        ``{-1, 1}``.
+
+    Example:
+        >>> X, y = generate_entanglement(6, random_state=0)
+        >>> X.shape, int(y.sum())
+        ((6, 15), 0)
+    """
+    rng = check_random_state(random_state)
+    words = [np.kron(a, b) for a in _PAULIS for b in _PAULIS][1:]
+    wanted = {1: (n_samples + 1) // 2, -1: n_samples // 2}
+    found: dict[int, list] = {1: [], -1: []}
+    while any(len(found[c]) < wanted[c] for c in wanted):
+        rank = rng.randint(1, 5)
+        g = rng.normal(size=(4, rank)) + 1j * rng.normal(size=(4, rank))
+        rho = g @ g.conj().T
+        weight = rng.uniform(0.3, 1.0)  # some noise, so both classes are common
+        rho = weight * rho / np.trace(rho).real + (1 - weight) * np.eye(4) / 4
+        swapped = rho.reshape(2, 2, 2, 2).transpose(0, 3, 2, 1).reshape(4, 4)
+        smallest = np.linalg.eigvalsh(swapped)[0]
+        label = 1 if smallest < -1e-9 else -1
+        if len(found[label]) < wanted[label]:
+            found[label].append([np.trace(rho @ w).real for w in words])
+    X = np.array(found[1] + found[-1])
+    y = np.array([1] * len(found[1]) + [-1] * len(found[-1]))
+    order = rng.permutation(n_samples)
+    return X[order], y[order]
+
+
+def generate_ising_energy(n_samples, n_spins=6, random_state=None):
+    r"""The ground state energy of a spin chain (a regression task).
+
+    The transverse-field Ising model on a ring with a different field on each
+    spin,
+
+    .. math::
+        H = -\sum_i Z_i Z_{i+1} - \sum_i h_i X_i ,
+
+    with :math:`h_i` uniform in ``[0, 2]``. The features are the fields, the
+    target is the lowest energy of :math:`H` divided by the number of spins,
+    computed exactly.
+
+    Args:
+        n_samples (int): Number of samples.
+        n_spins (int): Spins in the ring, 3 to 10.
+        random_state (int, RandomState or None): Seed.
+
+    Returns:
+        tuple[ndarray, ndarray]: ``X`` of shape ``(n_samples, n_spins)`` and ``y``.
+
+    Raises:
+        ValueError: If ``n_spins`` is out of range.
+
+    Example:
+        >>> X, y = generate_ising_energy(3, n_spins=4, random_state=0)
+        >>> X.shape, bool((y < -1).all())
+        ((3, 4), True)
+    """
+    if not 3 <= n_spins <= _MAX_QUBITS:
+        raise ValueError(f"n_spins must be between 3 and {_MAX_QUBITS}.")
+    rng = check_random_state(random_state)
+    z = _z_values(n_spins)
+    bonds = -(z * np.roll(z, -1, axis=1)).sum(axis=1)
+    index = np.arange(2**n_spins)
+    X = rng.uniform(0, 2, (n_samples, n_spins))
+    y = np.empty(n_samples)
+    for k, fields in enumerate(X):
+        H = np.diag(bonds.astype(float))
+        for i, h in enumerate(fields):
+            H[index, index ^ (1 << (n_spins - 1 - i))] -= h
+        y[k] = np.linalg.eigvalsh(H)[0] / n_spins
+    return X, y
+
+
 def generate_labeling_cosets(
     n_samples, n_features=4, noise=0.1, edges=None, random_state=None
 ):

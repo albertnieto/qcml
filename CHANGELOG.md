@@ -14,6 +14,11 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
 
 ### Added
 
+- Datasets: `entanglement` (classification), `ising_energy`, and the time
+  series `narma`, `mackey_glass` and `lorenz` (regression).
+- `run_benchmark(ordered=True)` for data in time order: the test part is the
+  latest one and cross-validation never learns from the future. Always used for
+  the time series datasets.
 - `run_benchmark(search="halving")` (and `--search halving`): successive
   halving instead of trying every combination on all the data.
 - `run_benchmark(cost=True)` (and `--cost`) reports prediction time, memory,

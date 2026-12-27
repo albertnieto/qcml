@@ -35,6 +35,8 @@ from qcml.data.quantum import (
     generate_adhoc,
     generate_discrete_log,
     generate_engineered,
+    generate_entanglement,
+    generate_ising_energy,
     generate_ising_phases,
     generate_labeling_cosets,
 )
@@ -56,6 +58,12 @@ from qcml.data.regression import (
     load_diabetes,
 )
 from qcml.data.spins import generate_8blobs, generate_ising, generate_spin_blobs
+from qcml.data.timeseries import (
+    generate_lorenz,
+    generate_mackey_glass,
+    generate_narma,
+    windows,
+)
 from qcml.data.two_curves import generate_two_curves
 
 __all__ = [
@@ -95,4 +103,10 @@ __all__ = [
     "load_iris",
     "load_openml",
     "load_wine",
+    "generate_entanglement",
+    "generate_ising_energy",
+    "generate_lorenz",
+    "generate_mackey_glass",
+    "generate_narma",
+    "windows",
 ]

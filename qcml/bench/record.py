@@ -114,7 +114,7 @@ def update_record(results_path, settings: dict) -> None:
         record = json.loads(path.read_text())
         saved = record["settings"]
         # settings that are only written when used: missing means "not used"
-        for key in ("search", "machine"):
+        for key in ("search", "machine", "ordered"):
             if saved.get(key) != settings.get(key):
                 raise ValueError(
                     f"{key} was {saved.get(key)!r} and is now {settings.get(key)!r}. "
