@@ -440,14 +440,14 @@ def _fit_and_score(
         "error_score": "raise",
     }
     if search_method == "halving":
-        from sklearn.experimental import enable_halving_search_cv  # noqa: F401
-        from sklearn.model_selection import HalvingGridSearchCV
+        from qcml.bench.halving import HalvingSearch
 
-        search = HalvingGridSearchCV(
+        search = HalvingSearch(
             model,
             candidates,
+            classification=task == "classification",
+            ordered=ordered,
             random_state=seed,
-            return_train_score=False,  # never used, and it costs time
             **shared,
         )
     else:

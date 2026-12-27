@@ -26,7 +26,8 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
   latest one and cross-validation never learns from the future. Always used for
   the time series datasets.
 - `run_benchmark(search="halving")` (and `--search halving`): successive
-  halving instead of trying every combination on all the data.
+  halving instead of trying every combination on all the data. Every round
+  keeps every class and at least 20 training samples per fold (#22).
 - `run_benchmark(cost=True)` (and `--cost`) reports prediction time, memory,
   circuit runs, qubits, gates and shots next to the scores.
 - Benchmarks under noise, limited shots or on hardware:

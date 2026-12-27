@@ -276,7 +276,8 @@ order of the runs, so those scores differ a little from a single-machine run.)
 A grid tries every combination of settings on all the training data.
 `search="halving"` first tries them all on a small part, keeps the best third,
 gives those three times more data, and repeats
-([Jamieson and Talwalkar](https://arxiv.org/abs/1502.07943)):
+([Jamieson and Talwalkar](https://arxiv.org/abs/1502.07943)). A small
+round still holds every class, and at least 20 training samples per fold:
 
 ```python
 from qcml.bench import run_benchmark
