@@ -78,7 +78,7 @@ import jax.numpy as jnp
 import numpy as np
 import pennylane as qml
 
-from qcml._validation import check_kernel_inputs
+from qcml._validation import check_finite, check_kernel_inputs
 from qcml.backends import get_backend
 from qcml.backends.base import expectation_of_state
 from qcml.kernels import feature_maps
@@ -185,7 +185,9 @@ def _with_gram_matrix(gram_fn: Callable) -> Callable:
     @functools.wraps(gram_fn)
     def gram_matrix(X1, X2, *args, **kwargs):
         check_kernel_inputs(X1, X2)
-        return gram_fn(X1, X2, *args, **kwargs)
+        K = gram_fn(X1, X2, *args, **kwargs)
+        check_finite("the kernel value (are the inputs very large?)", K)
+        return K
 
     def decorator(kernel: Callable) -> Callable:
         kernel.gram_matrix = gram_matrix

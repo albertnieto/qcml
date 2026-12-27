@@ -146,3 +146,16 @@ def test_models_reject_bad_settings(model):
             estimator = kind(**{name: value})
             with pytest.raises(ValueError, match=name):
                 estimator.fit(data_, Y)
+
+
+@pytest.mark.parametrize("name", KERNELS)
+def test_kernels_never_return_non_finite_values(name):
+    kernel = getattr(kernels, name)
+    calls = [kernel, getattr(kernel, "gram_matrix", kernel)]
+    for call in calls:
+        try:
+            with np.errstate(all="ignore"):
+                value = np.asarray(call(X * 1e200, X * 1e200))
+        except ValueError:
+            continue  # refusing is fine
+        assert np.isfinite(value).all()

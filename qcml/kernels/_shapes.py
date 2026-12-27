@@ -20,7 +20,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from qcml._validation import check_kernel_inputs
+from qcml._validation import check_finite, check_kernel_inputs
 
 
 def pairwise(gram_fn: Callable, x1, x2, *args, **kwargs):
@@ -54,6 +54,7 @@ def pairwise(gram_fn: Callable, x1, x2, *args, **kwargs):
         for x in (x1, x2)
     )
     K = gram_fn(X1, X2, *args, **kwargs)
+    check_finite("the kernel value (are the inputs very large?)", K)
     if ndim2 < 2:
         K = K[:, 0]
     return K[0] if ndim1 < 2 else K
