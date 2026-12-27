@@ -173,6 +173,165 @@ The quantum kernel classifiers rescale their inputs themselves, which undoes the
 choices. Give them `"rescale": [False]` in their grid to make `feature_scaling` work
 ([details](models.md#rescaling-in-quantum-kernel-classifiers)).
 
+## One file for the whole experiment
+
+Write down what to run in a text file (TOML or JSON). Keep the file with your
+results: running it again gives the same scores, and other people can check
+them.
+
+```toml
+# experiment.toml
+seeds = [0, 1, 2]
+n_samples = 100
+metrics = ["balanced_accuracy"]
+results = "runs.csv"          # written next to this file
+
+models = [
+    "SVC",                                        # with its default grid
+    { label = "rbf C=1", name = "SVC", params = { C = 1.0 }, grid = {} },
+    { label = "quantum", name = "IQPKernelClassifier", grid = { C = [1, 10] } },
+]
+datasets = [
+    "two_curves",
+    { label = "4 features", name = "two_curves", params = { n_features = 4 } },
+    # { csv = "mine.csv" },  # your own numbers, last column = class
+]
+```
+
+Run it from the command line or from Python:
+
+```bash
+python -m qcml.bench --experiment experiment.toml --markdown
+```
+
+```python
+from pathlib import Path
+
+from qcml.bench import run_experiment, summarize
+
+Path("experiment.toml").write_text("""
+seeds = [0, 1]
+n_samples = 60
+models = ["SVC"]
+datasets = ["two_curves"]
+""")
+print(summarize(run_experiment("experiment.toml")))
+```
+
+`params` fixes a setting; `grid` lists values to choose from by
+cross-validation. The other keys are the arguments of `run_benchmark` below,
+such as `task`, `cv`, `budget` or `backend`. A misspelled key is an error, not
+ignored. With a `results` file, the settings and library versions are saved next
+to it, and runs already done are not repeated.
+
+## Large grids: successive halving
+
+A grid tries every combination of settings on all the training data.
+`search="halving"` first tries them all on a small part, keeps the best third,
+gives those three times more data, and repeats
+([Jamieson and Talwalkar](https://arxiv.org/abs/1502.07943)):
+
+```python
+from qcml.bench import run_benchmark
+
+grid = {"C": [0.01, 0.1, 1, 10, 100, 1000], "gamma": [0.01, 0.1, 1, 10]}
+results = run_benchmark(
+    {"SVC": ("SVC", grid)},
+    ["two_curves"],
+    seeds=[0],
+    n_samples=200,
+    search="halving",
+)
+print(results[["test_score", "best_params", "n_settings"]])
+```
+
+It saves most for slow models with large grids, quantum kernels above all. It
+can drop a setting that only does well with more data: with little data (a few
+dozen samples) the first rounds are too small to judge, and the chosen settings
+can be clearly worse than the full grid's. Compare both on a small case, and say
+which search you used. `budget=` (try only some combinations, picked at random) works with both.
+
+## What a score costs
+
+`cost=True` adds what each run needed, so a small gain in score can be weighed
+against its price:
+
+```python
+from qcml.bench import run_benchmark, summarize
+
+results = run_benchmark(
+    ["SVC", "IQPKernelClassifier"],
+    ["two_curves"],
+    seeds=[0],
+    n_samples=30,
+    cv=2,
+    backend="pennylane",
+    cost=True,
+)
+table = summarize(results)
+print(
+    table[["model", "mean", "mean_fit_seconds", "circuit_runs", "n_qubits", "n_gates"]]
+)
+```
+
+| Column | Meaning |
+|---|---|
+| `fit_seconds`, `predict_seconds` | Time for the whole run; time to score the test part |
+| `peak_memory_mb` | How much the program's memory grew (Linux only) |
+| `circuit_runs` | Circuits the model asked to run |
+| `n_qubits`, `n_gates` | Size of the largest circuit |
+| `shots` | Measurements used, on hardware or a noisy machine |
+
+The circuit columns need a `backend`: a model's built-in simulation cannot be
+watched, so they stay empty without one. A simulator gets an exact kernel from
+one circuit per sample, while a real computer needs one per **pair** of samples,
+so count on a hardware backend if that is the number you care about. Memory is
+sampled, and memory left over from earlier runs is not counted again: treat it
+as a rough figure. On the command line, add `--cost`.
+
+## Noise, shots and real hardware
+
+A real quantum computer makes errors (*noise*), and it gives no exact numbers:
+each circuit is run a limited number of times (*shots*) and the results are
+counted. `compare_backends` runs the same benchmark under each condition, so you
+can see how much each model loses:
+
+```python
+from qcml.bench import compare_backends, noisy_backends, summarize, to_markdown
+from qcml.noise import NoiseModel
+
+backends = noisy_backends(
+    {
+        "shots only": None,
+        "noisy": NoiseModel(depolarizing=0.05, readout=0.03),
+    },
+    shots=200,
+)  # plus "ideal": exact, no noise
+results = compare_backends(
+    ["SVC", "IQPKernelClassifier"],
+    ["two_curves"],
+    backends,
+    seeds=[0, 1],
+    n_samples=30,
+    cv=2,
+)
+print(to_markdown(summarize(results)))
+```
+
+Training and testing both run on the noisy machine. The column `affected` is
+`False` for models that have no circuits to move, such as `SVC`. A few quantum
+models cannot run on a backend; they are warned about, because their scores
+would look immune to noise. To use a real computer, put a
+[`HardwareBackend`](real-hardware.md) in the dictionary; its limit on shots
+applies. Rankings and paired comparisons are made within one condition.
+
+In an experiment file, add:
+
+```toml
+shots = 500
+noise = { "shots only" = {}, noisy = { depolarizing = 0.05, readout = 0.03 } }
+```
+
 ## Another backend
 
 `backend=` runs the circuits of every quantum model on another **backend** (the

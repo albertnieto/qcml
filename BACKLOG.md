@@ -351,12 +351,12 @@ Qiboml and PennyLane with qcml on 2026-12-26.
 - [x] Solve differential equations with quantum circuits and kernels. (sQUlearn)
 - [x] Effective dimension of a quantum neural network: how much it can learn.
       (Qiskit Machine Learning)
-- [ ] Optimizers that save shots, such as QNSPSA and shot-adaptive ones; needed
+- [x] Optimizers that save shots, such as QNSPSA and shot-adaptive ones; needed
       for hardware. (Qiskit, PennyLane, sQUlearn)
-- [ ] Chemistry for any molecule, not only hydrogen atoms: Hartree-Fock in a
+- [x] Chemistry for any molecule, not only hydrogen atoms: Hartree-Fock in a
       basis set, and qubit tapering. (PennyLane)
-- [ ] Frequencies a quantum model can express (Fourier spectrum). (PennyLane)
-- [ ] Lie algebra of an ansatz, which predicts barren plateaus. (PennyLane)
+- [x] Frequencies a quantum model can express (Fourier spectrum). (PennyLane)
+- [x] Lie algebra of an ansatz, which predicts barren plateaus. (PennyLane)
 
 Not planned unless asked for: continuous-variable (light) and qutrit circuits,
 tools for error-corrected computers, training of pulse shapes, and Keras or
@@ -366,13 +366,13 @@ TensorFlow layers (PyTorch layers exist).
 
 Existing results must not change.
 
-- [ ] One file describes a whole experiment (datasets, models, settings,
+- [x] One file describes a whole experiment (datasets, models, settings,
       seeds), and running it again gives the same results.
-- [ ] Run on noisy simulators, with a limited number of shots and on hardware,
+- [x] Run on noisy simulators, with a limited number of shots and on hardware,
       and report how the scores change with the noise.
-- [ ] Report cost next to the score: time, memory, circuit runs, qubits and
+- [x] Report cost next to the score: time, memory, circuit runs, qubits and
       gates.
-- [ ] Smarter search of settings than trying every combination.
+- [x] Smarter search of settings than trying every combination.
 - [ ] More datasets and tasks, including data that comes from quantum systems,
       and time series.
 - [ ] Spread one benchmark over several machines.

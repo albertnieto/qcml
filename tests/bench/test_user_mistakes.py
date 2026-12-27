@@ -130,3 +130,12 @@ def test_grid_search_never_overwrites_a_backup(tmp_path):
         search.run(datasets=[{"name": "d", "X": X, "y": y}])
     backups = sorted(p.name.split(".csv")[1] for p in tmp_path.rglob("*.old*"))
     assert backups == [".old", ".old2"]
+
+
+def test_a_mistake_in_an_experiment_file_is_a_message_not_a_traceback(tmp_path, capsys):
+    path = tmp_path / "experiment.toml"
+    path.write_text('models = ["SVC"]\ndatasets = ["two_curves"]\ncv = 1\n')
+    with pytest.raises(SystemExit) as error:
+        main(["--experiment", str(path)])
+    assert error.value.code == 2
+    assert "cv must be at least 2" in capsys.readouterr().err

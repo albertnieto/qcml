@@ -14,6 +14,26 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
 
 ### Added
 
+- `run_benchmark(search="halving")` (and `--search halving`): successive
+  halving instead of trying every combination on all the data.
+- `run_benchmark(cost=True)` (and `--cost`) reports prediction time, memory,
+  circuit runs, qubits, gates and shots next to the scores.
+- Benchmarks under noise, limited shots or on hardware:
+  `qcml.bench.compare_backends` and `noisy_backends`, and a `noise` table in
+  experiment files.
+- Experiment files: one TOML or JSON file describes a benchmark;
+  `python -m qcml.bench --experiment file.toml` or `qcml.bench.run_experiment`.
+- `qcml.algorithms.spectrum`: the frequencies a data re-uploading circuit can
+  express, its Fourier coefficients, and the dimension of its dynamical Lie
+  algebra.
+- Chemistry for any small molecule: `qcml.algorithms.integrals.
+  molecule_integrals` (Gaussian integrals, Hartree-Fock, active spaces; STO-3G
+  built in, other basis sets with `qcml[chemistry]`) and
+  `qcml.algorithms.tapering.taper`, which removes qubits without changing the
+  energies.
+- Optimizers that save shots: `minimize(method="qnspsa")` with
+  `circuit_fidelity`, and `qcml.optim.icans`, which chooses the number of shots
+  itself.
 - `fisher_information` and `effective_dimension` in
   `qcml.algorithms.diagnostics`: how many parameters of a model matter.
 - `qcml.algorithms.differential`: solve differential equations with a quantum
@@ -71,6 +91,11 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
   are the same, and says so. Result files made by 0.3.0 have no record of
   these: the run is done again and the old file is renamed to `.csv.old` (then
   `.old2`, ...), so no result is lost (#8).
+- `qcml.utils.model.train` accepts `model.max_vmap = None` (the whole batch at
+  once).
+- `mitigation.fold` puts barriers between the copies of the circuit, so that a
+  hardware compiler cannot delete them. With a timed noise model, values from
+  folded circuits (and from zero-noise extrapolation) can change slightly.
 
 ### Fixed
 
@@ -97,14 +122,6 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
   finite numbers (#19).
 - `qcml.utils.ipython` can be imported outside IPython, and the README lists all
   extras (#20).
-
-### Changed
-
-- `qcml.utils.model.train` accepts `model.max_vmap = None` (the whole batch at
-  once).
-- `mitigation.fold` puts barriers between the copies of the circuit, so that a
-  hardware compiler cannot delete them. With a timed noise model, values from
-  folded circuits (and from zero-noise extrapolation) can change slightly.
 
 ## [0.3.0] - 2026-12-26
 

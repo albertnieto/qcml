@@ -114,6 +114,61 @@ for n in (2, 4, 6):
   shrinks by a fixed factor for each added qubit, large versions of the circuit
   will be very hard to train.
 
+## Which waves can the model draw? The Fourier spectrum
+
+When data enters a circuit as a rotation angle, the model's output is a sum of
+waves (sines and cosines) of the data. The circuit fixes **which frequencies**
+(how fast the waves wiggle) are possible; training only changes how strong each
+one is ([Schuld, Sweke and Meyer](https://arxiv.org/abs/2008.08605)). A model
+cannot learn a pattern that wiggles faster than its highest frequency.
+
+```python
+from qcml.algorithms.spectrum import fourier_coefficients, frequencies
+from qcml.backends import get_backend
+from qcml.circuits import Circuit, Parameter
+
+circuit = Circuit(
+    1,
+    [
+        ("rx", (0,), Parameter(0)),  # the data
+        ("ry", (0,), Parameter(1)),  # a trained angle
+        ("rx", (0,), Parameter(0)),  # the data again
+    ],
+)
+print(frequencies(circuit, inputs=[0])[0])  # -2 -1 0 1 2
+
+
+def model(x):
+    params = [x[0], 0.8]
+    return float(get_backend().expectation(circuit, [("Z", 1.0)], params))
+
+
+print(fourier_coefficients(model, n_inputs=1, degree=2).round(3))
+```
+
+## Will it be hard to train? The Lie algebra
+
+The trained gates of a circuit can only move the state in certain directions.
+Counting them all, including those reached by combining gates, gives the
+dimension of the **dynamical Lie algebra**. If it grows exponentially with the
+number of qubits, training signals usually become too small to use (a *barren
+plateau*, see [Ragone and others](https://arxiv.org/abs/2309.09342)).
+
+```python
+from qcml.algorithms import hardware_efficient
+from qcml.algorithms.spectrum import lie_algebra_dimension
+
+for qubits in (2, 3, 4):
+    print(qubits, lie_algebra_dimension(hardware_efficient(qubits, layers=3)))
+    # 15, 63, 255: that is 4**qubits - 1, everything. Hard to train when large.
+
+# rotations of each qubit and links between neighbours only: grows slowly
+print(lie_algebra_dimension(["XII", "IXI", "IIX", "ZZI", "IZZ"]))  # 15
+```
+
+It works for up to 6 qubits, which is enough to see how the number grows.
+The largest cases can take about a minute.
+
 ## Effective dimension: how many settings actually matter
 
 A model has adjustable numbers (its *parameters*). Some may do nothing, or do the

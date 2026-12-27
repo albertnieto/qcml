@@ -69,6 +69,7 @@ qcml needs Python 3.11 or newer. Optional features are installed with
 | `qulacs` | Qulacs backend | `pip install "qcml[qulacs]"` |
 | `ibm` | Run on IBM quantum computers | `pip install "qcml[ibm]"` |
 | `braket` | Run on Amazon Braket devices | `pip install "qcml[braket]"` |
+| `chemistry` | More basis sets for molecule calculations | `pip install "qcml[chemistry]"` |
 | `bloch` | Bloch-sphere and state plots (Qiskit, QuTiP) | `pip install "qcml[bloch]"` |
 | `analysis` | Dimensionality reduction helpers (UMAP) | `pip install "qcml[analysis]"` |
 | `gpu` | GPU monitoring helpers | `pip install "qcml[gpu]"` |

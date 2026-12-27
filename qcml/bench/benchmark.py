@@ -48,6 +48,8 @@ import sys
 import time
 import warnings
 from collections.abc import Mapping, Sequence
+from contextlib import nullcontext
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +70,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
 from qcml.backends import get_backend
+from qcml.bench.cost import CountingBackend, PeakMemory
 from qcml.bench.multiclass import OneVsRest, needs_one_vs_rest
 from qcml.bench.record import update_record
 from qcml.bench.statistics import holm, rank_models
@@ -243,6 +246,15 @@ _COLUMNS = [
     "error",
     "fit_seconds",
 ]
+#: The columns that ``cost=True`` adds.
+COST_COLUMNS = [
+    "predict_seconds",
+    "peak_memory_mb",
+    "circuit_runs",
+    "n_qubits",
+    "n_gates",
+    "shots",
+]
 
 
 def _resolve_model(spec, task: str) -> tuple[Any, dict[str, list]]:
@@ -283,15 +295,21 @@ def _resolve_model(spec, task: str) -> tuple[Any, dict[str, list]]:
     return estimator, dict(grid)
 
 
-def _on_backend(estimator, backend):
-    """A copy of ``estimator`` whose qcml quantum models run on ``backend``."""
+def _backend_parameters(estimator) -> list[str]:
+    """The ``backend`` parameters of the qcml parts of ``estimator``."""
     params = estimator.get_params(deep=True)
-    changes = {}
+    keys = []
     for key in params:
         owner_key, _, name = key.rpartition("__")
         owner = params[owner_key] if owner_key else estimator
         if name == "backend" and type(owner).__module__.startswith("qcml."):
-            changes[key] = backend
+            keys.append(key)
+    return keys
+
+
+def _on_backend(estimator, backend):
+    """A copy of ``estimator`` whose qcml quantum models run on ``backend``."""
+    changes = dict.fromkeys(_backend_parameters(estimator), backend)
     if not changes:
         logger.info("%s does not use a backend", type(estimator).__name__)
         return estimator
@@ -359,6 +377,8 @@ def _fit_and_score(
     metrics,
     budget,
     nested,
+    cost=False,
+    search_method="grid",
 ) -> dict[str, Any]:
     """Choose the settings on the training part, then score the test part once."""
     combinations = list(ParameterGrid(grid))
@@ -390,37 +410,69 @@ def _fit_and_score(
         if scaled:
             candidate["scale"] = [_scaler(combination.get("feature_scaling", "none"))]
         candidates.append(candidate)
-    search = GridSearchCV(
-        model,
-        candidates,
-        cv=cv,
-        scoring=scoring,
-        n_jobs=n_jobs,
-        error_score="raise",
-    )
+    shared = {"cv": cv, "scoring": scoring, "n_jobs": n_jobs, "error_score": "raise"}
+    if search_method == "halving":
+        from sklearn.experimental import enable_halving_search_cv  # noqa: F401
+        from sklearn.model_selection import HalvingGridSearchCV
+
+        search = HalvingGridSearchCV(model, candidates, random_state=seed, **shared)
+    else:
+        search = GridSearchCV(model, candidates, **shared)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", ConvergenceWarning)
         search.fit(X_train, y_train)
+    start = time.perf_counter()
+    score = float(search.score(X_test, y_test))
+    timing = {"predict_seconds": time.perf_counter() - start} if cost else {}
     extra = compute_metrics(search.best_estimator_, X_test, y_test, metrics)
     return {
-        "test_score": float(search.score(X_test, y_test)),
+        **timing,
+        "test_score": score,
         "cv_score": float(search.best_score_),
         "n_settings": len(candidates),
-        "best_params": combinations[search.best_index_],
+        "best_params": combinations[_chosen(search.best_params_, candidates)],
         **{f"test_{name}": value for name, value in extra.items()},
     }
+
+
+def _chosen(best: dict, candidates: list[dict]) -> int:
+    """Which candidate the search picked (its own numbering depends on the method)."""
+    for number, candidate in enumerate(candidates):
+        if candidate.keys() == best.keys() and all(
+            candidate[key][0] is value for key, value in best.items()
+        ):
+            return number
+    raise RuntimeError(f"the search returned unknown settings: {best}")
 
 
 def _run_one(estimator, grid, X, y, splits, options) -> dict[str, Any]:
     """All outer splits of one (model, dataset, seed). Errors are returned."""
     start = time.perf_counter()
+    spent: dict[str, float] = {}
     try:
-        folds = [
-            _fit_and_score(
-                estimator, grid, X[train], y[train], X[test], y[test], **options
-            )
-            for train, test in splits
-        ]
+        counter = None
+        if options.get("cost"):
+            keys = _backend_parameters(estimator)
+            inner = estimator.get_params(deep=True)[keys[0]] if keys else None
+            if inner is not None:  # None: the model's own simulation
+                counter = CountingBackend(inner)
+                estimator = _on_backend(estimator, counter)
+            used = getattr(inner, "shots_used", None)
+        with PeakMemory() if options.get("cost") else nullcontext() as memory:
+            folds = [
+                _fit_and_score(
+                    estimator, grid, X[train], y[train], X[test], y[test], **options
+                )
+                for train, test in splits
+            ]
+        if options.get("cost"):
+            seconds = sum(fold.pop("predict_seconds") for fold in folds)
+            spent = {"predict_seconds": seconds, "peak_memory_mb": memory.megabytes}
+            if counter is not None:
+                for name in ("circuit_runs", "n_qubits", "n_gates"):
+                    spent[name] = getattr(counter, name)
+            if counter is not None and used is not None:
+                spent["shots"] = counter.inner.shots_used - used
         if len(folds) == 1 and not options["nested"]:
             out = dict(folds[0], error="")
         else:
@@ -430,6 +482,7 @@ def _run_one(estimator, grid, X, y, splits, options) -> dict[str, Any]:
             out = dict(mean, best_params=best, error="")
     except Exception as exc:  # keep going; report in the table
         out = _failed(str(exc))
+    out.update(spent)
     out["fit_seconds"] = time.perf_counter() - start
     return out
 
@@ -503,6 +556,8 @@ def run_benchmark(
     n_workers: int | None = None,
     time_limit: float | None = None,
     backend=None,
+    cost: bool = False,
+    search: str = "grid",
 ) -> pd.DataFrame:
     """Benchmark models on datasets, one row per (model, dataset, seed).
 
@@ -572,6 +627,23 @@ def run_benchmark(
             (``"pennylane"``, ``"qiskit"``, or your own). Classical models run as
             usual. The scores are the same as without it, apart from rounding.
             ``None``: each model's own simulation.
+        cost: Also measure what each run costs, adding the columns
+            ``predict_seconds`` (time to score the test part),
+            ``peak_memory_mb`` (growth of the process's memory; Linux only),
+            and, for models on a ``backend``, ``circuit_runs``, ``n_qubits``,
+            ``n_gates`` (largest circuit) and, on a
+            :class:`~qcml.hardware.HardwareBackend`, ``shots``. With
+            ``outer_cv``, times and counts are totals over the folds. A model's
+            own simulation cannot be watched: use ``backend="pennylane"`` to
+            count its circuits. Scores are not changed.
+        search: How settings are chosen. ``"grid"``: every combination is
+            cross-validated on the whole training part. ``"halving"``:
+            successive halving (:class:`~sklearn.model_selection.
+            HalvingGridSearchCV`): every combination is tried on a small part of
+            the training data, the best third moves on to three times more data,
+            and so on. Much cheaper for large grids, but it can drop a
+            combination that only does well with more data, and ``cv_score`` is
+            that of the last round.
 
     Returns:
         A table with the columns ``model``, ``dataset``, ``seed``, ``test_score``,
@@ -597,6 +669,8 @@ def run_benchmark(
             raise ValueError(f"{name} must be at least {smallest}, got {value}.")
     if n_jobs == 0:
         raise ValueError("n_jobs must not be 0: use None, a number or -1.")
+    if search not in ("grid", "halving"):
+        raise ValueError(f"search must be 'grid' or 'halving', got {search!r}.")
     if n_workers is not None and n_workers < 1:
         raise ValueError(f"n_workers must be at least 1, got {n_workers}.")
     if time_limit is not None and not time_limit > 0:
@@ -616,6 +690,11 @@ def run_benchmark(
         raise ValueError(
             f"Cannot write {results_path}: the directory "
             f"{Path(results_path).parent} does not exist."
+        )
+    if cost and n_jobs not in (None, 1):
+        raise ValueError(
+            "cost=True needs n_jobs=1: circuits run in other processes cannot "
+            "be counted (n_workers is fine)"
         )
     if scoring is None:
         scoring = "accuracy" if task == "classification" else "r2"
@@ -649,6 +728,16 @@ def run_benchmark(
                 raise ValueError(_unknown_dataset(name, task))
 
     if results_path is not None:
+        # only recorded when used, so that older records still match
+        machine = {} if search == "grid" else {"search": search}
+        # a machine's name alone does not say what was run on it
+        if getattr(backend, "counts_only", False):
+            noise = getattr(backend.device, "noise", None)
+            machine["machine"] = {
+                "shots": backend.shots,
+                "seed": getattr(backend.device, "seed", None),
+                "noise": None if noise is None else asdict(noise),
+            }
         update_record(
             results_path,
             {
@@ -671,6 +760,7 @@ def run_benchmark(
                 "budget": budget,
                 "n_train": n_train,
                 "backend": getattr(backend, "name", backend),
+                **machine,
             },
         )
     if backend is not None:
@@ -718,6 +808,8 @@ def run_benchmark(
                     "metrics": metrics,
                     "budget": budget,
                     "nested": outer_cv is not None,
+                    "cost": cost,
+                    "search_method": search,
                 }
                 for label in pending:
                     estimator, grid = resolved[label]
@@ -760,7 +852,8 @@ def run_benchmark(
         if results_path is not None:
             _save(rows, results_path)
     extra = [f"test_{name}" for name in metrics]
-    return pd.DataFrame(rows, columns=_COLUMNS + extra)
+    spent = COST_COLUMNS if cost else []
+    return pd.DataFrame(rows, columns=_COLUMNS + extra + spent)
 
 
 def learning_curve(
@@ -804,6 +897,11 @@ def learning_curve(
 
 
 def _one_size(results: pd.DataFrame) -> None:
+    if "condition" in results and results["condition"].nunique() > 1:
+        raise ValueError(
+            "These results have several backends. Select one first, for "
+            'example results[results["condition"] == "ideal"].'
+        )
     if "n_train" in results and results["n_train"].nunique() > 1:
         raise ValueError(
             "These results have several training sizes. Select one first, for "
@@ -817,12 +915,15 @@ def summarize(results: pd.DataFrame, metric: str = "test_score") -> pd.DataFrame
     ``metric`` is the column to average (``"test_score"``, or one of the extra
     ``test_<name>`` columns from ``run_benchmark(metrics=...)``). The columns are
     ``mean``, ``std`` (sample standard deviation over seeds, 0 when there is a single run), ``n_runs`` (runs that finished) and
-    ``n_failed``.
+    ``n_failed``. Results with costs (``cost=True``) add their averages per
+    run, and ``n_qubits`` and ``n_gates`` of the largest circuit.
     """
     ok = results["error"].eq("")
-    keys = ["dataset", "n_train", "model"]
-    if "n_train" not in results:
-        keys.remove("n_train")
+    keys = [
+        key
+        for key in ("dataset", "n_train", "condition", "model")
+        if key in results or key in ("dataset", "model")
+    ]
     grouped = results.assign(ok=ok).groupby(keys, sort=False)
     summary = grouped[metric].agg(mean="mean", std="std")
     summary["std"] = summary["std"].fillna(0.0)
@@ -831,6 +932,10 @@ def summarize(results: pd.DataFrame, metric: str = "test_score") -> pd.DataFrame
     summary["mean_fit_seconds"] = grouped["fit_seconds"].mean()
     if "n_settings" in results:
         summary["n_settings"] = grouped["n_settings"].max()
+    for name in COST_COLUMNS:
+        if name in results:
+            largest = name in ("n_qubits", "n_gates")
+            summary[name] = grouped[name].max() if largest else grouped[name].mean()
     summary = summary.reset_index()
     summary.attrs["metric"] = metric
     return summary
@@ -911,7 +1016,7 @@ def to_markdown(summary: pd.DataFrame, digits: int = 3) -> str:
     metric = summary.attrs.get("metric", "").removeprefix("test_")
     higher_is_better = HIGHER_IS_BETTER.get(metric, True)
     models = list(dict.fromkeys(summary["model"]))
-    keys = ["dataset", "n_train"] if "n_train" in summary else ["dataset"]
+    keys = ["dataset"] + [k for k in ("n_train", "condition") if k in summary]
     lines = [
         "| " + " | ".join(keys + models) + " |",
         "|" + "---|" * (len(keys) + len(models)),
@@ -953,6 +1058,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         prog="python -m qcml.bench",
         description="Compare models on synthetic datasets and print mean ± std.",
     )
+    parser.add_argument(
+        "--experiment",
+        metavar="FILE",
+        help="run the experiment described in a .toml or .json file",
+    )
     parser.add_argument("--models", nargs="+", default=None)
     parser.add_argument("--datasets", nargs="+", default=None)
     parser.add_argument("--seeds", type=int, default=3, help="number of seeds (0..N-1)")
@@ -971,6 +1081,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--n-workers", type=int, default=None, help="runs at the same time"
+    )
+    parser.add_argument("--search", choices=["grid", "halving"], default="grid")
+    parser.add_argument(
+        "--cost", action="store_true", help="also report memory and circuits"
     )
     parser.add_argument("--backend", help="backend for the quantum models, e.g. qiskit")
     parser.add_argument(
@@ -1018,6 +1132,44 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING)
+    if args.experiment is not None:
+        # these say how to run or what to print; all the rest belongs in the file
+        allowed = {
+            "experiment",
+            "output",
+            "markdown",
+            "rank",
+            "compare",
+            "verbose",
+            "n_jobs",
+            "n_workers",
+            "cost",
+        }
+        given = [
+            "--" + key.replace("_", "-")
+            for key, value in vars(args).items()
+            if key not in allowed and value != parser.get_default(key)
+        ]
+        if given:
+            parser.error(f"put {', '.join(given)} in the experiment file")
+        from qcml.bench.experiment import load_experiment, run_loaded
+
+        try:
+            options = load_experiment(args.experiment)
+            if args.output is not None:
+                options["results_path"] = args.output
+            for key in ("n_jobs", "n_workers"):
+                if getattr(args, key) is not None:
+                    options[key] = getattr(args, key)
+            if args.cost:
+                options["cost"] = True
+            args.cost = options.get("cost", False)
+            results = run_loaded(options)
+        except (ValueError, OSError, ImportError) as exc:  # arguments or files
+            parser.error(str(exc))
+        args.task = options.get("task", "classification")
+        args.metrics = list(options.get("metrics", []))
+        return _report(results, args)
     regression = args.task == "regression"
     if args.models is None:
         args.models = (
@@ -1045,9 +1197,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             n_workers=args.n_workers,
             time_limit=args.time_limit,
             backend=args.backend,
+            cost=args.cost,
+            search=args.search,
         )
     except (ValueError, OSError, ImportError) as exc:  # arguments or files
         parser.error(str(exc))
+    return _report(results, args)
+
+
+def _report(results: pd.DataFrame, args) -> int:
+    """Print what the command line asked for; the exit code."""
     table = summarize(results)
     if args.markdown:
         sys.stdout.write(to_markdown(table) + "\n")
@@ -1056,7 +1215,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     table[score] = [
         f"{m:.3f} ± {s:.3f}" for m, s in zip(table["mean"], table["std"], strict=True)
     ]
-    cols = ["dataset", "model", score, "n_runs", "n_failed"]
+    where = ["dataset"] + (["condition"] if "condition" in table else [])
+    cols = [*where, "model", score, "n_runs", "n_failed"]
     sys.stdout.write(table[cols].to_string(index=False) + "\n")
     for name in args.metrics:
         extra = summarize(results, metric=f"test_{name}")
@@ -1065,8 +1225,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             for m, s in zip(extra["mean"], extra["std"], strict=True)
         ]
         sys.stdout.write(
-            "\n" + extra[["dataset", "model", name]].to_string(index=False) + "\n"
+            "\n" + extra[[*where, "model", name]].to_string(index=False) + "\n"
         )
+    if args.cost:
+        shown = [n for n in COST_COLUMNS if n in table and table[n].notna().any()]
+        costs = table[[*where, "model", "mean_fit_seconds", *shown]]
+        sys.stdout.write("\n" + costs.to_string(index=False) + "\n")
     if args.rank:
         try:
             ranking = rank_models(results)
@@ -1081,7 +1245,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"{ranking.critical_difference:.2f}\n"
             )
     if args.compare:
-        sys.stdout.write(compare(results, *args.compare).to_string(index=False) + "\n")
+        groups = [(None, results)]
+        if "condition" in results:
+            groups = list(results.groupby("condition", sort=False))
+        for condition, block in groups:
+            title = "" if condition is None else f"\n{condition}\n"
+            paired = compare(block, *args.compare)
+            sys.stdout.write(title + paired.to_string(index=False) + "\n")
     return 1 if table["n_runs"].eq(0).any() else 0
 
 
