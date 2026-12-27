@@ -158,8 +158,8 @@ tools/                    developer scripts, not shipped in the wheel
   removed. `qml.broadcast` was removed too: use `qcml.utils.circuits.broadcast`.
   Set shots with `@qml.set_shots(n)` on the QNode, not on the device.
 - **scikit-learn ≥ 1.9 deprecations**: `SVC(probability=...)` and
-  `LogisticRegression(C=...)`. Use `make_kernel_classifier` (it picks
-  `CalibratedClassifierCV` on new versions) and `_PROBABILITY_DEFAULT` in the
+  `LogisticRegression(C=...)`. Use `make_kernel_classifier` (it predicts
+  with the SVC decision and fits one slope for the probabilities) and `_PROBABILITY_DEFAULT` in the
   SVC wrappers. The test suite must stay free of `FutureWarning`s from qcml.
 - Importing quantum kernels or quantum models enables JAX 64-bit mode
   (`jax_enable_x64`) globally. This matches the upstream benchmarks.

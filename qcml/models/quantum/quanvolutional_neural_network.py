@@ -22,7 +22,11 @@ import optax
 import pennylane as qml
 from sklearn.preprocessing import MinMaxScaler
 
-from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.backends.pennylane_device import (
+    circuit_backend,
+    make_device,
+    qnode_settings,
+)
 from qcml.models.quantum._base import QuantumClassifier, image_size
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -195,9 +199,13 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
         """
         weights, layout_seed = drawn_filter or self._draw_filter()
         wires = range(self.qkernel_shape**2)
-        dev = make_device(self.dev_type, wires=wires, backend=self.backend)
+        dev = make_device(
+            self.dev_type, wires=wires, backend=circuit_backend(self.backend)
+        )
 
-        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
+        @qml.qnode(
+            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+        )
         def circuit(x):
             """
             Apply a random circuit and return the probabilities of the output strings.
@@ -211,7 +219,7 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
 
         self.circuit = circuit
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             circuit = jax.jit(circuit)
         circuit = chunk_vmapped_fn(jax.vmap(circuit, in_axes=(0)), 0, self.max_vmap)
         return circuit
@@ -358,7 +366,7 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
             loss = jnp.mean(optax.sigmoid_binary_cross_entropy(vals, y))
             return loss
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             loss_fn = jax.jit(loss_fn)
 
         optimizer = optax.adam

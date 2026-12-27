@@ -22,7 +22,11 @@ import pennylane as qml
 from jax import numpy as jnp
 from sklearn.preprocessing import MinMaxScaler
 
-from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.backends.pennylane_device import (
+    circuit_backend,
+    make_device,
+    qnode_settings,
+)
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -144,10 +148,14 @@ class QuantumMetricLearner(QuantumClassifier):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_model(self):
-        dev = make_device(self.dev_type, wires=self.n_qubits_, backend=self.backend)
+        dev = make_device(
+            self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
+        )
         wires = range(self.n_qubits_)
 
-        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
+        @qml.qnode(
+            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+        )
         def circuit(params, x1, x2):
             qml.QAOAEmbedding(features=x1, weights=params["weights"], wires=wires)
             qml.adjoint(qml.QAOAEmbedding)(
@@ -159,7 +167,7 @@ class QuantumMetricLearner(QuantumClassifier):
 
         self.circuit = circuit
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             circuit = jax.jit(circuit)
         overlaps = jax.vmap(circuit, in_axes=(None, 0, 0))
         chunked_overlaps = chunk_vmapped_fn(overlaps, start=1, max_vmap=self.max_vmap)
@@ -239,7 +247,7 @@ class QuantumMetricLearner(QuantumClassifier):
             d_hs = -ab + 0.5 * (aa + bb)
             return 1 - d_hs
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             loss_fn = jax.jit(loss_fn)
 
         optimizer = optax.adam

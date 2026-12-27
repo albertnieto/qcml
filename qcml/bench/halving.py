@@ -34,19 +34,20 @@ MIN_TEST = 10
 class _Subsample:
     """A fraction of every fold of ``base_cv``."""
 
-    def __init__(self, base_cv, fraction, seed, classification, ordered):
+    def __init__(self, base_cv, fraction, seed, classification, ordered, min_train):
         self.base_cv = base_cv
         self.fraction = fraction
         self.seed = seed
         self.classification = classification
         self.ordered = ordered
+        self.min_train = min_train
 
     def get_n_splits(self, X=None, y=None, groups=None):
         return self.base_cv.get_n_splits(X, y, groups)
 
     def split(self, X, y=None, groups=None):
         for train, test in self.base_cv.split(X, y, groups):
-            yield self._part(train, y, MIN_TRAIN), self._part(test, y, MIN_TEST)
+            yield self._part(train, y, self.min_train), self._part(test, y, MIN_TEST)
 
     def _part(self, index, y, smallest):
         n = max(int(self.fraction * len(index)), min(len(index), smallest))
@@ -73,6 +74,7 @@ class HalvingSearch(HalvingGridSearchCV):
         *,
         classification,
         ordered=False,
+        min_train=MIN_TRAIN,
         cv=5,
         scoring=None,
         n_jobs=None,
@@ -91,6 +93,7 @@ class HalvingSearch(HalvingGridSearchCV):
         )
         self.classification = classification
         self.ordered = ordered
+        self.min_train = min_train
 
     def _run_search(self, evaluate_candidates, *, callback_ctx=None):
         # scikit-learn 1.10 passes callback_ctx to methods that name it
@@ -103,6 +106,7 @@ class HalvingSearch(HalvingGridSearchCV):
                 self.random_state,
                 self.classification,
                 self.ordered,
+                self.min_train,
             )
             return evaluate_candidates(candidates, cv, **kwargs)
 

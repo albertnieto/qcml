@@ -68,6 +68,7 @@ from sklearn.model_selection import (
     TimeSeriesSplit,
     train_test_split,
 )
+from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
@@ -409,6 +410,9 @@ def _fit_and_score(
             len(combinations), budget, replace=False
         )
         combinations = [combinations[i] for i in sorted(chosen)]
+    folds = TimeSeriesSplit(cv) if ordered else cv  # never learn from the future
+    if isinstance(estimator, (KNeighborsClassifier, KNeighborsRegressor)):
+        combinations = _enough_data(combinations, X_train, y_train, task, folds)
     prefix = ""
     model = clone(estimator)
     if "random_state" in model.get_params():
@@ -432,21 +436,25 @@ def _fit_and_score(
         if scaled:
             candidate["scale"] = [_scaler(combination.get("feature_scaling", "none"))]
         candidates.append(candidate)
-    folds = TimeSeriesSplit(cv) if ordered else cv  # never learn from the future
     shared = {
         "cv": folds,
         "scoring": scoring,
         "n_jobs": n_jobs,
         "error_score": "raise",
     }
-    if search_method == "halving":
-        from qcml.bench.halving import HalvingSearch
+    n_classes = len(np.unique(y_train)) if task == "classification" else 1
+    # with fewer samples than the first round needs, halving is the full grid
+    if search_method == "halving" and len(y_train) >= 2 * cv * n_classes:
+        from qcml.bench.halving import MIN_TRAIN, HalvingSearch
+
+        neighbours = [c.get("n_neighbors", 0) for c in combinations]
 
         search = HalvingSearch(
             model,
             candidates,
             classification=task == "classification",
             ordered=ordered,
+            min_train=max(MIN_TRAIN, *neighbours),
             random_state=seed,
             **shared,
         )
@@ -467,6 +475,18 @@ def _fit_and_score(
         "best_params": combinations[_chosen(search.best_params_, candidates)],
         **{f"test_{name}": value for name, value in extra.items()},
     }
+
+
+def _enough_data(combinations, X, y, task: str, folds) -> list[dict]:
+    """Leave out neighbour counts larger than the smallest training fold.
+
+    All of them are kept if none fits, so that the run reports the error.
+    """
+    if isinstance(folds, int):
+        folds = (StratifiedKFold if task == "classification" else KFold)(folds)
+    smallest = min(len(train) for train, _ in folds.split(X, y))
+    fitting = [c for c in combinations if c.get("n_neighbors", 0) <= smallest]
+    return fitting or combinations
 
 
 def _chosen(best: dict, candidates: list[dict]) -> int:

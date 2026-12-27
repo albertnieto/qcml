@@ -41,11 +41,15 @@ __all__ = [
 ]
 
 
+from qcml.data._checks import check_n_samples
+
+
 def _labels(y: np.ndarray) -> np.ndarray:
     """``0, 1`` become ``-1, 1``; more classes stay ``0, 1, 2, ...``."""
     return np.where(y == 0, -1, 1) if y.max() <= 1 else y
 
 
+@check_n_samples
 def generate_moons(n_samples, noise=0.1, random_state=None):
     """Two interleaving half circles (scikit-learn's ``make_moons``).
 
@@ -66,6 +70,7 @@ def generate_moons(n_samples, noise=0.1, random_state=None):
     return X, _labels(y)
 
 
+@check_n_samples
 def generate_circles(n_samples, noise=0.05, factor=0.5, random_state=None):
     """A small circle inside a large one (scikit-learn's ``make_circles``).
 
@@ -84,6 +89,7 @@ def generate_circles(n_samples, noise=0.05, factor=0.5, random_state=None):
     return X, _labels(y)
 
 
+@check_n_samples
 def generate_xor(n_samples, n_features=2, noise=0.0, random_state=None):
     """Parity of the signs: ``y`` is the sign of ``x_1 * x_2 * ... * x_n``.
 
@@ -106,6 +112,7 @@ def generate_xor(n_samples, n_features=2, noise=0.0, random_state=None):
     return X + noise * rng.normal(size=X.shape), y
 
 
+@check_n_samples
 def generate_spirals(n_samples, turns=1.5, noise=0.02, random_state=None):
     """Two interleaved spirals; the second is the first turned by 180 degrees.
 
@@ -128,6 +135,7 @@ def generate_spirals(n_samples, turns=1.5, noise=0.02, random_state=None):
     return X + noise * rng.normal(size=X.shape), y
 
 
+@check_n_samples
 def generate_checkerboard(n_samples, n_squares=3, random_state=None):
     """Points in ``[-1, 1]^2`` coloured like a board with ``n_squares`` per side.
 
@@ -146,6 +154,7 @@ def generate_checkerboard(n_samples, n_squares=3, random_state=None):
     return 2 * cell / n_squares - 1, y
 
 
+@check_n_samples
 def generate_blobs(
     n_samples, n_features=2, n_classes=3, cluster_std=1.0, random_state=None
 ):
@@ -173,6 +182,7 @@ def generate_blobs(
     return X, _labels(y)
 
 
+@check_n_samples
 def generate_gaussian_quantiles(
     n_samples, n_features=2, n_classes=2, random_state=None
 ):

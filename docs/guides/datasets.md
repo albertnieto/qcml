@@ -245,7 +245,8 @@ for degree in (2, 4, 6, 8):
 
 `GridSearch` takes any arrays. For CSV files, `qcml.data.get_dataset` reads
 files named `datasets/<name>/<name>[_<params>][_train|_test].csv` where each
-row is one sample and the **last column is the label**. The `generate_*.py`
+row is one sample and the **last column is the label**. It raises
+`FileNotFoundError` if there is no such file; it does not make datasets by name. The `generate_*.py`
 modules in `qcml/data` are scripts that wrote such files; they are not part of
 the library API.
 
