@@ -224,6 +224,44 @@ such as `task`, `cv`, `budget` or `backend`. A misspelled key is an error, not
 ignored. With a `results` file, the settings and library versions are saved next
 to it, and runs already done are not repeated.
 
+## What a score costs
+
+`cost=True` adds what each run needed, so a small gain in score can be weighed
+against its price:
+
+```python
+from qcml.bench import run_benchmark, summarize
+
+results = run_benchmark(
+    ["SVC", "IQPKernelClassifier"],
+    ["two_curves"],
+    seeds=[0],
+    n_samples=30,
+    cv=2,
+    backend="pennylane",
+    cost=True,
+)
+table = summarize(results)
+print(
+    table[["model", "mean", "mean_fit_seconds", "circuit_runs", "n_qubits", "n_gates"]]
+)
+```
+
+| Column | Meaning |
+|---|---|
+| `fit_seconds`, `predict_seconds` | Time for the whole run; time to score the test part |
+| `peak_memory_mb` | How much the program's memory grew (Linux only) |
+| `circuit_runs` | Circuits the model asked to run |
+| `n_qubits`, `n_gates` | Size of the largest circuit |
+| `shots` | Measurements used, on hardware or a noisy machine |
+
+The circuit columns need a `backend`: a model's built-in simulation cannot be
+watched, so they stay empty without one. A simulator gets an exact kernel from
+one circuit per sample, while a real computer needs one per **pair** of samples,
+so count on a hardware backend if that is the number you care about. Memory is
+sampled, and memory left over from earlier runs is not counted again: treat it
+as a rough figure. On the command line, add `--cost`.
+
 ## Noise, shots and real hardware
 
 A real quantum computer makes errors (*noise*), and it gives no exact numbers:

@@ -71,6 +71,7 @@ _SETTINGS = (
     "n_workers",
     "time_limit",
     "backend",
+    "cost",
 )
 
 

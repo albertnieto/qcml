@@ -47,6 +47,7 @@ import sys
 import time
 import warnings
 from collections.abc import Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -67,6 +68,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
 from qcml.backends import get_backend
+from qcml.bench.cost import CountingBackend, PeakMemory
 from qcml.bench.multiclass import OneVsRest, needs_one_vs_rest
 from qcml.bench.record import update_record
 from qcml.bench.statistics import holm, rank_models
@@ -242,6 +244,15 @@ _COLUMNS = [
     "error",
     "fit_seconds",
 ]
+#: The columns that ``cost=True`` adds.
+COST_COLUMNS = [
+    "predict_seconds",
+    "peak_memory_mb",
+    "circuit_runs",
+    "n_qubits",
+    "n_gates",
+    "shots",
+]
 
 
 def _resolve_model(spec, task: str) -> tuple[Any, dict[str, list]]:
@@ -364,6 +375,7 @@ def _fit_and_score(
     metrics,
     budget,
     nested,
+    cost=False,
 ) -> dict[str, Any]:
     """Choose the settings on the training part, then score the test part once."""
     combinations = list(ParameterGrid(grid))
@@ -406,9 +418,13 @@ def _fit_and_score(
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", ConvergenceWarning)
         search.fit(X_train, y_train)
+    start = time.perf_counter()
+    score = float(search.score(X_test, y_test))
+    timing = {"predict_seconds": time.perf_counter() - start} if cost else {}
     extra = compute_metrics(search.best_estimator_, X_test, y_test, metrics)
     return {
-        "test_score": float(search.score(X_test, y_test)),
+        **timing,
+        "test_score": score,
         "cv_score": float(search.best_score_),
         "n_settings": len(candidates),
         "best_params": combinations[search.best_index_],
@@ -419,13 +435,31 @@ def _fit_and_score(
 def _run_one(estimator, grid, X, y, splits, options) -> dict[str, Any]:
     """All outer splits of one (model, dataset, seed). Errors are returned."""
     start = time.perf_counter()
+    spent: dict[str, float] = {}
     try:
-        folds = [
-            _fit_and_score(
-                estimator, grid, X[train], y[train], X[test], y[test], **options
-            )
-            for train, test in splits
-        ]
+        counter = None
+        if options.get("cost"):
+            keys = _backend_parameters(estimator)
+            inner = estimator.get_params(deep=True)[keys[0]] if keys else None
+            if inner is not None:  # None: the model's own simulation
+                counter = CountingBackend(inner)
+                estimator = _on_backend(estimator, counter)
+            used = getattr(inner, "shots_used", None)
+        with PeakMemory() if options.get("cost") else nullcontext() as memory:
+            folds = [
+                _fit_and_score(
+                    estimator, grid, X[train], y[train], X[test], y[test], **options
+                )
+                for train, test in splits
+            ]
+        if options.get("cost"):
+            seconds = sum(fold.pop("predict_seconds") for fold in folds)
+            spent = {"predict_seconds": seconds, "peak_memory_mb": memory.megabytes}
+            if counter is not None:
+                for name in ("circuit_runs", "n_qubits", "n_gates"):
+                    spent[name] = getattr(counter, name)
+            if counter is not None and used is not None:
+                spent["shots"] = counter.inner.shots_used - used
         if len(folds) == 1 and not options["nested"]:
             out = dict(folds[0], error="")
         else:
@@ -435,6 +469,7 @@ def _run_one(estimator, grid, X, y, splits, options) -> dict[str, Any]:
             out = dict(mean, best_params=best, error="")
     except Exception as exc:  # keep going; report in the table
         out = _failed(str(exc))
+    out.update(spent)
     out["fit_seconds"] = time.perf_counter() - start
     return out
 
@@ -508,6 +543,7 @@ def run_benchmark(
     n_workers: int | None = None,
     time_limit: float | None = None,
     backend=None,
+    cost: bool = False,
 ) -> pd.DataFrame:
     """Benchmark models on datasets, one row per (model, dataset, seed).
 
@@ -576,6 +612,15 @@ def run_benchmark(
             (``"pennylane"``, ``"qiskit"``, or your own). Classical models run as
             usual. The scores are the same as without it, apart from rounding.
             ``None``: each model's own simulation.
+        cost: Also measure what each run costs, adding the columns
+            ``predict_seconds`` (time to score the test part),
+            ``peak_memory_mb`` (growth of the process's memory; Linux only),
+            and, for models on a ``backend``, ``circuit_runs``, ``n_qubits``,
+            ``n_gates`` (largest circuit) and, on a
+            :class:`~qcml.hardware.HardwareBackend`, ``shots``. With
+            ``outer_cv``, times and counts are totals over the folds. A model's
+            own simulation cannot be watched: use ``backend="pennylane"`` to
+            count its circuits. Scores are not changed.
 
     Returns:
         A table with the columns ``model``, ``dataset``, ``seed``, ``test_score``,
@@ -594,6 +639,11 @@ def run_benchmark(
         raise ValueError(f"budget must be at least 1, got {budget}.")
     if n_workers is not None and n_workers < 1:
         raise ValueError(f"n_workers must be at least 1, got {n_workers}.")
+    if cost and n_jobs not in (None, 1):
+        raise ValueError(
+            "cost=True needs n_jobs=1: circuits run in other processes cannot "
+            "be counted (n_workers is fine)"
+        )
     if scoring is None:
         scoring = "accuracy" if task == "classification" else "r2"
     if not isinstance(models, Mapping):
@@ -705,6 +755,7 @@ def run_benchmark(
                     "metrics": metrics,
                     "budget": budget,
                     "nested": outer_cv is not None,
+                    "cost": cost,
                 }
                 for label in pending:
                     estimator, grid = resolved[label]
@@ -747,7 +798,8 @@ def run_benchmark(
         if results_path is not None:
             _save(rows, results_path)
     extra = [f"test_{name}" for name in metrics]
-    return pd.DataFrame(rows, columns=_COLUMNS + extra)
+    spent = COST_COLUMNS if cost else []
+    return pd.DataFrame(rows, columns=_COLUMNS + extra + spent)
 
 
 def learning_curve(
@@ -809,7 +861,8 @@ def summarize(results: pd.DataFrame, metric: str = "test_score") -> pd.DataFrame
     ``metric`` is the column to average (``"test_score"``, or one of the extra
     ``test_<name>`` columns from ``run_benchmark(metrics=...)``). The columns are
     ``mean``, ``std`` (sample standard deviation over seeds, 0 when there is a single run), ``n_runs`` (runs that finished) and
-    ``n_failed``.
+    ``n_failed``. Results with costs (``cost=True``) add their averages per
+    run, and ``n_qubits`` and ``n_gates`` of the largest circuit.
     """
     ok = results["error"].eq("")
     keys = [
@@ -825,6 +878,10 @@ def summarize(results: pd.DataFrame, metric: str = "test_score") -> pd.DataFrame
     summary["mean_fit_seconds"] = grouped["fit_seconds"].mean()
     if "n_settings" in results:
         summary["n_settings"] = grouped["n_settings"].max()
+    for name in COST_COLUMNS:
+        if name in results:
+            largest = name in ("n_qubits", "n_gates")
+            summary[name] = grouped[name].max() if largest else grouped[name].mean()
     summary = summary.reset_index()
     summary.attrs["metric"] = metric
     return summary
@@ -961,6 +1018,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--n-workers", type=int, default=None, help="runs at the same time"
     )
+    parser.add_argument(
+        "--cost", action="store_true", help="also report memory and circuits"
+    )
     parser.add_argument("--backend", help="backend for the quantum models, e.g. qiskit")
     parser.add_argument(
         "--time-limit", type=float, default=None, help="seconds allowed for one run"
@@ -1018,6 +1078,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "verbose",
             "n_jobs",
             "n_workers",
+            "cost",
         }
         given = [
             "--" + key.replace("_", "-")
@@ -1034,6 +1095,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         for key in ("n_jobs", "n_workers"):
             if getattr(args, key) is not None:
                 options[key] = getattr(args, key)
+        if args.cost:
+            options["cost"] = True
+        args.cost = options.get("cost", False)
         results = run_loaded(options)
         args.task = options.get("task", "classification")
         args.metrics = list(options.get("metrics", []))
@@ -1064,6 +1128,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         n_workers=args.n_workers,
         time_limit=args.time_limit,
         backend=args.backend,
+        cost=args.cost,
     )
     return _report(results, args)
 
@@ -1090,6 +1155,10 @@ def _report(results: pd.DataFrame, args) -> int:
         sys.stdout.write(
             "\n" + extra[[*where, "model", name]].to_string(index=False) + "\n"
         )
+    if args.cost:
+        shown = [n for n in COST_COLUMNS if n in table and table[n].notna().any()]
+        costs = table[[*where, "model", "mean_fit_seconds", *shown]]
+        sys.stdout.write("\n" + costs.to_string(index=False) + "\n")
     if args.rank:
         try:
             ranking = rank_models(results)
