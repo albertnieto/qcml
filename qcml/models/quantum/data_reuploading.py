@@ -83,6 +83,8 @@ class DataReuploadingClassifier(QuantumClassifier):
             instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
+    _choices = {"observable_type": ("single", "half", "full")}
+
     def __init__(
         self,
         n_layers=4,

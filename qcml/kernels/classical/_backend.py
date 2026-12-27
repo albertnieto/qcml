@@ -31,6 +31,8 @@ from types import ModuleType
 
 import numpy as np
 
+from qcml._validation import check_finite, check_kernel_inputs
+
 SUPPORTED_BACKENDS: tuple[str, ...] = ("numpy", "jax", "torch")
 
 _INSTALL_HINT = {
@@ -165,13 +167,17 @@ def check_inputs(kernel: Callable) -> Callable:
             arguments["x1"], arguments["x2"] = x1, x2
         if _is_negative(arguments.get("gamma")):
             raise ValueError(f"gamma must be non-negative, got {arguments['gamma']}.")
+        check_kernel_inputs(x1, x2)
         if np.ndim(x1) == 2 and np.ndim(x2) == 2:
             # lists and data frames cannot be sliced like arrays
             for key in ("x1", "x2"):
                 value = arguments[key]
                 if not hasattr(value, "ndim") or hasattr(value, "iloc"):
                     arguments[key] = np.asarray(value)
-            return _gram(kernel, arguments, backend)
-        return kernel(*bound.args, **bound.kwargs)
+            result = _gram(kernel, arguments, backend)
+        else:
+            result = kernel(*bound.args, **bound.kwargs)
+        check_finite("the kernel value (are the inputs very large?)", result)
+        return result
 
     return wrapper

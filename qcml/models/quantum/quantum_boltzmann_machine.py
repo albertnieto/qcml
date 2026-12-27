@@ -90,6 +90,11 @@ class QuantumBoltzmannMachine(QuantumClassifier):
         scaling (float): The data is scaled by this factor after standardisation
     """
 
+    _choices = {
+        "observable_type": ("sum", "product"),
+        "visible_qubits": ("single", "half", "full"),
+    }
+
     def __init__(
         self,
         visible_qubits="single",

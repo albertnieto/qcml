@@ -20,6 +20,8 @@ from collections.abc import Callable
 
 import numpy as np
 
+from qcml._validation import check_kernel_inputs
+
 
 def pairwise(gram_fn: Callable, x1, x2, *args, **kwargs):
     """Evaluate a kernel through its Gram function.
@@ -42,11 +44,7 @@ def pairwise(gram_fn: Callable, x1, x2, *args, **kwargs):
         raise ValueError(
             f"Give vectors or matrices, not arrays of {max(ndim1, ndim2)} dimensions."
         )
-    n1, n2 = (np.shape(x)[-1] if np.ndim(x) else 1 for x in (x1, x2))
-    if n1 != n2:
-        raise ValueError(
-            f"The two inputs have different numbers of features: {n1} and {n2}."
-        )
+    check_kernel_inputs(x1, x2)
     X1, X2 = (
         x
         if np.ndim(x) == 2

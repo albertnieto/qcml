@@ -22,6 +22,7 @@ from sklearn.utils import check_array, check_X_y
 from sklearn.utils.multiclass import check_classification_targets
 from sklearn.utils.validation import check_is_fitted
 
+from qcml._validation import check_parameters
 from qcml.bench.multiclass import OneVsRest
 
 _FLOATS = [np.float64, np.float32]
@@ -43,6 +44,9 @@ class QuantumClassifier(ClassifierMixin, BaseEstimator):
     #: are left out of a pickle and built again by ``_rebuild``.
     _compiled: tuple[str, ...] = ("circuit", "forward", "chunked_forward")
 
+    #: The allowed values of settings that are one of a few words.
+    _choices: dict[str, tuple] = {}
+
     def fit(self, X, y):
         """Train the model.
 
@@ -58,6 +62,7 @@ class QuantumClassifier(ClassifierMixin, BaseEstimator):
             ValueError: For NaN or infinite data, a single class, or a number of
                 features the model cannot use.
         """
+        check_parameters(self)
         vars(self).pop("n_features_in_", None)
         vars(self).pop("ovr_", None)
         X, y = check_X_y(X, y, dtype=_FLOATS)

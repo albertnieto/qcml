@@ -36,7 +36,7 @@ from sklearn.utils import check_random_state
 __all__ = ["generate_lorenz", "generate_mackey_glass", "generate_narma", "windows"]
 
 
-from qcml.data._checks import check_n_samples
+from qcml._validation import check_generator
 
 
 def windows(series, n_lags: int, spacing: int = 1, horizon: int = 1):
@@ -76,7 +76,7 @@ def windows(series, n_lags: int, spacing: int = 1, horizon: int = 1):
     return X, series[now + horizon]
 
 
-@check_n_samples
+@check_generator
 def generate_narma(n_samples, order=10, random_state=None):
     r"""The NARMA task (Atiya and Parlos, 2000).
 
@@ -128,7 +128,7 @@ def _rk4(rate, state, step: float):
     return state + step / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
 
 
-@check_n_samples
+@check_generator
 def generate_mackey_glass(
     n_samples, n_lags=4, spacing=6, horizon=6, delay=17, random_state=None
 ):
@@ -175,7 +175,7 @@ def generate_mackey_glass(
     return windows(series, n_lags, spacing, horizon)
 
 
-@check_n_samples
+@check_generator
 def generate_lorenz(n_samples, step=0.1, random_state=None):
     r"""The Lorenz system (Lorenz, 1963): predict the next point of :math:`x`.
 

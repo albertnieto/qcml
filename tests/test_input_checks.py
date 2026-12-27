@@ -42,7 +42,9 @@ def test_generators_reject_negative_n_samples(name):
         for p in inspect.signature(generate).parameters.values()
         if p.default is p.empty and p.name != "n_samples"
     ]
-    with pytest.raises(ValueError, match="n_samples must be at least 1"):
+    with pytest.raises(
+        ValueError, match="n_samples must be a whole number of at least 1"
+    ):
         generate(n_samples=-1, **dict.fromkeys(required, 4))
 
 

@@ -22,6 +22,7 @@ from sklearn.neural_network import MLPClassifier as MLP
 from sklearn.svm import SVC as SVC_base
 from sklearn.svm import LinearSVC as LinearSVC_base
 
+from qcml._validation import check_parameters
 from qcml.models.classical.kernel_mlp import KernelMLPClassifier
 from qcml.models.classical.kernel_perceptron import (
     KernelPerceptron as KernelPerceptron_base,
@@ -140,6 +141,10 @@ _PROBABILITY_DEFAULT = (
 
 
 class MLPClassifier(MLP):
+    def fit(self, X, y):
+        check_parameters(self)
+        return super().fit(X, y)
+
     def __init__(
         self,
         hidden_layer_sizes=(
@@ -263,6 +268,10 @@ class MLPClassifierCustom(KernelMLPClassifier):
 
 
 class LinearSVC(LinearSVC_base):
+    def fit(self, X, y, sample_weight=None):
+        check_parameters(self)
+        return super().fit(X, y, sample_weight=sample_weight)
+
     def __init__(
         self,
         C=1.0,  # Regularization parameter. The strength of the regularization is inversely proportional to C
@@ -297,6 +306,10 @@ class SVC(SVC_base):
     the matrix between the new points and the training points.
     """
 
+    def fit(self, X, y, sample_weight=None):
+        check_parameters(self)
+        return super().fit(X, y, sample_weight=sample_weight)
+
     def __init__(
         self,
         C=1.0,  # Regularization parameter. The strength of the regularization is inversely proportional to C
@@ -325,6 +338,16 @@ class SVC(SVC_base):
 
 
 class Perceptron(Perceptron_base):
+    def fit(self, X, y, coef_init=None, intercept_init=None, sample_weight=None):
+        check_parameters(self)
+        return super().fit(
+            X,
+            y,
+            coef_init=coef_init,
+            intercept_init=intercept_init,
+            sample_weight=sample_weight,
+        )
+
     def __init__(
         self,
         penalty=None,  # No penalty (no regularization)
@@ -365,6 +388,10 @@ class Perceptron(Perceptron_base):
 
 
 class KernelPerceptron(KernelPerceptron_base):
+    def fit(self, X, y):
+        check_parameters(self)
+        return super().fit(X, y)
+
     def __init__(
         self,
         kernel="rbf",  # "rbf", "precomputed" or a kernel function
@@ -386,5 +413,9 @@ SVCCustom = SVCCustom_Base
 
 
 class PerceptronCustom(PerceptronCustom_base):
+    def fit(self, X, y):
+        check_parameters(self)
+        return super().fit(X, y)
+
     def __init__(self, n_iter=5, random_state=42, max_iter=1000):
         super().__init__(n_iter=n_iter, random_state=random_state, max_iter=max_iter)

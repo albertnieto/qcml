@@ -63,6 +63,7 @@ qcml/
                           _matrix.py (shared by the backends that use qcml's matrices),
                           pennylane_device.py (runs the quantum models on any backend)
   qml/                    re-exports qcml.kernels and qcml.models
+  _validation.py          shared input checks (kernels, model settings, generators)
   noise.py, lindblad.py, calibration.py, noise_learning.py, measurement.py, shadows.py, mitigation.py, tomography.py
                           measurement tools (backends/density.py simulates noise exactly,
                           trajectories.py with random runs, leakage.py with 3 levels)

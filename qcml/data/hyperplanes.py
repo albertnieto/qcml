@@ -21,7 +21,7 @@ import numpy as np
 from sklearn.preprocessing import StandardScaler
 from sklearn.utils import check_random_state
 
-from qcml.data._checks import check_n_samples
+from qcml._validation import check_generator
 
 
 def perceptron(x, w, b):
@@ -48,7 +48,7 @@ def predict(x, weights, biases):
         return -1
 
 
-@check_n_samples
+@check_generator
 def generate_hyperplanes_parity(
     n_samples, n_features, n_hyperplanes, dim_hyperplanes, random_state=None
 ):
