@@ -139,3 +139,10 @@ def test_a_mistake_in_an_experiment_file_is_a_message_not_a_traceback(tmp_path, 
         main(["--experiment", str(path)])
     assert error.value.code == 2
     assert "cv must be at least 2" in capsys.readouterr().err
+
+
+def test_merging_a_missing_file_is_a_message_not_a_traceback(tmp_path, capsys):
+    with pytest.raises(SystemExit) as error:
+        main(["--merge", str(tmp_path / "nothing.csv")])
+    assert error.value.code == 2
+    assert "nothing.csv" in capsys.readouterr().err

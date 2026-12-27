@@ -14,6 +14,8 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
 
 ### Added
 
+- Benchmarks spread over machines: `run_benchmark(shard=(n, count))`,
+  `--shard`, and `qcml.bench.merge_results` / `--merge`.
 - Datasets: `entanglement` (classification), `ising_energy`, and the time
   series `narma`, `mackey_glass` and `lorenz` (regression).
 - `run_benchmark(ordered=True)` for data in time order: the test part is the

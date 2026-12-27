@@ -599,6 +599,7 @@ def run_benchmark(
     cost: bool = False,
     search: str = "grid",
     ordered: bool = False,
+    shard: tuple[int, int] | None = None,
 ) -> pd.DataFrame:
     """Benchmark models on datasets, one row per (model, dataset, seed).
 
@@ -691,6 +692,10 @@ def run_benchmark(
             from the future. The time series datasets (``narma``,
             ``mackey_glass``, ``lorenz``) are always treated this way. With
             ``n_train`` the latest training samples are kept.
+        shard: ``(number, count)``: do only part ``number`` (from 1) of
+            ``count`` of the runs, for spreading a benchmark over machines; join
+            the results files with :func:`~qcml.bench.shards.merge_results`. Give
+            every machine the same other arguments.
 
     Returns:
         A table with the columns ``model``, ``dataset``, ``seed``, ``test_score``,
@@ -743,6 +748,10 @@ def run_benchmark(
             "cost=True needs n_jobs=1: circuits run in other processes cannot "
             "be counted (n_workers is fine)"
         )
+    if shard is not None:
+        number, count = shard
+        if not 1 <= number <= count:
+            raise ValueError(f"shard must be (number, count) with 1 <= number, {shard}")
     if scoring is None:
         scoring = "accuracy" if task == "classification" else "r2"
     if not isinstance(models, Mapping):
@@ -811,6 +820,7 @@ def run_benchmark(
                 "backend": getattr(backend, "name", backend),
                 **machine,
             },
+            None if shard is None else {"shard": list(shard)},
         )
     if backend is not None:
         resolved = {
@@ -830,11 +840,21 @@ def run_benchmark(
         done = {(r["model"], r["dataset"], int(r["seed"])) for r in rows}
         logger.info("Resuming: %d runs already done", len(done))
 
+    def mine(dataset: int, seed: int, model: int) -> bool:
+        # dealt out so that each model's runs are spread over the shards
+        if shard is None:
+            return True
+        return (dataset * len(seeds) + seed + model) % shard[1] == shard[0] - 1
+
     def tasks():
-        for ds_label, ds_spec in datasets.items():
+        for d, (ds_label, ds_spec) in enumerate(datasets.items()):
             in_time = ordered or _is_ordered(ds_spec, task)
-            for seed in seeds:
-                pending = [m for m in resolved if (m, ds_label, int(seed)) not in done]
+            for s, seed in enumerate(seeds):
+                pending = [
+                    label
+                    for m, label in enumerate(resolved)
+                    if mine(d, s, m) and (label, ds_label, int(seed)) not in done
+                ]
                 if not pending:
                     continue
                 try:
@@ -1105,6 +1125,14 @@ def _load_csv_dataset(path: str):
     return arr[:, :-1], arr[:, -1]
 
 
+def _shard(text: str) -> tuple[int, int]:
+    number, _, count = text.partition("/")
+    try:
+        return int(number), int(count)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"write it as 2/4, not {text!r}") from None
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Command-line entry point: ``python -m qcml.bench``."""
     parser = argparse.ArgumentParser(
@@ -1134,6 +1162,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--n-workers", type=int, default=None, help="runs at the same time"
+    )
+    parser.add_argument(
+        "--shard",
+        type=_shard,
+        metavar="N/COUNT",
+        help="do only part N of COUNT of the runs, e.g. 2/4",
+    )
+    parser.add_argument(
+        "--merge",
+        nargs="+",
+        metavar="FILE",
+        help="join the results files of the shards (with --output to save)",
     )
     parser.add_argument("--search", choices=["grid", "halving"], default="grid")
     parser.add_argument(
@@ -1185,6 +1225,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING)
+    if args.merge:
+        from qcml.bench.shards import merge_results
+
+        try:
+            results = merge_results(args.merge, args.output)
+        except (ValueError, OSError) as exc:  # arguments or files
+            parser.error(str(exc))
+        args.cost = "peak_memory_mb" in results
+        args.metrics = [
+            name.removeprefix("test_")
+            for name in results.columns
+            if name.startswith("test_") and name != "test_score"
+        ]
+        return _report(results, args)
     if args.experiment is not None:
         # these say how to run or what to print; all the rest belongs in the file
         allowed = {
@@ -1197,6 +1251,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "n_jobs",
             "n_workers",
             "cost",
+            "shard",
         }
         given = [
             "--" + key.replace("_", "-")
@@ -1214,6 +1269,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             for key in ("n_jobs", "n_workers"):
                 if getattr(args, key) is not None:
                     options[key] = getattr(args, key)
+            if args.shard is not None:
+                options["shard"] = args.shard
             if args.cost:
                 options["cost"] = True
             args.cost = options.get("cost", False)
@@ -1252,6 +1309,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             backend=args.backend,
             cost=args.cost,
             search=args.search,
+            shard=args.shard,
         )
     except (ValueError, OSError, ImportError) as exc:  # arguments or files
         parser.error(str(exc))
