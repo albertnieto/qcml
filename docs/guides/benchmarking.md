@@ -489,7 +489,7 @@ about 10 datasets (qcml warns you).
 One CSV is written per model and dataset:
 
 ```
-results/two_curves/SVC-default_dataset_best-hypa.csv
+results/SVC-default_dataset_best-hypa.csv
 ```
 
 sorted from best to worst, with the parameters, scores and times. The file
@@ -501,7 +501,7 @@ name uses the dataset's `name` when you pass `datasets=`, and
 import pandas as pd
 
 search.run(datasets=[{"name": "curves_d3", "X": X1, "y": y1}])
-df = pd.read_csv("results/curves_d3/SVC-curves_d3_best-hypa.csv")
+df = pd.read_csv("results/SVC-curves_d3_best-hypa.csv")
 df.head()
 ```
 
