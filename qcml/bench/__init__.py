@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from typing import TYPE_CHECKING
+
 from .benchmark import (
     compare,
     learning_curve,
@@ -33,6 +35,19 @@ from .parameter_grid import ParameterGrid
 from .report import load_results, write_report
 from .shards import merge_results
 from .statistics import rank_models
+
+if TYPE_CHECKING:  # for documentation and editors, which do not run __getattr__
+    from .grids.kernel_grid import (
+        classical_kernel_grid,
+        classical_kernel_param_map,
+        kernel_grid,
+        kernel_param_map,
+        quantum_kernel_grid,
+        quantum_kernel_param_map,
+        reduced_kernel_grid,
+        select_kernels,
+    )
+    from .grids.transformation_grid import get_kernel_transform
 
 # The kernel grids import every kernel, and with the quantum ones PennyLane, which
 # takes seconds: they are loaded when first asked for.

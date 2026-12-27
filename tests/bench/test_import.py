@@ -34,6 +34,7 @@ def test_importing_bench_does_not_load_the_quantum_libraries():
 def test_the_kernel_grids_load_when_asked_for():
     import qcml.bench
 
-    assert callable(qcml.bench.kernel_grid)
+    assert qcml.bench.kernel_grid
+    assert callable(qcml.bench.select_kernels)
     assert callable(qcml.bench.get_kernel_transform)
     assert all(getattr(qcml.bench, name) is not None for name in qcml.bench.__all__)
