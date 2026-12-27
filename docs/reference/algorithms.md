@@ -106,3 +106,7 @@
 ## Differential equations
 
 ::: qcml.algorithms.differential
+
+## Checks of a model
+
+::: qcml.algorithms.diagnostics

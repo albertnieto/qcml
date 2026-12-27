@@ -14,6 +14,8 @@ Fixes for problems found in 0.3.0 (issues #7 to #20).
 
 ### Added
 
+- `fisher_information` and `effective_dimension` in
+  `qcml.algorithms.diagnostics`: how many parameters of a model matter.
 - `qcml.algorithms.differential`: solve differential equations with a quantum
   kernel (`KernelODESolver`) or a trained circuit (`CircuitODESolver`, also
   second-order equations).
