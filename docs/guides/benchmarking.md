@@ -224,6 +224,28 @@ such as `task`, `cv`, `budget` or `backend`. A misspelled key is an error, not
 ignored. With a `results` file, the settings and library versions are saved next
 to it, and runs already done are not repeated.
 
+## Several machines
+
+A large benchmark can be split: every machine gets the same settings and its own
+number, and writes its own results file. Nothing needs to connect the machines.
+
+```bash
+# on machine 1 of 3 (and 2/3, 3/3 on the others)
+python -m qcml.bench --experiment experiment.toml --shard 1/3 --output part1.csv
+```
+
+Copy the CSV files and their `.meta.json` files to one place and join them:
+
+```bash
+python -m qcml.bench --merge part1.csv part2.csv part3.csv --output all.csv
+```
+
+or in Python, `merge_results([...], "all.csv")`. The merge stops if the files
+were made with different settings, or a shard or run is missing. Scores are the
+same as on one machine; times depend on each machine, so compare them with care.
+(With a simulated noisy machine, the random measurement results depend on the
+order of the runs, so those scores differ a little from a single-machine run.)
+
 ## Large grids: successive halving
 
 A grid tries every combination of settings on all the training data.

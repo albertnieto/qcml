@@ -10,6 +10,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Benchmarks spread over machines: `run_benchmark(shard=(n, count))`,
+  `--shard`, and `qcml.bench.merge_results` / `--merge`.
 - Datasets: `entanglement` (classification), `ising_energy`, and the time
   series `narma`, `mackey_glass` and `lorenz` (regression).
 - `run_benchmark(ordered=True)` for data in time order: the test part is the

@@ -90,7 +90,7 @@ def describe(value):
     return f"{getattr(value, '__module__', '')}.{name}"
 
 
-def update_record(results_path, settings: dict) -> None:
+def update_record(results_path, settings: dict, session_info: dict | None = None):
     """Check ``settings`` against the saved record, then add this session to it.
 
     Seeds, models and datasets may be added when a benchmark is continued. A
@@ -101,7 +101,7 @@ def update_record(results_path, settings: dict) -> None:
     """
     path = Path(results_path).with_suffix(".meta.json")
     now = environment()
-    session = {"date": datetime.now(UTC).isoformat(), **now}
+    session = {"date": datetime.now(UTC).isoformat(), **now, **(session_info or {})}
     settings = json.loads(json.dumps(describe(settings)))
     if not path.exists():
         if Path(results_path).exists():
