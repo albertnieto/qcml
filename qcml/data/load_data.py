@@ -47,6 +47,11 @@ def get_dataset(
         X (ndarray): 2-d array of inputs.
         y (ndarray): Array of labels.
         If file_type is 'split', returns X_train, X_test, y_train, y_test.
+
+    Raises:
+        FileNotFoundError: If there is no CSV file to read.
+        ValueError: For a file that cannot be read, or 'split' of one file
+            without ``split_ratio``.
     """
     params = "_".join(parameters) if parameters else ""
 
@@ -62,19 +67,29 @@ def get_dataset(
         # Construct the full file path
         file_path = os.path.join(root_path, dataset_name, file_name)
 
-        try:
-            logger.debug(f"Attempting to load file: {file_path}")
-            # Attempt to read the CSV file
-            data = pd.read_csv(file_path, header=None)
-            X = data.iloc[:, :-1].values
-            y = data.iloc[:, -1].values
-            return X, y
-        except Exception as e:
-            # Log any other exceptions that may occur
-            logger.error(f"An error occurred while reading the file: {file_path}")
-            logger.error(e)
+        looked_for.append(file_path)
+        if not os.path.exists(file_path):
             return None, None
+        logger.debug(f"Loading file: {file_path}")
+        try:
+            data = pd.read_csv(file_path, header=None)
+        except Exception as error:
+            raise ValueError(f"Cannot read {file_path}: {error}") from error
+        return data.iloc[:, :-1].values, data.iloc[:, -1].values
 
+    def missing():
+        return FileNotFoundError(
+            f"No CSV file for dataset {dataset_name!r} (looked for "
+            f"{', '.join(looked_for)}). get_dataset only reads CSV files; the "
+            "datasets of list_datasets() are made by the functions of qcml.data."
+        )
+
+    def found(X, y):
+        if X is None:
+            raise missing()
+        return X, y
+
+    looked_for: list[str] = []
     if file_type == "join":
         logger.debug("File type is 'join'. Checking for both train and test files.")
         # Check if both train and test files exist
@@ -98,7 +113,7 @@ def get_dataset(
                 "Neither train nor test files found. Trying without file_type."
             )
             # If neither train nor test files are found, try loading without file_type
-            return load_file(None)
+            return found(*load_file(None))
 
     elif file_type == "split":
         logger.debug("File type is 'split'. Checking for train and test files.")
@@ -114,8 +129,8 @@ def get_dataset(
                 "Either train or test file is missing. Attempting to split from a single file."
             )
             # If only one file exists, perform the split based on split_ratio
-            X, y = load_file(None)
-            if X is not None and split_ratio is not None:
+            X, y = found(*load_file(None))
+            if split_ratio is not None:
                 train_ratio, test_ratio = map(float, split_ratio.split("/"))
                 train_size = int(len(X) * (train_ratio / (train_ratio + test_ratio)))
                 X_train, X_test = X[:train_size], X[train_size:]
@@ -123,12 +138,12 @@ def get_dataset(
                 logger.debug(f"Data split with ratio {split_ratio}.")
                 return X_train, X_test, y_train, y_test
             else:
-                logger.error(
-                    "Failed to load data for splitting or invalid split ratio provided."
+                raise ValueError(
+                    f"{looked_for[-1]} is one file: give split_ratio, such as "
+                    "'80/20', to split it."
                 )
-                return None, None, None, None
 
     else:
         logger.debug(f"File type is '{file_type}'. Loading specified type.")
         # Load only the specified file type ('train' or 'test')
-        return load_file(file_type)
+        return found(*load_file(file_type))

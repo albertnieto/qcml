@@ -24,6 +24,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
   slow (#25).
 - The benchmark works on very small datasets: halving falls back to the full
   grid, and neighbour counts larger than the data are left out (#23).
+- Wrong input gives a clear error (#26): `get_dataset` raises
+  `FileNotFoundError` instead of returning `(None, None)`; every data generator
+  rejects `n_samples` below 1; `noise_model_from_properties`, the pulse shapes
+  and `molecule_integrals` raise `ValueError` for values they cannot use.
 
 ## [0.3.1] - 2026-12-27
 

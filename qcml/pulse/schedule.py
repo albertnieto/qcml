@@ -42,8 +42,10 @@ class Waveform:
     envelope: Callable[[np.ndarray], np.ndarray] = field(repr=False)
 
     def __post_init__(self) -> None:
-        if not self.duration >= 0:
-            raise ValueError(f"a duration must be 0 or more, got {self.duration}")
+        if not (self.duration >= 0 and np.isfinite(self.duration)):
+            raise ValueError(
+                f"a duration must be 0 or more and finite, got {self.duration}"
+            )
 
     def samples(self, times) -> np.ndarray:
         """The complex values at ``times`` (seconds from the start)."""
@@ -53,10 +55,18 @@ class Waveform:
 
 def constant(amp: complex, duration: float) -> Waveform:
     """The same value for the whole time."""
+    _check_finite(amp=amp)
     return Waveform(duration, lambda t: amp)
 
 
+def _check_finite(**values) -> None:
+    for name, value in values.items():
+        if not np.all(np.isfinite(value)):
+            raise ValueError(f"{name} must be finite, got {value}")
+
+
 def _check_sigma(sigma: float) -> None:
+    _check_finite(sigma=sigma)
     if not sigma > 0:
         raise ValueError(f"sigma must be a positive time, got {sigma}")
 
@@ -67,6 +77,7 @@ def _bell(t, centre: float, sigma: float):
 
 def gaussian(amp: complex, duration: float, sigma: float) -> Waveform:
     """A bell curve with its peak ``amp`` in the middle."""
+    _check_finite(amp=amp)
     _check_sigma(sigma)
     return Waveform(duration, lambda t: amp * _bell(t, duration / 2, sigma))
 
@@ -75,6 +86,7 @@ def gaussian_square(
     amp: complex, duration: float, square_width: float, sigma: float
 ) -> Waveform:
     """A flat top of ``square_width`` with half a bell curve on each side."""
+    _check_finite(amp=amp)
     _check_sigma(sigma)
     if not 0 <= square_width <= duration:
         raise ValueError(
@@ -91,6 +103,7 @@ def gaussian_square(
 
 def drag(amp: complex, duration: float, sigma: float, beta: float) -> Waveform:
     """A bell curve plus ``i * beta`` times its slope (Motzoi et al., 2009)."""
+    _check_finite(amp=amp, beta=beta)
     _check_sigma(sigma)
 
     def envelope(t):

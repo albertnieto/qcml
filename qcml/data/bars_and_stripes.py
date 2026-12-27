@@ -20,7 +20,10 @@ from __future__ import annotations
 import numpy as np
 from sklearn.utils import check_random_state
 
+from qcml.data._checks import check_n_samples
 
+
+@check_n_samples
 def generate_bars_and_stripes(n_samples, height, width, noise_std, random_state=None):
     """Generate noisy "bars and stripes" images.
 
