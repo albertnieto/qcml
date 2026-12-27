@@ -16,6 +16,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - Sample-based quantum diagonalization, SQD (`qcml.algorithms.sqd`): the lowest
   energy of a molecule from measured bit strings. It repairs results with the
   wrong number of electrons (`recover_configurations`).
+- Six datasets from quantum papers: `cluster_phases`, `xxz_phases`, `ntangled`,
+  `graph_connectivity`, `forrelation` and, for regression,
+  `heisenberg_correlation`. With `shots`, the measured ones get the noise of a
+  limited number of measurements. `concentratable_entanglement` measures how
+  entangled a state is.
 
 ### Changed
 
