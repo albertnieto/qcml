@@ -466,6 +466,26 @@ says how surprising the difference would be if the two were equally good (small
 means a real difference is likely). With several datasets, one small value can
 appear by luck; `p_holm` corrects for that.
 
+A large `p_value` does **not** show that two models are equally good: there may be
+too few runs to see a difference. To show that they are equal in practice, say how
+large a difference would not matter to you, for example 0.03 of accuracy:
+
+```python
+from qcml.bench import compare, run_benchmark
+
+results = run_benchmark(["SVC", "LinearSVC"], ["linearly_separable"], seeds=range(8))
+print(compare(results, "SVC", "LinearSVC", margin=0.03)["p_equivalent"])
+```
+
+If `p_equivalent` is small, the true difference is within that margin.
+
+**Real datasets need one more setting.** A generator draws new samples for every
+seed. A real dataset (`iris`, `wine`, `breast_cancer`, `digits`, or your own) has a
+fixed set of samples, which every seed only splits in another way. The runs then
+share samples, and an ordinary test reports differences that are not there. Give the
+fraction of test samples to use a test that corrects for this (Nadeau and Bengio,
+2003): `compare(results, "A", "B", resampled=0.25)`.
+
 To compare three or more models over all datasets together, use `rank_models`:
 
 ```python

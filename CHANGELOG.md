@@ -8,6 +8,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- `compare(..., margin=0.03)` tests whether two models are equal within a margin
+  (`p_equivalent`), and `compare(..., resampled=0.25)` corrects the p-value when
+  every seed splits the same real dataset again.
+
 ### Changed
 
 - Quantum kernel matrices are faster, with the same values up to rounding: when
