@@ -74,6 +74,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Changed
 
+- `import qcml.bench` is much faster: the kernel grids, which load PennyLane, are
+  imported when first used.
 - `best_params` is now written to results files as JSON instead of Python's
   printed form. Scores are unchanged; `load_results` reads both.
 - `qcml.utils.model.train` accepts `model.max_vmap = None` (the whole batch at

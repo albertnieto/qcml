@@ -28,22 +28,41 @@ from .checkpoint import (
 from .conditions import compare_backends, noisy_backends
 from .experiment import load_experiment, run_experiment
 from .grid_search import GridSearch
-from .grids.kernel_grid import (
-    classical_kernel_grid,
-    classical_kernel_param_map,
-    kernel_grid,
-    kernel_param_map,
-    quantum_kernel_grid,
-    quantum_kernel_param_map,
-    reduced_kernel_grid,
-    select_kernels,
-)
-from .grids.transformation_grid import get_kernel_transform
 from .model_evaluator import ModelEvaluator
 from .parameter_grid import ParameterGrid
 from .report import load_results, write_report
 from .shards import merge_results
 from .statistics import rank_models
+
+# The kernel grids import every kernel, and with the quantum ones PennyLane, which
+# takes seconds: they are loaded when first asked for.
+_GRIDS = dict.fromkeys(
+    (
+        "classical_kernel_grid",
+        "classical_kernel_param_map",
+        "kernel_grid",
+        "kernel_param_map",
+        "quantum_kernel_grid",
+        "quantum_kernel_param_map",
+        "reduced_kernel_grid",
+        "select_kernels",
+    ),
+    "kernel_grid",
+)
+_GRIDS["get_kernel_transform"] = "transformation_grid"
+
+
+def __getattr__(name: str):
+    if name not in _GRIDS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from importlib import import_module
+
+    module = import_module(f"{__name__}.grids.{_GRIDS[name]}")
+    for other, owner in _GRIDS.items():
+        if owner == _GRIDS[name]:
+            globals()[other] = getattr(module, other)
+    return globals()[name]
+
 
 __all__ = [
     "run_benchmark",
