@@ -8,6 +8,13 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- Quantum kernel matrices are faster, with the same values up to rounding: when
+  both data sets are the same, each point is simulated once instead of twice, and
+  the Z and ZZ feature maps compute all their phases together (about 20 times
+  faster at 16 qubits).
+
 ## [0.3.1] - 2026-12-27
 
 Fixes for problems found in 0.3.0 (issues #7 to #20).
