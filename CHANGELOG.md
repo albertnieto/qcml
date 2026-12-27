@@ -86,6 +86,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- `compute_gram_matrix` shows a kernel's own error (such as "the features must
+  be non-negative") instead of an internal JAX error.
 - Predicting with a model that is not fitted raises scikit-learn's
   `NotFittedError` for every model. `SVCCustom` also says when the number of
   features is wrong.

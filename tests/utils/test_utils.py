@@ -27,6 +27,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics.pairwise import rbf_kernel as sk_rbf
 from sklearn.svm import SVC
 
+from qcml.kernels import exponential_chi2_kernel
 from qcml.kernels.classical.jax import rbf_kernel
 from qcml.models.classical.kernel_perceptron import KernelPerceptron
 from qcml.utils.circuits import _pattern_wires, broadcast
@@ -215,3 +216,9 @@ def test_train_rejects_incompatible_batch_size():
     model.max_vmap = 3
     with warnings.catch_warnings(), pytest.raises(ValueError, match="multiple"):
         train(model, None, optax.adam, None, None, None)
+
+
+def test_gram_matrix_keeps_the_kernel_s_own_error():
+    X = np.array([[-1.0, 0.5], [0.5, 1.0]])
+    with pytest.raises(ValueError, match="non-negative"):
+        compute_gram_matrix(X, X, exponential_chi2_kernel)
