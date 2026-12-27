@@ -471,7 +471,32 @@ Table~\ref{tab:study} gives the numbers.}
 \label{fig:study}
 \end{figure}
 
-\paragraph{Result.} STUDYRESULT
+\paragraph{Result.} Of the \StudyRuns{} runs, \StudyFailed{} failed: for one seed the generator of
+the hyperplanes data could not find enough points in one class. This removes the same seed for
+all models.
+
+Figure~\ref{fig:study} and Table~\ref{tab:study} show the scores. On the \RankDatasets{}
+datasets that were not built for a quantum kernel, no quantum kernel is significantly better
+than the RBF kernel on any dataset. Of these \QuantumTests{} comparisons \QuantumWorse{} are
+significantly worse, \QuantumEqual{} are equal within the margin, and \QuantumOpen{} are not
+decided. All the significant losses are on generated data with two features. On the KEEL data
+the corrected test is strict, and \KeelOpen{} of \KeelTests{} comparisons stay undecided; this
+is not evidence that the models are equal.
+
+The mean ranks differ (Friedman test, $p=$~\RankFriedman). Two mean ranks differ
+significantly when they are more than \RankCD{} apart. The Mat\'ern kernel has the best rank
+(\RankMatern), followed by the RBF kernel (\RankRBF) and the separable quantum kernel
+(\RankSeparable). The ZZ kernel (\RankZZ) and the projected kernel (\RankProjected) are
+significantly worse than the RBF kernel; the IQP kernel (\RankIQP) is not. The best quantum
+kernel in this study is therefore the one without entanglement, which needs no quantum
+computer, although its lead over the IQP kernel is too small to be significant. This agrees
+with Bowles et al.~\cite{bowles}, who found that removing entanglement often does not hurt.
+
+The two datasets built for a quantum kernel show that the setup can find an advantage when
+there is one. The ZZ kernel reaches \AdhocZZ{} on the ad hoc data and the RBF kernel \AdhocRBF.
+The projected kernel reaches \EngineeredProj{} on the engineered data and the RBF kernel
+\EngineeredRBF. Both differences are significant. In each case only the matching kernel wins:
+the other quantum kernels are not better than the RBF kernel.
 
 \subsection{Trained quantum circuits}
 \label{sec:networks}
