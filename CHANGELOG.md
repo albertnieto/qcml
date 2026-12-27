@@ -10,6 +10,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Experiment files: one TOML or JSON file describes a benchmark;
+  `python -m qcml.bench --experiment file.toml` or `qcml.bench.run_experiment`.
 - `qcml.algorithms.spectrum`: the frequencies a data re-uploading circuit can
   express, its Fourier coefficients, and the dimension of its dynamical Lie
   algebra.

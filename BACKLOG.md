@@ -366,7 +366,7 @@ TensorFlow layers (PyTorch layers exist).
 
 Existing results must not change.
 
-- [ ] One file describes a whole experiment (datasets, models, settings,
+- [x] One file describes a whole experiment (datasets, models, settings,
       seeds), and running it again gives the same results.
 - [ ] Run on noisy simulators, with a limited number of shots and on hardware,
       and report how the scores change with the noise.

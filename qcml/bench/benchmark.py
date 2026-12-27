@@ -913,6 +913,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         prog="python -m qcml.bench",
         description="Compare models on synthetic datasets and print mean ± std.",
     )
+    parser.add_argument(
+        "--experiment",
+        metavar="FILE",
+        help="run the experiment described in a .toml or .json file",
+    )
     parser.add_argument("--models", nargs="+", default=None)
     parser.add_argument("--datasets", nargs="+", default=None)
     parser.add_argument("--seeds", type=int, default=3, help="number of seeds (0..N-1)")
@@ -978,6 +983,37 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING)
+    if args.experiment is not None:
+        # these say how to run or what to print; all the rest belongs in the file
+        allowed = {
+            "experiment",
+            "output",
+            "markdown",
+            "rank",
+            "compare",
+            "verbose",
+            "n_jobs",
+            "n_workers",
+        }
+        given = [
+            "--" + key.replace("_", "-")
+            for key, value in vars(args).items()
+            if key not in allowed and value != parser.get_default(key)
+        ]
+        if given:
+            parser.error(f"put {', '.join(given)} in the experiment file")
+        from qcml.bench.experiment import load_experiment
+
+        options = load_experiment(args.experiment)
+        if args.output is not None:
+            options["results_path"] = args.output
+        for key in ("n_jobs", "n_workers"):
+            if getattr(args, key) is not None:
+                options[key] = getattr(args, key)
+        results = run_benchmark(**options)
+        args.task = options.get("task", "classification")
+        args.metrics = list(options.get("metrics", []))
+        return _report(results, args)
     regression = args.task == "regression"
     if args.models is None:
         args.models = (
@@ -1005,6 +1041,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         time_limit=args.time_limit,
         backend=args.backend,
     )
+    return _report(results, args)
+
+
+def _report(results: pd.DataFrame, args) -> int:
+    """Print what the command line asked for; the exit code."""
     table = summarize(results)
     if args.markdown:
         sys.stdout.write(to_markdown(table) + "\n")

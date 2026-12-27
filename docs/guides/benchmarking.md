@@ -173,6 +173,57 @@ The quantum kernel classifiers rescale their inputs themselves, which undoes the
 choices. Give them `"rescale": [False]` in their grid to make `feature_scaling` work
 ([details](models.md#rescaling-in-quantum-kernel-classifiers)).
 
+## One file for the whole experiment
+
+Write down what to run in a text file (TOML or JSON). Keep the file with your
+results: running it again gives the same scores, and other people can check
+them.
+
+```toml
+# experiment.toml
+seeds = [0, 1, 2]
+n_samples = 100
+metrics = ["balanced_accuracy"]
+results = "runs.csv"          # written next to this file
+
+models = [
+    "SVC",                                        # with its default grid
+    { label = "rbf C=1", name = "SVC", params = { C = 1.0 }, grid = {} },
+    { label = "quantum", name = "IQPKernelClassifier", grid = { C = [1, 10] } },
+]
+datasets = [
+    "two_curves",
+    { label = "4 features", name = "two_curves", params = { n_features = 4 } },
+    # { csv = "mine.csv" },  # your own numbers, last column = class
+]
+```
+
+Run it from the command line or from Python:
+
+```bash
+python -m qcml.bench --experiment experiment.toml --markdown
+```
+
+```python
+from pathlib import Path
+
+from qcml.bench import run_experiment, summarize
+
+Path("experiment.toml").write_text("""
+seeds = [0, 1]
+n_samples = 60
+models = ["SVC"]
+datasets = ["two_curves"]
+""")
+print(summarize(run_experiment("experiment.toml")))
+```
+
+`params` fixes a setting; `grid` lists values to choose from by
+cross-validation. The other keys are the arguments of `run_benchmark` below,
+such as `task`, `cv`, `budget` or `backend`. A misspelled key is an error, not
+ignored. With a `results` file, the settings and library versions are saved next
+to it, and runs already done are not repeated.
+
 ## Another backend
 
 `backend=` runs the circuits of every quantum model on another **backend** (the

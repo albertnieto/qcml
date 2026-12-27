@@ -25,6 +25,7 @@ from .checkpoint import (
     load_checkpoint,
     save_checkpoint,
 )
+from .experiment import load_experiment, run_experiment
 from .grid_search import GridSearch
 from .grids.kernel_grid import (
     classical_kernel_grid,
@@ -43,6 +44,8 @@ from .statistics import rank_models
 
 __all__ = [
     "run_benchmark",
+    "load_experiment",
+    "run_experiment",
     "learning_curve",
     "summarize",
     "compare",
