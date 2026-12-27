@@ -159,3 +159,10 @@ def test_kernels_never_return_non_finite_values(name):
         except ValueError:
             continue  # refusing is fine
         assert np.isfinite(value).all()
+
+
+@pytest.mark.parametrize("name", KERNELS)
+@pytest.mark.parametrize(("x1", "x2"), [(X[None], X), (X, X[None])])
+def test_kernels_refuse_stacks_of_matrices(name, x1, x2):
+    with pytest.raises(ValueError, match="dimensions|2D array"):
+        getattr(kernels, name)(x1, x2)

@@ -15,9 +15,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import inspect
 import numbers
+from contextvars import ContextVar
 
 import numpy as np
 
@@ -42,8 +44,28 @@ def check_finite(name: str, value) -> None:
         raise ValueError(f"{name} must be finite, it holds NaN or infinity")
 
 
+#: True while qcml itself calls a kernel on stacked arrays to build a whole table.
+_BATCHES: ContextVar[bool] = ContextVar("qcml_batches", default=False)
+
+
+@contextlib.contextmanager
+def allow_batches():
+    """Let kernels take stacked arrays, as ``k(X1[:, None, :], X2[None])``."""
+    token = _BATCHES.set(True)
+    try:
+        yield
+    finally:
+        _BATCHES.reset(token)
+
+
 def check_kernel_inputs(x1, x2) -> None:
     """Both inputs of a kernel: not empty, finite, same number of features."""
+    ndim = max(np.ndim(x1), np.ndim(x2))
+    if ndim > 2 and not _BATCHES.get():
+        raise ValueError(
+            "a kernel takes vectors (n_features,) or matrices "
+            f"(n_samples, n_features), not an array of {ndim} dimensions"
+        )
     for name, x in (("x1", x1), ("x2", x2)):
         values = _values(x)
         if values is None:

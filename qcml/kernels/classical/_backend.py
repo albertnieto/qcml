@@ -148,8 +148,9 @@ def check_inputs(kernel: Callable) -> Callable:
     """Check and convert the arguments of a kernel before it reaches a backend.
 
     Two matrices give the Gram matrix ``K[i, j] = k(x1[i], x2[j])``, which is
-    what scikit-learn expects from ``SVC(kernel=...)``. Arrays of other shapes
-    broadcast over all but the last axis. With ``backend="torch"``, inputs that
+    what scikit-learn expects from ``SVC(kernel=...)``; two vectors give one
+    number; a vector and a matrix give one value per row. More than two
+    dimensions are refused, except while qcml builds a table. With ``backend="torch"``, inputs that
     are not tensors are converted. A negative ``gamma`` is rejected, because the
     result is then not a kernel.
     """

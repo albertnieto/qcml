@@ -12,7 +12,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 - Bad input now raises `ValueError` instead of giving NaN, wrong numbers or an
   internal error: NaN, infinite, empty or mismatched kernel inputs, and kernel
-  values that overflow (#31); non-finite noise settings and Pauli coefficients,
+  values that overflow; kernels also refuse arrays with more than two
+  dimensions (#31); non-finite noise settings and Pauli coefficients,
   and a circuit size that is not a whole number (#32); wrong counts and noise
   levels in data generators (#33); wrong model settings such as `batch_size=0`
   or `learning_rate=-1`, checked when `fit` starts (#34).
