@@ -257,19 +257,18 @@
   },
   "sessions": [
     {
-      "date": "2026-12-27T03:21:49.522942+00:00",
+      "date": "2026-12-27T12:52:50.692683+00:00",
       "python": "3.12.3",
-      "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+      "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
       "packages": {
-        "qcml": "0.3.0",
+        "qcml": "0.3.1",
         "numpy": "2.5.5",
         "scipy": "1.18.1",
         "scikit-learn": "1.10.0",
         "pandas": "3.1.2",
         "jax": "0.10.2",
         "pennylane": "0.45.1",
-        "torch": "2.16.0",
-        "realsv": "0.4.0"
+        "torch": "2.16.0"
       }
     }
   ]
