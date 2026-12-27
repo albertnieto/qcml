@@ -373,7 +373,7 @@ Existing results must not change.
 - [x] Report cost next to the score: time, memory, circuit runs, qubits and
       gates.
 - [x] Smarter search of settings than trying every combination.
-- [ ] More datasets and tasks, including data that comes from quantum systems,
+- [x] More datasets and tasks, including data that comes from quantum systems,
       and time series.
 - [ ] Spread one benchmark over several machines.
 - [ ] A results file with a fixed format, and a report with tables and plots.

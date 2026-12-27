@@ -62,6 +62,7 @@ from sklearn.model_selection import (
     KFold,
     ParameterGrid,
     StratifiedKFold,
+    TimeSeriesSplit,
     train_test_split,
 )
 from sklearn.pipeline import Pipeline
@@ -332,11 +333,28 @@ def _numeric_target(X, y, name: str):
 
 
 def _splits(
-    X, y, task: str, seed: int, test_size: float, outer_cv: int | None, n_train
+    X,
+    y,
+    task: str,
+    seed: int,
+    test_size: float,
+    outer_cv: int | None,
+    n_train,
+    ordered: bool = False,
 ):
-    """``[(train_index, test_index), ...]`` for one seed."""
+    """``[(train_index, test_index), ...]`` for one seed.
+
+    With ``ordered`` the samples are in time order: every test sample comes
+    after every training sample.
+    """
     classification = task == "classification"
-    if outer_cv is None:
+    if ordered:
+        if outer_cv is None:
+            index = np.arange(len(y))
+            splits = [train_test_split(index, test_size=test_size, shuffle=False)]
+        else:
+            splits = list(TimeSeriesSplit(outer_cv).split(X))
+    elif outer_cv is None:
         train, test = train_test_split(
             np.arange(len(y)),
             test_size=test_size,
@@ -353,6 +371,8 @@ def _splits(
     smallest = min(len(train) for train, _ in splits)
     if n_train > smallest:
         raise ValueError(f"n_train={n_train}, but only {smallest} training samples.")
+    if ordered:  # the latest samples before the test part
+        return [(train[-n_train:], test) for train, test in splits]
     return [
         (_nested_order(train, y, seed, classification)[:n_train], test)
         for train, test in splits
@@ -377,6 +397,7 @@ def _fit_and_score(
     nested,
     cost=False,
     search_method="grid",
+    ordered=False,
 ) -> dict[str, Any]:
     """Choose the settings on the training part, then score the test part once."""
     combinations = list(ParameterGrid(grid))
@@ -408,12 +429,24 @@ def _fit_and_score(
         if scaled:
             candidate["scale"] = [_scaler(combination.get("feature_scaling", "none"))]
         candidates.append(candidate)
-    shared = {"cv": cv, "scoring": scoring, "n_jobs": n_jobs, "error_score": "raise"}
+    folds = TimeSeriesSplit(cv) if ordered else cv  # never learn from the future
+    shared = {
+        "cv": folds,
+        "scoring": scoring,
+        "n_jobs": n_jobs,
+        "error_score": "raise",
+    }
     if search_method == "halving":
         from sklearn.experimental import enable_halving_search_cv  # noqa: F401
         from sklearn.model_selection import HalvingGridSearchCV
 
-        search = HalvingGridSearchCV(model, candidates, random_state=seed, **shared)
+        search = HalvingGridSearchCV(
+            model,
+            candidates,
+            random_state=seed,
+            return_train_score=False,  # never used, and it costs time
+            **shared,
+        )
     else:
         search = GridSearchCV(model, candidates, **shared)
     with warnings.catch_warnings():
@@ -510,6 +543,13 @@ def _unknown_dataset(name: str, task: str) -> str:
     return message
 
 
+def _is_ordered(spec, task: str) -> bool:
+    """Whether a dataset spec names a time series."""
+    name = spec[0] if isinstance(spec, tuple) else spec
+    info = _registry(task).get(name) if isinstance(name, str) else None
+    return info is not None and info.ordered
+
+
 def _make_data(label: str, spec, n_samples: int, seed: int, task: str):
     """Build ``(X, y)`` from a dataset spec.
 
@@ -556,6 +596,7 @@ def run_benchmark(
     backend=None,
     cost: bool = False,
     search: str = "grid",
+    ordered: bool = False,
 ) -> pd.DataFrame:
     """Benchmark models on datasets, one row per (model, dataset, seed).
 
@@ -641,6 +682,12 @@ def run_benchmark(
             and so on. Much cheaper for large grids, but it can drop a
             combination that only does well with more data, and ``cv_score`` is
             that of the last round.
+        ordered: The samples of **every** dataset are in time order: the test
+            part is the last ``test_size`` of them and cross-validation is
+            :class:`~sklearn.model_selection.TimeSeriesSplit`, so no model learns
+            from the future. The time series datasets (``narma``,
+            ``mackey_glass``, ``lorenz``) are always treated this way. With
+            ``n_train`` the latest training samples are kept.
 
     Returns:
         A table with the columns ``model``, ``dataset``, ``seed``, ``test_score``,
@@ -700,6 +747,8 @@ def run_benchmark(
     if results_path is not None:
         # only recorded when used, so that older records still match
         machine = {} if search == "grid" else {"search": search}
+        if ordered:
+            machine["ordered"] = True
         # a machine's name alone does not say what was run on it
         if getattr(backend, "counts_only", False):
             noise = getattr(backend.device, "noise", None)
@@ -753,13 +802,16 @@ def run_benchmark(
 
     def tasks():
         for ds_label, ds_spec in datasets.items():
+            in_time = ordered or _is_ordered(ds_spec, task)
             for seed in seeds:
                 pending = [m for m in resolved if (m, ds_label, int(seed)) not in done]
                 if not pending:
                     continue
                 try:
                     X, y = _make_data(ds_label, ds_spec, n_samples, seed, task)
-                    splits = _splits(X, y, task, seed, test_size, outer_cv, n_train)
+                    splits = _splits(
+                        X, y, task, seed, test_size, outer_cv, n_train, in_time
+                    )
                 except ValueError as exc:  # e.g. a generator that fails on this seed
                     logger.warning("%s (seed %s): no data: %s", ds_label, seed, exc)
                     for label in pending:
@@ -780,6 +832,7 @@ def run_benchmark(
                     "nested": outer_cv is not None,
                     "cost": cost,
                     "search_method": search,
+                    "ordered": in_time,
                 }
                 for label in pending:
                     estimator, grid = resolved[label]

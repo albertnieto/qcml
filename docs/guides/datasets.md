@@ -132,6 +132,51 @@ Data with missing values or with text features is refused with an error.
 | `linear` | A random linear function |
 | `friedman1`, `friedman2`, `friedman3` | Friedman's three standard non-linear problems |
 | `diabetes` | 442 real patients, 10 measurements |
+| `ising_energy` | The lowest energy of a chain of spins, from the fields on them |
+| `narma`, `mackey_glass`, `lorenz` | Time series, see below |
+
+## Time series
+
+A *time series* is a signal measured step after step. The task is to predict a
+later value from what is known now. Here the samples must **not** be shuffled: a
+model trained on samples from both sides of a test sample has seen the future,
+and its score would be too good. For these datasets, `run_benchmark` therefore
+tests on the latest part, and chooses settings with cross-validation that only
+ever trains on earlier samples
+([`TimeSeriesSplit`](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html)).
+
+```python
+from qcml.bench import run_benchmark, summarize
+
+results = run_benchmark(
+    ["Ridge", "SVR"],
+    ["narma", "mackey_glass", "lorenz"],
+    seeds=[0],
+    n_samples=500,
+    task="regression",
+)
+print(summarize(results)[["dataset", "model", "mean"]])
+```
+
+Use a few hundred steps at least: the signal has to repeat its patterns several
+times in the training part, or every model fails on the test part.
+
+For your own series, `windows` turns it into samples, and `ordered=True` keeps
+the order:
+
+```python
+import numpy as np
+
+from qcml.bench import run_benchmark
+from qcml.data import windows
+
+series = np.sin(np.arange(200) / 5)
+X, y = windows(series, n_lags=3)  # the last three values, then the next one
+results = run_benchmark(
+    ["Ridge"], {"sine wave": (X, y)}, seeds=[0], task="regression", ordered=True
+)
+print(results[["test_score", "error"]])
+```
 
 ## Datasets from quantum papers
 
@@ -146,6 +191,7 @@ model here is **not** by itself a quantum advantage.
 | `engineered` | Labels built to separate a quantum kernel from classical ones (Huang et al. 2021) | The gap is only against the classical kernels used to build it |
 | `labeling_cosets` | Rotations of qubits, in two hidden families (Glick et al. 2021) | Made for `covariant_kernel`, which knows the families' symmetry |
 | `ising_phases` | Measurements of a chain of spins; is it ordered? | A realistic physics task, not designed to be hard |
+| `entanglement` | Measurements of two qubits; are they entangled? | 15 features, so 15 qubits in most quantum models |
 
 A *feature map* turns a data point into a quantum state. A *discrete logarithm*
 is the power you have to raise a fixed number to, to get `x` when counting modulo

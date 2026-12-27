@@ -39,6 +39,8 @@ from qcml.data.quantum import (
     generate_adhoc,
     generate_discrete_log,
     generate_engineered,
+    generate_entanglement,
+    generate_ising_energy,
     generate_ising_phases,
     generate_labeling_cosets,
 )
@@ -52,6 +54,11 @@ from qcml.data.regression import (
     load_diabetes,
 )
 from qcml.data.spins import generate_8blobs, generate_spin_blobs
+from qcml.data.timeseries import (
+    generate_lorenz,
+    generate_mackey_glass,
+    generate_narma,
+)
 from qcml.data.two_curves import generate_two_curves
 
 __all__ = ["REGISTRY", "REGRESSION_REGISTRY", "DatasetInfo", "list_datasets"]
@@ -70,6 +77,7 @@ class DatasetInfo:
         source: Where the dataset was defined.
         description: What the classes (or the target) are.
         size: For a real dataset, how many samples exist.
+        ordered: The samples are in time order and must not be split at random.
     """
 
     generator: Callable
@@ -79,6 +87,7 @@ class DatasetInfo:
     description: str
     defaults: dict[str, Any] = field(default_factory=dict)
     size: int | None = None
+    ordered: bool = False
 
 
 def _flat_bars_and_stripes(n_samples, random_state=None, **kwargs):
@@ -181,6 +190,10 @@ REGISTRY: dict[str, DatasetInfo] = {
         "ordered or disordered ground state of a spin chain",
         {"n_spins": 6},
     ),
+    "entanglement": DatasetInfo(
+        generate_entanglement, 15, 2, "Peres 1996, Horodecki et al. 1996",
+        "entangled or not: a two-qubit state from its Pauli expectations",
+    ),
     "labeling_cosets": DatasetInfo(
         generate_labeling_cosets, 4, 2, "Glick et al. 2021",
         "which of two cosets a set of qubit rotations belongs to",
@@ -199,6 +212,23 @@ REGRESSION_REGISTRY: dict[str, DatasetInfo] = {
     "friedman3": DatasetInfo(generate_friedman3, 4, 0, "Friedman 1991", "see docs"),
     "diabetes": DatasetInfo(
         load_diabetes, 10, 0, "Efron et al. 2004", "disease progression", size=442
+    ),
+    "ising_energy": DatasetInfo(
+        generate_ising_energy, 6, 0, "Pfeuty 1979",
+        "ground state energy of a spin chain from its fields", {"n_spins": 6},
+    ),
+    "narma": DatasetInfo(
+        generate_narma, 10, 0, "Atiya and Parlos 2000",
+        "time series: next output from the last inputs", {"order": 10},
+        ordered=True,
+    ),
+    "mackey_glass": DatasetInfo(
+        generate_mackey_glass, 4, 0, "Mackey and Glass 1977",
+        "time series: a chaotic signal 6 steps ahead", ordered=True,
+    ),
+    "lorenz": DatasetInfo(
+        generate_lorenz, 3, 0, "Lorenz 1963",
+        "time series: the next point of a chaotic system", ordered=True,
     ),
 }  # fmt: skip
 

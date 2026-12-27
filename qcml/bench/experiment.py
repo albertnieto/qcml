@@ -73,6 +73,7 @@ _SETTINGS = (
     "backend",
     "cost",
     "search",
+    "ordered",
 )
 
 
