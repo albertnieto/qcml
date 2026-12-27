@@ -1,8 +1,29 @@
-name,n_values,max_abs_diff
-random circuits (100),3200,2.5589376332604516e-16
-random circuits through OpenQASM 3,3200,8.156975992775292e-15
-hardware-efficient ansatz,16,1.8710100482032726e-16
-"QAOA, 3 layers",16,3.908020529499657e-16
-Trotter evolution,16,3.4534227351460346e-15
-quantum Fourier transform,32,1.7554167342883506e-16
-Dicke state,32,1.6711069443220836e-16
+name,backend,n_values,max_abs_diff
+random circuits (100),qiskit,3200,2.5589376332604516e-16
+random circuits (100),cirq,3200,2.8449465006019636e-16
+random circuits (100),qutip,3200,2.5066604164831255e-16
+random circuits (100),qulacs,3200,2.612012026770126e-16
+random circuits through OpenQASM 3,qiskit,3200,8.156975992775292e-15
+random circuits through OpenQASM 3,cirq,3200,8.034460125235149e-15
+random circuits through OpenQASM 3,qutip,3200,8.11949030052568e-15
+random circuits through OpenQASM 3,qulacs,3200,8.11949030052568e-15
+hardware-efficient ansatz,qiskit,16,1.8710100482032726e-16
+hardware-efficient ansatz,cirq,16,2.0206364052201328e-16
+hardware-efficient ansatz,qutip,16,2.3714374201337736e-16
+hardware-efficient ansatz,qulacs,16,1.9299139764540356e-16
+"QAOA, 3 layers",qiskit,16,3.908020529499657e-16
+"QAOA, 3 layers",cirq,16,2.355138688025663e-16
+"QAOA, 3 layers",qutip,16,5.398084850998443e-16
+"QAOA, 3 layers",qulacs,16,5.398084850998443e-16
+Trotter evolution,qiskit,16,3.4534227351460346e-15
+Trotter evolution,cirq,16,3.3931120240196747e-15
+Trotter evolution,qutip,16,3.320012388187283e-15
+Trotter evolution,qulacs,16,3.320012388187283e-15
+quantum Fourier transform,qiskit,32,1.7554167342883506e-16
+quantum Fourier transform,cirq,32,1.3877787807814457e-16
+quantum Fourier transform,qutip,32,1.5700924586837752e-16
+quantum Fourier transform,qulacs,32,1.8619006149354548e-16
+Dicke state,qiskit,32,1.6711069443220836e-16
+Dicke state,cirq,32,1.0007415106216804e-16
+Dicke state,qutip,32,1.1443916996305594e-16
+Dicke state,qulacs,32,1.1443916996305594e-16

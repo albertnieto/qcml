@@ -138,7 +138,9 @@ def study() -> None:
             )
         axis.set_title(model, fontsize=9)
         axis.grid(axis="y", linewidth=0.4)
-    axes[0].set_yticks(list(position.values()), list(position), fontsize=7.5)
+    axes[0].set_yticks(
+        list(position.values()), [n.replace("_", " ") for n in position], fontsize=7.5
+    )
     axes[0].invert_yaxis()
     figure.supxlabel(
         "Accuracy minus that of the RBF kernel (percentage points)", fontsize=9, y=0.03

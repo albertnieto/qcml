@@ -93,7 +93,7 @@ follows the paper or documentation of each project.
 \begin{table}[!tb]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{2.2pt}
 \begin{tabular}{lccccccc}
 \toprule
  & \qcml & sQUlearn & Qiskit & qml- & Penny- & TF & Qiboml \\
@@ -162,23 +162,19 @@ machine-learning interface, which is the main use of \qcml.
     inner sep=4pt}]
 \node[box,text width=13.4cm,fill=blue!6] (bench) {\textbf{Benchmark engine}:
   tuning, repeated splits, statistical tests};
-\node[box,text width=4.05cm,below=4mm of bench.south west,anchor=north west,fill=green!7]
-  (models) {\textbf{Models}\\quantum and classical};
-\node[box,text width=4.05cm,right=4mm of models,fill=green!7] (kernels)
-  {\textbf{Kernels}\\quantum and classical};
-\node[box,text width=4.05cm,right=4mm of kernels,fill=green!7] (algorithms)
+\node[box,text width=8.72cm,below=4mm of bench.south west,anchor=north west,fill=green!7]
+  (models) {\textbf{Models and kernels}\\quantum and classical, scikit-learn interface};
+\node[box,text width=4.05cm,right=4mm of models,fill=green!7] (algorithms)
   {\textbf{Algorithms}\\VQE, QSVT, walks, \dots};
-\node[box,text width=4.05cm,below=4mm of models,fill=orange!9] (arrays)
-  {\textbf{Array libraries}\\NumPy, JAX, PyTorch};
+\node[box,text width=4.05cm,below=4mm of models.south west,anchor=north west,fill=orange!9]
+  (arrays) {\textbf{Array libraries}\\NumPy, JAX, PyTorch};
 \node[box,text width=8.72cm,right=4mm of arrays,fill=orange!9] (circuit)
   {\textbf{Circuit}, OpenQASM 3\\PennyLane, Qiskit, Cirq, QuTiP, Qulacs, hardware};
-\draw[->] (models) -- (arrays);
-\draw[->] (kernels) -- (kernels |- circuit.north);
-\draw[->] (kernels.south west) -- (arrays.north east);
-\draw[->] (models.south east) -- (circuit.north west);
+\coordinate (middle) at ([xshift=-2.2cm]models.south east);
+\draw[->] (models.south -| arrays) -- (arrays);
+\draw[->] (middle) -- (middle |- circuit.north);
 \draw[->] (algorithms) -- (algorithms |- circuit.north);
 \draw[->] (bench.south -| models) -- (models);
-\draw[->] (bench.south -| kernels) -- (kernels);
 \end{tikzpicture}
 \caption{Main parts of \qcml. An arrow means ``uses''. The algorithms use only the circuit
 object, so each runs on every framework. Quantum kernels and quantum models have a fast
@@ -276,7 +272,7 @@ gives the formula of each method and says where it differs from its source.
 \begin{table}[!tb]
 \centering
 \small
-\begin{tabular}{>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{11.6cm}}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{11.3cm}}
 \toprule
 Area & Methods \\
 \midrule
@@ -393,82 +389,139 @@ that takes more than \TimingLimit{} seconds is not repeated.}
 
 \begin{figure}[!tb]
 \centering
-\includegraphics{generated/fig_timing}
+\includegraphics[width=\linewidth]{generated/fig_timing}
 \caption{The times of Table~\ref{tab:timing}. The vertical lines on the left go from the
 fastest to the slowest call.}
 \label{fig:timing}
 \end{figure}
 
-TIMINGRESULT
+Table~\ref{tab:timing} and Figure~\ref{fig:timing} show the result. For later calls \qcml{}
+is the fastest at every size: the other programs take \SmallRatioMin{} to \SmallRatioMax{}
+times as long at \SmallQubits{} qubits and \LargeRatioMin{} to \LargeRatioMax{} times as long
+at \LargeQubits{} qubits. There are three reasons. \qcml{} simulates all points in one
+compiled batch, while the state-vector kernel of Qiskit Machine Learning, which sQUlearn also
+uses with Qiskit, simulates them one after the other. The gates of this feature map between
+two layers of Hadamard gates only change phases, and \qcml{} computes all these phases
+together; this holds for maps made of $Z$ and $ZZ$ terms and not for a general circuit. And
+if both sets of points are the same, each point is simulated once.
 
-\section{Example study: quantum kernels against classical models}
+Compiling has a cost. The first call of \qcml{} for a new size took \FirstCallSmall{} at
+\SmallQubits{} qubits and \FirstCallLarge{} at \LargeQubits{} qubits. For a single small
+matrix most other programs are therefore faster. These numbers hold for one feature map and
+one machine without a graphics processor, and a kernel from a circuit that is not of this
+form gains less.
+
+\section{Three studies}
 \label{sec:study}
 
-This study shows what the benchmark engine does. It is too small to settle the question of
-quantum advantage.
+The studies show what the benchmark engine does, and they ask three questions. Do quantum
+kernels do better than classical models on ordinary data? Do trained quantum circuits? And
+what remains when the kernel values are measured with errors? They are limited to a few
+qubits and cannot settle the question of quantum advantage.
 
-\paragraph{Setup.} We compare four quantum kernels (ZZ, IQP, projected and separable) with
+\subsection{Quantum kernels against classical models}
+\label{sec:kernels}
+
+\paragraph{Models.} We compare four quantum kernels (ZZ, IQP, projected and separable) with
 two classical kernels (RBF and Mat\'ern) in the same support vector machine, and with
 logistic regression, random forests and gradient boosting. The separable kernel uses no
 entanglement and is easy to compute classically; it shows whether entanglement matters.
-There are \StudyDatasets{} datasets with up to 200 points: ten synthetic or small standard
-datasets, two real datasets reduced to four principal components, and two that are built to
-favour a quantum kernel. The last two are the \emph{ad hoc} data~\cite{havlicek}, whose
-labels come from the ZZ feature map, and the \emph{engineered} data~\cite{huangpower},
-whose labels are chosen to suit the projected kernel.
 
-Each model may try up to \StudyBudget{} settings, chosen at random from its grid, with
-three-fold cross-validation. All kernels and logistic regression choose from the same five
-ways to scale the features. Three of these change the width of the input range, which is
-the important \emph{bandwidth} of a quantum kernel~\cite{canatar}. Rescaling does not
-change tree models, so they use all their settings for their own hyperparameters. We repeat
-everything with \StudySeeds{} seeds. The RBF kernel was fixed as the baseline before the
-final run.
+\paragraph{Data.} There are \StudyDatasets{} datasets with two classes. Nine are generated.
+\StudyKeel{} are real or commonly used benchmark datasets from the KEEL
+repository~\cite{keel}. To avoid choosing datasets that suit a result, we fixed a rule before
+running any model on them: all ``balanced'' datasets in the Python package
+\texttt{keel-ds}~0.2.5 with two classes, only numbers as features, at least 200 samples, and
+fewer than half of the rows repeated. The last two are built to favour a quantum kernel: the
+\emph{ad hoc} data~\cite{havlicek}, whose labels come from the ZZ feature map, and the
+\emph{engineered} data~\cite{huangpower}, whose labels are chosen to suit the projected
+kernel. Each run uses at most \StudySamples{} samples, a quarter of them for the test. A
+quantum kernel here needs one qubit per feature, so datasets with more than 8 features are
+reduced to 8 principal components, computed from the training part only, for all models.
+
+\paragraph{Tuning.} Each model may try up to \StudyBudget{} settings, chosen at random from
+its grid, with three-fold cross-validation. All kernels and logistic regression choose from
+the same five ways to scale the features. Three of these change the width of the input range,
+which is the important \emph{bandwidth} of a quantum kernel~\cite{canatar}. Rescaling does
+not change tree models, so they use all their settings for their own hyperparameters.
+Everything is repeated with \StudySeeds{} seeds.
+
+\paragraph{Tests.} The RBF kernel was fixed as the baseline before the run. On generated data
+we use the Wilcoxon test, because every seed draws new samples. On the KEEL data every seed
+splits the same samples, so we use the corrected $t$-test~\cite{nadeau}. For equality we use
+a margin of \StudyMargin{} percentage points of accuracy. The \StudyAllTests{} tests for a
+difference are corrected together with Holm's method, and so are the \StudyAllTests{} tests
+for equality.
 
 One detail shows why such a setup needs care. In a first trial we used the ready-made
 quantum classifiers, which follow Bowles et al.\ and rescale their inputs to
 $[-\pi/2,\pi/2]$. The IQP classifier then reached only about 60\% on the ad hoc data, even
 with the matching feature map, although the ZZ kernel separates these data perfectly without
 the rescaling. A hidden preprocessing step was enough to hide the only case where the
-quantum kernel must win. In the final study every
-kernel is therefore used directly, and the classifiers now have an option
-(\texttt{rescale=False}) that turns the rescaling off.
+quantum kernel must win. In this study every kernel is therefore used directly, and the
+classifiers now have an option (\texttt{rescale=False}) that turns the rescaling off.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=\linewidth]{generated/fig_study}
+\caption{Mean difference in test accuracy between each quantum kernel and the RBF kernel,
+in the same support vector machine. The grey band is the margin of \StudyMargin{} points.
+Upper block: generated data; middle: KEEL; lower: built to favour a quantum kernel.
+Table~\ref{tab:study} gives the numbers.}
+\label{fig:study}
+\end{figure}
+
+\paragraph{Result.} STUDYRESULT
+
+\subsection{Trained quantum circuits}
+\label{sec:networks}
+
+A quantum kernel is fixed, but a quantum circuit can also be trained like a neural network.
+We test the data re-uploading classifier~\cite{reuploading}, which enters the data several
+times between trained gates, in the implementation adapted from Bowles et al.~\cite{bowles}.
+A second version has no entangling gates. They are compared with the RBF kernel, the
+separable quantum kernel, logistic regression and a classical neural network.
+
+Training one circuit takes much longer than computing a kernel, so this study is smaller:
+the \NetDatasets{} datasets with at most 6 features, \NetSamples{} samples, \NetSeeds{} seeds
+and \NetBudget{} settings per model. The tests are the same as before. With
+\NetSeeds{} seeds a Wilcoxon test cannot give a $p$-value below 0.06, so on generated data
+the tests of single datasets cannot decide, and there we rely on the mean ranks.
 
 \begin{table}[!tb]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\input{generated/study}
-\caption{Mean test accuracy over \StudySeeds{} seeds; $d$ is the number of features. Bold:
-best in the row. $^{+}$ and $^{-}$: better or worse than the RBF kernel (Wilcoxon test,
-$p<0.05$ after Holm's correction over all tests in the table). The last two datasets are
-built to favour a quantum kernel and do not count for the mean rank (1 is best).}
-\label{tab:study}
+\setlength{\tabcolsep}{4pt}
+\input{generated/networks}
+\caption{Trained circuits: mean test accuracy over \NetSeeds{} seeds, marked as in
+Table~\ref{tab:study}. Re-up.: data re-uploading; (sep.): without entangling gates; Sep.:
+separable quantum kernel; MLP: classical neural network.}
+\label{tab:networks}
 \end{table}
 
-\paragraph{Result.} Table~\ref{tab:study} shows the scores. On the ordinary datasets we made
-\QuantumTests{} comparisons of a quantum kernel with the RBF kernel. The quantum kernel was
-significantly better in \QuantumBetter{} cases and significantly worse in \QuantumWorse. In the other cases the test found no significant difference, which does not prove that the two
-are equal. The two datasets built for a quantum kernel behave as intended, but only one
-difference is significant. On the ad hoc data the ZZ kernel reaches \AdhocZZ{} against
-\AdhocRBF{} for RBF, while the IQP and separable kernels are significantly worse than RBF. On
-the engineered data the projected kernel has the best mean (\EngineeredProj{} against
-\EngineeredRBF{} for RBF), but after the correction the difference is not significant
-($p=\EngineeredP$). An advantage therefore comes from the match between one kernel and the
-data, and not from quantum kernels as such.
+NETRESULT
 
-Among the quantum kernels the separable one, which has no entanglement, has the best mean
-rank (\RankSeparable; RBF: \RankRBF). Bowles et al.~\cite{bowles} also saw that models without
-entanglement often do as well or better. The ranks use \RankDatasets{} datasets, and two mean
-ranks must differ by more than \RankCD{} to be significantly different, so most pairs of
-models cannot be separated.
-\StudyFailed{} of the \StudyRuns{} runs failed, all for one seed of the \emph{hyperplanes}
-dataset, for which the generator could not make two classes of the requested size. That
-seed is left out for all models.
+\subsection{Limited measurements and noise}
+\label{sec:noise}
 
-In short, with equal tuning we found no ordinary dataset on which a quantum kernel was
-significantly better than the RBF kernel. This agrees with earlier
-studies~\cite{bowles,bhalgami}.
+A real quantum computer returns counts and not exact kernel values, and its gates make
+errors. We trained and tested three quantum kernels with values estimated from 100 or 1000
+measurements (``shots'') per circuit, and added noise. In the noise model each qubit of a
+two-qubit gate has a depolarizing error with probability $p$, a one-qubit gate one with
+probability $p/10$, and each measured bit is wrong with probability $p$. The settings of the
+models are fixed, so only the device changes. We use \NoiseDatasets{} generated datasets
+with \NoiseSamples{} samples and \NoiseSeeds{} seeds. No error mitigation is applied.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics{generated/fig_noise}
+\caption{Change in test accuracy when training and testing use measured kernel values, against
+the exact simulation on the same data and split. Mean over \NoiseDatasets{} datasets and
+\NoiseSeeds{} seeds, with a 95\% interval. $p$ is the error probability of a two-qubit gate.}
+\label{fig:noise}
+\end{figure}
+
+NOISERESULT
 
 \section{Limitations}
 
@@ -516,6 +569,23 @@ references and the results, and take responsibility for them.}
 We thank the developers of PennyLane, Qiskit, Cirq, QuTiP, Qulacs, JAX, scikit-learn and
 qml-benchmarks, and the maintainers of the KEEL repository.
 \todo{funding, if any}
+
+\appendix
+\clearpage
+\section{All scores of the kernel study}
+
+\begin{table}[!h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\input{generated/study}
+\caption{Mean test accuracy over \StudySeeds{} seeds; $d$ is the number of features ($^{*}$:
+principal components of a larger number). Bold: best in the row. $^{+}$ and $^{-}$:
+significantly better or worse than the RBF kernel; $^{=}$: equal within \StudyMargin{}
+percentage points (each $p<0.05$ after Holm's correction); no mark: not decided. The last
+block is built to favour a quantum kernel and does not count for the mean rank (1 is best).}
+\label{tab:study}
+\end{table}
 
 \bibliographystyle{plainnat}
 \bibliography{references}
