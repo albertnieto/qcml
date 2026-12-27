@@ -25,7 +25,7 @@ import json
 import logging
 import platform
 from datetime import UTC, datetime
-from importlib.metadata import PackageNotFoundError, version
+from importlib.metadata import PackageNotFoundError, entry_points, version
 from pathlib import Path
 
 import numpy as np
@@ -46,14 +46,15 @@ _PACKAGES = (
     "jax",
     "pennylane",
     "torch",
-    "realsv",
 )
 
 
 def environment() -> dict:
     """Python, platform and package versions of this process."""
     versions = {}
-    for name in _PACKAGES:
+    # packages that add a backend can change results too
+    added = [p.dist.name for p in entry_points(group="qcml.backends") if p.dist]
+    for name in (*_PACKAGES, *sorted(added)):
         try:
             versions[name] = version(name)
         except PackageNotFoundError:

@@ -142,23 +142,3 @@ jobs:
         with:
           name: dist
           path: dist/
-
-  realsv:
-    name: realsv backend
-    # realsv is not public yet. Set the repository variable REALSV_PUBLIC to
-    # "true" once it is, and this job starts running.
-    if: vars.REALSV_PUBLIC == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-        with:
-          python-version: "3.12"
-          activate-environment: true
-          cache-dependency-glob: pyproject.toml
-      - name: Install qcml and realsv (builds the Rust extension)
-        run: |
-          uv pip install -e . --group dev
-          uv pip install git+https://github.com/albertnieto/real-sv-
-      - name: Test the realsv backend
-        run: pytest tests/kernels/test_realsv_backend.py
