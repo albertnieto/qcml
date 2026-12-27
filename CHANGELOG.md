@@ -13,6 +13,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - `compare(..., margin=0.03)` tests whether two models are equal within a margin
   (`p_equivalent`), and `compare(..., resampled=0.25)` corrects the p-value when
   every seed splits the same real dataset again.
+- Sample-based quantum diagonalization, SQD (`qcml.algorithms.sqd`): the lowest
+  energy of a molecule from measured bit strings. It repairs results with the
+  wrong number of electrons (`recover_configurations`).
 
 ### Changed
 

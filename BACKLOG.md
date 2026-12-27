@@ -228,7 +228,7 @@ Rules for every box:
 - [x] Fermion-to-qubit mappings, molecule energies, UCCSD.
 - [x] State preparation (uniform, GHZ, W, Dicke, any vector).
 - [x] Linear systems: HHL and VQLS.
-- [x] Energy levels from a subspace: Krylov, subspace expansion, QSCI.
+- [x] Energy levels from a subspace: Krylov, subspace expansion, QSCI, SQD.
 - [x] Shor's algorithm and quantum arithmetic.
 - [x] Quantum natural gradient and SPSA.
 - [x] Circuit drawing (no paper: a display tool).
