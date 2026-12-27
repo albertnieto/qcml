@@ -10,6 +10,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Results files have a numbered format; `qcml.bench.load_results` reads them and
+  `write_report` (or `--report`) makes a report with tables and plots.
 - Benchmarks spread over machines: `run_benchmark(shard=(n, count))`,
   `--shard`, and `qcml.bench.merge_results` / `--merge`.
 - Datasets: `entanglement` (classification), `ising_energy`, and the time
@@ -70,6 +72,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Changed
 
+- `best_params` is now written to results files as JSON instead of Python's
+  printed form. Scores are unchanged; `load_results` reads both.
 - `qcml.utils.model.train` accepts `model.max_vmap = None` (the whole batch at
   once).
 - `mitigation.fold` puts barriers between the copies of the circuit, so that a

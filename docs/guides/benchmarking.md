@@ -224,6 +224,31 @@ such as `task`, `cv`, `budget` or `backend`. A misspelled key is an error, not
 ignored. With a `results` file, the settings and library versions are saved next
 to it, and runs already done are not repeated.
 
+## A report
+
+`write_report` turns results into a folder with `report.md`: the score tables,
+cost, a ranking when there are enough models and datasets, failed runs, and one
+plot per dataset.
+
+```python
+from qcml.bench import load_results, run_benchmark, write_report
+
+run_benchmark(
+    ["SVC", "LinearSVC"],
+    ["two_curves", "moons"],
+    seeds=[0, 1, 2],
+    results_path="runs.csv",
+)
+write_report("runs.csv", "report")  # plots=False without matplotlib
+print(load_results("runs.csv")["best_params"][0])  # a dictionary again
+```
+
+On the command line, add `--report report`. The plots need
+`pip install "qcml[viz]"`.
+
+The CSV file and its `.meta.json` have a fixed format (the columns are listed
+under [`load_results`](../reference/bench.md)), so other tools can rely on them.
+
 ## Several machines
 
 A large benchmark can be split: every machine gets the same settings and its own

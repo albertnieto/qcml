@@ -32,7 +32,10 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["describe", "environment", "update_record"]
+__all__ = ["FORMAT_VERSION", "describe", "environment", "update_record"]
+
+#: The format of results files, see :mod:`qcml.bench.report`.
+FORMAT_VERSION = 1
 
 _PACKAGES = (
     "qcml",
@@ -109,7 +112,11 @@ def update_record(results_path, settings: dict, session_info: dict | None = None
                 "%s has no run record: cannot check that the settings match.",
                 results_path,
             )
-        record = {"settings": settings, "sessions": [session]}
+        record = {
+            "format": FORMAT_VERSION,
+            "settings": settings,
+            "sessions": [session],
+        }
     else:
         record = json.loads(path.read_text())
         saved = record["settings"]

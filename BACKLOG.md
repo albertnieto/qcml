@@ -376,7 +376,7 @@ Existing results must not change.
 - [x] More datasets and tasks, including data that comes from quantum systems,
       and time series.
 - [x] Spread one benchmark over several machines.
-- [ ] A results file with a fixed format, and a report with tables and plots.
+- [x] A results file with a fixed format, and a report with tables and plots.
 - [ ] Published reference results that anyone can check.
 
 ### 6. Audit and evaluation
