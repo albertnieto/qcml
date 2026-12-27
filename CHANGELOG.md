@@ -8,6 +8,23 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- The quantum kernel classifiers' `predict_proba` is computed differently (see
+  the fix below), so probabilities differ from 0.3.1.
+
+### Fixed
+
+- `IQPKernelClassifier`, `ProjectedQuantumKernel` and the other quantum kernel
+  classifiers predicted mostly wrong labels on small data with scikit-learn
+  1.9 or newer. `predict` is now the SVC's own decision again, and the most
+  probable class is always the predicted one (#24).
+- `backend="pennylane"` made trainable quantum models about 100 times slower.
+  They now train as fast as without it; other backends warn that training is
+  slow (#25).
+- The benchmark works on very small datasets: halving falls back to the full
+  grid, and neighbour counts larger than the data are left out (#23).
+
 ## [0.3.1] - 2026-12-27
 
 Fixes for problems found in 0.3.0 (issues #7 to #20).

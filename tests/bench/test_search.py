@@ -119,3 +119,34 @@ def test_halving_on_data_in_time_order_keeps_both_classes():
         ["SVC"], {"runs": (X, y)}, seeds=[0], ordered=True, search="halving"
     )
     assert result["error"].eq("").all()
+
+
+@pytest.mark.parametrize("search", ["grid", "halving"])
+@pytest.mark.parametrize(
+    ("model", "dataset"),
+    [("SVC", "iris"), ("KNeighborsClassifier", "moons")],
+)
+def test_very_small_data_does_not_fail(model, dataset, search):
+    # issue #23
+    result = run_benchmark(
+        [model], [dataset], seeds=range(4), n_samples=20, search=search
+    )
+    assert result["error"].eq("").all()
+
+
+def test_a_neighbour_setting_too_large_for_the_data_is_left_out():
+    result = run_benchmark(["KNeighborsClassifier"], ["moons"], seeds=[0], n_samples=20)
+    assert result["n_settings"].tolist() == [2]  # 3 and 5 of 3, 5, 11
+    assert result["best_params"][0]["n_neighbors"] < 11
+
+
+def test_halving_rounds_are_large_enough_for_many_neighbours():
+    grid = {"n_neighbors": [3, 25, 31], "weights": ["uniform", "distance"]}
+    result = run_benchmark(
+        {"knn": (KNeighborsRegressor(), grid)},
+        ["friedman1"],
+        task="regression",
+        seeds=[0],
+        search="halving",
+    )
+    assert result["error"].eq("").all()
