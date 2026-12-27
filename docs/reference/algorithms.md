@@ -122,3 +122,7 @@
 ::: qcml.algorithms.integrals
 
 ::: qcml.algorithms.tapering
+
+## Frequencies and Lie algebra
+
+::: qcml.algorithms.spectrum

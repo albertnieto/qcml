@@ -10,6 +10,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `qcml.algorithms.spectrum`: the frequencies a data re-uploading circuit can
+  express, its Fourier coefficients, and the dimension of its dynamical Lie
+  algebra.
 - Chemistry for any small molecule: `qcml.algorithms.integrals.
   molecule_integrals` (Gaussian integrals, Hartree-Fock, active spaces; STO-3G
   built in, other basis sets with `qcml[chemistry]`) and

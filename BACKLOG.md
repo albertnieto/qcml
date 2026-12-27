@@ -355,8 +355,8 @@ Qiboml and PennyLane with qcml on 2026-12-26.
       for hardware. (Qiskit, PennyLane, sQUlearn)
 - [x] Chemistry for any molecule, not only hydrogen atoms: Hartree-Fock in a
       basis set, and qubit tapering. (PennyLane)
-- [ ] Frequencies a quantum model can express (Fourier spectrum). (PennyLane)
-- [ ] Lie algebra of an ansatz, which predicts barren plateaus. (PennyLane)
+- [x] Frequencies a quantum model can express (Fourier spectrum). (PennyLane)
+- [x] Lie algebra of an ansatz, which predicts barren plateaus. (PennyLane)
 
 Not planned unless asked for: continuous-variable (light) and qutrit circuits,
 tools for error-corrected computers, training of pulse shapes, and Keras or
