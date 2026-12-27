@@ -19,7 +19,11 @@ import numpy as np
 import optax
 import pennylane as qml
 
-from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.backends.pennylane_device import (
+    circuit_backend,
+    make_device,
+    qnode_settings,
+)
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn, train
@@ -104,10 +108,14 @@ class TreeTensorClassifier(QuantumClassifier):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_model(self):
-        dev = make_device(self.dev_type, wires=self.n_qubits, backend=self.backend)
+        dev = make_device(
+            self.dev_type, wires=self.n_qubits, backend=circuit_backend(self.backend)
+        )
         n_layers = int(jnp.log2(self.n_qubits))
 
-        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
+        @qml.qnode(
+            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+        )
         def circuit(params, x):
             """
             The tree tensor QNN from the plots
@@ -131,7 +139,7 @@ class TreeTensorClassifier(QuantumClassifier):
 
         self.circuit = circuit
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             circuit = jax.jit(circuit)
 
         def circuit_plus_bias(params, x):
@@ -204,7 +212,7 @@ class TreeTensorClassifier(QuantumClassifier):
             predictions = self.forward(params, X)
             return jnp.mean((predictions - y) ** 2)
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             loss_fn = jax.jit(loss_fn)
         optimizer = optax.adam
         self.params_ = train(

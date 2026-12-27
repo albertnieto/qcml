@@ -85,6 +85,19 @@ def train(
             behaviour as scikit-learn estimators.
     """
 
+    backend = getattr(model, "backend", None)
+    if backend is not None:
+        from qcml.backends.pennylane_device import circuit_backend
+
+        if circuit_backend(backend) is not None:
+            warnings.warn(
+                f"Training on backend={backend!r} is much slower than without it "
+                "(about 100 times): circuits run one by one and every gradient "
+                "needs two more runs per parameter. Train without backend=, then "
+                "set it to predict, if you only need the result.",
+                UserWarning,
+                stacklevel=3,
+            )
     batch_size = model.batch_size if batch_size is None else batch_size
     batch_fn = get_batch if batch_fn is None else batch_fn
     max_vmap = model.max_vmap or batch_size  # None: the whole batch at once
