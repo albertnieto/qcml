@@ -546,7 +546,18 @@ the exact simulation on the same data and split. Mean over \NoiseDatasets{} data
 \label{fig:noise}
 \end{figure}
 
-NOISERESULT
+Figure~\ref{fig:noise} shows the result. In the exact simulation the three kernels reach
+\NoiseExactIQP{}\%, \NoiseExactSep{}\% and \NoiseExactProj{}\% (IQP, separable, projected).
+With 100 shots and no noise every kernel loses accuracy: \NoiseFewShotsIQP{} points for the
+IQP kernel, \NoiseFewShotsSep{} for the separable and \NoiseFewShotsProj{} for the projected
+one. With 1000 shots the mean losses are at most 2 points, and all intervals contain zero,
+also with $p = 0.001$ and $p = 0.005$. With $p = 0.02$ the IQP kernel loses the most:
+\NoiseHighIQP{} points, against \NoiseHighSep{} for the separable and \NoiseHighProj{} for the
+projected kernel. For the kernels tested here, too few shots cost as much as strong noise.
+
+The intervals treat the \NoiseDatasets{} datasets times \NoiseSeeds{} seeds as independent
+runs, so they are a guide and not a test. The test sets have 15 points, so one point
+changes the accuracy of a run by 6.7 points.
 
 \section{Limitations}
 

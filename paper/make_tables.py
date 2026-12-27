@@ -342,7 +342,8 @@ def noise(numbers: dict) -> None:
             ("High", (0.02, 1000)),
         ):
             row = keyed.loc[(model, *key)]
-            text = rf"{row['mean']:+.1f} $\pm$ {row['half']:.1f}".replace("-", "$-$", 1)
+            mean = round(row["mean"], 1) + 0.0  # no "-0.0"
+            text = rf"{mean:+.1f} $\pm$ {row['half']:.1f}".replace("-", "$-$", 1)
             numbers[f"Noise{tag}{prefix}"] = text
 
 
