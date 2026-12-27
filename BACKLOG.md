@@ -9,7 +9,7 @@ for the rules every change follows.
 ### 1. Cleanup
 
 - [x] `qcml.simulator`: warn that it will be removed in 0.3 (point to PennyLane
-      until realsv is public); stop adding features to it.
+      later); stop adding features to it.
 - [x] RBF and Gaussian kernels: one shared implementation. Keep both names and both
       default `gamma` values, so no result changes.
 
@@ -89,7 +89,7 @@ All optional installs, never required.
 ## 0.3
 
 - [x] Change the `qcml.simulator` warning: it is removed in 1.0, not in 0.3,
-      because its replacement (realsv) is not public yet.
+      because it has no replacement yet.
 
 The rest of 0.3 and the later versions follow. 0.2.1 above is finished first.
 
@@ -98,20 +98,14 @@ The rest of 0.3 and the later versions follow. 0.2.1 above is finished first.
 - qcml means "Quantum Computational Methods Library". The package name stays
   `qcml`.
 - The algorithms are qcml's own code. A third-party quantum library is used only
-  as a **backend**: the library that runs a circuit (PennyLane, Qiskit, realsv).
+  as a **backend**: the library that runs a circuit (PennyLane, Qiskit or your own).
   Math libraries (NumPy, SciPy, JAX, scikit-learn) stay as they are.
 - [openQARP](https://github.com/OpenQARP/openqarp) is a reference, never a
   dependency. We may read it and copy or adapt its code (Apache 2.0). A copied
   file keeps its copyright header, says what we changed, and we pass on the
   notices in its `NOTICE` file.
-- realsv is on hold and not part of this backlog. Any library, realsv included,
-  plugs in as your own backend (`register_backend`); nothing in qcml needs it.
-  We talk about it again when realsv is public.
-- Algorithms exist twice on purpose. qcml has them in Python, readable and
-  able to run on any backend. realsv has its own fast versions in Rust. We may
-  start the Python version from realsv or openQARP code. When both have an
-  algorithm, a test checks that they give the same results (run only where
-  realsv is installed).
+- Any other library plugs in as your own backend (`register_backend`); nothing
+  in qcml needs it.
 - A folder is created only when it has code in it.
 - Every method is checked against a known exact answer or the formula in its
   paper. Moving old code must not change any result.
@@ -249,7 +243,7 @@ Rules for every box:
 ## 0.3 (continued): bring your own backend
 
 Another installed package adds a backend; qcml never imports it or depends on
-it. This lets us use realsv privately before it is public. The same idea as the
+it. This also works for private packages. The same idea as the
 `rde.backends` entry points of [RDE](https://github.com/albertnieto/rde).
 Already true today: every algorithm in `qcml.algorithms` accepts your own
 `Backend` object.
@@ -259,8 +253,8 @@ Already true today: every algorithm in `qcml.algorithms` accepts your own
       for, so a broken one does not affect the others; none can replace a
       built-in one.
 - [x] A check that any backend can run on itself: the same numbers as PennyLane.
-- [x] Not in this repository: the realsv backend lives in the realsv repository
-      and announces itself there. qcml's tests keep working without it.
+- [x] A backend can live in another package and announce itself. qcml's tests
+      do not need it.
 
 ## 0.3 (continued): advanced noise simulation
 
@@ -283,7 +277,7 @@ The rules of "methods from papers" apply.
 - [x] Noise models of real chips, read from their published calibration data.
 - [x] Learn a noise model from measurements on a device.
 - [x] A backend may simulate the noise itself (`Backend.apply_kraus`), so
-      that fast backends such as realsv can be used.
+      that fast backends can be used.
 
 0.3 ends here (released as `v0.3.0`). What was planned for it and is not done is
 below.

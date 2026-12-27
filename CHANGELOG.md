@@ -8,6 +8,19 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** everything specific to one external engine: the two
+  `realsv_*` kernels, the `RealSV*` models, `qcml.kernels.realsv_backend` and
+  its guide. Other engines plug in through `register_backend` or the
+  `qcml.backends` entry point (#27).
+
+### Added
+
+- The benchmark trains one copy per class of any two-class estimator that sets
+  `classifier_tags.multi_class = False`, and records the versions of packages
+  that add a backend (#27).
+
 ## [0.3.2] - 2026-12-27
 
 ### Changed

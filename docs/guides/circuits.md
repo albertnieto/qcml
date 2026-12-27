@@ -112,6 +112,30 @@ A separate Python package can announce its backend when it is installed, so that
 mine = "mypackage.backend:MyBackend"
 ```
 
+Your backend then works everywhere a built-in one does:
+
+```python
+import numpy as np
+
+from qcml.bench import run_benchmark
+from qcml.kernels import iqp_embedding_kernel
+from qcml.models import VanillaQNN
+
+X = np.random.default_rng(0).uniform(-1, 1, (12, 3))
+y = np.array([-1, 1] * 6)
+
+K = iqp_embedding_kernel(X, X, backend="mine")  # a kernel
+VanillaQNN(max_steps=1, batch_size=4, backend="mine").fit(X, y)  # training
+run_benchmark(
+    ["IQPKernelClassifier"], ["moons"], seeds=[0], n_samples=20, backend="mine"
+)  # a benchmark
+```
+
+Training is much slower on an added backend than on the built-in PennyLane one:
+see [Models](models.md). A model of your own that only tells two classes apart
+says so with scikit-learn's tag `classifier_tags.multi_class = False`; the
+benchmark then trains one copy of it per class.
+
 `available_backends()` lists the names. A backend is loaded only when you ask for
 it, so a broken one does not affect the others, and none can take the name of a
 built-in one.

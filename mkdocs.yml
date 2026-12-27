@@ -55,7 +55,6 @@ nav:
       - Compare kernels: guides/kernel-analysis.md
       - Your own quantum kernel: guides/custom-kernels.md
       - Metrics: guides/metrics.md
-      - The realsv backend: guides/realsv.md
       - Datasets: guides/datasets.md
       - Image networks: guides/image-networks.md
       - Simulator: guides/simulator.md

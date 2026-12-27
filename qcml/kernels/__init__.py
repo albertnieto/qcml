@@ -95,8 +95,6 @@ _QISKIT_KERNELS = (
     "qiskit_projected_kernel",
 )
 
-_REALSV_KERNELS = ("realsv_fidelity_kernel", "realsv_projected_kernel")
-
 __all__ = [
     "classical_shadows",
     "shadow_gram",
@@ -139,7 +137,6 @@ __all__ = [
     *_QUANTUM_KERNELS,
     *_CUSTOM_KERNELS,
     *_QISKIT_KERNELS,
-    *_REALSV_KERNELS,
 ]
 
 
@@ -152,9 +149,6 @@ def __getattr__(name: str) -> Any:
         return getattr(module, name)
     if name in _QISKIT_KERNELS:
         module = importlib.import_module(".qiskit_kernels", __name__)
-        return getattr(module, name)
-    if name in _REALSV_KERNELS:
-        module = importlib.import_module(".realsv_backend", __name__)
         return getattr(module, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
