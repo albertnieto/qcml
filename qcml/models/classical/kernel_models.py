@@ -26,12 +26,11 @@ from scipy.linalg import cho_solve, cholesky, solve_triangular
 from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin
 from sklearn.kernel_ridge import KernelRidge
 from sklearn.svm import SVC, SVR
-from sklearn.utils import check_array, check_X_y
-from sklearn.utils.validation import check_is_fitted
+from sklearn.utils import check_X_y
 
 from qcml.kernels.classical import rbf_kernel
 from qcml.kernels.multiple import learn_kernel_weights
-from qcml.models.classical.svc import _KernelModel
+from qcml.models.classical.svc import _check_new, _KernelModel
 from qcml.utils.kernel import compute_gram_matrix
 
 __all__ = [
@@ -40,17 +39,6 @@ __all__ = [
     "GaussianProcessCustom",
     "MultipleKernelSVC",
 ]
-
-
-def _check_new(model, X) -> np.ndarray:
-    check_is_fitted(model)
-    X = check_array(X, dtype=float)
-    if X.shape[1] != model.n_features_in_:
-        raise ValueError(
-            f"X has {X.shape[1]} features, but {type(model).__name__} is "
-            f"expecting {model.n_features_in_} features as input."
-        )
-    return X
 
 
 class KernelRidgeCustom(_KernelModel, RegressorMixin, BaseEstimator):

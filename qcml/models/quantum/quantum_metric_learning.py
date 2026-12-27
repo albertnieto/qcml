@@ -22,6 +22,7 @@ import pennylane as qml
 from jax import numpy as jnp
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import MinMaxScaler
+from sklearn.utils.validation import check_is_fitted
 
 from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.utils.model import chunk_vmapped_fn, train
@@ -139,6 +140,10 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
         self.scaler = None  # data scaler will be fitted on training data
         self.circuit = None
         self.backend = backend
+
+    def __sklearn_is_fitted__(self):
+        # params_ exists from the start, as None, until the model is fitted
+        return self.params_ is not None
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -265,6 +270,7 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
         Args:
             X (np.ndarray): Data of shape (n_samples, n_features)
         """
+        check_is_fitted(self)
         predictions = self.predict_proba(X)
         mapped_predictions = np.argmax(predictions, axis=1)
         return np.take(self.classes_, mapped_predictions)
@@ -280,6 +286,7 @@ class QuantumMetricLearner(ClassifierMixin, BaseEstimator):
             y_pred_proba (np.ndarray): Predicted label probabilities of shape
             (n_samples, n_classes)
         """
+        check_is_fitted(self)
         if "examples_-1" not in self.params_:
             raise ValueError("Model cannot predict without fitting to data first.")
 

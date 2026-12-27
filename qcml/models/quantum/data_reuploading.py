@@ -122,6 +122,10 @@ class DataReuploadingClassifier(ClassifierMixin, BaseEstimator):
         self.circuit = None
         self.backend = backend
 
+    def __sklearn_is_fitted__(self):
+        # params_ exists from the start, as None, until the model is fitted
+        return self.params_ is not None
+
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(100000))
 
@@ -311,6 +315,7 @@ class DataReuploadingClassifier(ClassifierMixin, BaseEstimator):
             y_pred_proba (np.ndarray): Predicted label probabilities of shape
             (n_samples, n_classes)
         """
+        check_is_fitted(self)
         X = self.transform(X)
         predictions = self.chunked_forward(self.params_, X)
         predictions = jnp.mean(

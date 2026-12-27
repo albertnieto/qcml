@@ -86,6 +86,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- Predicting with a model that is not fitted raises scikit-learn's
+  `NotFittedError` for every model. `SVCCustom` also says when the number of
+  features is wrong.
 - Importing `qcml.utils.ipython` outside a notebook no longer crashes.
 
 ## [0.3.0] - 2026-12-26

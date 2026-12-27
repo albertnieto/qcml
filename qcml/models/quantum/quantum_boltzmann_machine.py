@@ -22,6 +22,7 @@ import numpy as np
 import optax
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import StandardScaler
+from sklearn.utils.validation import check_is_fitted
 
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -130,6 +131,10 @@ class QuantumBoltzmannMachine(ClassifierMixin, BaseEstimator):
         self.n_visible = None  # number of visible qubits
         self.scaler = None  # data scaler will be fitted on training data
         self.circuit = None
+
+    def __sklearn_is_fitted__(self):
+        # params_ exists from the start, as None, until the model is fitted
+        return self.params_ is not None
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -263,6 +268,7 @@ class QuantumBoltzmannMachine(ClassifierMixin, BaseEstimator):
         Returns:
             y_pred (np.ndarray): Predicted labels of shape (n_samples,)
         """
+        check_is_fitted(self)
         predictions = self.predict_proba(X)
         mapped_predictions = np.argmax(predictions, axis=1)
         return np.take(self.classes_, mapped_predictions)
@@ -277,6 +283,7 @@ class QuantumBoltzmannMachine(ClassifierMixin, BaseEstimator):
             y_pred_proba (np.ndarray): Predicted label probabilities of shape
             (n_samples, n_classes)
         """
+        check_is_fitted(self)
         X = self.transform(X)
         predictions = self.forward(self.params_["thetas"], X)
         predictions_2d = np.c_[(1 - predictions) / 2, (1 + predictions) / 2]

@@ -21,6 +21,8 @@ import inspect
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.svm import SVC as SVC_base
+from sklearn.utils import check_array
+from sklearn.utils.validation import check_is_fitted
 
 from qcml.kernels import (
     anova_kernel,
@@ -72,6 +74,17 @@ KERNELS = {
     "gaussian": gaussian_kernel,
     "rbf": rbf_kernel,
 }
+
+
+def _check_new(model, X) -> np.ndarray:
+    check_is_fitted(model)
+    X = check_array(X, dtype=float)
+    if X.shape[1] != model.n_features_in_:
+        raise ValueError(
+            f"X has {X.shape[1]} features, but {type(model).__name__} is "
+            f"expecting {model.n_features_in_} features as input."
+        )
+    return X
 
 
 class _KernelModel:
@@ -238,14 +251,17 @@ class SVCCustom(_KernelModel, ClassifierMixin, BaseEstimator):
 
     def decision_function(self, X):
         """Signed distance of each sample to the separating hyperplane."""
+        X = _check_new(self, X)
         return self.svc_.decision_function(self._gram(X, self.X_fit_))
 
     def predict(self, X):
         """Predict the class of each sample."""
+        X = _check_new(self, X)
         return self.svc_.predict(self._gram(X, self.X_fit_))
 
     def predict_proba(self, X):
         """Class probabilities (needs ``probability=True``)."""
+        X = _check_new(self, X)
         return self.svc_.predict_proba(self._gram(X, self.X_fit_))
 
     @property

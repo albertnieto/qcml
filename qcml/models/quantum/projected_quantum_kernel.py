@@ -17,6 +17,7 @@ import time
 
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.utils.validation import check_is_fitted
 
 from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.kernels.quantum_kernels import (
@@ -219,6 +220,7 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
         Returns:
             np.ndarray: Predicted labels of shape ``(n_samples,)``.
         """
+        check_is_fitted(self)
         return self.classifier_.predict(self._test_kernel(X))
 
     def predict_proba(self, X):
@@ -233,6 +235,7 @@ class ProjectedQuantumKernel(ClassifierMixin, BaseEstimator):
         Returns:
             np.ndarray: Probabilities of shape ``(n_samples, 2)``.
         """
+        check_is_fitted(self)
         return self.classifier_.predict_proba(self._test_kernel(X))
 
     def transform(self, X):

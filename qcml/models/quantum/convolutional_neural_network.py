@@ -20,6 +20,7 @@ import numpy as np
 import optax
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.preprocessing import StandardScaler
+from sklearn.utils.validation import check_is_fitted
 
 from qcml.utils.model import train
 
@@ -128,6 +129,10 @@ class ConvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
         self.params_ = None  # Dictionary containing the trainable parameters
         self.scaler = None  # data scaler will be fitted on training data
 
+    def __sklearn_is_fitted__(self):
+        # params_ exists from the start, as None, until the model is fitted
+        return self.params_ is not None
+
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
 
@@ -208,6 +213,7 @@ class ConvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
         Returns:
             y_pred (np.ndarray): Predicted labels of shape (n_samples,)
         """
+        check_is_fitted(self)
         predictions = self.predict_proba(X)
         mapped_predictions = np.argmax(predictions, axis=1)
         return np.take(self.classes_, mapped_predictions)
@@ -222,6 +228,7 @@ class ConvolutionalNeuralNetwork(ClassifierMixin, BaseEstimator):
             y_pred_proba (np.ndarray): Predicted label probabilities of shape
             (n_samples, n_classes)
         """
+        check_is_fitted(self)
         X = self.transform(X)
         # get probabilities of y=1
         p1 = jax.nn.sigmoid(self.forward.apply(self.params_, X)[:, 0])
