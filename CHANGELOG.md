@@ -21,6 +21,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
   the Z and ZZ feature maps compute all their phases together (about 20 times
   faster at 16 qubits).
 
+### Fixed
+
+- `run_benchmark` on very small datasets: `search="halving"` no longer asks for
+  more samples than there are, and settings with more neighbours than a fold has
+  samples are skipped instead of failing the whole run (issue #23).
+
 ## [0.3.1] - 2026-12-27
 
 Fixes for problems found in 0.3.0 (issues #7 to #20).

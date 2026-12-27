@@ -66,6 +66,7 @@ from sklearn.model_selection import (
     ParameterGrid,
     StratifiedKFold,
     TimeSeriesSplit,
+    check_cv,
     train_test_split,
 )
 from sklearn.pipeline import Pipeline
@@ -382,6 +383,28 @@ def _splits(
     ]
 
 
+def _that_fit(combinations: list[dict], folds, X, y, classification: bool) -> list:
+    """Without the settings that ask for more neighbours than a fold has samples."""
+    splits = check_cv(folds, y, classifier=classification).split(X, y)
+    smallest = min(len(train) for train, _ in splits)
+    possible = [
+        combination
+        for combination in combinations
+        if all(
+            value <= smallest
+            for key, value in combination.items()
+            if key.endswith("n_neighbors") and isinstance(value, numbers.Integral)
+        )
+    ]
+    if possible and len(possible) < len(combinations):
+        logger.info(
+            "%d settings need more neighbours than the %d samples of a fold: skipped",
+            len(combinations) - len(possible),
+            smallest,
+        )
+    return possible or combinations
+
+
 def _fit_and_score(
     estimator,
     grid,
@@ -404,6 +427,11 @@ def _fit_and_score(
 ) -> dict[str, Any]:
     """Choose the settings on the training part, then score the test part once."""
     combinations = list(ParameterGrid(grid))
+    folds = TimeSeriesSplit(cv) if ordered else cv  # never learn from the future
+    if any(key.endswith("n_neighbors") for c in combinations for key in c):
+        combinations = _that_fit(
+            combinations, folds, X_train, y_train, task == "classification"
+        )
     if budget is not None and len(combinations) > budget:
         chosen = np.random.default_rng(seed).choice(
             len(combinations), budget, replace=False
@@ -432,7 +460,6 @@ def _fit_and_score(
         if scaled:
             candidate["scale"] = [_scaler(combination.get("feature_scaling", "none"))]
         candidates.append(candidate)
-    folds = TimeSeriesSplit(cv) if ordered else cv  # never learn from the future
     shared = {
         "cv": folds,
         "scoring": scoring,
@@ -442,12 +469,16 @@ def _fit_and_score(
     if search_method == "halving":
         from qcml.bench.halving import HalvingSearch
 
+        # scikit-learn's smallest first round, which very small data cannot fill
+        classes = len(np.unique(y_train)) if task == "classification" else 1
+        too_few = len(y_train) < cv * 2 * classes
         search = HalvingSearch(
             model,
             candidates,
             classification=task == "classification",
             ordered=ordered,
             random_state=seed,
+            min_resources=len(y_train) if too_few else "exhaust",
             **shared,
         )
     else:

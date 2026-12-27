@@ -78,6 +78,7 @@ class HalvingSearch(HalvingGridSearchCV):
         n_jobs=None,
         error_score="raise",
         random_state=None,
+        min_resources="exhaust",
     ):
         super().__init__(
             estimator,
@@ -87,6 +88,7 @@ class HalvingSearch(HalvingGridSearchCV):
             n_jobs=n_jobs,
             error_score=error_score,
             random_state=random_state,
+            min_resources=min_resources,
             return_train_score=False,  # never used, and it costs time
         )
         self.classification = classification
