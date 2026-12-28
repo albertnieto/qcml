@@ -8,6 +8,16 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
+**Breaking changes** (details below):
+
+- `qcml.simulator` is removed; use `qcml.circuits` and `qcml.backends`.
+- The `realsv_*` kernels, the `RealSV*` models and `qcml.kernels.realsv_backend`
+  are removed.
+- `KernelMLPClassifier.fit` takes `X, y`, and its learned attributes are now
+  `state_` and `model_`.
+
 ### Removed
 
 - **Breaking:** `qcml.simulator`, deprecated since 0.2.1. Use `qcml.circuits.Circuit`
@@ -786,7 +796,8 @@ suite, CI and contributor documentation.
 
 Last release of the 0.1 series on PyPI.
 
-[Unreleased]: https://github.com/albertnieto/qcml/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/albertnieto/qcml/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/albertnieto/qcml/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/albertnieto/qcml/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/albertnieto/qcml/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/albertnieto/qcml/compare/v0.2.1...v0.3.0
