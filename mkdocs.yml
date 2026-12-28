@@ -58,7 +58,6 @@ nav:
       - Datasets: guides/datasets.md
       - Image networks: guides/image-networks.md
       - Speed: guides/speed.md
-      - Simulator: guides/simulator.md
       - Reproducibility: guides/reproducibility.md
       - Troubleshooting: guides/troubleshooting.md
   - Examples: examples.md
@@ -73,7 +72,6 @@ nav:
       - Measurement, noise and errors: reference/measurement.md
       - Preparing for hardware: reference/hardware.md
       - qcml.circuits and qcml.nn: reference/nn.md
-      - qcml.simulator: reference/simulator.md
       - qcml.utils: reference/utils.md
   - Changelog: changelog.md
   - Contributing: contributing.md

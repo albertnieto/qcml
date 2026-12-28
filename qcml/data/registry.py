@@ -44,6 +44,14 @@ from qcml.data.quantum import (
     generate_ising_phases,
     generate_labeling_cosets,
 )
+from qcml.data.quantum_states import (
+    generate_cluster_phases,
+    generate_forrelation,
+    generate_graph_connectivity,
+    generate_heisenberg_correlation,
+    generate_ntangled,
+    generate_xxz_phases,
+)
 from qcml.data.real import load_breast_cancer, load_digits, load_iris, load_wine
 from qcml.data.regression import (
     generate_friedman1,
@@ -199,6 +207,27 @@ REGISTRY: dict[str, DatasetInfo] = {
         "which of two cosets a set of qubit rotations belongs to",
         {"n_features": 4},
     ),
+    "cluster_phases": DatasetInfo(
+        generate_cluster_phases, 14, 2, "Cong et al. 2019",
+        "hidden-order or plain ground state of a spin chain", {"n_spins": 8},
+    ),
+    "xxz_phases": DatasetInfo(
+        generate_xxz_phases, 14, 2, "Huang et al. 2022",
+        "which neighbours pair up in a chain of spins", {"n_spins": 8},
+    ),
+    "ntangled": DatasetInfo(
+        generate_ntangled, 9, 2, "Schatzki et al. 2021",
+        "weakly or strongly entangled state of three qubits", {"n_qubits": 3},
+    ),
+    "graph_connectivity": DatasetInfo(
+        generate_graph_connectivity, 10, 2, "Schatzki et al. 2024",
+        "is a random graph in one piece, from its edges", {"n_nodes": 5},
+    ),
+    "forrelation": DatasetInfo(
+        generate_forrelation, 12, 2, "Jäger and Krems 2023",
+        "does a list of simple functions fit together",
+        {"n_bits": 4, "n_functions": 3},
+    ),
 }  # fmt: skip
 
 REGRESSION_REGISTRY: dict[str, DatasetInfo] = {
@@ -216,6 +245,11 @@ REGRESSION_REGISTRY: dict[str, DatasetInfo] = {
     "ising_energy": DatasetInfo(
         generate_ising_energy, 6, 0, "Pfeuty 1979",
         "ground state energy of a spin chain from its fields", {"n_spins": 6},
+    ),
+    "heisenberg_correlation": DatasetInfo(
+        generate_heisenberg_correlation, 7, 0, "Huang et al. 2022",
+        "link between two spins of a small magnet from its couplings",
+        {"rows": 2, "columns": 3},
     ),
     "narma": DatasetInfo(
         generate_narma, 10, 0, "Atiya and Parlos 2000",

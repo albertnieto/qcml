@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""M3: time to compute one kernel matrix, for the same feature map in four libraries.
+"""M3: time to compute one kernel matrix, for the same feature map in several libraries.
 
 Every library computes exact state vectors of the ZZ feature map (two layers, all pairs)
 and the matrix of all overlaps. The time of a library counts only if its matrix equals
@@ -93,17 +93,18 @@ LIBRARIES = {
     "Qiskit ML": qiskit_ml,
     "sQUlearn (Qiskit)": squlearn("qiskit"),
     "sQUlearn (PennyLane)": squlearn("pennylane"),
+    "sQUlearn (Qulacs)": squlearn("qulacs"),
 }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("output", type=Path)
-    parser.add_argument("--qubits", type=int, nargs="+", default=[4, 8, 12])
-    parser.add_argument("--points", type=int, nargs="+", default=[50, 200])
+    parser.add_argument("--qubits", type=int, nargs="+", default=[4, 8, 12, 14, 16])
+    parser.add_argument("--points", type=int, nargs="+", default=[50])
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument(
-        "--limit", type=float, default=10.0, help="seconds; larger cases are not run"
+        "--limit", type=float, default=60.0, help="seconds; larger cases are not run"
     )
     args = parser.parse_args()
     os.sched_setaffinity(0, {0})  # Linux; before any library starts its threads

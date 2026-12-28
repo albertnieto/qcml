@@ -172,14 +172,14 @@ model is better.
 ### Simulate a circuit
 
 ```python
-from qcml.simulator import QuantumCircuit, QuantumSimulator
+from qcml.backends import get_backend
+from qcml.circuits import Circuit
 
-bell = QuantumCircuit(2).h(0).cnot(0, 1)
+bell = Circuit(2, [("h", (0,)), ("cx", (0, 1))])
 
-sim = QuantumSimulator(2, seed=7)
-sim.run(bell)
-sim.get_probabilities()  # array([0.5, 0. , 0. , 0.5])
-sim.measure_all(num_shots=10)  # only 0 (|00>) and 3 (|11>)
+backend = get_backend("pennylane")
+backend.probabilities(bell)  # array([0.5, 0. , 0. , 0.5])
+backend.sample(bell, shots=10, seed=7)  # only 00 and 11, one row per shot
 ```
 
 ## What is inside
@@ -190,7 +190,7 @@ sim.measure_all(num_shots=10)  # only 0 (|00>) and 3 (|11>)
 | `qcml.models` | Quantum classifiers: circuit-centric, data re-uploading, dressed quantum circuit, IQP (kernel and variational), projected quantum kernel, quantum Boltzmann machine, quantum kitchen sinks, quantum metric learning, quanvolutional and convolutional networks, separable models, tree tensor network, vanilla QNN, WeiNet, ansatz embedding kernel. Classical baselines: SVC, linear SVC, perceptron, kernel perceptron, MLP, kernel MLP. |
 | `qcml.bench` | `GridSearch`, `ParameterGrid`, `ModelEvaluator`, ready-made kernel grids and checkpoint helpers. |
 | `qcml.data` | Synthetic dataset generators and a CSV loader. |
-| `qcml.simulator` | State-vector simulator. Deprecated: removed in 1.0, use PennyLane. |
+| `qcml.circuits`, `qcml.backends` | Circuits described once and simulated with PennyLane, Qiskit, Cirq, QuTiP or Qulacs. |
 | `qcml.utils` | Gram-matrix computation, kernel feature maps, logging and plotting helpers. |
 
 ## Status

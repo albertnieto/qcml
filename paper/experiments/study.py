@@ -24,6 +24,7 @@ and PCA are fitted inside each training fold. The run can be stopped and continu
 from __future__ import annotations
 
 import argparse
+import functools
 import logging
 import warnings
 from pathlib import Path
@@ -35,7 +36,7 @@ from sklearn.decomposition import PCA
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
-from qcml.bench import compare, run_benchmark, summarize
+from qcml.bench import compare, run_benchmark
 from qcml.bench.statistics import holm, rank_models
 from qcml.data.registry import REGISTRY
 from qcml.kernels import (
@@ -60,8 +61,12 @@ def svm(kernel, **options):
 
 
 QUANTUM = {
-    "ZZ kernel": svm(zz_feature_map_kernel),
-    "IQP kernel": svm(iqp_embedding_kernel, kernel_params=[{"repeats": 2}]),
+    "ZZ kernel": svm(
+        zz_feature_map_kernel, kernel_params=[{"repeats": n} for n in (1, 2)]
+    ),
+    "IQP kernel": svm(
+        iqp_embedding_kernel, kernel_params=[{"repeats": n} for n in (1, 2)]
+    ),
     "Projected kernel": svm(
         projected_quantum_kernel,
         kernel_params=[{"gamma": g} for g in (0.01, 0.1, 1.0, 10.0)],
@@ -117,64 +122,100 @@ NEUTRAL = [
     "xor",
     "spirals",
     "checkerboard",
-    "iris",
 ]
 MADE_FOR_QUANTUM = ["adhoc", "engineered"]
-# Too many features for one qubit each: every model sees 4 principal components.
-REDUCED = ["wine", "breast_cancer"]
-PCA_STEPS = (StandardScaler(), PCA(4))
+# One qubit per feature, so every model sees at most this many principal components.
+MAX_FEATURES = 8
+PCA_STEPS = (StandardScaler(), PCA(MAX_FEATURES))
 REDUCTIONS = [
     make_pipeline(*PCA_STEPS, *last)
     for last in ([], [StandardScaler()], *([width] for width in WIDTHS))
 ]
+KEEL = {name: functools.partial(common.keel, name=name) for name in common.KEEL}
+TEST_SIZE = 0.25
+MARGIN = 0.03  # a difference in accuracy that we call unimportant
+
+
+def keel_features(name: str) -> int:
+    return common.keel_table(name)[0].shape[1]
+
+
+REDUCED = [name for name in KEEL if keel_features(name) > MAX_FEATURES]
 
 
 def describe_datasets() -> pd.DataFrame:
     """The features each model sees, and why the dataset is in the study."""
-    groups = {"synthetic or small": NEUTRAL, "reduced": REDUCED}
-    return pd.DataFrame(
-        {
-            "dataset": name,
-            "n_features": PCA_STEPS[1].n_components
-            if name in REDUCED
-            else REGISTRY[name].n_features,
-            "group": group,
-        }
-        for group, names in (groups | {"made for quantum": MADE_FOR_QUANTUM}).items()
-        for name in names
-    )
+    groups = {
+        "generated": NEUTRAL,
+        "KEEL": list(KEEL),
+        "made for quantum": MADE_FOR_QUANTUM,
+    }
+    rows = []
+    for group, names in groups.items():
+        for name in names:
+            n = keel_features(name) if name in KEEL else REGISTRY[name].n_features
+            rows.append(
+                {
+                    "dataset": name,
+                    "original_features": n,
+                    "n_features": min(n, MAX_FEATURES),
+                    "group": group,
+                }
+            )
+    return pd.DataFrame(rows)
 
 
-def analyse(results: pd.DataFrame, output: Path) -> None:
-    """Means, paired tests against the baseline, and ranks."""
-    describe_datasets().to_csv(output / "study_datasets.csv", index=False)
-    columns = ["model", "dataset", "seed", "test_score"]
-    results[columns].round(6).to_csv(output / "study_scores.csv", index=False)
-    summarize(results).to_csv(output / "study_summary.csv", index=False)
-    tests = pd.concat(
-        [
-            compare(results, model, BASELINE).assign(model=model)
-            for model in MODELS
-            if model != BASELINE
-        ],
-        ignore_index=True,
-    )
+def paired_tests(results: pd.DataFrame, models, baseline: str) -> pd.DataFrame:
+    """Every model against the baseline on every dataset, with one correction.
+
+    A KEEL dataset is split again for every seed, so its runs share samples and need
+    the corrected test; the others are generated anew.
+    """
+    fixed = results["dataset"].isin(KEEL)
+    tables = []
+    for model in models:
+        if model == baseline:
+            continue
+        for part, resampled in ((results[~fixed], None), (results[fixed], TEST_SIZE)):
+            if len(part):
+                table = compare(
+                    part, model, baseline, margin=MARGIN, resampled=resampled
+                )
+                tables.append(table.assign(model=model))
+    tests = pd.concat(tables, ignore_index=True)
     # One correction over all tests of the study, not one per model.
     tests["p_holm"] = holm(tests["p_value"])
-    tests.to_csv(output / "study_tests.csv", index=False)
+    tests["p_equivalent_holm"] = holm(tests["p_equivalent"])
+    return tests
+
+
+def analyse(
+    results: pd.DataFrame, output: Path, name: str, baseline: str, **info
+) -> None:
+    """Means, paired tests against the baseline, and ranks."""
+    models = list(dict.fromkeys(results["model"]))
+    describe_datasets().to_csv(output / "study_datasets.csv", index=False)
+    columns = ["model", "dataset", "seed", "test_score", "n_settings", "fit_seconds"]
+    results[columns].round(6).to_csv(output / f"{name}_scores.csv", index=False)
+    paired_tests(results, models, baseline).to_csv(
+        output / f"{name}_tests.csv", index=False
+    )
     neutral = results[~results["dataset"].isin(MADE_FOR_QUANTUM)]
     ranking = rank_models(neutral)
     common.save(
         [{"model": m, "mean_rank": r} for m, r in ranking.ranks.items()],
         output,
-        "study_ranks",
+        f"{name}_ranks",
         friedman_p=ranking.friedman_p,
         critical_difference=ranking.critical_difference,
         n_datasets=ranking.n_datasets,
         failed_runs=int((results["test_score"].isna()).sum()),
         runs=len(results),
         seeds=int(results["seed"].nunique()),
-        budget=BUDGET,
+        baseline=baseline,
+        margin=MARGIN,
+        test_size=TEST_SIZE,
+        **info,
     )
     print(ranking.ranks)
 
@@ -184,7 +225,7 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     parser.add_argument("--runs", type=Path, required=True, help="folder for raw runs")
     parser.add_argument("--seeds", type=int, default=20)
-    parser.add_argument("--n-samples", type=int, default=200)
+    parser.add_argument("--n-samples", type=int, default=500)
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
     logging.basicConfig(level=logging.WARNING)
@@ -192,13 +233,16 @@ def main() -> None:
     args.output.mkdir(parents=True, exist_ok=True)
     args.runs.mkdir(parents=True, exist_ok=True)
 
-    made = NEUTRAL + MADE_FOR_QUANTUM
+    small = {name: KEEL[name] for name in KEEL if name not in REDUCED}
+    plain = {name: name for name in NEUTRAL + MADE_FOR_QUANTUM} | small
+    reduced = {name: KEEL[name] for name in REDUCED}
     parts = [
         run_benchmark(
             models,
             datasets,
             seeds=range(args.seeds),
             n_samples=args.n_samples,
+            test_size=TEST_SIZE,
             cv=3,
             budget=BUDGET,
             feature_scaling=scalings,
@@ -207,13 +251,21 @@ def main() -> None:
             results_path=args.runs / f"{name}.csv",
         )
         for name, models, datasets, scalings in (
-            ("smooth", SMOOTH, made, SCALINGS),
-            ("trees", TREES, made, ["none"]),
-            ("smooth_reduced", SMOOTH, REDUCED, REDUCTIONS),
-            ("trees_reduced", TREES, REDUCED, REDUCTIONS[:1]),
+            ("smooth", SMOOTH, plain, SCALINGS),
+            ("smooth_reduced", SMOOTH, reduced, REDUCTIONS),
+            ("trees", TREES, plain, ["none"]),
+            ("trees_reduced", TREES, reduced, REDUCTIONS[:1]),
         )
     ]
-    analyse(pd.concat(parts, ignore_index=True), args.output)
+    results = pd.concat(parts, ignore_index=True)
+    analyse(
+        results,
+        args.output,
+        "study",
+        BASELINE,
+        budget=BUDGET,
+        n_samples=args.n_samples,
+    )
 
 
 if __name__ == "__main__":

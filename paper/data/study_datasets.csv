@@ -1,15 +1,29 @@
-dataset,n_features,group
-linearly_separable,2,synthetic or small
-two_curves,2,synthetic or small
-hidden_manifold,4,synthetic or small
-hyperplanes,4,synthetic or small
-moons,2,synthetic or small
-circles,2,synthetic or small
-xor,2,synthetic or small
-spirals,2,synthetic or small
-checkerboard,2,synthetic or small
-iris,4,synthetic or small
-wine,4,reduced
-breast_cancer,4,reduced
-adhoc,2,made for quantum
-engineered,4,made for quantum
+dataset,original_features,n_features,group
+linearly_separable,2,2,generated
+two_curves,2,2,generated
+hidden_manifold,4,4,generated
+hyperplanes,4,4,generated
+moons,2,2,generated
+circles,2,2,generated
+xor,2,2,generated
+spirals,2,2,generated
+checkerboard,2,2,generated
+australian,14,8,KEEL
+banana,2,2,KEEL
+bands,19,8,KEEL
+bupa,6,6,KEEL
+heart,13,8,KEEL
+ionosphere,33,8,KEEL
+magic,10,8,KEEL
+mammographic,5,5,KEEL
+monk-2,6,6,KEEL
+phoneme,5,5,KEEL
+pima,8,8,KEEL
+ring,20,8,KEEL
+sonar,60,8,KEEL
+spambase,57,8,KEEL
+twonorm,20,8,KEEL
+wdbc,30,8,KEEL
+wisconsin,9,8,KEEL
+adhoc,2,2,made for quantum
+engineered,4,4,made for quantum

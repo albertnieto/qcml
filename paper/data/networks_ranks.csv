@@ -1,0 +1,7 @@
+model,mean_rank
+Neural network,2.2142857142857144
+SVM (RBF),2.5
+Data re-uploading,3.2857142857142856
+Separable kernel,4.071428571428571
+"Data re-uploading, no entanglement",4.321428571428571
+Logistic regression,4.607142857142857

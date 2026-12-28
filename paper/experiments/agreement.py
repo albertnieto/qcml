@@ -424,6 +424,177 @@ def _():
     return got, np.abs(expm(-1.7j * ring)[:, 2]) ** 2
 
 
+@check("algorithm", "quantum Krylov, lowest level", "exact diagonalisation", SOLVED)
+def _():
+    from qcml.algorithms import quantum_krylov
+    from qcml.circuits import Circuit
+
+    hamiltonian = _tfim(3)
+    start = Circuit(3, [("ry", (q,), 0.4 + 0.3 * q) for q in range(3)])
+    result = quantum_krylov(hamiltonian, start, n_steps=7, time_step=0.4)
+    return [min(result.energies)], [np.linalg.eigvalsh(hamiltonian.matrix())[0]]
+
+
+@check("algorithm", "order finding, 8 pairs", "repeated multiplication")
+def _():
+    from qcml.algorithms import order_finding
+
+    pairs = [(2, 15), (4, 15), (7, 15), (11, 15), (2, 7), (3, 7), (2, 5), (5, 6)]
+    want = [next(r for r in range(1, m) if pow(a, r, m) == 1) for a, m in pairs]
+    return [order_finding(a, m).order for a, m in pairs], want
+
+
+@check("algorithm", "HHL, 2 equations, exact eigenvalues", "linear solve")
+def _():
+    from qcml.algorithms import hhl
+
+    matrix, vector = np.array([[1.5, 0.5], [0.5, 1.5]]), np.array([1.0, 0.0])
+    result = hhl(matrix, vector, n_clock=3, time=2 * np.pi, clock_state="uniform")
+    return result.solution, np.linalg.solve(matrix, vector)
+
+
+@check("algorithm", "quantum metric tensor", "finite differences", 1e-6)
+def _():
+    from qcml.algorithms import metric_tensor
+    from qcml.circuits import Circuit, Parameter
+
+    gates = [("ry", (q,), Parameter(q)) for q in range(3)]
+    gates += [("cx", (0, 1)), ("cx", (1, 2))]
+    gates += [("rx", (q,), Parameter(3 + q)) for q in range(3)]
+    circuit = Circuit(3, gates)
+    values, step = np.linspace(0.3, 1.9, 6), 1e-4
+
+    def state(params):
+        return _numpy_state(circuit.bind(list(params)))
+
+    psi = state(values)
+    slopes = [
+        (state(values + step * e) - state(values - step * e)) / (2 * step)
+        for e in np.eye(6)
+    ]
+    want = [
+        [(np.vdot(a, b) - np.vdot(a, psi) * np.vdot(psi, b)).real for b in slopes]
+        for a in slopes
+    ]
+    return metric_tensor(circuit, values), want
+
+
+# -------------------------------------------------------------------------- chemistry
+MOLECULES = {
+    "H$_2$": [("H", (0, 0, 0)), ("H", (0, 0, 1.4))],
+    "LiH": [("Li", (0, 0, 0)), ("H", (0, 0, 3.015))],
+    "H$_2$O": [("O", (0, 0, 0)), ("H", (0, 1.43, 1.1)), ("H", (0, -1.43, 1.1))],
+}
+
+
+def _pyscf(atoms):
+    from pyscf import gto, scf
+
+    molecule = gto.M(atom=atoms, basis="sto-3g", unit="Bohr", verbose=0)
+    return scf.RHF(molecule).run(conv_tol=1e-13, conv_tol_grad=1e-9)
+
+
+@check("chemistry", "Hartree--Fock energy of H$_2$, LiH, H$_2$O", "PySCF", 1e-6)
+def _():
+    from qcml.algorithms.integrals import molecule_integrals
+
+    atoms = MOLECULES.values()
+    return (
+        [molecule_integrals(a).hartree_fock_energy for a in atoms],
+        [_pyscf(a).e_tot for a in atoms],
+    )
+
+
+@check("chemistry", "exact energy of H$_2$ and LiH, tapered", "PySCF", 1e-6)
+def _():
+    from pyscf import fci
+
+    from qcml.algorithms.chemistry import molecular_hamiltonian
+    from qcml.algorithms.integrals import molecule_integrals
+    from qcml.algorithms.tapering import taper
+
+    got, want = [], []
+    for name, electrons in (("H$_2$", 2), ("LiH", 4)):
+        m = molecule_integrals(MOLECULES[name])
+        full = molecular_hamiltonian(m.one_body, m.two_body, m.nuclear_repulsion)
+        small = taper(full, occupied=range(electrons)).hamiltonian
+        got.append(small.ground_energy())
+        want.append(fci.FCI(_pyscf(MOLECULES[name])).kernel()[0])
+    return got, want
+
+
+# ------------------------------------------------------------------------------ noise
+def _noisy(circuit, one, two, damping):
+    """The density matrix from Qiskit's channels, qubit 0 first."""
+    from qiskit import QuantumCircuit
+    from qiskit.quantum_info import DensityMatrix, Kraus
+
+    n = circuit.n_qubits
+    decay = Kraus([np.diag([1, np.sqrt(1 - damping)]), [[0, np.sqrt(damping)], [0, 0]]])
+    rho = DensityMatrix.from_label("0" * n)
+    for name, qubits, *values in circuit.gates:
+        gate = QuantumCircuit(len(qubits))
+        getattr(gate, name)(*values, *range(len(qubits)))
+        wires = [n - 1 - q for q in qubits]
+        rho = rho.evolve(gate, wires)
+        p = one if len(qubits) == 1 else two
+        paulis = [np.sqrt(p / 3) * P for P in (X, Y, Z)]
+        flip = Kraus([np.sqrt(1 - p) * np.eye(2), *paulis])
+        for wire in wires:
+            rho = rho.evolve(flip, [wire]).evolve(decay, [wire])
+    return rho.data
+
+
+NOISY_GATES = [
+    ("h", (0,)),
+    ("cx", (0, 1)),
+    ("ry", (1,), 0.7),
+    ("cz", (1, 2)),
+    ("rx", (2,), 1.1),
+    ("cx", (2, 0)),
+]
+
+
+@check("noise", "density matrix, 6 noisy gates", "Qiskit")
+def _():
+    from qcml.backends import get_backend
+    from qcml.circuits import Circuit
+    from qcml.noise import NoiseModel
+
+    circuit = Circuit(3, NOISY_GATES)
+    model = NoiseModel(
+        depolarizing=0.02, two_qubit_depolarizing=0.05, amplitude_damping=0.03
+    )
+    got = get_backend("pennylane").density_matrix(circuit, noise=model)
+    return got, _noisy(circuit, 0.02, 0.05, 0.03)
+
+
+@check("noise", "Lindblad equation, relaxation", "closed form")
+def _():
+    from qcml.lindblad import lindblad_channel, relaxation_operators
+
+    t1, t2, time = 80e-6, 50e-6, 13e-6
+    channel = lindblad_channel(None, relaxation_operators(t1, t2), time)
+    rho = np.array([[0.3, 0.2 - 0.1j], [0.2 + 0.1j, 0.7]])
+    got = sum(K @ rho @ K.conj().T for K in channel.kraus)
+    excited = 0.7 * np.exp(-time / t1)
+    off = (0.2 - 0.1j) * np.exp(-time / t2)
+    return got, [[1 - excited, off], [np.conj(off), excited]]
+
+
+@check("noise", "surface code: every single error corrected", "no logical error")
+def _():
+    from qcml.error_correction import decode, surface_code, syndrome
+
+    code = surface_code(3)
+    errors = np.eye(code.n_qubits, dtype=int)
+    left = [(e + decode(code, syndrome(code, e))) % 2 for e in errors]
+    # corrected: no check fails, and the logical bit is not flipped
+    logical = list(code.logical_z)
+    got = [[np.sum(syndrome(code, r)), np.sum(r[logical]) % 2] for r in left]
+    return got, np.zeros((len(errors), 2))
+
+
 # ------------------------------------------------------------------------- simulators
 def _numpy_state(circuit):
     """Qiskit runs the circuit through OpenQASM 3, not through qcml's backend."""
