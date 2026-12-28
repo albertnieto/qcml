@@ -50,6 +50,8 @@ import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.linalg import LinearOperator, eigsh
 
+from qcml._validation import check_count, check_finite, check_number
+
 __all__ = ["SQDResult", "recover_configurations", "sqd"]
 
 _DELTA = 0.01  # Eq. 18
@@ -123,6 +125,8 @@ def _as_bits(samples) -> np.ndarray:
 
 
 def _check_electrons(n_up: int, n_down: int, n_orbitals: int) -> None:
+    check_count("n_up", n_up, 0)
+    check_count("n_down", n_down, 0)
     if not (0 <= n_up <= n_orbitals and 0 <= n_down <= n_orbitals):
         raise ValueError(
             f"cannot put {n_up} and {n_down} electrons in {n_orbitals} orbitals"
@@ -133,7 +137,26 @@ def _check_occupancies(occupancies, n_orbitals: int) -> np.ndarray:
     out = np.asarray(occupancies, dtype=float)
     if out.shape != (2, n_orbitals):
         raise ValueError(f"occupancies must have shape (2, {n_orbitals})")
+    check_finite("occupancies", out)
     return out
+
+
+def _check_integrals(h: np.ndarray, g: np.ndarray, constant) -> None:
+    """Finite, and with the symmetries of integrals over real orbitals."""
+    for name, values in (("one_body", h), ("two_body", g), ("constant", constant)):
+        check_finite(name, values)
+
+    def same(a, b):
+        return np.allclose(a, b, rtol=0, atol=1e-8 * max(1.0, np.abs(a).max()))
+
+    if not same(h, h.T):
+        raise ValueError("one_body must be symmetric, h_pq = h_qp")
+    swaps = ((1, 0, 2, 3), (0, 1, 3, 2), (2, 3, 0, 1))
+    if not all(same(g, g.transpose(order)) for order in swaps):
+        raise ValueError(
+            "two_body must be (pq|rs) over real orbitals, unchanged by swapping "
+            "p with q, r with s, or pq with rs"
+        )
 
 
 def recover_configurations(
@@ -425,8 +448,10 @@ def sqd(
         :class:`SQDResult`: the best state of all rounds.
 
     Raises:
-        ValueError: For wrong shapes, or if no result has the right numbers of
-            electrons and there are no ``occupancies``.
+        ValueError: For wrong shapes, values that are not finite, integrals
+            without the symmetries of real orbitals, a ``spin`` that is not 0,
+            1/2, 1, ..., or if no result has the right numbers of electrons and
+            there are no ``occupancies``.
 
     Example:
         >>> import numpy as np
@@ -448,11 +473,17 @@ def sqd(
             f"samples of {2 * n} qubits need integrals of shapes ({n}, {n}) and "
             f"({n}, {n}, {n}, {n}), got {h.shape} and {g.shape}"
         )
+    _check_integrals(h, g, constant)
     _check_electrons(n_up, n_down, n)
-    if iterations < 1 or n_batches < 1:
-        raise ValueError("iterations and n_batches must be at least 1")
-    if samples_per_batch is not None and samples_per_batch < 1:
-        raise ValueError("samples_per_batch must be at least 1")
+    check_count("iterations", iterations)
+    check_count("n_batches", n_batches)
+    if samples_per_batch is not None:
+        check_count("samples_per_batch", samples_per_batch)
+    if spin is not None:
+        check_number("spin", spin, zero=True)
+        if (2 * spin) % 1:
+            raise ValueError(f"spin must be a multiple of 1/2, got {spin!r}")
+    check_number("spin_penalty", spin_penalty, zero=True)
     if occupancies is not None:
         occupancies = _check_occupancies(occupancies, n)
     right = (bits[:, ::2].sum(axis=1) == n_up) & (bits[:, 1::2].sum(axis=1) == n_down)

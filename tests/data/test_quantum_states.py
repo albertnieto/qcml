@@ -21,6 +21,7 @@ import numpy as np
 import pytest
 from scipy.sparse.csgraph import connected_components
 
+import qcml.data
 from qcml.backends import get_backend
 from qcml.circuits import Circuit
 from qcml.data import (
@@ -317,3 +318,34 @@ def test_wrong_input(generate, options, message):
 def test_a_bad_number_of_samples_is_an_error(generate, n_samples):
     with pytest.raises(ValueError, match="n_samples must be a whole number"):
         generate(n_samples=n_samples, random_state=0)
+
+
+@pytest.mark.parametrize(
+    ("generator", "settings", "message"),
+    [
+        ("generate_cluster_phases", {"disorder": np.nan}, "disorder"),
+        ("generate_cluster_phases", {"disorder": -1}, "disorder"),
+        ("generate_cluster_phases", {"shots": 2.5}, "shots"),
+        ("generate_cluster_phases", {"margin": 100}, "margin"),
+        ("generate_ising_phases", {"disorder": np.nan}, "disorder"),
+        ("generate_ising_phases", {"margin": 100}, "margin"),
+        ("generate_xxz_phases", {"shots": 2.5}, "shots"),
+        ("generate_xxz_phases", {"max_ratio": np.inf}, "max_ratio"),
+        ("generate_heisenberg_correlation", {"pair": 0}, "pair"),
+        ("generate_heisenberg_correlation", {"pair": (0.0, 1.0)}, "pair"),
+        ("generate_heisenberg_correlation", {"rows": 2.0}, "rows"),
+        ("generate_heisenberg_correlation", {"shots": 2.5}, "shots"),
+        ("generate_forrelation", {"n_functions": 2.5}, "n_functions"),
+        ("generate_forrelation", {"n_bits": 4.0}, "n_bits"),
+        ("generate_graph_connectivity", {"n_nodes": 4.5}, "n_nodes"),
+        ("generate_graph_connectivity", {"edge_probability": 1e-12}, "edge"),
+        ("generate_ntangled", {"targets": (np.nan, 1)}, "targets"),
+        ("generate_ntangled", {"targets": 0.2}, "targets"),
+        ("generate_ntangled", {"tolerance": np.nan}, "tolerance"),
+        ("generate_ntangled", {"shots": 2.5}, "shots"),
+    ],
+)
+def test_bad_values_are_refused(generator, settings, message):
+    """Issue #42: some of these never returned."""
+    with pytest.raises(ValueError, match=message):
+        getattr(qcml.data, generator)(4, **settings)

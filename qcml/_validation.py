@@ -168,8 +168,33 @@ _GENERATOR_COUNTS = {
     "manifold_dimension": 1,
     "height": 1,
     "width": 1,
+    "shots": 1,
+    "n_nodes": 1,
+    "n_bits": 1,
+    "n_functions": 1,
+    "rows": 1,
+    "columns": 1,
 }
-_GENERATOR_NUMBERS = ("noise", "noise_std", "margin")
+_GENERATOR_NUMBERS = (
+    "noise",
+    "noise_std",
+    "margin",
+    "disorder",
+    "max_ratio",
+    "tolerance",
+    "edge_probability",
+)
+
+_MAX_TRIES = 100_000
+
+
+def tries(give_up: str):
+    """Attempts of a draw-until-it-fits loop; ``ValueError`` if none fits.
+
+    Use as ``for _ in tries(...):`` with a ``break`` when the draw is accepted.
+    """
+    yield from range(_MAX_TRIES)
+    raise ValueError(f"no draw out of {_MAX_TRIES} fitted; {give_up}")
 
 
 def check_generator(generate):

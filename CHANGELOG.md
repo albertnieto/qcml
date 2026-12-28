@@ -23,6 +23,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- `sqd` raises `ValueError` for bad input. Integrals without the usual
+  symmetries gave an energy below the true lowest one; NaN values gave NaN or an
+  internal error; a negative `spin` was accepted (#41).
+- Data generators raise `ValueError` for bad settings of the quantum datasets,
+  and give up with a message instead of running forever when no draw can fit,
+  for example with a very large `margin` (also `generate_ising_phases`) (#42).
 - A backend of your own that returns a state of the wrong shape or not of
   length 1 raises `ValueError` instead of giving wrong numbers (#30).
 - Bad input now raises `ValueError` instead of giving NaN, wrong numbers or an
