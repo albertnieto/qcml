@@ -1,8 +1,13 @@
 # The versions used for the numbers in the paper. Install qcml itself first:
-#   pip install -e "..[torch,qiskit]" && pip install -r requirements.txt
+#   pip install -e "..[torch,qiskit,cirq,qutip,qulacs]" && pip install -r requirements.txt
 pennylane==0.45.1
 qiskit==2.6.3
 qiskit-qasm3-import==0.6.0
+cirq-core==1.8.0
+qutip==5.4.0
+qulacs==0.6.14
+keel-ds==0.2.5
+pyscf==2.15.1
 qiskit-machine-learning==0.9.1
 squlearn==0.12.0
 jax==0.10.2

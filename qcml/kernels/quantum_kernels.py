@@ -21,7 +21,8 @@ Every kernel is available in two forms:
 * ``kernel.gram_matrix(X1, X2, **params)`` takes two data sets of shape
   ``(n_samples, n_features)`` and returns the matrix ``K[i, j] = kernel(X1[i],
   X2[j])``. It simulates every data point **once** and then combines the
-  results, so it needs ``n1 + n2`` simulations instead of ``n1 * n2``.
+  results, so it needs ``n1 + n2`` simulations instead of ``n1 * n2``, or ``n``
+  if both data sets are the same.
   :func:`qcml.utils.kernel.compute_gram_matrix` uses it automatically.
 
 Fidelity kernels
@@ -144,6 +145,22 @@ def _map_in_chunks(fn: Callable, X: jnp.ndarray) -> jnp.ndarray:
     return jnp.concatenate(chunks)[:n]
 
 
+def _same_data(X1, X2) -> bool:
+    """Whether both inputs hold the same values, so that one simulation is enough."""
+    if X1 is X2:
+        return True
+    try:
+        return np.array_equal(X1, X2)
+    except jax.errors.TracerArrayConversionError:
+        return False  # values unknown while JAX traces; simulate both
+
+
+def _map_both(fn: Callable, X1, X2) -> tuple:
+    """``fn`` applied to every row of both inputs, only once if they are equal."""
+    first = fn(X1)
+    return first, first if _same_data(X1, X2) else fn(X2)
+
+
 def _backend_states(backend, circuit_of: Callable, X) -> jnp.ndarray:
     """The states of ``circuit_of(x)`` for every row, run on ``backend``."""
     if isinstance(backend, str):
@@ -160,8 +177,7 @@ def _backend_gram(backend, circuit_of: Callable, X1, X2) -> jnp.ndarray:
         circuits2 = [circuit_of(x) for x in np.asarray(X2)]
         return jnp.asarray(backend.overlaps(circuits1, circuits2))
     return _fidelity_gram(
-        _backend_states(backend, circuit_of, X1),
-        _backend_states(backend, circuit_of, X2),
+        *_map_both(lambda X: _backend_states(backend, circuit_of, X), X1, X2)
     )
 
 
@@ -243,9 +259,10 @@ def _separable_gram(X1, X2, encoding_layers: int = 1, scale: float = 1.0, backen
             scale * _as_matrix(X2),
         )
     states_fn = _separable_states_fn(int(encoding_layers))
-    states1 = _map_in_chunks(states_fn, scale * _as_matrix(X1))
-    states2 = _map_in_chunks(states_fn, scale * _as_matrix(X2))
-    return _product_fidelity_gram(states1, states2)
+    X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
+    return _product_fidelity_gram(
+        *_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2)
+    )
 
 
 @_with_gram_matrix(_separable_gram)
@@ -322,9 +339,10 @@ def _angle_gram(X1, X2, rotation: str = "Y", scale: float = 1.0, backend=None):
             scale * _as_matrix(X1),
             scale * _as_matrix(X2),
         )
-    states1 = _map_in_chunks(states_fn, scale * _as_matrix(X1))
-    states2 = _map_in_chunks(states_fn, scale * _as_matrix(X2))
-    return _product_fidelity_gram(states1, states2)
+    X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
+    return _product_fidelity_gram(
+        *_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2)
+    )
 
 
 @_with_gram_matrix(_angle_gram)
@@ -520,7 +538,7 @@ def _iqp_gram(
             X2,
         )
     states_fn = _iqp_states_fn(X1.shape[1], int(repeats), feature_map, dev_type)
-    return _fidelity_gram(_map_in_chunks(states_fn, X1), _map_in_chunks(states_fn, X2))
+    return _fidelity_gram(*_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2))
 
 
 @_with_gram_matrix(_iqp_gram)
@@ -654,6 +672,69 @@ def _one_qubit(state, gate, qubit: int, n_qubits: int):
     return jnp.einsum("ab,ibj->iaj", gate, state).reshape(2**n_qubits)
 
 
+def _hadamard_layer(state, n_qubits: int):
+    """A Hadamard gate on every qubit of a state vector."""
+    for qubit in range(n_qubits):
+        halves = state.reshape(2**qubit, 2, -1)
+        a, b = halves[:, 0], halves[:, 1]
+        state = jnp.stack([a + b, a - b], axis=1).reshape(2**n_qubits)
+    return state / 2 ** (n_qubits / 2)
+
+
+def _pauli_angle(x, group: tuple):
+    """The angle of one Pauli string: ``x_i``, or the product of ``pi - x_i``."""
+    if len(group) == 1:
+        return x[group[0]]
+    return jnp.prod(jnp.pi - x[np.array(group)])
+
+
+def _bit_signs(n_bits: int) -> np.ndarray:
+    """``(-1)^b`` of every bit ``b`` of every index, shape ``(2**n_bits, n_bits)``."""
+    index = np.arange(2**n_bits)[:, None]
+    return 1.0 - 2.0 * ((index >> np.arange(n_bits)[::-1]) & 1)
+
+
+def _diagonal_states_fn(n_qubits: int, groups: list[tuple], repeats: int) -> Callable:
+    r""":func:`_pauli_states_fn` for the strings Z and ZZ.
+
+    These gates are diagonal and commute, so a layer multiplies the amplitude of
+    each bit string by :math:`e^{-i\theta}` with
+    :math:`\theta = \sum_i h_i s_i + \sum_{ij} J_{ij} s_i s_j`, where
+    :math:`s_i = \pm 1` is the sign of bit ``i``. The bits are split into a left
+    and a right half, so that the pairs across the halves are one matrix product.
+    ``theta`` is the same in every layer and is computed once.
+    """
+    half = n_qubits // 2
+    left, right = _bit_signs(half), _bit_signs(n_qubits - half)
+    # how often each string occurs: Z on qubit i, ZZ on qubits i < j
+    n_fields, n_pairs = np.zeros(n_qubits), np.zeros((n_qubits, n_qubits))
+    for group in groups:
+        if len(group) == 1:
+            n_fields[group[0]] += 1
+        else:
+            n_pairs[min(group), max(group)] += 1
+
+    def inside(signs, h, J):
+        return signs @ h + jnp.sum((signs @ J) * signs, axis=1)
+
+    def state(x):
+        shifted = jnp.pi - x
+        h = x * n_fields
+        J = shifted[:, None] * shifted[None, :] * n_pairs
+        theta = (
+            inside(left, h[:half], J[:half, :half])[:, None]
+            + inside(right, h[half:], J[half:, half:])[None, :]
+            + left @ J[:half, half:] @ right.T
+        )
+        layer = jnp.exp(-1j * theta.reshape(-1))
+        psi = jnp.zeros(2**n_qubits, dtype=jnp.complex128).at[0].set(1.0)
+        for _ in range(repeats):
+            psi = layer * _hadamard_layer(psi, n_qubits)
+        return psi
+
+    return jax.jit(jax.vmap(state))
+
+
 @functools.lru_cache(maxsize=32)
 def _pauli_states_fn(
     n_qubits: int, paulis: tuple, repeats: int, entanglement: str
@@ -661,20 +742,21 @@ def _pauli_states_fn(
     for pauli in paulis:
         if not pauli or set(pauli) - set("XYZ"):
             raise ValueError(f"A Pauli string uses only X, Y and Z, got {pauli!r}.")
-    terms = [
-        (np.array(group), _pauli_action(n_qubits, group, pauli))
+    strings = [
+        (group, pauli)
         for pauli in paulis
         for group in _qubit_groups(n_qubits, len(pauli), entanglement)
     ]
-    hadamard = jnp.array([[1.0, 1.0], [1.0, -1.0]], dtype=jnp.complex128) / jnp.sqrt(2)
+    if set(paulis) <= {"Z", "ZZ"}:
+        return _diagonal_states_fn(n_qubits, [group for group, _ in strings], repeats)
+    terms = [(group, _pauli_action(n_qubits, group, pauli)) for group, pauli in strings]
 
     def state(x):
         psi = jnp.zeros(2**n_qubits, dtype=jnp.complex128).at[0].set(1.0)
         for _ in range(repeats):
-            for qubit in range(n_qubits):
-                psi = _one_qubit(psi, hadamard, qubit, n_qubits)
+            psi = _hadamard_layer(psi, n_qubits)
             for group, (source, phase) in terms:
-                angle = x[group[0]] if len(group) == 1 else jnp.prod(jnp.pi - x[group])
+                angle = _pauli_angle(x, group)
                 # exp(-i angle P) = cos(angle) - i sin(angle) P, since P^2 = 1
                 psi = jnp.cos(angle) * psi - 1j * jnp.sin(angle) * phase * psi[source]
         return psi
@@ -709,7 +791,7 @@ def _pauli_gram(
             X2,
         )
     states_fn = _pauli_states_fn(X1.shape[1], paulis, int(repeats), entanglement)
-    return _fidelity_gram(_map_in_chunks(states_fn, X1), _map_in_chunks(states_fn, X2))
+    return _fidelity_gram(*_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2))
 
 
 @_with_gram_matrix(_pauli_gram)
@@ -922,7 +1004,7 @@ def _hardware_efficient_gram(
             X1,
             X2,
         )
-    return _fidelity_gram(_map_in_chunks(states_fn, X1), _map_in_chunks(states_fn, X2))
+    return _fidelity_gram(*_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2))
 
 
 @_with_gram_matrix(_hardware_efficient_gram)
@@ -1035,7 +1117,7 @@ def _covariant_gram(
             X1,
             X2,
         )
-    return _fidelity_gram(_map_in_chunks(states_fn, X1), _map_in_chunks(states_fn, X2))
+    return _fidelity_gram(*_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2))
 
 
 @_with_gram_matrix(_covariant_gram)
@@ -1391,7 +1473,7 @@ def _projected_gram(
     F1 = projected_quantum_features(X1, **kwargs)
     # The same data is measured once, so that the matrix stays symmetric when
     # the features come from a device's random shots.
-    F2 = F1 if np.array_equal(X1, X2) else projected_quantum_features(X2, **kwargs)
+    F2 = F1 if _same_data(X1, X2) else projected_quantum_features(X2, **kwargs)
     if gamma is None:
         gamma = default_projected_gamma(F2, X2.shape[1])
     return jnp.exp(-gamma_factor * gamma * _squared_distances(F1, F2))

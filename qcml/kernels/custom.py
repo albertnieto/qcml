@@ -65,6 +65,7 @@ from qcml.kernels.quantum_kernels import (
     DEFAULT_DEVICE,
     _as_matrix,
     _fidelity_gram,
+    _map_both,
     _map_in_chunks,
     _squared_distances,
     default_projected_gamma,
@@ -196,9 +197,9 @@ def fidelity_kernel(
             raise ValueError("X1 and X2 must have the same number of features.")
         fn = states_fn(_n_qubits(n_qubits, X1.shape[1]))
         p = None if params is None else jnp.asarray(params, dtype=jnp.float64)
-        states1 = _map_in_chunks(lambda chunk: fn(chunk, p), X1)
-        states2 = _map_in_chunks(lambda chunk: fn(chunk, p), X2)
-        return _fidelity_gram(states1, states2)
+        return _fidelity_gram(
+            *_map_both(lambda X: _map_in_chunks(lambda chunk: fn(chunk, p), X), X1, X2)
+        )
 
     def kernel(x1, x2, params=None):
         return pairwise(gram, x1, x2, params)
@@ -528,7 +529,7 @@ def projected_kernel(
         X1, X2 = _as_matrix(X1), _as_matrix(X2)
         if X1.shape[1] != X2.shape[1]:
             raise ValueError("X1 and X2 must have the same number of features.")
-        F1, F2 = features(X1, params), features(X2, params)
+        F1, F2 = _map_both(lambda X: features(X, params), X1, X2)
         g = gamma if gamma is not None else default_projected_gamma(F2, X2.shape[1])
         return jnp.exp(-gamma_factor * g * _squared_distances(F1, F2))
 

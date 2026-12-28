@@ -4,8 +4,8 @@ A **circuit** is a list of operations, called **gates**, on **qubits** (the
 quantum version of bits). In qcml you can describe a circuit without saying which
 library runs it. The library that runs it is the **backend**.
 
-The kernels and models of qcml do not use this yet. They move to it in version
-1.0, and their results do not change in this version.
+The quantum kernels and models of qcml can run on any backend too: give them
+`backend=`. Without it they use their own fast PennyLane simulation.
 
 ## Describe a circuit
 

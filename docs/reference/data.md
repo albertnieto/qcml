@@ -26,6 +26,13 @@
 ::: qcml.data.generate_labeling_cosets
 ::: qcml.data.generate_entanglement
 ::: qcml.data.generate_ising_energy
+::: qcml.data.generate_cluster_phases
+::: qcml.data.generate_xxz_phases
+::: qcml.data.generate_ntangled
+::: qcml.data.concentratable_entanglement
+::: qcml.data.generate_graph_connectivity
+::: qcml.data.generate_forrelation
+::: qcml.data.generate_heisenberg_correlation
 ::: qcml.data.generate_narma
 ::: qcml.data.generate_mackey_glass
 ::: qcml.data.generate_lorenz

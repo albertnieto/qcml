@@ -26,7 +26,8 @@ It is a Python library. It gives you, in one package:
   and a stopped run can continue where it left off.
 - **Datasets.** Generators for the synthetic benchmarks used in the quantum
   machine learning literature, each with a "difficulty" setting.
-- **A small simulator** for quantum circuits, for teaching and quick tests.
+- **Circuits.** Describe a circuit once and simulate it with PennyLane, Qiskit,
+  Cirq, QuTiP or Qulacs.
 
 ## Where to start
 

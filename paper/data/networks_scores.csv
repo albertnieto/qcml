@@ -1,0 +1,481 @@
+model,dataset,seed,test_score,n_settings,fit_seconds
+Data re-uploading,linearly_separable,0,0.98,6,166.949674
+"Data re-uploading, no entanglement",linearly_separable,0,0.98,6,170.938632
+Separable kernel,linearly_separable,0,0.98,6,1.811605
+SVM (RBF),linearly_separable,0,0.98,6,0.350035
+Neural network,linearly_separable,0,1.0,6,3.174731
+Logistic regression,linearly_separable,0,1.0,6,0.064807
+Data re-uploading,linearly_separable,1,1.0,6,213.893746
+"Data re-uploading, no entanglement",linearly_separable,1,1.0,6,213.246169
+Separable kernel,linearly_separable,1,1.0,6,1.735483
+SVM (RBF),linearly_separable,1,1.0,6,0.072039
+Neural network,linearly_separable,1,1.0,6,3.027153
+Logistic regression,linearly_separable,1,1.0,6,0.190361
+Data re-uploading,linearly_separable,2,0.98,6,201.527942
+"Data re-uploading, no entanglement",linearly_separable,2,0.98,6,199.597324
+Separable kernel,linearly_separable,2,0.98,6,1.783527
+SVM (RBF),linearly_separable,2,1.0,6,0.103396
+Neural network,linearly_separable,2,1.0,6,4.762208
+Logistic regression,linearly_separable,2,1.0,6,0.149143
+Data re-uploading,linearly_separable,3,1.0,6,210.529733
+"Data re-uploading, no entanglement",linearly_separable,3,1.0,6,212.283007
+Separable kernel,linearly_separable,3,1.0,6,1.815711
+SVM (RBF),linearly_separable,3,1.0,6,0.069559
+Neural network,linearly_separable,3,1.0,6,3.855262
+Logistic regression,linearly_separable,3,1.0,6,0.201743
+Data re-uploading,linearly_separable,4,1.0,6,165.868287
+"Data re-uploading, no entanglement",linearly_separable,4,1.0,6,169.086412
+Separable kernel,linearly_separable,4,1.0,6,1.711827
+SVM (RBF),linearly_separable,4,1.0,6,0.217737
+Neural network,linearly_separable,4,1.0,6,1.883939
+Logistic regression,linearly_separable,4,1.0,6,0.061001
+Data re-uploading,two_curves,0,0.7,6,155.122323
+"Data re-uploading, no entanglement",two_curves,0,0.7,6,153.608557
+Separable kernel,two_curves,0,0.8,6,1.522114
+SVM (RBF),two_curves,0,0.9,6,0.090333
+Neural network,two_curves,0,0.92,6,2.158682
+Logistic regression,two_curves,0,0.48,6,0.142297
+Data re-uploading,two_curves,1,0.84,6,152.776141
+"Data re-uploading, no entanglement",two_curves,1,0.84,6,148.735791
+Separable kernel,two_curves,1,0.62,6,2.190876
+SVM (RBF),two_curves,1,0.8,6,0.128804
+Neural network,two_curves,1,0.96,6,5.190935
+Logistic regression,two_curves,1,0.62,6,0.063528
+Data re-uploading,two_curves,2,0.56,6,132.009227
+"Data re-uploading, no entanglement",two_curves,2,0.56,6,135.300527
+Separable kernel,two_curves,2,0.7,6,2.601141
+SVM (RBF),two_curves,2,0.74,6,0.071498
+Neural network,two_curves,2,0.56,6,0.740834
+Logistic regression,two_curves,2,0.5,6,0.068322
+Data re-uploading,two_curves,3,0.74,6,165.484289
+"Data re-uploading, no entanglement",two_curves,3,0.74,6,169.788238
+Separable kernel,two_curves,3,0.62,6,2.658744
+SVM (RBF),two_curves,3,0.86,6,0.074761
+Neural network,two_curves,3,0.94,6,5.019196
+Logistic regression,two_curves,3,0.52,6,0.059257
+Data re-uploading,two_curves,4,0.86,6,146.567195
+"Data re-uploading, no entanglement",two_curves,4,0.86,6,149.250635
+Separable kernel,two_curves,4,0.74,6,1.762011
+SVM (RBF),two_curves,4,0.88,6,0.151943
+Neural network,two_curves,4,0.88,6,4.249993
+Logistic regression,two_curves,4,0.54,6,0.066916
+Data re-uploading,hidden_manifold,0,0.92,6,262.594407
+"Data re-uploading, no entanglement",hidden_manifold,0,0.92,6,241.737218
+Separable kernel,hidden_manifold,0,0.96,6,1.722242
+SVM (RBF),hidden_manifold,0,1.0,6,0.138027
+Neural network,hidden_manifold,0,1.0,6,2.558567
+Logistic regression,hidden_manifold,0,0.98,6,0.078805
+Data re-uploading,hidden_manifold,1,0.94,6,337.277984
+"Data re-uploading, no entanglement",hidden_manifold,1,0.96,6,293.469636
+Separable kernel,hidden_manifold,1,0.94,6,2.015001
+SVM (RBF),hidden_manifold,1,1.0,6,0.164317
+Neural network,hidden_manifold,1,0.96,6,4.01183
+Logistic regression,hidden_manifold,1,0.98,6,0.073676
+Data re-uploading,hidden_manifold,2,0.98,6,311.813311
+"Data re-uploading, no entanglement",hidden_manifold,2,0.98,6,314.224693
+Separable kernel,hidden_manifold,2,0.98,6,2.423305
+SVM (RBF),hidden_manifold,2,0.98,6,0.138197
+Neural network,hidden_manifold,2,0.98,6,6.840263
+Logistic regression,hidden_manifold,2,0.96,6,0.294696
+Data re-uploading,hidden_manifold,3,0.98,6,325.901224
+"Data re-uploading, no entanglement",hidden_manifold,3,0.94,6,328.009117
+Separable kernel,hidden_manifold,3,0.98,6,2.277545
+SVM (RBF),hidden_manifold,3,0.98,6,0.211131
+Neural network,hidden_manifold,3,0.98,6,7.944109
+Logistic regression,hidden_manifold,3,0.98,6,0.274695
+Data re-uploading,hidden_manifold,4,1.0,6,313.196081
+"Data re-uploading, no entanglement",hidden_manifold,4,0.98,6,306.806948
+Separable kernel,hidden_manifold,4,1.0,6,2.431201
+SVM (RBF),hidden_manifold,4,1.0,6,0.167547
+Neural network,hidden_manifold,4,1.0,6,3.11674
+Logistic regression,hidden_manifold,4,1.0,6,0.181823
+Data re-uploading,hyperplanes,0,0.94,6,286.152124
+"Data re-uploading, no entanglement",hyperplanes,0,0.86,6,272.529714
+Separable kernel,hyperplanes,0,0.94,6,2.185786
+SVM (RBF),hyperplanes,0,0.94,6,0.089254
+Neural network,hyperplanes,0,0.98,6,5.39746
+Logistic regression,hyperplanes,0,0.98,6,0.065128
+Data re-uploading,hyperplanes,1,0.94,6,369.803604
+"Data re-uploading, no entanglement",hyperplanes,1,0.88,6,396.985988
+Separable kernel,hyperplanes,1,0.86,6,2.514891
+SVM (RBF),hyperplanes,1,0.92,6,0.067698
+Neural network,hyperplanes,1,0.9,6,6.286871
+Logistic regression,hyperplanes,1,0.88,6,0.09241
+Data re-uploading,hyperplanes,2,0.92,6,314.59417
+"Data re-uploading, no entanglement",hyperplanes,2,0.84,6,313.062193
+Separable kernel,hyperplanes,2,0.92,6,3.008271
+SVM (RBF),hyperplanes,2,0.86,6,0.203162
+Neural network,hyperplanes,2,0.84,6,3.832021
+Logistic regression,hyperplanes,2,0.88,6,0.225574
+Data re-uploading,hyperplanes,3,0.9,6,244.753355
+"Data re-uploading, no entanglement",hyperplanes,3,0.86,6,220.6776
+Separable kernel,hyperplanes,3,0.9,6,3.098977
+SVM (RBF),hyperplanes,3,0.92,6,0.19257
+Neural network,hyperplanes,3,0.96,6,6.107067
+Logistic regression,hyperplanes,3,0.88,6,0.209112
+Data re-uploading,hyperplanes,4,0.94,6,257.815459
+"Data re-uploading, no entanglement",hyperplanes,4,0.8,6,239.716184
+Separable kernel,hyperplanes,4,0.82,6,3.485566
+SVM (RBF),hyperplanes,4,0.82,6,0.09893
+Neural network,hyperplanes,4,1.0,6,3.51408
+Logistic regression,hyperplanes,4,0.78,6,0.115052
+Data re-uploading,moons,0,1.0,6,176.805858
+"Data re-uploading, no entanglement",moons,0,1.0,6,176.098621
+Separable kernel,moons,0,0.98,6,1.845061
+SVM (RBF),moons,0,1.0,6,0.076532
+Neural network,moons,0,1.0,6,4.006337
+Logistic regression,moons,0,0.9,6,0.158477
+Data re-uploading,moons,1,1.0,6,160.757555
+"Data re-uploading, no entanglement",moons,1,1.0,6,161.059965
+Separable kernel,moons,1,0.94,6,1.969407
+SVM (RBF),moons,1,1.0,6,0.070411
+Neural network,moons,1,1.0,6,3.776818
+Logistic regression,moons,1,0.92,6,0.06383
+Data re-uploading,moons,2,1.0,6,140.085565
+"Data re-uploading, no entanglement",moons,2,1.0,6,137.997049
+Separable kernel,moons,2,0.98,6,1.49461
+SVM (RBF),moons,2,0.98,6,0.062004
+Neural network,moons,2,0.9,6,3.332743
+Logistic regression,moons,2,0.9,6,0.120999
+Data re-uploading,moons,3,1.0,6,133.613764
+"Data re-uploading, no entanglement",moons,3,1.0,6,134.624491
+Separable kernel,moons,3,0.9,6,1.809714
+SVM (RBF),moons,3,1.0,6,0.07044
+Neural network,moons,3,1.0,6,4.237115
+Logistic regression,moons,3,0.88,6,0.065353
+Data re-uploading,moons,4,1.0,6,138.398262
+"Data re-uploading, no entanglement",moons,4,1.0,6,138.909755
+Separable kernel,moons,4,1.0,6,0.244607
+SVM (RBF),moons,4,1.0,6,0.15126
+Neural network,moons,4,1.0,6,3.487635
+Logistic regression,moons,4,0.9,6,0.057715
+Data re-uploading,circles,0,1.0,6,156.560413
+"Data re-uploading, no entanglement",circles,0,1.0,6,153.477213
+Separable kernel,circles,0,1.0,6,2.096358
+SVM (RBF),circles,0,1.0,6,0.249214
+Neural network,circles,0,1.0,6,2.57328
+Logistic regression,circles,0,0.4,6,0.058841
+Data re-uploading,circles,1,0.98,6,224.949812
+"Data re-uploading, no entanglement",circles,1,0.98,6,230.313665
+Separable kernel,circles,1,1.0,6,0.24316
+SVM (RBF),circles,1,1.0,6,0.104157
+Neural network,circles,1,1.0,6,5.302371
+Logistic regression,circles,1,0.44,6,0.061895
+Data re-uploading,circles,2,1.0,6,252.26485
+"Data re-uploading, no entanglement",circles,2,1.0,6,247.630864
+Separable kernel,circles,2,1.0,6,1.690571
+SVM (RBF),circles,2,1.0,6,0.072891
+Neural network,circles,2,1.0,6,2.360418
+Logistic regression,circles,2,0.44,6,0.063801
+Data re-uploading,circles,3,1.0,6,237.764287
+"Data re-uploading, no entanglement",circles,3,1.0,6,239.050649
+Separable kernel,circles,3,1.0,6,0.298349
+SVM (RBF),circles,3,1.0,6,0.131768
+Neural network,circles,3,1.0,6,3.225182
+Logistic regression,circles,3,0.48,6,0.085026
+Data re-uploading,circles,4,1.0,6,158.685929
+"Data re-uploading, no entanglement",circles,4,1.0,6,161.593837
+Separable kernel,circles,4,1.0,6,0.148243
+SVM (RBF),circles,4,1.0,6,0.062576
+Neural network,circles,4,1.0,6,2.888155
+Logistic regression,circles,4,0.44,6,0.134276
+Data re-uploading,xor,0,0.96,6,167.659241
+"Data re-uploading, no entanglement",xor,0,0.96,6,169.050099
+Separable kernel,xor,0,0.94,6,1.721561
+SVM (RBF),xor,0,0.96,6,0.140774
+Neural network,xor,0,0.94,6,4.280949
+Logistic regression,xor,0,0.5,6,0.120579
+Data re-uploading,xor,1,0.92,6,213.698946
+"Data re-uploading, no entanglement",xor,1,0.92,6,210.692504
+Separable kernel,xor,1,0.8,6,0.162357
+SVM (RBF),xor,1,0.92,6,0.101023
+Neural network,xor,1,0.96,6,3.865467
+Logistic regression,xor,1,0.56,6,0.075719
+Data re-uploading,xor,2,0.98,6,130.676994
+"Data re-uploading, no entanglement",xor,2,0.98,6,126.159064
+Separable kernel,xor,2,0.98,6,1.509164
+SVM (RBF),xor,2,0.96,6,0.086809
+Neural network,xor,2,0.98,6,4.450453
+Logistic regression,xor,2,0.54,6,0.092778
+Data re-uploading,xor,3,0.92,6,175.171251
+"Data re-uploading, no entanglement",xor,3,0.92,6,174.605296
+Separable kernel,xor,3,0.94,6,0.176039
+SVM (RBF),xor,3,0.86,6,0.072326
+Neural network,xor,3,0.9,6,2.837452
+Logistic regression,xor,3,0.5,6,0.061493
+Data re-uploading,xor,4,0.9,6,146.092525
+"Data re-uploading, no entanglement",xor,4,0.9,6,147.492872
+Separable kernel,xor,4,0.9,6,0.193667
+SVM (RBF),xor,4,0.92,6,0.084135
+Neural network,xor,4,0.88,6,3.929822
+Logistic regression,xor,4,0.52,6,0.103146
+Data re-uploading,spirals,0,1.0,6,152.873777
+"Data re-uploading, no entanglement",spirals,0,1.0,6,154.080904
+Separable kernel,spirals,0,0.84,6,2.219947
+SVM (RBF),spirals,0,1.0,6,0.199516
+Neural network,spirals,0,0.98,6,2.661811
+Logistic regression,spirals,0,0.7,6,0.060266
+Data re-uploading,spirals,1,1.0,6,275.317549
+"Data re-uploading, no entanglement",spirals,1,1.0,6,275.430648
+Separable kernel,spirals,1,0.72,6,0.139867
+SVM (RBF),spirals,1,1.0,6,0.068844
+Neural network,spirals,1,1.0,6,4.841866
+Logistic regression,spirals,1,0.7,6,0.075571
+Data re-uploading,spirals,2,1.0,6,315.192994
+"Data re-uploading, no entanglement",spirals,2,1.0,6,315.319874
+Separable kernel,spirals,2,0.86,6,0.138022
+SVM (RBF),spirals,2,1.0,6,0.062087
+Neural network,spirals,2,0.98,6,3.761827
+Logistic regression,spirals,2,0.5,6,0.128193
+Data re-uploading,spirals,3,0.98,6,221.588557
+"Data re-uploading, no entanglement",spirals,3,0.98,6,229.97927
+Separable kernel,spirals,3,0.72,6,0.123863
+SVM (RBF),spirals,3,0.98,6,0.069004
+Neural network,spirals,3,0.96,6,4.015888
+Logistic regression,spirals,3,0.64,6,0.077289
+Data re-uploading,spirals,4,0.98,6,244.024002
+"Data re-uploading, no entanglement",spirals,4,0.98,6,243.652464
+Separable kernel,spirals,4,0.9,6,0.188634
+SVM (RBF),spirals,4,1.0,6,0.130091
+Neural network,spirals,4,1.0,6,3.673257
+Logistic regression,spirals,4,0.5,6,0.06735
+Data re-uploading,checkerboard,0,0.86,6,174.547546
+"Data re-uploading, no entanglement",checkerboard,0,0.86,6,167.924064
+Separable kernel,checkerboard,0,0.82,6,0.131454
+SVM (RBF),checkerboard,0,0.96,6,0.127204
+Neural network,checkerboard,0,0.96,6,4.410056
+Logistic regression,checkerboard,0,0.58,6,0.059486
+Data re-uploading,checkerboard,1,0.8,6,190.750098
+"Data re-uploading, no entanglement",checkerboard,1,0.8,6,197.553172
+Separable kernel,checkerboard,1,0.56,6,0.122332
+SVM (RBF),checkerboard,1,0.88,6,0.06434
+Neural network,checkerboard,1,0.88,6,8.725272
+Logistic regression,checkerboard,1,0.56,6,0.067119
+Data re-uploading,checkerboard,2,0.88,6,196.281331
+"Data re-uploading, no entanglement",checkerboard,2,0.88,6,197.611225
+Separable kernel,checkerboard,2,0.88,6,2.589454
+SVM (RBF),checkerboard,2,0.9,6,0.062917
+Neural network,checkerboard,2,0.9,6,2.843568
+Logistic regression,checkerboard,2,0.58,6,0.063423
+Data re-uploading,checkerboard,3,0.86,6,170.695381
+"Data re-uploading, no entanglement",checkerboard,3,0.86,6,176.84216
+Separable kernel,checkerboard,3,0.76,6,2.359157
+SVM (RBF),checkerboard,3,0.94,6,0.100887
+Neural network,checkerboard,3,0.98,6,5.070846
+Logistic regression,checkerboard,3,0.54,6,0.098683
+Data re-uploading,checkerboard,4,0.88,6,180.982854
+"Data re-uploading, no entanglement",checkerboard,4,0.88,6,178.516113
+Separable kernel,checkerboard,4,0.96,6,0.219602
+SVM (RBF),checkerboard,4,0.94,6,0.140352
+Neural network,checkerboard,4,0.9,6,5.24365
+Logistic regression,checkerboard,4,0.56,6,0.059796
+Data re-uploading,adhoc,0,0.84,6,155.383786
+"Data re-uploading, no entanglement",adhoc,0,0.84,6,161.192228
+Separable kernel,adhoc,0,0.44,6,0.117356
+SVM (RBF),adhoc,0,0.78,6,0.066205
+Neural network,adhoc,0,0.7,6,2.467249
+Logistic regression,adhoc,0,0.54,6,0.078607
+Data re-uploading,adhoc,1,0.82,6,191.221313
+"Data re-uploading, no entanglement",adhoc,1,0.82,6,189.355492
+Separable kernel,adhoc,1,0.58,6,0.121005
+SVM (RBF),adhoc,1,0.88,6,0.063326
+Neural network,adhoc,1,0.82,6,8.148328
+Logistic regression,adhoc,1,0.54,6,0.087329
+Data re-uploading,adhoc,2,0.8,6,168.088337
+"Data re-uploading, no entanglement",adhoc,2,0.8,6,167.796399
+Separable kernel,adhoc,2,0.66,6,0.114865
+SVM (RBF),adhoc,2,0.86,6,0.110739
+Neural network,adhoc,2,0.52,6,0.975764
+Logistic regression,adhoc,2,0.54,6,0.067781
+Data re-uploading,adhoc,3,0.76,6,144.384859
+"Data re-uploading, no entanglement",adhoc,3,0.76,6,143.911797
+Separable kernel,adhoc,3,0.56,6,0.135081
+SVM (RBF),adhoc,3,0.74,6,0.07421
+Neural network,adhoc,3,0.78,6,4.082729
+Logistic regression,adhoc,3,0.6,6,0.065457
+Data re-uploading,adhoc,4,0.76,6,141.468537
+"Data re-uploading, no entanglement",adhoc,4,0.76,6,146.253163
+Separable kernel,adhoc,4,0.76,6,0.209776
+SVM (RBF),adhoc,4,0.82,6,0.113115
+Neural network,adhoc,4,0.88,6,6.249784
+Logistic regression,adhoc,4,0.52,6,0.110142
+Data re-uploading,engineered,0,0.84,6,230.828632
+"Data re-uploading, no entanglement",engineered,0,0.88,6,225.769533
+Separable kernel,engineered,0,0.76,6,2.156746
+SVM (RBF),engineered,0,0.78,6,0.138345
+Neural network,engineered,0,0.82,6,4.074856
+Logistic regression,engineered,0,0.64,6,0.065172
+Data re-uploading,engineered,1,0.76,6,299.275666
+"Data re-uploading, no entanglement",engineered,1,0.78,6,314.039123
+Separable kernel,engineered,1,0.84,6,1.654872
+SVM (RBF),engineered,1,0.82,6,0.075575
+Neural network,engineered,1,0.82,6,7.223337
+Logistic regression,engineered,1,0.78,6,0.061059
+Data re-uploading,engineered,2,0.78,6,309.802013
+"Data re-uploading, no entanglement",engineered,2,0.82,6,254.623796
+Separable kernel,engineered,2,0.78,6,2.952113
+SVM (RBF),engineered,2,0.72,6,0.097349
+Neural network,engineered,2,0.74,6,4.593486
+Logistic regression,engineered,2,0.74,6,0.071867
+Data re-uploading,engineered,3,0.74,6,285.819351
+"Data re-uploading, no entanglement",engineered,3,0.72,6,273.801462
+Separable kernel,engineered,3,0.84,6,2.696492
+SVM (RBF),engineered,3,0.84,6,0.225467
+Neural network,engineered,3,0.84,6,7.780207
+Logistic regression,engineered,3,0.82,6,0.112179
+Data re-uploading,engineered,4,0.78,6,297.18237
+"Data re-uploading, no entanglement",engineered,4,0.66,6,260.952426
+Separable kernel,engineered,4,0.7,6,2.731346
+SVM (RBF),engineered,4,0.74,6,0.112367
+Neural network,engineered,4,0.72,6,6.870802
+Logistic regression,engineered,4,0.7,6,0.168472
+Data re-uploading,banana,0,0.8,6,151.223883
+"Data re-uploading, no entanglement",banana,0,0.8,6,152.336626
+Separable kernel,banana,0,0.8,6,3.04447
+SVM (RBF),banana,0,0.84,6,0.095711
+Neural network,banana,0,0.82,6,4.4412
+Logistic regression,banana,0,0.56,6,0.105974
+Data re-uploading,banana,1,0.86,6,183.959575
+"Data re-uploading, no entanglement",banana,1,0.86,6,191.39438
+Separable kernel,banana,1,0.66,6,1.876921
+SVM (RBF),banana,1,0.9,6,0.087014
+Neural network,banana,1,0.86,6,7.559905
+Logistic regression,banana,1,0.54,6,0.096005
+Data re-uploading,banana,2,0.82,6,221.206453
+"Data re-uploading, no entanglement",banana,2,0.82,6,218.242608
+Separable kernel,banana,2,0.84,6,2.339926
+SVM (RBF),banana,2,0.84,6,0.128964
+Neural network,banana,2,0.86,6,6.289419
+Logistic regression,banana,2,0.42,6,0.097607
+Data re-uploading,banana,3,0.9,6,201.357308
+"Data re-uploading, no entanglement",banana,3,0.9,6,206.139014
+Separable kernel,banana,3,0.86,6,2.384398
+SVM (RBF),banana,3,0.9,6,0.116172
+Neural network,banana,3,0.94,6,6.456588
+Logistic regression,banana,3,0.58,6,0.114457
+Data re-uploading,banana,4,0.88,6,224.027946
+"Data re-uploading, no entanglement",banana,4,0.88,6,215.666685
+Separable kernel,banana,4,0.86,6,2.353345
+SVM (RBF),banana,4,0.88,6,0.101745
+Neural network,banana,4,0.86,6,8.140107
+Logistic regression,banana,4,0.56,6,0.067895
+Data re-uploading,bupa,0,0.58,6,320.738374
+"Data re-uploading, no entanglement",bupa,0,0.58,6,253.601536
+Separable kernel,bupa,0,0.68,6,2.169143
+SVM (RBF),bupa,0,0.66,6,0.121284
+Neural network,bupa,0,0.62,6,7.95939
+Logistic regression,bupa,0,0.78,6,0.08274
+Data re-uploading,bupa,1,0.52,6,359.584708
+"Data re-uploading, no entanglement",bupa,1,0.5,6,312.068034
+Separable kernel,bupa,1,0.64,6,2.115892
+SVM (RBF),bupa,1,0.6,6,0.097163
+Neural network,bupa,1,0.62,6,10.444646
+Logistic regression,bupa,1,0.64,6,0.072184
+Data re-uploading,bupa,2,0.64,6,345.616402
+"Data re-uploading, no entanglement",bupa,2,0.52,6,265.532317
+Separable kernel,bupa,2,0.7,6,2.909338
+SVM (RBF),bupa,2,0.7,6,0.086523
+Neural network,bupa,2,0.58,6,5.889879
+Logistic regression,bupa,2,0.66,6,0.074387
+Data re-uploading,bupa,3,0.58,6,401.256858
+"Data re-uploading, no entanglement",bupa,3,0.42,6,307.173325
+Separable kernel,bupa,3,0.7,6,2.994513
+SVM (RBF),bupa,3,0.68,6,0.210159
+Neural network,bupa,3,0.72,6,8.962152
+Logistic regression,bupa,3,0.8,6,0.109725
+Data re-uploading,bupa,4,0.58,6,330.746813
+"Data re-uploading, no entanglement",bupa,4,0.6,6,291.560042
+Separable kernel,bupa,4,0.62,6,2.230963
+SVM (RBF),bupa,4,0.7,6,0.19044
+Neural network,bupa,4,0.5,6,11.317813
+Logistic regression,bupa,4,0.72,6,0.173848
+Data re-uploading,mammographic,0,0.76,6,244.523157
+"Data re-uploading, no entanglement",mammographic,0,0.7,6,223.987579
+Separable kernel,mammographic,0,0.84,6,2.67325
+SVM (RBF),mammographic,0,0.84,6,0.275196
+Neural network,mammographic,0,0.78,6,3.558475
+Logistic regression,mammographic,0,0.8,6,0.141183
+Data re-uploading,mammographic,1,0.76,6,344.115233
+"Data re-uploading, no entanglement",mammographic,1,0.8,6,314.511486
+Separable kernel,mammographic,1,0.8,6,3.332282
+SVM (RBF),mammographic,1,0.78,6,0.149457
+Neural network,mammographic,1,0.78,6,11.525784
+Logistic regression,mammographic,1,0.84,6,0.163323
+Data re-uploading,mammographic,2,0.8,6,283.922936
+"Data re-uploading, no entanglement",mammographic,2,0.8,6,277.987145
+Separable kernel,mammographic,2,0.76,6,4.305586
+SVM (RBF),mammographic,2,0.78,6,0.163227
+Neural network,mammographic,2,0.84,6,5.886931
+Logistic regression,mammographic,2,0.8,6,0.404174
+Data re-uploading,mammographic,3,0.9,6,311.868944
+"Data re-uploading, no entanglement",mammographic,3,0.84,6,275.976584
+Separable kernel,mammographic,3,0.82,6,3.495098
+SVM (RBF),mammographic,3,0.84,6,0.116983
+Neural network,mammographic,3,0.84,6,6.957098
+Logistic regression,mammographic,3,0.82,6,0.256229
+Data re-uploading,mammographic,4,0.86,6,292.961897
+"Data re-uploading, no entanglement",mammographic,4,0.84,6,307.012307
+Separable kernel,mammographic,4,0.86,6,4.729893
+SVM (RBF),mammographic,4,0.8,6,0.242335
+Neural network,mammographic,4,0.86,6,10.286884
+Logistic regression,mammographic,4,0.86,6,0.10862
+Data re-uploading,monk-2,0,0.96,6,375.255219
+"Data re-uploading, no entanglement",monk-2,0,0.8,6,203.886358
+Separable kernel,monk-2,0,0.96,6,3.046098
+SVM (RBF),monk-2,0,0.92,6,0.108739
+Neural network,monk-2,0,0.98,6,4.825931
+Logistic regression,monk-2,0,0.76,6,0.145243
+Data re-uploading,monk-2,1,0.9,6,471.976342
+"Data re-uploading, no entanglement",monk-2,1,0.84,6,292.515147
+Separable kernel,monk-2,1,1.0,6,4.087444
+SVM (RBF),monk-2,1,0.94,6,0.11322
+Neural network,monk-2,1,1.0,6,4.590331
+Logistic regression,monk-2,1,0.78,6,0.211714
+Data re-uploading,monk-2,2,0.94,6,427.805609
+"Data re-uploading, no entanglement",monk-2,2,0.82,6,238.724501
+Separable kernel,monk-2,2,1.0,6,2.701895
+SVM (RBF),monk-2,2,0.98,6,0.234002
+Neural network,monk-2,2,1.0,6,9.096795
+Logistic regression,monk-2,2,0.8,6,0.225639
+Data re-uploading,monk-2,3,1.0,6,389.12111
+"Data re-uploading, no entanglement",monk-2,3,0.84,6,209.664833
+Separable kernel,monk-2,3,0.9,6,2.564252
+SVM (RBF),monk-2,3,1.0,6,0.077065
+Neural network,monk-2,3,1.0,6,5.880554
+Logistic regression,monk-2,3,0.86,6,0.110596
+Data re-uploading,monk-2,4,0.92,6,369.216337
+"Data re-uploading, no entanglement",monk-2,4,0.8,6,204.423148
+Separable kernel,monk-2,4,0.96,6,1.92679
+SVM (RBF),monk-2,4,0.98,6,0.103981
+Neural network,monk-2,4,0.98,6,3.107345
+Logistic regression,monk-2,4,0.76,6,0.14412
+Data re-uploading,phoneme,0,0.7,6,264.403559
+"Data re-uploading, no entanglement",phoneme,0,0.8,6,228.938317
+Separable kernel,phoneme,0,0.8,6,2.213522
+SVM (RBF),phoneme,0,0.74,6,0.107547
+Neural network,phoneme,0,0.82,6,4.530593
+Logistic regression,phoneme,0,0.7,6,0.16522
+Data re-uploading,phoneme,1,0.84,6,303.649163
+"Data re-uploading, no entanglement",phoneme,1,0.8,6,247.275618
+Separable kernel,phoneme,1,0.82,6,1.99354
+SVM (RBF),phoneme,1,0.82,6,0.064948
+Neural network,phoneme,1,0.84,6,5.91211
+Logistic regression,phoneme,1,0.84,6,0.064904
+Data re-uploading,phoneme,2,0.86,6,258.662529
+"Data re-uploading, no entanglement",phoneme,2,0.78,6,244.382043
+Separable kernel,phoneme,2,0.74,6,1.895632
+SVM (RBF),phoneme,2,0.78,6,0.097425
+Neural network,phoneme,2,0.82,6,7.910292
+Logistic regression,phoneme,2,0.78,6,0.104199
+Data re-uploading,phoneme,3,0.84,6,338.201349
+"Data re-uploading, no entanglement",phoneme,3,0.8,6,260.13898
+Separable kernel,phoneme,3,0.78,6,2.671528
+SVM (RBF),phoneme,3,0.86,6,0.093193
+Neural network,phoneme,3,0.74,6,7.635761
+Logistic regression,phoneme,3,0.78,6,0.126502
+Data re-uploading,phoneme,4,0.86,6,259.768471
+"Data re-uploading, no entanglement",phoneme,4,0.68,6,215.75659
+Separable kernel,phoneme,4,0.8,6,2.624152
+SVM (RBF),phoneme,4,0.82,6,0.10125
+Neural network,phoneme,4,0.86,6,6.669827
+Logistic regression,phoneme,4,0.78,6,0.090243

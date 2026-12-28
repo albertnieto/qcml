@@ -133,6 +133,7 @@ Data with missing values or with text features is refused with an error.
 | `friedman1`, `friedman2`, `friedman3` | Friedman's three standard non-linear problems |
 | `diabetes` | 442 real patients, 10 measurements |
 | `ising_energy` | The lowest energy of a chain of spins, from the fields on them |
+| `heisenberg_correlation` | How strongly two spins of a small magnet are linked, from the forces between neighbours ([Huang et al. 2022](https://arxiv.org/abs/2106.12627)) |
 | `narma`, `mackey_glass`, `lorenz` | Time series, see below |
 
 ## Time series
@@ -192,10 +193,37 @@ model here is **not** by itself a quantum advantage.
 | `labeling_cosets` | Rotations of qubits, in two hidden families (Glick et al. 2021) | Made for `covariant_kernel`, which knows the families' symmetry |
 | `ising_phases` | Measurements of a chain of spins; is it ordered? | A realistic physics task, not designed to be hard |
 | `entanglement` | Measurements of two qubits; are they entangled? | 15 features, so 15 qubits in most quantum models |
+| `cluster_phases` | Measurements of a chain of spins; does it have a hidden order? ([Cong et al. 2019](https://arxiv.org/abs/1810.03787)) | Easy; harder with only 1 to 5 `shots` per feature |
+| `xxz_phases` | Measurements of a chain of spins; which neighbours pair up? ([Huang et al. 2022](https://arxiv.org/abs/2106.12627)) | Easy; harder with only 1 to 5 `shots` per feature |
+| `ntangled` | Measurements of three qubits; are they weakly or strongly entangled? ([Schatzki et al. 2021](https://arxiv.org/abs/2109.03400)) | The answer depends on squares of the features, so straight-line models fail |
+| `graph_connectivity` | The lines of a small graph; is it in one piece? ([Schatzki et al. 2024](https://arxiv.org/abs/2210.09974)) | Easy to compute; tests models that ignore the order of the nodes |
+| `forrelation` | A list of simple yes/no functions; do they fit together? ([Jäger and Krems 2023](https://arxiv.org/abs/2207.05865)) | Hard only for many bits and functions; the default is small |
 
 A *feature map* turns a data point into a quantum state. A *discrete logarithm*
 is the power you have to raise a fixed number to, to get `x` when counting modulo
 a prime.
+
+*Entangled* qubits have linked results that cannot be explained one qubit at a
+time. Real measurements are never exact, because each one is repeated a limited
+number of times. `shots` sets how many times:
+
+```python
+from functools import partial
+
+from qcml.bench import run_benchmark, summarize
+from qcml.data import generate_cluster_phases, generate_ntangled
+
+results = run_benchmark(
+    ["SVC", "LogisticRegression"],
+    {
+        "phases, 1 shot": partial(generate_cluster_phases, shots=1),
+        "entanglement, 1000 shots": partial(generate_ntangled, shots=1000),
+    },
+    seeds=[0],
+    n_samples=100,
+)
+print(summarize(results)[["dataset", "model", "mean"]])
+```
 
 For `discrete_log`, `discrete_log_kernel` simulates the quantum kernel of the
 paper. Compare it with an ordinary kernel on the same bits:

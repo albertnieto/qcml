@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""M2: does the same circuit give the same numbers on PennyLane and on Qiskit?
+"""M2: does the same circuit give the same numbers on all five backends?
 
 python paper/experiments/backends.py OUTPUT_DIR
 """
@@ -25,13 +25,15 @@ from pathlib import Path
 import common
 import numpy as np
 
+OTHERS = ("qiskit", "cirq", "qutip", "qulacs")
 
-def difference(circuit, other=None) -> tuple[float, int]:
-    """Largest difference between the two states, and how many numbers were compared."""
+
+def difference(circuit, other=None, backend="qiskit") -> tuple[float, int]:
+    """Largest difference to PennyLane, and how many numbers were compared."""
     from qcml.backends import get_backend
 
     a = np.asarray(get_backend("pennylane").state(circuit))
-    b = np.asarray(get_backend("qiskit").state(other or circuit))
+    b = np.asarray(get_backend(backend).state(other or circuit))
     if other is not None:  # OpenQASM text may change the global phase
         b = b * np.exp(1j * np.angle(np.vdot(b, a)))
     return float(np.max(np.abs(a - b))), a.size
@@ -81,15 +83,17 @@ def main() -> int:
     }
     rows = []
     for name, cases in groups.items():
-        results = [difference(*case) for case in cases]
-        rows.append(
-            {
-                "name": name,
-                "n_values": sum(size for _, size in results),
-                "max_abs_diff": max(gap for gap, _ in results),
-            }
-        )
-        print(f"{rows[-1]['max_abs_diff']:9.1e}  {name}", flush=True)
+        for backend in OTHERS:
+            results = [difference(*case, backend) for case in cases]
+            rows.append(
+                {
+                    "name": name,
+                    "backend": backend,
+                    "n_values": sum(size for _, size in results),
+                    "max_abs_diff": max(gap for gap, _ in results),
+                }
+            )
+            print(f"{rows[-1]['max_abs_diff']:9.1e}  {name}, {backend}", flush=True)
     table = common.save(rows, args.output, "backends", seed=0)
     return bool((table["max_abs_diff"] > 1e-9).any())
 

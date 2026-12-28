@@ -607,3 +607,73 @@ def test_classical_baselines_can_be_named():
     assert results["error"].isna().all() or (results["error"] == "").all()
     # two_curves is not linear, so logistic regression stays low
     assert results["test_score"].max() > 0.7
+
+
+def _paired_scores(differences):
+    """Results where model A scores 0.8 plus the difference and B scores 0.8."""
+    import pandas as pd
+
+    rows = []
+    for seed, d in enumerate(differences):
+        rows += [("A", "d", seed, 0.8 + d, ""), ("B", "d", seed, 0.8, "")]
+    return pd.DataFrame(
+        rows, columns=["model", "dataset", "seed", "test_score", "error"]
+    )
+
+
+def test_compare_shows_that_two_models_are_equal_within_a_margin():
+    from scipy import stats
+
+    from qcml.bench.benchmark import compare
+
+    d = np.array([0.01, -0.01, 0.0, 0.02, -0.01, 0.0, 0.01, -0.02])
+    frame = _paired_scores(d)
+    assert "p_equivalent" not in compare(frame, "A", "B")
+    out = compare(frame, "A", "B", margin=0.03).iloc[0]
+    # two one-sided t-tests, from SciPy
+    above = stats.ttest_1samp(d, -0.03, alternative="greater").pvalue
+    below = stats.ttest_1samp(d, 0.03, alternative="less").pvalue
+    assert out["p_equivalent"] == pytest.approx(max(above, below))
+    assert out["p_equivalent"] < 0.05
+    assert compare(frame, "A", "B", margin=0.005).iloc[0]["p_equivalent"] > 0.05
+    # no spread at all: the answer is certain
+    same = _paired_scores([0.0] * 5)
+    assert compare(same, "A", "B", margin=0.01).iloc[0]["p_equivalent"] == 0.0
+    far = _paired_scores([0.5] * 5)
+    assert compare(far, "A", "B", margin=0.01).iloc[0]["p_equivalent"] == 1.0
+    with pytest.raises(ValueError, match="margin"):
+        compare(frame, "A", "B", margin=0.0)
+
+
+def test_compare_corrects_for_splits_of_the_same_samples():
+    from scipy import stats
+
+    from qcml.bench.benchmark import compare
+
+    d = np.array([0.03, 0.01, 0.02, 0.04, 0.0, 0.02, 0.03, 0.01])
+    frame = _paired_scores(d)
+    out = compare(frame, "A", "B", resampled=0.25).iloc[0]
+    # Nadeau and Bengio (2003): variance times 1/n + n_test/n_train
+    t = d.mean() / np.sqrt((1 / 8 + 1 / 3) * d.var(ddof=1))
+    assert out["p_value"] == pytest.approx(2 * stats.t.sf(t, 7))
+    assert out["p_value"] > stats.ttest_1samp(d, 0).pvalue
+    with pytest.raises(ValueError, match="resampled"):
+        compare(frame, "A", "B", resampled=1.0)
+
+
+def test_the_resampled_test_keeps_its_error_rate():
+    """Two equally good models on splits of one small sample: few false alarms."""
+    from qcml.bench.benchmark import compare
+
+    rng = np.random.default_rng(0)
+    alarms = {None: 0, 0.25: 0}
+    for _ in range(200):
+        # which samples each model gets right, fixed for the whole data set
+        right = rng.random((2, 150)) < 0.8
+        parts = [rng.permutation(150)[:38] for _ in range(20)]
+        frame = _paired_scores([right[0, p].mean() - right[1, p].mean() for p in parts])
+        for resampled in alarms:
+            p = compare(frame, "A", "B", resampled=resampled).iloc[0]["p_value"]
+            alarms[resampled] += p < 0.05
+    assert alarms[None] > 60  # the ordinary test is wrong far too often
+    assert alarms[0.25] < 30

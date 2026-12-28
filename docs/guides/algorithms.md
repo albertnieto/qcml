@@ -216,6 +216,57 @@ With measurement noise (`shots`), Krylov and subspace expansion can dip below
 it; raising `threshold` makes them steadier
 ([Epperly and others](https://arxiv.org/abs/2110.07492)).
 
+### Energies from noisy measurements (SQD)
+
+On a real quantum computer, errors flip bits. A result can then show too many or
+too few electrons, which is impossible for the molecule. QSCI throws such results
+away. **SQD** (*sample-based quantum diagonalization*,
+[Robledo-Moreno and others](https://arxiv.org/abs/2405.05068)) repairs them:
+
+1. Solve the problem with the good results only. This tells how full each
+   *orbital* (a place for electrons) is on average.
+2. In each bad result, change just enough bits to get the right number of
+   electrons. Bits that disagree with the averages are changed most often.
+3. Solve again with all the results, and repeat.
+
+```python
+import numpy as np
+
+from qcml.algorithms import hydrogen_integrals, sqd, state_preparation_circuit
+from qcml.algorithms import molecular_hamiltonian
+from qcml.backends import get_backend
+
+h4 = hydrogen_integrals([(0, 0, 1.8 * k) for k in range(4)])
+operator = molecular_hamiltonian(h4.one_body, h4.two_body, h4.nuclear_repulsion)
+exact = np.linalg.eigh(operator.matrix())
+circuit = state_preparation_circuit(exact[1][:, 0])  # stands in for a good guess
+
+# Measure, then replace four results in five with random bits: heavy noise.
+rng = np.random.default_rng(1)
+samples = get_backend("pennylane").sample(circuit, shots=40, seed=0)
+noise = rng.integers(0, 2, size=samples.shape)
+samples = np.where(rng.random((40, 1)) < 0.8, noise, samples)
+
+inputs = (h4.one_body, h4.two_body, samples, 2, 2, h4.nuclear_repulsion)
+batches = {"samples_per_batch": 3, "n_batches": 5}
+print(exact[0][0])  # the exact answer
+print(sqd(*inputs, iterations=1, **batches).energy)  # good results only
+print(sqd(*inputs, iterations=5, **batches).energy)  # with repairs
+```
+
+`sqd` takes the numbers that describe the molecule (its *integrals*), the
+measured bits, and how many electrons spin up and down. The bits can come from
+any backend's `sample` or from a real machine: qubits 0, 2, 4, ... are the
+orbitals with spin up, qubits 1, 3, 5, ... with spin down.
+
+Repairs help on average, not every time: with other random numbers the two last
+lines can be equal. The energy is never below the true one, however bad the measurements are. To see
+how far it may be, pass `variance=True`: a variance of 0 means an exact answer.
+
+Note that SQD does its hard work on the ordinary computer. If the quantum
+computer returned only random bits, SQD would still give an energy, so compare
+with random `samples` before you give credit to the quantum part.
+
 ## Optimizers
 
 `method=` picks the optimizer:

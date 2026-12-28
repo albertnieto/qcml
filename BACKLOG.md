@@ -222,7 +222,7 @@ Rules for every box:
 - [x] Fermion-to-qubit mappings, molecule energies, UCCSD.
 - [x] State preparation (uniform, GHZ, W, Dicke, any vector).
 - [x] Linear systems: HHL and VQLS.
-- [x] Energy levels from a subspace: Krylov, subspace expansion, QSCI.
+- [x] Energy levels from a subspace: Krylov, subspace expansion, QSCI, SQD.
 - [x] Shor's algorithm and quantum arithmetic.
 - [x] Quantum natural gradient and SPSA.
 - [x] Circuit drawing (no paper: a display tool).
@@ -380,8 +380,7 @@ Existing results must not change.
       complete, every model was checked against the scikit-learn rules, importing
       `qcml.bench` is about four times faster, and four bugs were fixed. Not done:
       a line-by-line review of the maths beyond what the tests compare. Left to
-      decide for 1.0: a few arguments have unusual names (`num_qubits` and
-      `num_shots` in `qcml.simulator`, `n_iter` in the perceptrons).
-- [ ] Evaluate what is missing, and decide about 1.0 (and about removing
-      `qcml.simulator`, which warns that it goes in 1.0).
+      decide for 1.0: a few arguments have unusual names (`n_iter` in the perceptrons).
+- [x] Remove `qcml.simulator` (use `qcml.circuits` and `qcml.backends`).
+- [ ] Evaluate what is missing, and decide about 1.0.
 - [ ] Then polish, extend and improve the paper, including its comparison table.
