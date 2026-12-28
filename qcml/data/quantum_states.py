@@ -27,6 +27,7 @@ import numpy as np
 from scipy.optimize import minimize
 from sklearn.utils import check_random_state
 
+from qcml.data._checks import check_n_samples
 from qcml.data.quantum import _MAX_QUBITS, _z_values
 
 __all__ = [
@@ -61,6 +62,7 @@ def _balanced(n_samples: int, rng) -> np.ndarray:
     return 2 * rng.permutation(np.arange(n_samples) % 2) - 1
 
 
+@check_n_samples
 def generate_cluster_phases(
     n_samples, n_spins=8, disorder=0.3, margin=0.2, shots=None, random_state=None
 ):
@@ -174,6 +176,7 @@ def _heisenberg_ground_state(couplings, anisotropy, both, zz) -> np.ndarray:
     return np.linalg.eigh(H)[1][:, 0]
 
 
+@check_n_samples
 def generate_xxz_phases(
     n_samples, n_spins=8, max_ratio=3.0, margin=0.1, shots=None, random_state=None
 ):
@@ -244,6 +247,7 @@ def generate_xxz_phases(
     return X, y
 
 
+@check_n_samples
 def generate_heisenberg_correlation(
     n_samples, rows=2, columns=3, pair=None, shots=None, random_state=None
 ):
@@ -322,6 +326,7 @@ def _is_connected(adjacency: np.ndarray) -> bool:
     return bool(reached.all())
 
 
+@check_n_samples
 def generate_graph_connectivity(
     n_samples, n_nodes=5, edge_probability=0.4, random_state=None
 ):
@@ -395,6 +400,7 @@ def _forrelation(functions: np.ndarray) -> float:
     return float(amplitudes[0])
 
 
+@check_n_samples
 def generate_forrelation(n_samples, n_bits=4, n_functions=3, random_state=None):
     r"""Do several yes/no functions fit together?
 
@@ -566,6 +572,7 @@ def _entangler(n_qubits: int, target: float, tolerance: float) -> np.ndarray:
     return best
 
 
+@check_n_samples
 def generate_ntangled(
     n_samples,
     n_qubits=3,

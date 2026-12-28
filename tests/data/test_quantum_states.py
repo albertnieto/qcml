@@ -300,3 +300,20 @@ def test_shots_add_only_noise(generate):
 def test_wrong_input(generate, options, message):
     with pytest.raises(ValueError, match=message):
         generate(4, random_state=0, **options)
+
+
+@pytest.mark.parametrize(
+    "generate",
+    [
+        generate_cluster_phases,
+        generate_xxz_phases,
+        generate_heisenberg_correlation,
+        generate_graph_connectivity,
+        generate_ntangled,
+        generate_forrelation,
+    ],
+)
+@pytest.mark.parametrize("n_samples", [0, -1])
+def test_no_samples_is_an_error(generate, n_samples):
+    with pytest.raises(ValueError, match="n_samples must be at least 1"):
+        generate(n_samples=n_samples, random_state=0)
