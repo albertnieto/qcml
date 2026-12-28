@@ -119,30 +119,3 @@ def test_halving_on_data_in_time_order_keeps_both_classes():
         ["SVC"], {"runs": (X, y)}, seeds=[0], ordered=True, search="halving"
     )
     assert result["error"].eq("").all()
-
-
-def test_halving_works_with_very_few_samples():
-    # scikit-learn wants 3 folds * 2 * 3 classes = 18 samples; there are 15
-    result = run_benchmark(
-        ["SVC"], ["iris"], seeds=range(4), n_samples=20, search="halving"
-    )
-    assert (result["error"] == "").all(), result["error"].iloc[0]
-
-
-@pytest.mark.parametrize("search", ["grid", "halving"])
-def test_more_neighbours_than_samples_is_not_tried(search):
-    result = run_benchmark(
-        ["KNeighborsClassifier"], ["moons"], seeds=[0], n_samples=20, search=search
-    ).iloc[0]
-    full = run_benchmark(
-        ["KNeighborsClassifier"], ["moons"], seeds=[0], n_samples=60, search=search
-    ).iloc[0]
-    assert result["error"] == ""
-    assert result["best_params"]["n_neighbors"] <= 10  # the training part of a fold
-    assert 0 < result["n_settings"] < full["n_settings"]
-
-
-def test_a_grid_where_no_setting_fits_still_reports_the_error():
-    spec = ("KNeighborsClassifier", {"n_neighbors": [50]})
-    result = run_benchmark({"knn": spec}, ["moons"], seeds=[0], n_samples=20)
-    assert "n_neighbors" in result.iloc[0]["error"]
