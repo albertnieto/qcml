@@ -27,6 +27,7 @@ from qcml.backends.pennylane_device import (
     make_device,
     qnode_settings,
 )
+from qcml.backends.recorded import model_qnode
 from qcml.models.quantum._base import QuantumClassifier, image_size
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -203,7 +204,7 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
             self.dev_type, wires=wires, backend=circuit_backend(self.backend)
         )
 
-        @qml.qnode(
+        @model_qnode(
             dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
         )
         def circuit(x):

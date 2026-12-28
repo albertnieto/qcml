@@ -40,11 +40,12 @@ from qcml.circuits import Circuit, Parameter
 logger = logging.getLogger(__name__)
 
 
-def model_qnode(dev, **settings):
+def model_qnode(dev, data_gradient: bool = False, **settings):
     """``qml.qnode(dev, **settings)``, but recorded once if ``dev`` runs a backend.
 
-    The circuit's first argument holds the trained values; a gradient with respect
-    to any other argument (the data) raises ``NotImplementedError``.
+    The circuit's first argument holds the trained values. A gradient with respect
+    to another argument (the data) raises ``NotImplementedError``, unless
+    ``data_gradient=True``; it then costs two more runs per angle that uses data.
 
     Example:
         >>> import pennylane as qml
@@ -60,8 +61,12 @@ def model_qnode(dev, **settings):
 
     def decorate(fn):
         qnode = qml.QNode(fn, dev, **settings)
-        if isinstance(dev, BackendDevice):
-            return _Recorded(fn, dev, qnode)
+        # A hardware backend (``prefetch``) batches its own jobs.
+        recordable = isinstance(dev, BackendDevice) and not hasattr(
+            dev.backend, "prefetch"
+        )
+        if recordable:
+            return _Recorded(fn, dev, qnode, data_gradient)
         return qnode
 
     return decorate
@@ -84,12 +89,14 @@ def _no_gradient(primals, tangents):
 
 
 class _Recorded:
-    def __init__(self, fn, dev, qnode):
+    def __init__(self, fn, dev, qnode, data_gradient):
         self.fn, self.dev, self.qnode = fn, dev, qnode
+        self.data_gradient = data_gradient
         self._plans: dict = {}  # one per shape of the arguments
 
     def __call__(self, params, *data):
-        data = tuple(jax.tree.map(_data, data))
+        if not self.data_gradient:
+            data = tuple(jax.tree.map(_data, data))
         plan = self._plan(params, data)
         if plan is None:
             return self.qnode(params, *data)
@@ -105,7 +112,9 @@ class _Recorded:
         )
         if key not in self._plans:
             try:
-                self._plans[key] = _Plan(self.fn, self.dev, params, data)
+                self._plans[key] = _Plan(
+                    self.fn, self.dev, params, data, self.data_gradient
+                )
             except _NotRecordable as reason:
                 logger.info(
                     "running %s through PennyLane: %s", self.fn.__name__, reason
@@ -115,7 +124,7 @@ class _Recorded:
 
 
 class _Plan:
-    def __init__(self, fn, dev, params, data):
+    def __init__(self, fn, dev, params, data, data_gradient):
         self.dev = dev
         found: dict = {}
 
@@ -164,7 +173,7 @@ class _Plan:
         self.measured, self.single = found["measured"], found["single"]
         self.sizes = [size for _, _, size in self.measured]
         self.angles = jax.jit(angles)
-        self.trained = self._trained(params, data, shape[0])
+        self.trained = self._trained(params, data, shape[0], data_gradient)
         self.run = self._differentiable()
 
     def _measured(self, measurement):
@@ -177,8 +186,8 @@ class _Plan:
             return "expectation", self.dev._words(measurement.obs), 1
         raise _NotRecordable(f"it measures {name}")
 
-    def _trained(self, params, data, n_angles) -> np.ndarray:
-        """Which angles depend on ``params``: found by differentiating once."""
+    def _trained(self, params, data, n_angles, data_gradient) -> np.ndarray:
+        """Which angles need a slope: found by differentiating once."""
         leaves, tree = jax.tree.flatten(params)
         if not n_angles:
             return np.zeros(0, dtype=int)
@@ -190,7 +199,8 @@ class _Plan:
         point = jax.tree.unflatten(tree, [draw(leaf) for leaf in leaves])
         # The data is drawn too: an angle w * x has no slope in w where x is 0.
         other = jax.tree.map(draw, data)
-        slopes = jax.jacfwd(self.angles)(point, other)
+        argnums = (0, 1) if data_gradient else 0
+        slopes = jax.jacfwd(self.angles, argnums)(point, other)
         used = np.zeros(n_angles, dtype=bool)
         for slope in jax.tree.leaves(slopes):
             used |= np.any(np.asarray(slope).reshape(n_angles, -1) != 0, axis=1)

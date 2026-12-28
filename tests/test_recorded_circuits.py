@@ -22,10 +22,12 @@ import numpy as np
 import pennylane as qml
 import pytest
 
+import qcml.models as M
 from qcml.backends import Backend, get_backend
 from qcml.backends.pennylane_device import BackendDevice
 from qcml.backends.recorded import model_qnode
 from qcml.models import VanillaQNN
+from qcml.models.quantum._base import QuantumClassifier
 
 jax.config.update("jax_enable_x64", True)
 
@@ -91,6 +93,18 @@ def test_a_gradient_for_the_data_is_an_error():
         jax.grad(lambda x: node(w, x)[0])(x)
 
 
+def test_the_data_can_have_a_gradient_when_asked():
+    w, x = jnp.asarray([0.3, 0.7]), jnp.asarray([0.2, 0.5])
+    device = BackendDevice(Mine(), 2)
+    node = model_qnode(device, data_gradient=True, interface="jax-jit")(_probabilities)
+    plain = qml.QNode(_probabilities, qml.device("default.qubit"))
+    np.testing.assert_allclose(
+        jax.grad(lambda x: node(w, x)[0])(x),
+        jax.grad(lambda x: plain(w, x)[0])(x),
+        atol=1e-10,
+    )
+
+
 def test_a_circuit_that_cannot_be_recorded_runs_as_before():
     def embedded(w, x):
         qml.AmplitudeEmbedding(x, wires=[0, 1], normalize=True)
@@ -131,3 +145,25 @@ def test_training_on_a_backend_gives_the_same_model(monkeypatch):
     np.testing.assert_allclose(
         model.predict_proba(X), expected.predict_proba(X), atol=1e-8
     )
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", M.__all__)
+def test_every_quantum_model_gives_the_same_results_on_a_backend(name):
+    if not issubclass(getattr(M, name), QuantumClassifier):
+        pytest.skip("not a quantum model")
+    if name == "QuantumKitchenSinks":
+        pytest.skip("it samples, and each simulator draws its own samples")
+    images = name in ("ConvolutionalNeuralNetwork", "WeiNet",
+                      "QuanvolutionalNeuralNetwork")  # fmt: skip
+    rng = np.random.default_rng(0)
+    X, y = rng.uniform(-1, 1, (8, 16 if images else 3)), np.tile([-1, 1], 4)
+    settings = {"max_steps": 2, "batch_size": 4, "convergence_threshold": 0}
+    known = getattr(M, name)().get_params()
+    settings = {k: v for k, v in settings.items() if k in known}
+    expected = getattr(M, name)(**settings).fit(X, y).predict_proba(X)
+    mine = Mine()
+    model = getattr(M, name)(**settings, backend=mine) if "backend" in known else None
+    if model is None:
+        pytest.skip("the model takes no backend")
+    np.testing.assert_allclose(model.fit(X, y).predict_proba(X), expected, atol=1e-5)

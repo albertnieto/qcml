@@ -27,6 +27,7 @@ from qcml.backends.pennylane_device import (
     make_device,
     qnode_settings,
 )
+from qcml.backends.recorded import model_qnode
 from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.kernels.quantum_kernels import separable_kernel
 from qcml.models.quantum._base import QuantumClassifier
@@ -116,7 +117,7 @@ class SeparableVariationalClassifier(QuantumClassifier):
 
         dev = make_device(self.dev_type, wires=1, backend=circuit_backend(self.backend))
 
-        @qml.qnode(
+        @model_qnode(
             dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
         )
         def single_qubit_circuit(weights, x):
