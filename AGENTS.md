@@ -85,7 +85,6 @@ qcml/
     multiple.py           learned weighted sums of kernels
     quantum_kernels.py    quantum kernels (PennyLane + JAX), each with a .gram_matrix fast path
     feature_maps.py       their circuits as qcml Circuits, run with backend=
-    realsv_backend.py     thin wrapper over realsv.qml (simulator in albertnieto/real-sv-, optional)
   models/
     quantum/              quantum classifiers (most adapted from XanaduAI/qml-benchmarks)
     classical/            SVC/perceptron/MLP baselines and kernel variants

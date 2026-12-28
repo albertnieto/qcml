@@ -43,8 +43,10 @@ CASES = [
     scope="module", params=["pennylane", "qiskit", "cirq", "qutip", "qulacs"]
 )
 def backend(request):
-    if request.param != "pennylane":
-        pytest.importorskip(request.param)
+    if request.param == "pennylane":
+        # the name alone takes the built-in path; this runs the circuits
+        return Counting()
+    pytest.importorskip(request.param)
     return request.param
 
 
@@ -64,6 +66,17 @@ class Counting(PennyLaneBackend):
     def state(self, circuit, params=None):
         self.calls += 1
         return super().state(circuit, params)
+
+
+def test_the_pennylane_name_takes_the_built_in_path(monkeypatch):
+    def fail(*args, **kwargs):
+        raise AssertionError("circuits were run one by one")
+
+    monkeypatch.setattr(PennyLaneBackend, "state", fail)
+    X = np.ones((2, 3))
+    for name, n_features, settings in CASES:
+        if n_features == 3:
+            getattr(qk, name).gram_matrix(X, X, backend="pennylane", **settings)
 
 
 def test_your_own_backend_runs_the_circuits():
@@ -89,4 +102,4 @@ def test_your_own_backend_runs_the_circuits():
 def test_bad_settings_are_refused_on_a_backend_too(name, settings, message):
     X = np.ones((2, 2))
     with pytest.raises(ValueError, match=message):
-        getattr(qk, name).gram_matrix(X, X, backend="pennylane", **settings)
+        getattr(qk, name).gram_matrix(X, X, backend=Counting(), **settings)
