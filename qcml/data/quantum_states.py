@@ -20,6 +20,7 @@ differs. Everything is computed exactly on an ordinary computer, so none of thes
 shows a quantum advantage by itself.
 """
 
+import numbers
 from functools import lru_cache
 from itertools import combinations
 
@@ -27,7 +28,7 @@ import numpy as np
 from scipy.optimize import minimize
 from sklearn.utils import check_random_state
 
-from qcml._validation import check_generator
+from qcml._validation import check_generator, tries
 from qcml.data.quantum import _MAX_QUBITS, _z_values
 
 __all__ = [
@@ -132,7 +133,7 @@ def generate_cluster_phases(
     X = np.empty((n_samples, 2 * n_spins - 2))
     y = np.empty(n_samples, dtype=int)
     for k in range(n_samples):
-        while True:
+        for _ in tries("choose a smaller margin or a larger disorder"):
             log_J = disorder * rng.normal(size=n_spins)
             log_h = disorder * rng.normal(size=n_spins)
             log_h += np.log(2 * (1 - rng.uniform()))  # h uniform in (0, 2]
@@ -297,8 +298,13 @@ def generate_heisenberg_correlation(
     n_spins = rows * columns
     if min(rows, columns) < 1 or n_spins % 2 or not 2 <= n_spins <= _MAX_QUBITS:
         raise ValueError(f"rows * columns must be even, between 2 and {_MAX_QUBITS}.")
-    pair = (0, 1) if pair is None else tuple(pair)
-    if len(set(pair)) != 2 or not all(0 <= q < n_spins for q in pair):
+    pair = (0, 1) if pair is None else pair
+    if (
+        np.shape(pair) != (2,)
+        or not all(isinstance(q, numbers.Integral) for q in pair)
+        or len(set(pair)) != 2
+        or not all(0 <= q < n_spins for q in pair)
+    ):
         raise ValueError(f"pair must be two different spins below {n_spins}.")
     rng = check_random_state(random_state)
     grid = np.arange(n_spins).reshape(rows, columns)
@@ -373,7 +379,7 @@ def generate_graph_connectivity(
     y = _balanced(n_samples, rng)
     X = np.empty((n_samples, len(upper[0])))
     for k in range(n_samples):
-        while True:
+        for _ in tries("choose an edge_probability further from 0 and 1"):
             edges = rng.uniform(size=len(upper[0])) < edge_probability
             adjacency = np.zeros((n_nodes, n_nodes), dtype=bool)
             adjacency[upper] = edges
@@ -454,7 +460,7 @@ def generate_forrelation(n_samples, n_bits=4, n_functions=3, random_state=None):
     y = _balanced(n_samples, rng)
     X = np.empty((n_samples, n_bits * n_functions))
     for k in range(n_samples):
-        while True:
+        for _ in tries("choose a smaller n_functions or n_bits"):
             functions = choices[rng.randint(len(choices), size=n_functions)]
             if functions.sum(axis=1).max() < 3:
                 continue
@@ -625,6 +631,8 @@ def generate_ntangled(
     """
     if n_qubits not in (3, 4):
         raise ValueError("n_qubits must be 3 or 4.")
+    if np.shape(targets) != (2,) or not np.isfinite(targets).all():
+        raise ValueError(f"targets must be two finite numbers, got {targets!r}.")
     low, high = targets
     if high - low < 2 * tolerance - 1e-12 or tolerance <= 0:
         raise ValueError("targets must be at least twice the tolerance apart.")

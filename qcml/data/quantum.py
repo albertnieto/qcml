@@ -43,7 +43,7 @@ __all__ = [
     "generate_labeling_cosets",
 ]
 
-from qcml._validation import check_generator
+from qcml._validation import check_generator, tries
 
 _MAX_QUBITS = 10
 
@@ -438,11 +438,12 @@ def generate_ising_phases(
     X = np.empty((n_samples, 2 * n_spins))
     y = np.empty(n_samples, dtype=int)
     for k in range(n_samples):
-        delta = 0.0
-        while abs(delta) <= margin:
+        for _ in tries("choose a smaller margin or a larger disorder"):
             log_J = disorder * rng.normal(size=n_spins)
             log_h = disorder * rng.normal(size=n_spins) + rng.uniform(-1.5, 1.5)
             delta = float(np.mean(log_h - log_J))
+            if abs(delta) > margin:
+                break
         H = np.diag(-(zz @ np.exp(log_J)))
         for i, h in enumerate(np.exp(log_h)):
             H[index, flipped[i]] -= h

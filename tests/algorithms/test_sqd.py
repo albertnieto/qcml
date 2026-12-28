@@ -300,3 +300,35 @@ def test_against_pyscf_with_a_molecule_of_unlike_spins():
     )
     assert result.energy == pytest.approx(exact, abs=1e-8)
     assert result.spin_squared == pytest.approx(2, abs=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"one_body": np.triu(np.ones((2, 2)))}, "one_body must be symmetric"),
+        ({"two_body": np.arange(16.0).reshape(2, 2, 2, 2)}, "two_body must"),
+        ({"one_body": np.full((2, 2), np.nan)}, "one_body must be finite"),
+        ({"two_body": np.full((2, 2, 2, 2), np.inf)}, "two_body must be finite"),
+        ({"constant": np.nan}, "constant must be finite"),
+        ({"spin": -1}, "spin"),
+        ({"spin": 0.3}, "spin"),
+        ({"spin": np.nan}, "spin"),
+        ({"spin_penalty": -1}, "spin_penalty"),
+        ({"spin_penalty": np.nan}, "spin_penalty"),
+        ({"n_up": 1.5}, "n_up"),
+        ({"n_down": -1}, "n_down"),
+        ({"iterations": 1.5}, "iterations"),
+        ({"occupancies": np.full((2, 2), np.nan)}, "occupancies"),
+    ],
+)
+def test_bad_input_is_refused(change, message):
+    """Issue #41."""
+    call = {
+        "one_body": np.eye(2),
+        "two_body": np.zeros((2, 2, 2, 2)),
+        "samples": [[1, 1, 0, 0]],
+        "n_up": 1,
+        "n_down": 1,
+    } | change
+    with pytest.raises(ValueError, match=message):
+        sqd(**call)
