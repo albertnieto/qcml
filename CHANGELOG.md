@@ -8,21 +8,17 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
-### Changed
+### Removed
 
-- `KernelMLPClassifier.fit` takes `X, y` (was `X_train, y_train`); what it learns
-  is in `state_` and `model_` (was `state` and `model`) (#36).
-- The default of `qnode_kwargs` is `None`, meaning the same settings as before;
-  the default of `output_channels` is the tuple `(32, 64)` (#36).
+- **Breaking:** everything specific to one external engine: the two
+  `realsv_*` kernels, the `RealSV*` models, `qcml.kernels.realsv_backend` and
+  its guide. Other engines plug in through `register_backend` or the
+  `qcml.backends` entry point (#27).
 
 ### Fixed
 
-- Models pass scikit-learn's estimator checks, with a short list of expected
-  failures in `tests/models/test_sklearn_checks.py` (#36). `transform` checks its
-  input and needs a fitted model; `__init__` stores only settings;
-  `SVCCustom.predict_proba` exists only with `probability=True`; `SVCCustom` and
-  `KernelPerceptron` have `n_iter_`, and `KernelPerceptron` says it takes two
-  classes.
+- A backend of your own that returns a state of the wrong shape or not of
+  length 1 raises `ValueError` instead of giving wrong numbers (#30).
 - Bad input now raises `ValueError` instead of giving NaN, wrong numbers or an
   internal error: NaN, infinite, empty or mismatched kernel inputs, and kernel
   values that overflow; kernels also refuse arrays with more than two
@@ -30,6 +26,30 @@ While the version is below 1.0, minor versions may contain breaking changes.
   and a circuit size that is not a whole number (#32); wrong counts and noise
   levels in data generators (#33); wrong model settings such as `batch_size=0`
   or `learning_rate=-1`, checked when `fit` starts (#34).
+- Models pass scikit-learn's estimator checks, with a short list of expected
+  failures in `tests/models/test_sklearn_checks.py` (#36). `transform` checks its
+  input and needs a fitted model; `__init__` stores only settings;
+  `SVCCustom.predict_proba` exists only with `probability=True`; `SVCCustom` and
+  `KernelPerceptron` have `n_iter_`, and `KernelPerceptron` says it takes two
+  classes.
+
+### Changed
+
+- `KernelMLPClassifier.fit` takes `X, y` (was `X_train, y_train`); what it learns
+  is in `state_` and `model_` (was `state` and `model`) (#36).
+- The default of `qnode_kwargs` is `None`, meaning the same settings as before;
+  the default of `output_channels` is the tuple `(32, 64)` (#36).
+- Faster: quantum kernels with `backend="pennylane"` use the built-in path
+  (about 30 times faster on small data), and gate matrices are cached, which
+  made Qulacs about 1.5 to 2 times faster in a measurement (#28).
+
+### Added
+
+- `tools/speed.py` times every backend and math library, and a guide explains
+  the results and why some choices are slow (#28).
+- The benchmark trains one copy per class of any two-class estimator that sets
+  `classifier_tags.multi_class = False`, and records the versions of packages
+  that add a backend (#27).
 
 ## [0.3.2] - 2026-12-27
 

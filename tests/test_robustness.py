@@ -31,7 +31,7 @@ Y = np.where(X[:, 0] > 0, 1, -1)
 
 
 def _is_kernel(name):
-    value = getattr(kernels, name, None) if not name.startswith("realsv") else None
+    value = getattr(kernels, name)
     if not inspect.isfunction(value):
         return False
     names = list(inspect.signature(value).parameters)

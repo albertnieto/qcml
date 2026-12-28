@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin, clone
+from sklearn.utils import get_tags
 
 __all__ = ["OneVsRest", "needs_one_vs_rest"]
 
@@ -27,12 +28,18 @@ _TWO_CLASS_MODULES = (
     "qcml.models.classical.kernel_perceptron",
     "qcml.models.classical.perceptron",
     "qcml.models.classical.kernel_mlp",
-    "realsv.",
 )
 
 
 def needs_one_vs_rest(estimator) -> bool:
-    """Whether ``estimator`` is a qcml or realsv model that only does two classes."""
+    """Whether ``estimator`` is a model that only does two classes.
+
+    Those are some of qcml's own, and any estimator whose scikit-learn tags say
+    ``classifier_tags.multi_class = False``.
+    """
+    tags = get_tags(estimator).classifier_tags
+    if tags is not None and not tags.multi_class:
+        return True
     return any(
         cls.__module__.startswith(_TWO_CLASS_MODULES) for cls in type(estimator).__mro__
     )

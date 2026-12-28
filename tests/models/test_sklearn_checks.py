@@ -15,7 +15,13 @@
 """scikit-learn's own estimator checks on qcml's models (issue #36).
 
 The classical models run every check. A quantum model takes minutes to pass them
-all, so each one only runs the checks that do not train it.
+all, so in the tests each one only runs the checks that do not train it.
+
+All checks were run once on the quantum models, with ``max_steps=15``. Expected
+there: the image models need square numbers of features; some models do not
+reach the accuracy ``check_classifiers_train`` asks for; and
+``QuantumBoltzmannMachine`` runs out of memory on 10 features (10 qubits).
+``IQPVariationalClassifier`` and ``QuantumMetricLearner`` did not finish.
 """
 
 from __future__ import annotations

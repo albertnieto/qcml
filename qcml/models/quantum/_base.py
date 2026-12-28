@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import functools
+import re
 
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin, clone
@@ -96,6 +97,13 @@ class QuantumClassifier(ClassifierMixin, BaseEstimator):
             self._in_fit = True
             try:
                 self._fit(X, np.where(y == classes[1], 1, -1))
+            except RuntimeError as error:  # JAX wraps errors from a backend
+                wrong = re.search(
+                    r"ValueError: (the backend .*check_backend)", str(error)
+                )
+                if wrong is None:
+                    raise
+                raise ValueError(wrong[1]) from error
             finally:
                 del self._in_fit
         else:

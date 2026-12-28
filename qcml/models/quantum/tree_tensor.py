@@ -65,7 +65,7 @@ class TreeTensorClassifier(QuantumClassifier):
     def _check_n_features(self, n_features):
         if n_features < 2:
             raise ValueError(
-                f"TreeTensorClassifier needs at least 2 features, got {n_features}."
+                f"TreeTensorClassifier needs at least 2 features, got n_features={n_features}."
             )
 
     #: Used when ``qnode_kwargs`` is None.
