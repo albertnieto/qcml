@@ -8,11 +8,17 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
-### Added
+### Removed
 
-- `compare(..., margin=0.03)` tests whether two models are equal within a margin
-  (`p_equivalent`), and `compare(..., resampled=0.25)` corrects the p-value when
-  every seed splits the same real dataset again.
+- **Breaking:** everything specific to one external engine: the two
+  `realsv_*` kernels, the `RealSV*` models, `qcml.kernels.realsv_backend` and
+  its guide. Other engines plug in through `register_backend` or the
+  `qcml.backends` entry point (#27).
+
+### Fixed
+
+- A backend of your own that returns a state of the wrong shape or not of
+  length 1 raises `ValueError` instead of giving wrong numbers (#30).
 
 ### Changed
 
@@ -20,6 +26,45 @@ While the version is below 1.0, minor versions may contain breaking changes.
   both data sets are the same, each point is simulated once instead of twice, and
   the Z and ZZ feature maps compute all their phases together (about 20 times
   faster at 16 qubits).
+- Faster: quantum kernels with `backend="pennylane"` use the built-in path
+  (about 30 times faster on small data), and gate matrices are cached, which
+  made Qulacs about 1.5 to 2 times faster in a measurement (#28).
+
+### Added
+
+- `compare(..., margin=0.03)` tests whether two models are equal within a margin
+  (`p_equivalent`), and `compare(..., resampled=0.25)` corrects the p-value when
+  every seed splits the same real dataset again.
+- `tools/speed.py` times every backend and math library, and a guide explains
+  the results and why some choices are slow (#28).
+- The benchmark trains one copy per class of any two-class estimator that sets
+  `classifier_tags.multi_class = False`, and records the versions of packages
+  that add a backend (#27).
+
+## [0.3.2] - 2026-12-27
+
+### Changed
+
+- The quantum kernel classifiers' `predict_proba` is computed differently (see
+  the fix below), so probabilities differ from 0.3.1.
+- The saved reference scores (`benchmarks/`) were made again: 26 of 210 runs
+  differ, all of them runs of the three quantum kernel classifiers.
+
+### Fixed
+
+- `IQPKernelClassifier`, `ProjectedQuantumKernel` and the other quantum kernel
+  classifiers predicted mostly wrong labels on small data with scikit-learn
+  1.9 or newer. `predict` is now the SVC's own decision again, and the most
+  probable class is always the predicted one (#24).
+- `backend="pennylane"` made trainable quantum models about 100 times slower.
+  They now train as fast as without it; other backends warn that training is
+  slow (#25).
+- The benchmark works on very small datasets: halving falls back to the full
+  grid, and neighbour counts larger than the data are left out (#23).
+- Wrong input gives a clear error (#26): `get_dataset` raises
+  `FileNotFoundError` instead of returning `(None, None)`; every data generator
+  rejects `n_samples` below 1; `noise_model_from_properties`, the pulse shapes
+  and `molecule_integrals` raise `ValueError` for values they cannot use.
 
 ## [0.3.1] - 2026-12-27
 
@@ -700,7 +745,8 @@ suite, CI and contributor documentation.
 
 Last release of the 0.1 series on PyPI.
 
-[Unreleased]: https://github.com/albertnieto/qcml/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/albertnieto/qcml/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/albertnieto/qcml/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/albertnieto/qcml/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/albertnieto/qcml/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/albertnieto/qcml/compare/v0.2.0...v0.2.1

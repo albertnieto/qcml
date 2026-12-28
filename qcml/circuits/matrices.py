@@ -20,6 +20,8 @@ definitions.
 
 from __future__ import annotations
 
+import functools
+
 import numpy as np
 
 _X = np.array([[0, 1], [1, 0]], dtype=complex)
@@ -35,12 +37,19 @@ def _controlled(matrix: np.ndarray, n_controls: int = 1) -> np.ndarray:
     return out
 
 
-def _rotation(angle: float, word: str) -> np.ndarray:
+@functools.lru_cache(maxsize=256)
+def _pauli_and_identity(word: str) -> tuple[np.ndarray, np.ndarray]:
+    """Cached: building them anew for every gate took most of a simulation."""
     pauli = np.eye(1, dtype=complex)
     for letter in word:
         pauli = np.kron(pauli, _PAULI[letter])
+    return pauli, np.eye(len(pauli))
+
+
+def _rotation(angle: float, word: str) -> np.ndarray:
+    pauli, identity = _pauli_and_identity(word)
     half = angle / 2
-    return np.cos(half) * np.eye(len(pauli)) - 1j * np.sin(half) * pauli
+    return np.cos(half) * identity - 1j * np.sin(half) * pauli
 
 
 def _u(theta: float, phi: float, lam: float) -> np.ndarray:

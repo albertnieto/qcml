@@ -33,7 +33,11 @@ from sklearn.preprocessing import MinMaxScaler
 from sklearn.utils import check_array, check_X_y
 from sklearn.utils.validation import check_is_fitted
 
-from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.backends.pennylane_device import (
+    circuit_backend,
+    make_device,
+    qnode_settings,
+)
 from qcml.kernels import quantum_kernels
 from qcml.models.classical.kernel_models import (
     GaussianProcessCustom,
@@ -276,9 +280,11 @@ class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
 
     def _build(self):
         n = self._n_qubits()
-        dev = make_device(self.dev_type, wires=n, backend=self.backend)
+        dev = make_device(self.dev_type, wires=n, backend=circuit_backend(self.backend))
 
-        @qml.qnode(dev, **qnode_settings({"interface": "jax"}, self.backend))
+        @qml.qnode(
+            dev, **qnode_settings({"interface": "jax"}, circuit_backend(self.backend))
+        )
         def circuit(weights, x):
             for layer in range(self.n_layers):
                 if self.encoding is None:
@@ -289,7 +295,7 @@ class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
                 qml.StronglyEntanglingLayers(weights[layer : layer + 1], wires=range(n))
             return qml.expval(qml.sum(*[qml.PauliZ(q) for q in range(n)]))
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             circuit = jax.jit(circuit)
         forward = jax.vmap(circuit, in_axes=(None, 0))
 
@@ -328,7 +334,7 @@ class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
         def loss_fn(params, X, y):
             return jnp.mean((predict(params, X) - y) ** 2)
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             loss_fn = jax.jit(loss_fn)
         self.params_ = train(
             self,

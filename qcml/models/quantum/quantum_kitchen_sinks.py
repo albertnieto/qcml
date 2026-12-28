@@ -23,7 +23,11 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 from sklearn.utils.extmath import softmax
 
-from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.backends.pennylane_device import (
+    circuit_backend,
+    make_device,
+    qnode_settings,
+)
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn
@@ -144,11 +148,13 @@ class QuantumKitchenSinks(QuantumClassifier):
             self.dev_type,
             wires=self.n_qubits_,
             seed=self.device_key_,
-            backend=self.backend,
+            backend=circuit_backend(self.backend),
         )
 
         @qml.set_shots(1)
-        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
+        @qml.qnode(
+            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+        )
         def circuit(Q):
 
             for i, q in enumerate(Q):
@@ -160,7 +166,7 @@ class QuantumKitchenSinks(QuantumClassifier):
 
         self.circuit = circuit
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             circuit = jax.jit(circuit)
         circuit = chunk_vmapped_fn(jax.vmap(circuit), 0, self.max_vmap)
 

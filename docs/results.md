@@ -79,34 +79,6 @@ p = 0.11 and 0.15).
 | Separable kernel | hidden_manifold | −0.001 | 3 / 5 / 12 | 0.570 | |
 | Separable kernel | hyperplanes | −0.046 | 7 / 11 / 1 | 0.020 | ✔ worse |
 
-## Trainable models on the realsv simulator
-
-These four models run on [realsv](guides/realsv.md), which is **not publicly available
-yet**, so you cannot repeat this part for now. With access:
-
-```bash
-python tools/benchmark_study.py results-realsv/ --realsv
-```
-
-Same datasets, seeds and protocol. Settings searched: variational and re-uploading
-classifiers: `n_layers` in 2, 4 and `learning_rate` in 0.05, 0.1; kitchen sinks:
-`n_episodes` in 10, 30 and `C` in 1, 10; aligned kernel: `C` in 1, 10 with 10 training
-iterations. The last grid is smaller than the others because training is slow.
-
-| dataset | SVC (RBF) | Variational (realsv) | Re-uploading (realsv) | Kitchen sinks (realsv) | Aligned kernel (realsv) |
-|---|---|---|---|---|---|
-| linearly_separable | 0.997 ± 0.007 | 0.989 ± 0.018 | 0.996 ± 0.010 | 0.994 ± 0.011 | **0.999 ± 0.004** |
-| two_curves | **0.819 ± 0.104** | 0.647 ± 0.115 | 0.692 ± 0.093 | 0.780 ± 0.105 | 0.651 ± 0.099 |
-| hidden_manifold | **0.970 ± 0.034** | 0.919 ± 0.058 | 0.953 ± 0.046 | 0.966 ± 0.033 | 0.935 ± 0.045 |
-| hyperplanes | 0.928 ± 0.034 | 0.863 ± 0.051 | 0.898 ± 0.048 | **0.935 ± 0.043** | 0.849 ± 0.096 |
-
-Against the RBF SVM, 10 of these 16 comparisons are significantly worse and none is
-significantly better (paired Wilcoxon, p < 0.05). The closest is quantum kitchen sinks,
-significantly worse only on `two_curves`; its higher mean on `hyperplanes` (+0.006) has
-p = 0.73. The aligned kernel, which trains feature scales to maximise kernel-target
-alignment, scored low on `two_curves` and `hyperplanes`: a higher alignment on the
-training data did not mean better predictions here.
-
 ## What you can and cannot conclude
 
 - **On these datasets no quantum kernel model is reliably better than a tuned RBF SVM.**

@@ -22,7 +22,11 @@ import optax
 import pennylane as qml
 from sklearn.preprocessing import MinMaxScaler
 
-from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.backends.pennylane_device import (
+    circuit_backend,
+    make_device,
+    qnode_settings,
+)
 from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.kernels.quantum_kernels import separable_kernel
 from qcml.models.quantum._base import QuantumClassifier
@@ -110,9 +114,11 @@ class SeparableVariationalClassifier(QuantumClassifier):
 
     def construct_model(self):
 
-        dev = make_device(self.dev_type, wires=1, backend=self.backend)
+        dev = make_device(self.dev_type, wires=1, backend=circuit_backend(self.backend))
 
-        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
+        @qml.qnode(
+            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+        )
         def single_qubit_circuit(weights, x):
             """
             To avoid using large state vectors we define the circuit for a single qubit and combine
@@ -143,7 +149,7 @@ class SeparableVariationalClassifier(QuantumClassifier):
                 )
             )
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             circuit = jax.jit(circuit)
         self.forward = jax.vmap(circuit, in_axes=(None, 0))
         self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
@@ -207,7 +213,7 @@ class SeparableVariationalClassifier(QuantumClassifier):
             y = jax.nn.relu(y)  # convert to 0,1
             return jnp.mean(optax.sigmoid_binary_cross_entropy(vals, y))
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             loss_fn = jax.jit(loss_fn)
         self.params_ = train(
             self,

@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import pickle
 import warnings
 
 import numpy as np
@@ -104,3 +105,35 @@ def test_one_quantum_model_quickly():
     np.testing.assert_allclose(
         on_backend.predict_proba(X), built_in.predict_proba(X), atol=1e-2
     )
+
+
+def test_the_pennylane_backend_trains_as_fast_as_no_backend():
+    # issue #25: it was 100 times slower, one circuit at a time
+    model = models.VanillaQNN(max_steps=2, batch_size=4, backend="pennylane")
+    X, y = _data("VanillaQNN")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)  # no warning about slowness
+        warnings.simplefilter("ignore", ConvergenceWarning)
+        want = clone(model).set_params(backend=None).fit(X, y).predict_proba(X)
+        model.fit(X, y)
+    assert model.circuit.device.name == "default.qubit"
+    np.testing.assert_allclose(model.predict_proba(X), want, atol=1e-12)
+
+
+def test_training_on_another_backend_warns_that_it_is_slow():
+    X, y = _data("VanillaQNN")
+    model = models.VanillaQNN(max_steps=1, batch_size=4, backend=Counting())
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ConvergenceWarning)
+        with pytest.warns(UserWarning, match="much slower"):
+            model.fit(X, y)
+
+
+def test_a_model_on_a_backend_device_can_be_pickled():
+    X, y = _data("SeparableKernelClassifier")
+    model = models.VanillaQNN(max_steps=1, batch_size=4, backend="qiskit")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        model.fit(X, y)
+    copy = pickle.loads(pickle.dumps(model))
+    np.testing.assert_allclose(copy.predict_proba(X), model.predict_proba(X))

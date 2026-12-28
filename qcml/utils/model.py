@@ -25,8 +25,13 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import optax
+from scipy.optimize import minimize_scalar
+from scipy.special import log_softmax, softmax
+from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.exceptions import ConvergenceWarning
+from sklearn.model_selection import cross_val_predict
 from sklearn.preprocessing import FunctionTransformer, MinMaxScaler
+from sklearn.svm import SVC
 from sklearn.utils import gen_batches
 
 logger = logging.getLogger(__name__)
@@ -80,6 +85,19 @@ def train(
             behaviour as scikit-learn estimators.
     """
 
+    backend = getattr(model, "backend", None)
+    if backend is not None:
+        from qcml.backends.pennylane_device import circuit_backend
+
+        if circuit_backend(backend) is not None:
+            warnings.warn(
+                f"Training on backend={backend!r} is much slower than without it "
+                "(about 100 times): circuits run one by one and every gradient "
+                "needs two more runs per parameter. Train without backend=, then "
+                "set it to predict, if you only need the result.",
+                UserWarning,
+                stacklevel=3,
+            )
     batch_size = model.batch_size if batch_size is None else batch_size
     batch_fn = get_batch if batch_fn is None else batch_fn
     max_vmap = model.max_vmap or batch_size  # None: the whole batch at once
@@ -331,36 +349,76 @@ def chunk_loss(loss_fn, max_vmap):
     return chunked_loss
 
 
-def svc_supports_probability_argument() -> bool:
-    """Whether ``SVC(probability=...)`` is still a regular (non-deprecated) option.
+class _PrecomputedProbabilitySVC(ClassifierMixin, BaseEstimator):
+    r"""SVC on a precomputed kernel, with probabilities that agree with it.
 
-    scikit-learn 1.9 deprecated it in favour of ``CalibratedClassifierCV``.
+    ``predict`` is the SVC's own decision. The probabilities are
+    :math:`\mathrm{softmax}(a\,d(x))` of its decision scores :math:`d` (for two
+    classes, the sigmoid of :math:`a f(x)`), where one slope :math:`a > 0` is
+    fitted to the scores of held-out samples (cross-validation). As :math:`a` is
+    positive and there is no offset, the most probable class is always the
+    predicted one. scikit-learn's calibration also fits an offset and may fit a
+    negative slope; on small data ``predict`` then returned the wrong labels.
     """
-    import inspect
 
-    from sklearn.svm import SVC
+    def __init__(self, C=1.0, random_state=None):
+        self.C = C
+        self.random_state = random_state
 
-    default = inspect.signature(SVC.__init__).parameters["probability"].default
-    return default is False
+    def __sklearn_tags__(self):
+        tags = super().__sklearn_tags__()
+        tags.input_tags.pairwise = True  # cross-validation splits rows and columns
+        return tags
 
-
-def _probabilistic_precomputed_svc(C=1.0, random_state=None):
-    """SVC on a precomputed kernel that also provides ``predict_proba``.
-
-    Uses ``SVC(probability=True)`` on older scikit-learn and the equivalent
-    ``CalibratedClassifierCV(SVC(), ensemble=False)`` (Platt scaling with
-    internal cross-validation) on scikit-learn >= 1.9.
-    """
-    from sklearn.svm import SVC
-
-    if svc_supports_probability_argument():
+    def _svc(self) -> SVC:
         return SVC(
-            kernel="precomputed", C=C, probability=True, random_state=random_state
+            kernel="precomputed",
+            C=self.C,
+            break_ties=True,  # more than two classes: predict the highest score
+            random_state=self.random_state,
         )
-    from sklearn.calibration import CalibratedClassifierCV
 
-    svc = SVC(kernel="precomputed", C=C, random_state=random_state)
-    return CalibratedClassifierCV(svc, ensemble=False)
+    def fit(self, K, y):
+        """Fit the SVC on the kernel matrix ``K``, then the slope."""
+        self.svc_ = self._svc().fit(K, y)
+        self.classes_ = self.svc_.classes_
+        self.n_features_in_ = self.svc_.n_features_in_
+        _, index, counts = np.unique(y, return_inverse=True, return_counts=True)
+        folds = min(5, int(counts.min()))
+        if folds >= 2:
+            held_out = cross_val_predict(
+                self._svc(), K, y, cv=folds, method="decision_function"
+            )
+        else:  # a class with one sample cannot be held out
+            held_out = self.svc_.decision_function(K)
+        scores = _class_scores(held_out)
+
+        def loss(log_slope):
+            log_p = log_softmax(np.exp(log_slope) * scores, axis=1)
+            return -log_p[np.arange(len(index)), index].mean()
+
+        best = minimize_scalar(loss, bounds=(np.log(1e-2), np.log(1e2)))
+        self.slope_ = float(np.exp(best.x))
+        return self
+
+    def decision_function(self, K):
+        """The SVC's decision scores."""
+        return self.svc_.decision_function(K)
+
+    def predict(self, K):
+        """The SVC's predicted classes."""
+        return self.svc_.predict(K)
+
+    def predict_proba(self, K):
+        """Probability of every class, one column per entry of ``classes_``."""
+        return softmax(self.slope_ * _class_scores(self.decision_function(K)), axis=1)
+
+
+def _class_scores(decision: np.ndarray) -> np.ndarray:
+    """One score per class; two classes have one value ``f``: ``(-f/2, f/2)``."""
+    if decision.ndim == 1:
+        return np.column_stack([-decision / 2, decision / 2])
+    return decision
 
 
 def input_scaler(rescale: bool):
@@ -401,7 +459,7 @@ def make_kernel_classifier(classifier=None, C=1.0, random_state=None):
     from sklearn.base import clone
 
     if classifier is None or classifier == "svc":
-        return _probabilistic_precomputed_svc(C=C, random_state=random_state)
+        return _PrecomputedProbabilitySVC(C=C, random_state=random_state)
     if classifier == "perceptron":
         from qcml.models.classical.kernel_perceptron import KernelPerceptron
 

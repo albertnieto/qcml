@@ -21,6 +21,8 @@ import numpy as np
 from sklearn.preprocessing import StandardScaler
 from sklearn.utils import check_random_state
 
+from qcml.data._checks import check_n_samples
+
 
 def fourier_series(t, coeffs, degree=5, noise=0.00, random_state=None):
     """Evaluate a truncated Fourier series at ``t`` and add Gaussian noise.
@@ -48,6 +50,7 @@ def fourier_series(t, coeffs, degree=5, noise=0.00, random_state=None):
     return res + rng.normal(loc=0, scale=noise)
 
 
+@check_n_samples
 def generate_two_curves(
     n_samples, n_features, degree, offset, noise, random_state=None
 ):

@@ -109,8 +109,24 @@ def noise_model_from_properties(
     Raises:
         ValueError: For missing values or unknown qubits.
     """
-    if not isinstance(properties, dict):
+    if isinstance(properties, str | Path):
         properties = json.loads(Path(properties).read_text(encoding="utf-8"))
+    if not isinstance(properties, dict) or not all(
+        isinstance(properties.get(key), list) for key in ("qubits", "gates")
+    ):
+        raise ValueError(
+            "properties must be backend properties: a dictionary (or JSON file) "
+            "with the lists 'qubits' and 'gates'"
+        )
+    try:
+        return _noise_model(properties, qubits, subtract_relaxation)
+    except (KeyError, TypeError, AttributeError) as error:
+        raise ValueError(
+            f"these backend properties have the wrong form: {error!r}"
+        ) from error
+
+
+def _noise_model(properties, qubits, subtract_relaxation) -> NoiseModel:
     chip = properties["qubits"]
     qubits = list(range(len(chip)) if qubits is None else qubits)
     if len(set(qubits)) != len(qubits) or any(

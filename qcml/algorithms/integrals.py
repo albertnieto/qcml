@@ -125,7 +125,12 @@ def _basis(number: int, name: str) -> list:
             f"the basis {name!r} for {_SYMBOLS[number - 1]} needs "
             "pip install 'qcml[chemistry]'"
         ) from error
-    data = basis_set_exchange.get_basis(name, elements=[number])
+    try:
+        data = basis_set_exchange.get_basis(name, elements=[number])
+    except KeyError as error:
+        raise ValueError(
+            f"no basis {name!r} for {_SYMBOLS[number - 1]}: {error.args[0]}"
+        ) from error
     element = data["elements"][str(number)]
     if "ecp_potentials" in element:
         raise ValueError(f"{name} replaces core electrons (ECP): not supported")
@@ -484,6 +489,8 @@ def molecule_integrals(
     positions = np.asarray([p for _, p in atoms], dtype=float)
     if positions.shape != (len(numbers), 3):
         raise ValueError("each atom needs a position (x, y, z)")
+    if not np.isfinite(positions).all():
+        raise ValueError(f"positions must be finite numbers, got {positions.tolist()}")
     repulsion = 0.0
     for i in range(len(numbers)):
         for j in range(i):

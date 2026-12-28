@@ -30,7 +30,7 @@ from qcml.backends import get_backend
 from qcml.backends.base import Backend, expectation_of_state
 from qcml.circuits import Circuit
 
-__all__ = ["BackendDevice", "make_device", "qnode_settings"]
+__all__ = ["BackendDevice", "circuit_backend", "make_device", "qnode_settings"]
 
 # PennyLane gate name -> qcml gate name, for gates with the same definition
 _SAME = {
@@ -269,6 +269,22 @@ class BackendDevice(qml.devices.Device):
             letters = "".join(word.get(w, "I") for w in self.wires)
             words.append((letters, float(np.real(coefficient))))
         return words
+
+
+def circuit_backend(backend):
+    """The ``backend`` a quantum model has to reach through :class:`BackendDevice`.
+
+    ``None`` for qcml's own PennyLane backend: that is the simulator a model uses
+    without a backend, where JAX compiles the circuits and their gradients. A
+    :class:`BackendDevice` runs them one by one, about 100 times slower.
+    """
+    if backend == "pennylane":
+        return None
+    if isinstance(backend, Backend) and type(backend).__module__ == (
+        "qcml.backends.pennylane"
+    ):
+        return None
+    return backend
 
 
 def make_device(dev_type: str, wires, backend=None, **kwargs):

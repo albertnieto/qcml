@@ -20,7 +20,11 @@ import optax
 import pennylane as qml
 from sklearn.preprocessing import MinMaxScaler
 
-from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.backends.pennylane_device import (
+    circuit_backend,
+    make_device,
+    qnode_settings,
+)
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -111,9 +115,13 @@ class IQPVariationalClassifier(QuantumClassifier):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def construct_model(self):
-        dev = make_device(self.dev_type, wires=self.n_qubits_, backend=self.backend)
+        dev = make_device(
+            self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
+        )
 
-        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
+        @qml.qnode(
+            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+        )
         def circuit(params, x):
             """
             The variational circuit from the plots. Uses an IQP data embedding.
@@ -127,7 +135,7 @@ class IQPVariationalClassifier(QuantumClassifier):
 
         self.circuit = circuit
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             circuit = jax.jit(circuit)
         self.forward = jax.vmap(circuit, in_axes=(None, 0))
         self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
@@ -189,7 +197,7 @@ class IQPVariationalClassifier(QuantumClassifier):
             probs = (1 - expvals * y) / 2  # the probs of incorrect classification
             return jnp.mean(probs)
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             loss_fn = jax.jit(loss_fn)
         self.params_ = train(
             self,

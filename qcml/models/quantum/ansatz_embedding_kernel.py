@@ -20,7 +20,11 @@ import jax.numpy as jnp
 import numpy as np
 import pennylane as qml
 
-from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.backends.pennylane_device import (
+    circuit_backend,
+    make_device,
+    qnode_settings,
+)
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn, input_scaler, make_kernel_classifier
@@ -140,10 +144,14 @@ class AnsatzEmbeddingKernel(QuantumClassifier):
 
         num_wires = self.n_qubits_
 
-        dev = make_device(self.dev_type, wires=num_wires, backend=self.backend)
+        dev = make_device(
+            self.dev_type, wires=num_wires, backend=circuit_backend(self.backend)
+        )
         wires = dev.wires.tolist()
 
-        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
+        @qml.qnode(
+            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+        )
         def kernel_circuit(x):
             params = self.ansatz_params_
             ansatz(x[: self.n_qubits_], params, wires=wires)
@@ -153,7 +161,7 @@ class AnsatzEmbeddingKernel(QuantumClassifier):
 
         self.circuit = kernel_circuit
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             kernel_circuit = jax.jit(kernel_circuit)
         return kernel_circuit
 

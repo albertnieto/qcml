@@ -81,6 +81,7 @@ import pennylane as qml
 
 from qcml.backends import get_backend
 from qcml.backends.base import expectation_of_state
+from qcml.backends.pennylane_device import circuit_backend
 from qcml.kernels import feature_maps
 from qcml.kernels._shapes import pairwise
 
@@ -256,7 +257,7 @@ def _separable_states_fn(encoding_layers: int) -> Callable:
 
 
 def _separable_gram(X1, X2, encoding_layers: int = 1, scale: float = 1.0, backend=None):
-    if backend is not None:
+    if circuit_backend(backend) is not None:
         return _backend_gram(
             backend,
             lambda x: feature_maps.separable_circuit(x, int(encoding_layers)),
@@ -337,7 +338,7 @@ def _angle_states_fn(rotation: str) -> Callable:
 
 def _angle_gram(X1, X2, rotation: str = "Y", scale: float = 1.0, backend=None):
     states_fn = _angle_states_fn(rotation)  # also checks the rotation
-    if backend is not None:
+    if circuit_backend(backend) is not None:
         return _backend_gram(
             backend,
             lambda x: feature_maps.angle_circuit(x, rotation),
@@ -423,7 +424,7 @@ def _amplitude_gram(
 ):
     states1 = _amplitude_states(X1, pad_with, normalize)
     states2 = _amplitude_states(X2, pad_with, normalize)
-    if backend is not None:
+    if circuit_backend(backend) is not None:
         return _backend_gram(backend, feature_maps.amplitude_circuit, states1, states2)
     return (states1 @ states2.T) ** 2
 
@@ -530,7 +531,7 @@ def _iqp_gram(
     backend=None,
 ):
     X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
-    if backend is not None:
+    if circuit_backend(backend) is not None:
         if feature_map not in _IQP_FEATURE_MAPS:
             raise ValueError(
                 f"Unknown feature_map {feature_map!r}. "
@@ -780,7 +781,7 @@ def _pauli_gram(
 ):
     X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
     paulis = (paulis,) if isinstance(paulis, str) else tuple(paulis)
-    if backend is not None:
+    if circuit_backend(backend) is not None:
         for pauli in paulis:
             if not pauli or set(pauli) - set("XYZ"):
                 raise ValueError(f"A Pauli string uses only X, Y and Z, got {pauli!r}.")
@@ -998,7 +999,7 @@ def _hardware_efficient_gram(
     states_fn = _hardware_efficient_states_fn(
         X1.shape[1], int(layers), tuple(rotations), entangler, entanglement
     )
-    if backend is not None:
+    if circuit_backend(backend) is not None:
         n = X1.shape[1]
         pairs = _qubit_groups(n, 2, entanglement) if n > 1 else []
         return _backend_gram(
@@ -1115,7 +1116,7 @@ def _covariant_gram(
     states_fn = _covariant_states_fn(
         n_qubits, tuple(map(tuple, edges)), float(fiducial_angle)
     )  # also checks the edges
-    if backend is not None:
+    if circuit_backend(backend) is not None:
         return _backend_gram(
             backend,
             lambda x: feature_maps.covariant_circuit(x, edges, float(fiducial_angle)),
@@ -1411,7 +1412,7 @@ def projected_quantum_features(
         int(subsystem),
         groups,
     )
-    if backend is not None:
+    if circuit_backend(backend) is not None:
         return _pqk_backend_features(
             backend,
             X,

@@ -325,6 +325,10 @@ dozen samples) the first rounds are too small to judge, and the chosen settings
 can be clearly worse than the full grid's. Compare both on a small case, and say
 which search you used. `budget=` (try only some combinations, picked at random) works with both.
 
+With very small datasets, halving uses the full grid when there are too few
+samples for a first round, and a number of neighbours larger than a training
+fold is left out of the grid (`n_settings` shows how many were tried).
+
 ## What a score costs
 
 `cost=True` adds what each run needed, so a small gain in score can be weighed

@@ -19,7 +19,11 @@ import numpy as np
 import optax
 import pennylane as qml
 
-from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.backends.pennylane_device import (
+    circuit_backend,
+    make_device,
+    qnode_settings,
+)
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -126,9 +130,13 @@ class CircuitCentricClassifier(QuantumClassifier):
 
     def construct_model(self):
 
-        dev = make_device(self.dev_type, wires=self.n_qubits_, backend=self.backend)
+        dev = make_device(
+            self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
+        )
 
-        @qml.qnode(dev, **qnode_settings(self.qnode_kwargs, self.backend))
+        @qml.qnode(
+            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+        )
         def circuit(params, x):
             # classically compute the copies of inputs
             # since AmplitudeEmbedding cannot be called
@@ -143,13 +151,13 @@ class CircuitCentricClassifier(QuantumClassifier):
 
         self.circuit = circuit
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             circuit = jax.jit(circuit)
 
         def circuit_plus_bias(params, x):
             return circuit(params, x) + params["b"]
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             circuit_plus_bias = jax.jit(circuit_plus_bias)
         self.forward = jax.vmap(circuit_plus_bias, in_axes=(None, 0))
         self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
@@ -211,7 +219,7 @@ class CircuitCentricClassifier(QuantumClassifier):
             )  # jnp.stack([self.forward(params, x) for x in X])
             return jnp.mean(optax.l2_loss(pred, y))
 
-        if self.jit and self.backend is None:
+        if self.jit and circuit_backend(self.backend) is None:
             loss_fn = jax.jit(loss_fn)
         self.params_ = train(
             self,

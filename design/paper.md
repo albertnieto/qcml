@@ -79,7 +79,7 @@ Slow results in M3 are reported too.
 - The 0.3 release. The paper describes one released version, with its own Zenodo DOI.
 - A `paper/` folder: LaTeX text, one script per measurement, small result tables, and one
   command that rebuilds every table and figure. Large outputs are not committed.
-- Results in the paper use only public software, so realsv is mentioned only as planned.
+- Results in the paper use only public software.
 - After arXiv accepts: put the paper in `CITATION.cff` (`preferred-citation`), the README
   and the docs. Keep the Zenodo DOI for exact versions.
 
