@@ -63,6 +63,7 @@ qcml/
                           _matrix.py (shared by the backends that use qcml's matrices),
                           pennylane_device.py (runs the quantum models on any backend)
   qml/                    re-exports qcml.kernels and qcml.models
+  _validation.py          shared input checks (kernels, model settings, generators)
   noise.py, lindblad.py, calibration.py, noise_learning.py, measurement.py, shadows.py, mitigation.py, tomography.py
                           measurement tools (backends/density.py simulates noise exactly,
                           trajectories.py with random runs, leakage.py with 3 levels)
@@ -107,7 +108,9 @@ tools/                    developer scripts, not shipped in the wheel
    vectors of shape `(n_features,)` and returns a scalar; two matrices give the
    Gram matrix `(n1, n2)`, which `SVC(kernel=...)` needs. Classical kernels use
    `sum(..., axis=-1)` (not `np.dot` / plain `sum`) so batched inputs
-   `(..., n_features)` broadcast, and are wrapped in `check_inputs`; quantum
+   `(..., n_features)` broadcast, and are wrapped in `check_inputs`, which lets
+   users pass vectors and matrices only (qcml itself stacks arrays inside
+   `allow_batches()` to build tables); quantum
    kernels go through `qcml.kernels._shapes.pairwise`.
 2. **Every classical kernel exists in all three backends with the same
    signature and the same maths.** Add a test case in

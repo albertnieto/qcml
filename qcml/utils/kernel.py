@@ -19,6 +19,8 @@ import jax.numpy as jnp
 import numpy as np
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
+from qcml._validation import allow_batches
+
 logger = logging.getLogger(__name__)
 
 
@@ -117,10 +119,13 @@ def _blocked_broadcast_gram(X1, X2, kernel_func, block_size=100, **kernel_params
     qcml kernels reduce over the last axis, so ``k(X1[:, None, :], X2[None])``
     returns the whole ``(n1, n2)`` block in one call, on any backend.
     """
-    rows = [
-        kernel_func(X1[i : i + block_size, None, :], X2[None, :, :], **kernel_params)
-        for i in range(0, X1.shape[0], block_size)
-    ]
+    with allow_batches():
+        rows = [
+            kernel_func(
+                X1[i : i + block_size, None, :], X2[None, :, :], **kernel_params
+            )
+            for i in range(0, X1.shape[0], block_size)
+        ]
     if all(isinstance(r, np.ndarray) for r in rows):
         return np.concatenate(rows, axis=0)
     if type(rows[0]).__module__.startswith("torch"):

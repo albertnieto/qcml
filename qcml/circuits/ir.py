@@ -35,6 +35,7 @@ from typing import Any
 
 import numpy as np
 
+from qcml._validation import check_count
 from qcml.circuits.classical import bits_used
 
 __all__ = ["GATES", "Circuit", "Parameter"]
@@ -374,8 +375,7 @@ class Circuit:
     gates: Sequence[tuple] = ()
 
     def __post_init__(self) -> None:
-        if self.n_qubits < 1:
-            raise ValueError(f"n_qubits must be at least 1, got {self.n_qubits}")
+        check_count("n_qubits", self.n_qubits)
         checked = _checked(self.gates, self.n_qubits, True)
         object.__setattr__(self, "gates", checked)
 

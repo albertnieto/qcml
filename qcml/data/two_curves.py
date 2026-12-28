@@ -21,7 +21,7 @@ import numpy as np
 from sklearn.preprocessing import StandardScaler
 from sklearn.utils import check_random_state
 
-from qcml.data._checks import check_n_samples
+from qcml._validation import check_generator
 
 
 def fourier_series(t, coeffs, degree=5, noise=0.00, random_state=None):
@@ -50,7 +50,7 @@ def fourier_series(t, coeffs, degree=5, noise=0.00, random_state=None):
     return res + rng.normal(loc=0, scale=noise)
 
 
-@check_n_samples
+@check_generator
 def generate_two_curves(
     n_samples, n_features, degree, offset, noise, random_state=None
 ):

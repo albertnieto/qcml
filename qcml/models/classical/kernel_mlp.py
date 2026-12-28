@@ -28,6 +28,7 @@ from sklearn.utils import check_array, check_X_y
 from sklearn.utils.multiclass import check_classification_targets
 from sklearn.utils.validation import check_is_fitted
 
+from qcml._validation import check_parameters
 from qcml.kernels.classical import rbf_kernel
 
 logger = logging.getLogger(__name__)
@@ -213,6 +214,7 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
 
     def fit(self, X_train, y_train):
         # Train on class indices 0..k-1, whatever the labels are (e.g. -1 and 1).
+        check_parameters(self)
         vars(self).pop("state", None)
         X_train, y_train = check_X_y(X_train, y_train, dtype=[np.float64, np.float32])
         check_classification_targets(y_train)

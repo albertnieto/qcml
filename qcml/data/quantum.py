@@ -43,7 +43,7 @@ __all__ = [
     "generate_labeling_cosets",
 ]
 
-from qcml.data._checks import check_n_samples
+from qcml._validation import check_generator
 
 _MAX_QUBITS = 10
 
@@ -85,7 +85,7 @@ def _haar_unitary(dim: int, rng) -> np.ndarray:
     return Q * (np.diagonal(R) / np.abs(np.diagonal(R)))
 
 
-@check_n_samples
+@check_generator
 def generate_adhoc(n_samples, n_features=2, gap=0.3, random_state=None, unitary=None):
     r"""The "ad hoc" data of Havlíček et al. (2019).
 
@@ -174,7 +174,7 @@ def _to_bits(values: np.ndarray, width: int) -> np.ndarray:
     return (values[:, None] >> np.arange(width - 1, -1, -1)) & 1
 
 
-@check_n_samples
+@check_generator
 def generate_discrete_log(n_samples, p=8191, generator=17, s=None, random_state=None):
     r"""The discrete logarithm data of Liu, Arunachalam and Temme (2021).
 
@@ -327,7 +327,7 @@ def engineered_labels(K_classical, K_quantum, regularization=0.01):
     return y, {"g": g_values[best], "kernel": best, "targets": targets}
 
 
-@check_n_samples
+@check_generator
 def generate_engineered(
     n_samples,
     n_features=4,
@@ -384,7 +384,7 @@ def generate_engineered(
 # --------------------------------------------------------------------------- #
 
 
-@check_n_samples
+@check_generator
 def generate_ising_phases(
     n_samples, n_spins=6, disorder=0.3, margin=0.2, random_state=None
 ):
@@ -461,7 +461,7 @@ _PAULIS = (
 )
 
 
-@check_n_samples
+@check_generator
 def generate_entanglement(n_samples, random_state=None):
     r"""Is a state of two qubits entangled?
 
@@ -507,7 +507,7 @@ def generate_entanglement(n_samples, random_state=None):
     return X[order], y[order]
 
 
-@check_n_samples
+@check_generator
 def generate_ising_energy(n_samples, n_spins=6, random_state=None):
     r"""The ground state energy of a spin chain (a regression task).
 
@@ -553,7 +553,7 @@ def generate_ising_energy(n_samples, n_spins=6, random_state=None):
     return X, y
 
 
-@check_n_samples
+@check_generator
 def generate_labeling_cosets(
     n_samples, n_features=4, noise=0.1, edges=None, random_state=None
 ):

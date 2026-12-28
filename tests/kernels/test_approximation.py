@@ -43,7 +43,7 @@ def X(rng):
 
 
 def _exact(kernel, A, B, **params):
-    return np.asarray(kernel(A[:, None, :], B[None, :, :], **params))
+    return np.asarray(kernel(A, B, **params))
 
 
 @pytest.mark.parametrize(

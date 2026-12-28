@@ -36,10 +36,10 @@ __all__ = [
 ]
 
 
-from qcml.data._checks import check_n_samples
+from qcml._validation import check_generator
 
 
-@check_n_samples
+@check_generator
 def generate_sine(n_samples, frequency=2.0, noise=0.05, random_state=None):
     """``y = sin(frequency * x) + noise`` with ``x`` uniform in ``[-2, 2]``.
 
@@ -62,7 +62,7 @@ def generate_sine(n_samples, frequency=2.0, noise=0.05, random_state=None):
     return X, np.sin(frequency * X[:, 0]) + noise * rng.normal(size=n_samples)
 
 
-@check_n_samples
+@check_generator
 def generate_linear_regression(n_samples, n_features=4, noise=1.0, random_state=None):
     """A random linear function plus noise (scikit-learn's ``make_regression``).
 
@@ -87,7 +87,7 @@ def generate_linear_regression(n_samples, n_features=4, noise=1.0, random_state=
     )
 
 
-@check_n_samples
+@check_generator
 def generate_friedman1(n_samples, n_features=5, noise=1.0, random_state=None):
     """Friedman's first problem; features after the fifth do nothing.
 
@@ -108,7 +108,7 @@ def generate_friedman1(n_samples, n_features=5, noise=1.0, random_state=None):
     )
 
 
-@check_n_samples
+@check_generator
 def generate_friedman2(n_samples, noise=0.0, random_state=None):
     """Friedman's second problem: 4 features with very different sizes.
 
@@ -125,7 +125,7 @@ def generate_friedman2(n_samples, noise=0.0, random_state=None):
     return datasets.make_friedman2(n_samples, noise=noise, random_state=random_state)
 
 
-@check_n_samples
+@check_generator
 def generate_friedman3(n_samples, noise=0.0, random_state=None):
     """Friedman's third problem: ``y = arctan((x2 x3 - 1 / (x2 x4)) / x1) + noise``.
 

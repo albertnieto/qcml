@@ -24,7 +24,7 @@ from __future__ import annotations
 import numpy as np
 from sklearn.utils import check_random_state
 
-from qcml.data._checks import check_n_samples
+from qcml._validation import check_generator
 
 
 def neural_net(x, W, v):
@@ -48,7 +48,7 @@ def nonlinearity(X, biases):
     return np.tanh(X - biases)
 
 
-@check_n_samples
+@check_generator
 def generate_hidden_manifold_model(
     n_samples, n_features, manifold_dimension, random_state=None
 ):
