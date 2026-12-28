@@ -35,6 +35,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Changed
 
+- Training on a backend is several times faster: a model's circuit is recorded
+  once and only its angles are computed again (`VanillaQNN` on Qulacs, 20 steps:
+  42 s before, 8 s after, same results) (#28). It is still much slower than
+  training without a backend.
 - Quantum kernel matrices are faster, with the same values up to rounding: when
   both data sets are the same, each point is simulated once instead of twice, and
   the Z and ZZ feature maps compute all their phases together (about 20 times

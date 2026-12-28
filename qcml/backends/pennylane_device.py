@@ -276,7 +276,7 @@ def circuit_backend(backend):
 
     ``None`` for qcml's own PennyLane backend: that is the simulator a model uses
     without a backend, where JAX compiles the circuits and their gradients. A
-    :class:`BackendDevice` runs them one by one, about 100 times slower.
+    :class:`BackendDevice` gets each gradient from extra runs, which is much slower.
     """
     if backend == "pennylane":
         return None

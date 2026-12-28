@@ -92,8 +92,8 @@ def train(
         if circuit_backend(backend) is not None:
             warnings.warn(
                 f"Training on backend={backend!r} is much slower than without it "
-                "(about 100 times): circuits run one by one and every gradient "
-                "needs two more runs per parameter. Train without backend=, then "
+                "(often 10 times or more): every gradient needs two more circuit "
+                "runs per parameter. Train without backend=, then "
                 "set it to predict, if you only need the result.",
                 UserWarning,
                 stacklevel=3,
