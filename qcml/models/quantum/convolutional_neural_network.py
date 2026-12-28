@@ -82,7 +82,7 @@ class ConvolutionalNeuralNetwork(QuantumClassifier):
     Args:
         kernel_shape (int): the shape of the kernel used in the CNN. e.g. kernel_shape=3 uses a 3x3 filter
         output_channels (list[int]): Two integers specifying the output sizes of the convolutional layers
-            in the CNN. Defaults to [32, 62].
+            in the CNN. Defaults to (32, 64).
         learning_rate (float): Initial learning rate for training.
         max_steps (int): Maximum number of training steps. A warning will be raised if training did not converge.
         convergence_interval (int): The number of loss values to consider to decide convergence.
@@ -107,7 +107,7 @@ class ConvolutionalNeuralNetwork(QuantumClassifier):
     def __init__(
         self,
         kernel_shape=3,
-        output_channels=[32, 64],
+        output_channels=(32, 64),
         learning_rate=0.001,
         convergence_interval=200,
         max_steps=10000,
@@ -128,15 +128,10 @@ class ConvolutionalNeuralNetwork(QuantumClassifier):
         self.batch_size = batch_size
         self.random_state = random_state
 
-        if max_vmap is None:
-            self.max_vmap = self.batch_size
-        else:
-            self.max_vmap = max_vmap
+        self.max_vmap = max_vmap
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
-        self.params_ = None  # Dictionary containing the trainable parameters
-        self.scaler = None  # data scaler will be fitted on training data
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))

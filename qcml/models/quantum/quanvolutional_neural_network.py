@@ -128,6 +128,9 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
     def _rebuild(self):
         self._build_layers()
 
+    #: Used when ``qnode_kwargs`` is None.
+    _qnode_defaults = {"interface": "jax-jit"}
+
     def __init__(
         self,
         qkernel_shape=2,
@@ -136,7 +139,7 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
         rand_rot=20,
         threshold=0.0,
         kernel_shape=3,
-        output_channels=[32, 64],
+        output_channels=(32, 64),
         max_vmap=None,
         jit=True,
         learning_rate=0.001,
@@ -146,7 +149,7 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
         random_state=42,
         scaling=1.0,
         dev_type="default.qubit",
-        qnode_kwargs={"interface": "jax-jit"},
+        qnode_kwargs=None,
         backend=None,
     ):
         # attributes that do not depend on data
@@ -168,16 +171,10 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
         self.scaling = scaling
         self.random_state = random_state
 
-        if max_vmap is None:
-            self.max_vmap = self.batch_size
-        else:
-            self.max_vmap = max_vmap
+        self.max_vmap = max_vmap
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
-        self.params_ = None  # Dictionary containing the trainable parameters
-        self.scaler = None  # data scaler will be fitted on training data
-        self.circuit = None
         self.backend = backend
 
     def generate_key(self):
@@ -204,7 +201,10 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
         )
 
         @qml.qnode(
-            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+            dev,
+            **qnode_settings(
+                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
+            ),
         )
         def circuit(x):
             """
@@ -221,7 +221,9 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
 
         if self.jit and circuit_backend(self.backend) is None:
             circuit = jax.jit(circuit)
-        circuit = chunk_vmapped_fn(jax.vmap(circuit, in_axes=(0)), 0, self.max_vmap)
+        circuit = chunk_vmapped_fn(
+            jax.vmap(circuit, in_axes=(0)), 0, self.max_vmap or self.batch_size
+        )
         return circuit
 
     def construct_quanvolutional_layer(self):
@@ -329,7 +331,7 @@ class QuanvolutionalNeuralNetwork(QuantumClassifier):
     def _build_layers(self):
         self.quanv_layer = self.construct_quanvolutional_layer()
         self.batched_quanv_layer = chunk_vmapped_fn(
-            jax.vmap(self.quanv_layer, in_axes=(0)), 0, self.max_vmap
+            jax.vmap(self.quanv_layer, in_axes=(0)), 0, self.max_vmap or self.batch_size
         )
         self.cnn = construct_cnn(self.output_channels, self.kernel_shape)
 

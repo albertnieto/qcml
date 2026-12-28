@@ -101,6 +101,9 @@ class QuantumMetricLearner(QuantumClassifier):
 
     """
 
+    #: Used when ``qnode_kwargs`` is None.
+    _qnode_defaults = {"interface": "jax-jit"}
+
     def __init__(
         self,
         n_layers=3,
@@ -114,7 +117,7 @@ class QuantumMetricLearner(QuantumClassifier):
         random_state=42,
         scaling=1.0,
         dev_type="default.qubit",
-        qnode_kwargs={"interface": "jax-jit"},
+        qnode_kwargs=None,
         backend=None,
     ):
         # attributes that do not depend on data
@@ -130,18 +133,10 @@ class QuantumMetricLearner(QuantumClassifier):
         self.scaling = scaling
         self.random_state = random_state
 
-        if max_vmap is None:
-            self.max_vmap = self.batch_size
-        else:
-            self.max_vmap = max_vmap
+        self.max_vmap = max_vmap
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
-        self.params_ = None  # Dictionary containing the trainable parameters
-        self.n_qubits_ = None
-        self.n_features_ = None
-        self.scaler = None  # data scaler will be fitted on training data
-        self.circuit = None
         self.backend = backend
 
     def generate_key(self):
@@ -154,7 +149,10 @@ class QuantumMetricLearner(QuantumClassifier):
         wires = range(self.n_qubits_)
 
         @qml.qnode(
-            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+            dev,
+            **qnode_settings(
+                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
+            ),
         )
         def circuit(params, x1, x2):
             qml.QAOAEmbedding(features=x1, weights=params["weights"], wires=wires)
@@ -170,7 +168,9 @@ class QuantumMetricLearner(QuantumClassifier):
         if self.jit and circuit_backend(self.backend) is None:
             circuit = jax.jit(circuit)
         overlaps = jax.vmap(circuit, in_axes=(None, 0, 0))
-        chunked_overlaps = chunk_vmapped_fn(overlaps, start=1, max_vmap=self.max_vmap)
+        chunked_overlaps = chunk_vmapped_fn(
+            overlaps, start=1, max_vmap=self.max_vmap or self.batch_size
+        )
 
         def model(params, X1=None, X2=None):
             res = overlaps(params, X1, X2)
