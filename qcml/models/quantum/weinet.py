@@ -21,12 +21,12 @@ import numpy as np
 import optax
 import pennylane as qml
 
-from qcml.backends.recorded import model_qnode
 from qcml.backends.pennylane_device import (
     circuit_backend,
     make_device,
     qnode_settings,
 )
+from qcml.backends.recorded import model_qnode
 from qcml.models.quantum._base import QuantumClassifier, image_size
 from qcml.utils.model import chunk_vmapped_fn, train
 
