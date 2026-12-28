@@ -47,6 +47,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Changed
 
+- Training on a backend is several times faster: a model's circuit is recorded
+  once and only its angles are computed again (`VanillaQNN` on Qulacs, 20 steps:
+  42 s before, 8 to 12 s after, same results) (#28). It is still much slower than
+  training without a backend.
 - `KernelMLPClassifier.fit` takes `X, y` (was `X_train, y_train`); what it learns
   is in `state_` and `model_` (was `state` and `model`) (#36).
 - The default of `qnode_kwargs` is `None`, meaning the same settings as before;

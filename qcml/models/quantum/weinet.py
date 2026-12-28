@@ -26,6 +26,7 @@ from qcml.backends.pennylane_device import (
     make_device,
     qnode_settings,
 )
+from qcml.backends.recorded import model_qnode
 from qcml.models.quantum._base import QuantumClassifier, image_size
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -191,7 +192,7 @@ class WeiNet(QuantumClassifier):
             # Build each circuit in its own scope so it keeps its own (nu, mu).
             # A closure inside the loop would see only the last values (2, 2),
             # which made all nine filters identical.
-            @qml.qnode(
+            @model_qnode(
                 dev,
                 **qnode_settings(
                     self.qnode_kwargs or self._qnode_defaults,

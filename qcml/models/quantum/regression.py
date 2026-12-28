@@ -38,6 +38,7 @@ from qcml.backends.pennylane_device import (
     make_device,
     qnode_settings,
 )
+from qcml.backends.recorded import model_qnode
 from qcml.kernels import quantum_kernels
 from qcml.models.classical.kernel_models import (
     GaussianProcessCustom,
@@ -282,7 +283,7 @@ class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
         n = self._n_qubits()
         dev = make_device(self.dev_type, wires=n, backend=circuit_backend(self.backend))
 
-        @qml.qnode(
+        @model_qnode(
             dev, **qnode_settings({"interface": "jax"}, circuit_backend(self.backend))
         )
         def circuit(weights, x):

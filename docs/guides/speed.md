@@ -29,23 +29,32 @@ rough: on the same computer they changed by up to 1.5 times between runs.
 |---|---|---|---|---|---|
 | kernel matrix | 0.001 | 0.009 | 0.054 | 0.080 | 0.121 |
 | fit a kernel model | 0.014 | 0.026 | 0.104 | 0.154 | 0.264 |
-| fit a trained model (2 steps) | 2.6 to 3.6 | 4.5 | 6.1 | 12 | 16 |
+| fit a trained model (2 steps) | 3.5 to 4.1 | 2.1 | 4.5 | 12 | 15 |
 
 ## Why some choices are slow
 
 **Training on any backend other than PennyLane.** Without a backend, JAX
 compiles the whole circuit and gets all gradients in one pass. A backend cannot
-be compiled that way, so:
+be compiled that way, so each gradient needs two more circuit runs per trained
+angle (the *parameter-shift rule*).
 
-1. each gradient needs two more circuit runs per trained angle (the
-   *parameter-shift rule*);
-2. the circuits run one at a time, and for each one PennyLane builds and
-   converts a new circuit object. In a measured run of 5 training steps this
-   took about half of the time; the simulator itself took about a tenth.
+qcml records a model's circuit once and afterwards only computes its angles, so
+the time goes into running circuits, not into building them. Measured with
+`VanillaQNN` on 4 qubits, batches of 8:
 
-The difference grows with the number of angles and training steps (up to about
-100 times). qcml warns when you train this way. A backend that only predicts, or
+| training | without a backend | `"qulacs"` | `"qiskit"` |
+|---|---|---|---|
+| 20 steps | 4 to 5 s | 9 to 12 s | 37 to 42 s |
+| 120 steps | 3 to 4 s | 44 to 48 s | about 210 s |
+
+(Short runs without a backend are mostly the time to compile.) The simulators
+differ: Qulacs is fast, Cirq and QuTiP take most of their time inside the
+simulator. qcml warns when you train this way. A backend that only predicts, or
 that runs a quantum kernel model, does not have this cost.
+
+Some circuits cannot be recorded and are built again for every run: gates that
+take a whole array (`AmplitudeEmbedding`, used by two models), sampling, and
+hardware backends.
 
 **Kernels on an added backend** run one circuit per data point. That is fast
 enough for most data; the built-in path computes all points in one batch.

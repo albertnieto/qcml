@@ -25,6 +25,7 @@ from qcml.backends.pennylane_device import (
     make_device,
     qnode_settings,
 )
+from qcml.backends.recorded import model_qnode
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn, train
@@ -117,8 +118,9 @@ class DressedQuantumCircuitClassifier(QuantumClassifier):
             self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
         )
 
-        @qml.qnode(
+        @model_qnode(
             dev,
+            data_gradient=True,  # x comes out of a trained network
             **qnode_settings(
                 self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
             ),
@@ -336,8 +338,9 @@ class DressedQuantumCircuitClassifierSeparable(DressedQuantumCircuitClassifier):
             self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
         )
 
-        @qml.qnode(
+        @model_qnode(
             dev,
+            data_gradient=True,  # x comes out of a trained network
             **qnode_settings(
                 self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
             ),

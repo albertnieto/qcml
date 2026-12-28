@@ -27,6 +27,7 @@ from qcml.backends.pennylane_device import (
     make_device,
     qnode_settings,
 )
+from qcml.backends.recorded import model_qnode
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -148,7 +149,7 @@ class QuantumMetricLearner(QuantumClassifier):
         )
         wires = range(self.n_qubits_)
 
-        @qml.qnode(
+        @model_qnode(
             dev,
             **qnode_settings(
                 self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)

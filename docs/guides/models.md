@@ -286,8 +286,8 @@ A **backend** is the library that runs a circuit. Every quantum model takes
 learns the same as without it.
 
 `"pennylane"` is the simulator a model uses anyway, so it runs just as fast. On
-every other backend **training is much slower** (about 100 times): circuits run
-one at a time, and each gradient takes two more runs per trainable angle. The
+every other backend **training is much slower** (10 to 60 times in a measurement,
+see [Speed](speed.md)): each gradient takes two more runs per trainable angle. The
 model warns about it. Quantum kernel models train no angles, so this does not
 concern them.
 
