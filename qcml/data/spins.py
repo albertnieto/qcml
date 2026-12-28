@@ -26,10 +26,10 @@ from sklearn.utils import check_random_state
 __all__ = ["generate_spin_blobs", "generate_8blobs", "generate_ising"]
 
 
-from qcml.data._checks import check_n_samples
+from qcml._validation import check_generator
 
 
-@check_n_samples
+@check_generator
 def generate_spin_blobs(
     n_samples,
     n_spins,
@@ -109,7 +109,7 @@ def _eight_peaks() -> np.ndarray:
     )
 
 
-@check_n_samples
+@check_generator
 def generate_8blobs(n_samples, p=0.01, random_state=None):
     """:func:`generate_spin_blobs` with eight fixed 4 x 4 pictures as peaks.
 
@@ -127,7 +127,7 @@ def generate_8blobs(n_samples, p=0.01, random_state=None):
     )
 
 
-@check_n_samples
+@check_generator
 def generate_ising(
     n_samples, J, b, T, n_warmup=1000, thinning=1, random_state=None
 ) -> tuple[np.ndarray, None]:

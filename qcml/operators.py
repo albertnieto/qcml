@@ -20,6 +20,8 @@ from collections.abc import Iterable, Iterator
 
 import numpy as np
 
+from qcml._validation import check_finite
+
 __all__ = ["PauliSum"]
 
 _MATRIX_LIMIT = 14  # a full matrix above this no longer fits in memory
@@ -62,6 +64,7 @@ class PauliSum:
                 )
             if np.imag(coefficient) != 0:
                 raise ValueError(f"coefficients must be real, got {coefficient!r}")
+            check_finite(f"the coefficient of {word!r}", coefficient)
             total[word] = total.get(word, 0.0) + float(np.real(coefficient))
         if not n_qubits:
             raise ValueError("an empty PauliSum needs n_qubits")

@@ -156,7 +156,7 @@ SVC(kernel=rbf_kernel)
 ```
 
 If you write your own classical kernel, reduce over the last axis
-(`sum(..., axis=-1)`), so that it works on batches too.
+(`sum(..., axis=-1)`), so that qcml can build whole tables with it.
 
 ## Using a kernel in a model
 

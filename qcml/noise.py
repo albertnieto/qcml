@@ -31,6 +31,7 @@ from itertools import product
 
 import numpy as np
 
+from qcml._validation import check_finite
 from qcml.circuits.ir import GATES
 
 __all__ = [
@@ -426,6 +427,8 @@ class NoiseModel:
             value = getattr(self, name)
             if value is not None:
                 _probability(name, value)
+        for name in ("two_qubit_zz", "detuning"):
+            check_finite(name, getattr(self, name))
         for name in ("readout", "t1", "t2"):
             value = getattr(self, name)
             if isinstance(value, _LISTS):

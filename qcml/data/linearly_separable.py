@@ -20,10 +20,10 @@ from __future__ import annotations
 import numpy as np
 from sklearn.utils import check_random_state
 
-from qcml.data._checks import check_n_samples
+from qcml._validation import check_generator
 
 
-@check_n_samples
+@check_generator
 def generate_linearly_separable(n_samples, n_features, margin, random_state=None):
     """Generate the "linearly separable" dataset.
 

@@ -79,6 +79,7 @@ import jax.numpy as jnp
 import numpy as np
 import pennylane as qml
 
+from qcml._validation import check_finite, check_kernel_inputs
 from qcml.backends import get_backend
 from qcml.backends.base import expectation_of_state
 from qcml.backends.pennylane_device import circuit_backend
@@ -125,15 +126,6 @@ def _as_matrix(X) -> jnp.ndarray:
             f"Expected a 2D array of shape (n_samples, n_features), got {X.shape}."
         )
     return X
-
-
-def _check_same_features(x1, x2) -> None:
-    """Both inputs of a kernel must have the same number of features."""
-    n1, n2 = (np.shape(x)[-1] if np.ndim(x) else 1 for x in (x1, x2))
-    if n1 != n2:
-        raise ValueError(
-            f"The two inputs have different numbers of features: {n1} and {n2}."
-        )
 
 
 def _map_in_chunks(fn: Callable, X: jnp.ndarray) -> jnp.ndarray:
@@ -209,8 +201,10 @@ def _with_gram_matrix(gram_fn: Callable) -> Callable:
 
     @functools.wraps(gram_fn)
     def gram_matrix(X1, X2, *args, **kwargs):
-        _check_same_features(X1, X2)
-        return gram_fn(X1, X2, *args, **kwargs)
+        check_kernel_inputs(X1, X2)
+        K = gram_fn(X1, X2, *args, **kwargs)
+        check_finite("the kernel value (are the inputs very large?)", K)
+        return K
 
     def decorator(kernel: Callable) -> Callable:
         kernel.gram_matrix = gram_matrix

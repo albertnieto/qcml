@@ -16,12 +16,15 @@
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin, clone
 from sklearn.utils import check_array, check_X_y
 from sklearn.utils.multiclass import check_classification_targets
 from sklearn.utils.validation import check_is_fitted
 
+from qcml._validation import check_parameters
 from qcml.bench.multiclass import OneVsRest
 
 _FLOATS = [np.float64, np.float32]
@@ -43,6 +46,9 @@ class QuantumClassifier(ClassifierMixin, BaseEstimator):
     #: are left out of a pickle and built again by ``_rebuild``.
     _compiled: tuple[str, ...] = ("circuit", "forward", "chunked_forward")
 
+    #: The allowed values of settings that are one of a few words.
+    _choices: dict[str, tuple] = {}
+
     def fit(self, X, y):
         """Train the model.
 
@@ -58,6 +64,7 @@ class QuantumClassifier(ClassifierMixin, BaseEstimator):
             ValueError: For NaN or infinite data, a single class, or a number of
                 features the model cannot use.
         """
+        check_parameters(self)
         vars(self).pop("n_features_in_", None)
         vars(self).pop("ovr_", None)
         X, y = check_X_y(X, y, dtype=_FLOATS)
@@ -70,7 +77,15 @@ class QuantumClassifier(ClassifierMixin, BaseEstimator):
             )
         self._check_n_features(X.shape[1])
         if len(classes) == 2:
-            self._fit(X, np.where(y == classes[1], 1, -1))
+            try:
+                self._fit(X, np.where(y == classes[1], 1, -1))
+            except RuntimeError as error:  # JAX wraps errors from a backend
+                wrong = re.search(
+                    r"ValueError: (the backend .*check_backend)", str(error)
+                )
+                if wrong is None:
+                    raise
+                raise ValueError(wrong[1]) from error
         else:
             self.ovr_ = OneVsRest(clone(self)).fit(X, y)
         self.classes_ = classes

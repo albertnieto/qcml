@@ -24,6 +24,7 @@ from sklearn.svm import SVC as SVC_base
 from sklearn.utils import check_array
 from sklearn.utils.validation import check_is_fitted
 
+from qcml._validation import check_parameters
 from qcml.kernels import (
     anova_kernel,
     arc_cosine_kernel,
@@ -233,6 +234,7 @@ class SVCCustom(_KernelModel, ClassifierMixin, BaseEstimator):
 
     def fit(self, X, y):
         """Compute the training kernel matrix and fit the SVC on it."""
+        check_parameters(self)
         X = check_array(X, dtype=float)
         self._prepare_kernel(X)
         self.svc_ = SVC_base(

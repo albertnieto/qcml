@@ -296,13 +296,13 @@ def test_quantum_kernels_are_exposed_lazily():
         _ = kernels.not_a_kernel
 
 
-def test_cosine_kernel_zero_vector_and_batches_match_scikit_learn():
+def test_cosine_kernel_zero_vector_and_matrices_match_scikit_learn():
     from qcml.kernels import cosine_kernel
 
     A = np.array([[1.0, 2.0], [0.0, 0.0], [-3.0, 1.0]])
     B = np.array([[2.0, 0.5], [0.0, 0.0]])
     expected = pairwise.cosine_similarity(A, B)
-    got = np.asarray(cosine_kernel(A[:, None, :], B[None, :, :]))
+    got = np.asarray(cosine_kernel(A, B))
     np.testing.assert_allclose(got, expected, atol=1e-12)
     assert not np.isnan(got).any()
 
@@ -443,7 +443,7 @@ def test_more_kernels_give_positive_semidefinite_matrices(name, rng):
             "means": rng.uniform(size=(2, 3)),
             "variances": rng.uniform(size=(2, 3)),
         }
-    K = getattr(kernels, name)(A[:, None, :], A[None, :, :], **params)
+    K = getattr(kernels, name)(A, A, **params)
     np.testing.assert_allclose(K, K.T, atol=1e-12)
     assert np.linalg.eigvalsh(K).min() > -1e-8 * np.abs(K).max()
 

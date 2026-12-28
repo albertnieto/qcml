@@ -313,7 +313,7 @@ def test_wrong_input(generate, options, message):
         generate_forrelation,
     ],
 )
-@pytest.mark.parametrize("n_samples", [0, -1])
-def test_no_samples_is_an_error(generate, n_samples):
-    with pytest.raises(ValueError, match="n_samples must be at least 1"):
+@pytest.mark.parametrize("n_samples", [0, -1, 2.5])
+def test_a_bad_number_of_samples_is_an_error(generate, n_samples):
+    with pytest.raises(ValueError, match="n_samples must be a whole number"):
         generate(n_samples=n_samples, random_state=0)
