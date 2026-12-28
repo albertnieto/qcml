@@ -8,8 +8,21 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- `KernelMLPClassifier.fit` takes `X, y` (was `X_train, y_train`); what it learns
+  is in `state_` and `model_` (was `state` and `model`) (#36).
+- The default of `qnode_kwargs` is `None`, meaning the same settings as before;
+  the default of `output_channels` is the tuple `(32, 64)` (#36).
+
 ### Fixed
 
+- Models pass scikit-learn's estimator checks, with a short list of expected
+  failures in `tests/models/test_sklearn_checks.py` (#36). `transform` checks its
+  input and needs a fitted model; `__init__` stores only settings;
+  `SVCCustom.predict_proba` exists only with `probability=True`; `SVCCustom` and
+  `KernelPerceptron` have `n_iter_`, and `KernelPerceptron` says it takes two
+  classes.
 - Bad input now raises `ValueError` instead of giving NaN, wrong numbers or an
   internal error: NaN, infinite, empty or mismatched kernel inputs, and kernel
   values that overflow; kernels also refuse arrays with more than two

@@ -93,6 +93,9 @@ class QuantumKitchenSinks(QuantumClassifier):
             instead of ``dev_type``; gradients then use the parameter-shift rule.
     """
 
+    #: Used when ``qnode_kwargs`` is None.
+    _qnode_defaults = {"interface": "jax", "diff_method": None}
+
     def __init__(
         self,
         linear_model=None,
@@ -102,7 +105,7 @@ class QuantumKitchenSinks(QuantumClassifier):
         jit=True,
         max_vmap=None,
         dev_type="default.qubit",
-        qnode_kwargs={"interface": "jax", "diff_method": None},
+        qnode_kwargs=None,
         scaling=1.0,
         random_state=42,
         backend=None,
@@ -118,18 +121,10 @@ class QuantumKitchenSinks(QuantumClassifier):
         self.scaling = scaling
         self.random_state = random_state
 
-        if max_vmap is None:
-            self.max_vmap = 100000
-        else:
-            self.max_vmap = max_vmap
+        self.max_vmap = max_vmap
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
-        self.params_ = None
-        self.n_qubits_ = None
-        self.scaler = None  # data scaler for inputs
-        self.scaler2 = None  # data scaler for quantum generated features
-        self.circuit = None
         self.backend = backend
 
     def generate_key(self):
@@ -153,7 +148,10 @@ class QuantumKitchenSinks(QuantumClassifier):
 
         @qml.set_shots(1)
         @qml.qnode(
-            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+            dev,
+            **qnode_settings(
+                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
+            ),
         )
         def circuit(Q):
 
@@ -168,7 +166,7 @@ class QuantumKitchenSinks(QuantumClassifier):
 
         if self.jit and circuit_backend(self.backend) is None:
             circuit = jax.jit(circuit)
-        circuit = chunk_vmapped_fn(jax.vmap(circuit), 0, self.max_vmap)
+        circuit = chunk_vmapped_fn(jax.vmap(circuit), 0, self.max_vmap or 100000)
 
         self.forward = circuit
 

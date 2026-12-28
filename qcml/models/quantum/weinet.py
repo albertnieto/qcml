@@ -105,7 +105,12 @@ class WeiNet(QuantumClassifier):
         self.construct_unitaries()
         self.construct_models()
         self.forward = jax.vmap(self.forward_fn, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
+        self.chunked_forward = chunk_vmapped_fn(
+            self.forward, 1, self.max_vmap or self.batch_size
+        )
+
+    #: Used when ``qnode_kwargs`` is None.
+    _qnode_defaults = {"interface": "jax-jit"}
 
     def __init__(
         self,
@@ -118,7 +123,7 @@ class WeiNet(QuantumClassifier):
         jit=True,
         scaling=1.0,
         dev_type="default.qubit",
-        qnode_kwargs={"interface": "jax-jit"},
+        qnode_kwargs=None,
         batch_size=32,
         backend=None,
     ):
@@ -133,20 +138,11 @@ class WeiNet(QuantumClassifier):
         self.batch_size = batch_size
         self.jit = jit
         self.random_state = random_state
-        self.unitaries = []
 
-        if max_vmap is None:
-            self.max_vmap = self.batch_size
-        else:
-            self.max_vmap = max_vmap
+        self.max_vmap = max_vmap
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
-        self.n_qubits_ = None
-        self.params_ = None  # Dictionary containing the trainable parameters
-        self.height_ = None  # height of image data
-        self.width_ = None  # width of image data
-        self.circuit = None
         self.backend = backend
 
     def generate_key(self):
@@ -196,7 +192,11 @@ class WeiNet(QuantumClassifier):
             # A closure inside the loop would see only the last values (2, 2),
             # which made all nine filters identical.
             @qml.qnode(
-                dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+                dev,
+                **qnode_settings(
+                    self.qnode_kwargs or self._qnode_defaults,
+                    circuit_backend(self.backend),
+                ),
             )
             def circuit(x):
                 qml.AmplitudeEmbedding(
@@ -298,7 +298,9 @@ class WeiNet(QuantumClassifier):
         self.construct_unitaries()
         self.construct_models()
         self.forward = jax.vmap(self.forward_fn, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
+        self.chunked_forward = chunk_vmapped_fn(
+            self.forward, 1, self.max_vmap or self.batch_size
+        )
 
         def loss_fn(params, X, y):
             # we use the usual cross entropy

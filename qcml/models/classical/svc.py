@@ -22,6 +22,7 @@ import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.svm import SVC as SVC_base
 from sklearn.utils import check_array
+from sklearn.utils.metaestimators import available_if
 from sklearn.utils.validation import check_is_fitted
 
 from qcml._validation import check_parameters
@@ -247,6 +248,7 @@ class SVCCustom(_KernelModel, ClassifierMixin, BaseEstimator):
             random_state=self.random_state,
         )
         self.svc_.fit(self._training_gram(X), y)
+        self.n_iter_ = self.svc_.n_iter_
         self.classes_ = self.svc_.classes_
         self.n_features_in_ = X.shape[1]
         return self
@@ -261,6 +263,7 @@ class SVCCustom(_KernelModel, ClassifierMixin, BaseEstimator):
         X = _check_new(self, X)
         return self.svc_.predict(self._gram(X, self.X_fit_))
 
+    @available_if(lambda self: self.probability is True)
     def predict_proba(self, X):
         """Class probabilities (needs ``probability=True``)."""
         X = _check_new(self, X)
