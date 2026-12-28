@@ -44,8 +44,8 @@ the time goes into running circuits, not into building them. Measured with
 
 | training | without a backend | `"qulacs"` | `"qiskit"` |
 |---|---|---|---|
-| 20 steps | 4.8 s | 12 s | 37 s |
-| 120 steps | 3.6 s | 48 s | 205 s |
+| 20 steps | 4 to 5 s | 9 to 12 s | 37 to 42 s |
+| 120 steps | 3 to 4 s | 44 to 48 s | about 210 s |
 
 (Short runs without a backend are mostly the time to compile.) The simulators
 differ: Qulacs is fast, Cirq and QuTiP take most of their time inside the
