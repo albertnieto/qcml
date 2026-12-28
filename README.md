@@ -47,7 +47,6 @@ classical one on this dataset?** It gives you, in one package:
   kernel feature maps, with CSV results and resumable checkpoints.
 - **Datasets** — generators for the synthetic benchmarks used in the QML
   literature (two curves, hidden manifold, hyperplanes, bars and stripes, …).
-- **A small state-vector simulator** (deprecated, to be removed in 1.0).
 
 ## Installation
 

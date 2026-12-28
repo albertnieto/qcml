@@ -47,7 +47,6 @@ supera a uno clásico en este conjunto de datos?** En un solo paquete ofrece:
 - **Conjuntos de datos** — generadores de los benchmarks sintéticos usados en
   la literatura de QML (two curves, hidden manifold, hyperplanes, bars and
   stripes, …).
-- **Un pequeño simulador de vector de estado** (obsoleto, se eliminará en 1.0).
 
 ## Instalación
 
