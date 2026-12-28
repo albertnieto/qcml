@@ -1,16 +1,25 @@
 {
-  "date": "2026-12-26",
+  "date": "2026-12-27",
+  "commit": "7a3ddce56161",
   "python": "3.12.3",
   "machine": "x86_64",
+  "processor": "Intel(R) Xeon(R) Processor @ 2.30GHz",
   "libraries": {
-    "qcml": "0.2.1",
+    "qcml": "0.3.1",
     "numpy": "2.5.5",
     "scipy": "1.18.1",
     "scikit-learn": "1.10.0",
     "jax": "0.10.2",
-    "torch": "2.16.0+cpu",
+    "torch": "2.16.0",
     "pennylane": "0.45.1",
-    "qiskit": "2.6.3"
+    "qiskit": "2.6.3",
+    "qiskit-machine-learning": "0.9.1",
+    "squlearn": "0.12.0",
+    "cirq-core": "1.8.0",
+    "qutip": "5.4.0",
+    "qulacs": "0.6.14",
+    "keel-ds": "0.2.5",
+    "pyscf": "2.15.1"
   },
   "seed": 0
 }

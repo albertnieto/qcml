@@ -100,6 +100,9 @@
 ::: qcml.algorithms.krylov_overlap_circuit
 ::: qcml.algorithms.SubspaceResult
 ::: qcml.algorithms.QSCIResult
+::: qcml.algorithms.sqd
+::: qcml.algorithms.recover_configurations
+::: qcml.algorithms.SQDResult
 ::: qcml.algorithms.cuccaro_adder_circuit
 ::: qcml.algorithms.draper_adder_circuit
 ::: qcml.algorithms.modular_adder_circuit

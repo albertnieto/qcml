@@ -548,3 +548,83 @@ def test_covariant_kernel_input_validation(rng):
     X = rng.normal(size=(2, 4))
     with pytest.raises(ValueError, match="Edge"):
         qk.covariant_kernel.gram_matrix(X, X, edges=[(0, 2)])
+
+
+@pytest.mark.parametrize(
+    "kernel",
+    [
+        qk.separable_kernel,
+        qk.angle_embedding_kernel,
+        qk.iqp_embedding_kernel,
+        qk.zz_feature_map_kernel,
+        qk.hardware_efficient_kernel,
+        qk.covariant_kernel,
+        qk.projected_quantum_kernel,
+    ],
+)
+def test_the_same_data_is_simulated_once(monkeypatch, kernel):
+    simulated = []
+    original = qk._map_in_chunks
+
+    def counting(fn, X):
+        simulated.append(len(X))
+        return original(fn, X)
+
+    monkeypatch.setattr(qk, "_map_in_chunks", counting)
+    X = np.random.default_rng(0).uniform(0, 3, (5, 4))
+    same = np.asarray(kernel.gram_matrix(X, X.copy()))
+    assert simulated == [5]
+    simulated.clear()
+    # different data is still simulated separately, and gives the same values
+    other = np.asarray(
+        kernel.gram_matrix(
+            X,
+            np.vstack([X, X[:1] + 0.1]),
+            **({"gamma": 1.0} if kernel is qk.projected_quantum_kernel else {}),
+        )
+    )
+    assert simulated == [5, 6]
+    if kernel is not qk.projected_quantum_kernel:
+        np.testing.assert_allclose(same, other[:, :5], atol=1e-12)
+
+
+def test_the_same_data_runs_once_on_a_backend():
+    from qcml.backends import get_backend
+
+    backend = get_backend("pennylane")
+
+    class Counting(type(backend)):
+        runs = 0
+
+        def state(self, *args, **kwargs):
+            type(self).runs += 1
+            return super().state(*args, **kwargs)
+
+    X = np.random.default_rng(0).uniform(0, 3, (4, 2))
+    K = qk.zz_feature_map_kernel.gram_matrix(X, X, backend=Counting())
+    assert Counting.runs == 4
+    np.testing.assert_allclose(
+        K, qk.zz_feature_map_kernel.gram_matrix(X, X), atol=1e-12
+    )
+
+
+@pytest.mark.parametrize("entanglement", ["full", "linear", "circular"])
+@pytest.mark.parametrize("paulis", [("Z",), ("Z", "ZZ"), ("ZZ",), ("Z", "ZZ", "ZZZ")])
+def test_diagonal_pauli_maps_match_the_gate_by_gate_simulation(paulis, entanglement):
+    """Maps with only Z use one phase per layer; the states must not change."""
+    X = np.random.default_rng(1).uniform(-4, 4, (3, 4))
+    terms = [
+        (group, pauli)
+        for pauli in paulis
+        for group in qk._qubit_groups(4, len(pauli), entanglement)
+    ]
+    from qcml.backends import get_backend
+    from qcml.kernels.feature_maps import pauli_circuit
+
+    states = qk._pauli_states_fn(4, paulis, 3, entanglement)(X)
+    for x, state in zip(X, states, strict=True):
+        expected = np.asarray(
+            get_backend("pennylane").state(pauli_circuit(x, terms, 3))
+        )
+        overlap = np.abs(np.vdot(expected, np.asarray(state)))
+        np.testing.assert_allclose(overlap, 1.0, atol=1e-12)

@@ -1033,7 +1033,32 @@ def summarize(results: pd.DataFrame, metric: str = "test_score") -> pd.DataFrame
     return summary
 
 
-def compare(results: pd.DataFrame, model_a: str, model_b: str) -> pd.DataFrame:
+def _t_test(diff: np.ndarray, resampled: float | None, margin: float | None) -> tuple:
+    """p-values of "the mean is 0" and of "the mean is outside the margin"."""
+    from scipy.stats import t
+
+    n, mean = len(diff), diff.mean()
+    if n < 2:
+        return np.nan, np.nan
+    scale = 1 / n + (0 if resampled is None else resampled / (1 - resampled))
+    error = np.sqrt(scale * diff.var(ddof=1))
+    if error < 1e-15:  # no spread: every pair gives the same difference
+        inside = margin is not None and abs(mean) < margin
+        return (np.nan if mean == 0 else 0.0), float(not inside)
+    p_value = float(2 * t.sf(abs(mean) / error, n - 1))
+    if margin is None:
+        return p_value, np.nan
+    return p_value, float(t.sf((margin - abs(mean)) / error, n - 1))
+
+
+def compare(
+    results: pd.DataFrame,
+    model_a: str,
+    model_b: str,
+    *,
+    margin: float | None = None,
+    resampled: float | None = None,
+) -> pd.DataFrame:
     """Paired comparison of two models: one row per dataset.
 
     The runs of both models on the same dataset and seed see the same data and
@@ -1046,19 +1071,38 @@ def compare(results: pd.DataFrame, model_a: str, model_b: str) -> pd.DataFrame:
     datasets at once. To compare three or more models over many datasets, use
     :func:`~qcml.bench.statistics.rank_models`.
 
+    A large ``p_value`` does not show that two models are equally good. For that,
+    give a ``margin``: the largest difference that does not matter to you. The
+    column ``p_equivalent`` is then the p-value of two one-sided paired t-tests
+    (Schuirmann, 1987). If it is small, the true difference is within the margin.
+
+    The generated datasets are drawn anew for every seed. A real dataset is only
+    split anew, so the runs share samples and an ordinary test finds differences
+    that are not there. Give ``resampled``, the fraction of samples in the test
+    part, to use the corrected t-test of Nadeau and Bengio (2003) instead of the
+    Wilcoxon test. It multiplies the variance by ``1/n + n_test/n_train`` in place
+    of ``1/n``, also for ``p_equivalent``.
+
     Args:
         results: The table returned by :func:`run_benchmark`.
         model_a: Label of the first model.
         model_b: Label of the second model.
+        margin: Report ``p_equivalent`` for this largest harmless difference.
+        resampled: Set to ``test_size`` when every seed splits the same samples.
 
     Returns:
         One row per dataset.
 
     Raises:
-        ValueError: If a label is not in ``results``.
+        ValueError: If a label is not in ``results``, ``margin`` is not positive
+            or ``resampled`` is not between 0 and 1.
     """
     from scipy.stats import wilcoxon
 
+    if margin is not None and not margin > 0:
+        raise ValueError(f"margin must be above 0, got {margin}.")
+    if resampled is not None and not 0 < resampled < 1:
+        raise ValueError(f"resampled must be between 0 and 1, got {resampled}.")
     _one_size(results)
     for name in (model_a, model_b):
         if name not in set(results["model"]):
@@ -1070,9 +1114,10 @@ def compare(results: pd.DataFrame, model_a: str, model_b: str) -> pd.DataFrame:
     rows = []
     for dataset, block in wide.groupby(level="dataset", sort=False):
         diff = (block[model_a] - block[model_b]).to_numpy()
-        p_value = np.nan
-        if len(diff) >= 2 and np.any(diff != 0):
-            p_value = float(wilcoxon(diff).pvalue)
+        p_value, p_equivalent = _t_test(diff, resampled, margin)
+        if resampled is None:
+            enough = len(diff) >= 2 and np.any(diff != 0)
+            p_value = float(wilcoxon(diff).pvalue) if enough else np.nan
         rows.append(
             {
                 "dataset": dataset,
@@ -1082,6 +1127,7 @@ def compare(results: pd.DataFrame, model_a: str, model_b: str) -> pd.DataFrame:
                 "ties": int((diff == 0).sum()),
                 "n_pairs": len(diff),
                 "p_value": p_value,
+                "p_equivalent": p_equivalent,
             }
         )
     table = pd.DataFrame(
@@ -1094,8 +1140,11 @@ def compare(results: pd.DataFrame, model_a: str, model_b: str) -> pd.DataFrame:
             "ties",
             "n_pairs",
             "p_value",
+            "p_equivalent",
         ],
     )
+    if margin is None:
+        table = table.drop(columns="p_equivalent")
     table["p_holm"] = holm(table["p_value"])
     return table
 

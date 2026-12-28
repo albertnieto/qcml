@@ -10,6 +10,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Removed
 
+- **Breaking:** `qcml.simulator`, deprecated since 0.2.1. Use `qcml.circuits.Circuit`
+  with `qcml.backends.get_backend` instead:
+  `QuantumCircuit(2).h(0).cnot(0, 1)` becomes
+  `Circuit(2, [("h", (0,)), ("cx", (0, 1))])`, `sim.get_probabilities()` becomes
+  `get_backend("pennylane").probabilities(circuit)`, and `sim.measure_all(num_shots=10)`
+  becomes `.sample(circuit, shots=10)`, which returns bits and not state numbers.
 - **Breaking:** everything specific to one external engine: the two
   `realsv_*` kernels, the `RealSV*` models, `qcml.kernels.realsv_backend` and
   its guide. Other engines plug in through `register_backend` or the
@@ -39,12 +45,27 @@ While the version is below 1.0, minor versions may contain breaking changes.
   is in `state_` and `model_` (was `state` and `model`) (#36).
 - The default of `qnode_kwargs` is `None`, meaning the same settings as before;
   the default of `output_channels` is the tuple `(32, 64)` (#36).
+- Quantum kernel matrices are faster, with the same values up to rounding: when
+  both data sets are the same, each point is simulated once instead of twice, and
+  the Z and ZZ feature maps compute all their phases together (about 20 times
+  faster at 16 qubits).
 - Faster: quantum kernels with `backend="pennylane"` use the built-in path
   (about 30 times faster on small data), and gate matrices are cached, which
   made Qulacs about 1.5 to 2 times faster in a measurement (#28).
 
 ### Added
 
+- `compare(..., margin=0.03)` tests whether two models are equal within a margin
+  (`p_equivalent`), and `compare(..., resampled=0.25)` corrects the p-value when
+  every seed splits the same real dataset again.
+- Sample-based quantum diagonalization, SQD (`qcml.algorithms.sqd`): the lowest
+  energy of a molecule from measured bit strings. It repairs results with the
+  wrong number of electrons (`recover_configurations`).
+- Six datasets from quantum papers: `cluster_phases`, `xxz_phases`, `ntangled`,
+  `graph_connectivity`, `forrelation` and, for regression,
+  `heisenberg_correlation`. With `shots`, the measured ones get the noise of a
+  limited number of measurements. `concentratable_entanglement` measures how
+  entangled a state is.
 - `tools/speed.py` times every backend and math library, and a guide explains
   the results and why some choices are slow (#28).
 - The benchmark trains one copy per class of any two-class estimator that sets
