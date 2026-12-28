@@ -16,6 +16,8 @@
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin, clone
 from sklearn.utils import check_array, check_X_y
@@ -75,7 +77,15 @@ class QuantumClassifier(ClassifierMixin, BaseEstimator):
             )
         self._check_n_features(X.shape[1])
         if len(classes) == 2:
-            self._fit(X, np.where(y == classes[1], 1, -1))
+            try:
+                self._fit(X, np.where(y == classes[1], 1, -1))
+            except RuntimeError as error:  # JAX wraps errors from a backend
+                wrong = re.search(
+                    r"ValueError: (the backend .*check_backend)", str(error)
+                )
+                if wrong is None:
+                    raise
+                raise ValueError(wrong[1]) from error
         else:
             self.ovr_ = OneVsRest(clone(self)).fit(X, y)
         self.classes_ = classes

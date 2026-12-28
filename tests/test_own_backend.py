@@ -107,3 +107,6 @@ def test_a_wrong_state_is_an_error(state, message):
     one_angle = Circuit(1, [("ry", (0,), Parameter(0))])
     with pytest.raises(ValueError, match=expected):
         Wrong().state(one_angle, np.zeros((2, 1)))  # a batch of parameters
+    # in training JAX wraps the error in its own; the model unwraps it
+    with pytest.raises(ValueError, match=f"^the backend {expected}$"):
+        VanillaQNN(max_steps=1, batch_size=4, backend=Wrong()).fit(X, [-1, 1] * 2)
