@@ -16,11 +16,12 @@
 
 from __future__ import annotations
 
+import functools
 import re
 
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin, clone
-from sklearn.utils import check_array, check_X_y
+from sklearn.utils import TransformerTags, check_array, check_X_y
 from sklearn.utils.multiclass import check_classification_targets
 from sklearn.utils.validation import check_is_fitted
 
@@ -46,8 +47,24 @@ class QuantumClassifier(ClassifierMixin, BaseEstimator):
     #: are left out of a pickle and built again by ``_rebuild``.
     _compiled: tuple[str, ...] = ("circuit", "forward", "chunked_forward")
 
+    # Set by ``fit``. They live on the class so that ``__init__`` stores only the
+    # settings, as scikit-learn requires.
+    params_ = scaler = scaler2 = circuit = None
+    n_qubits_ = n_features_ = n_qubits = n_visible = height_ = width_ = None
+
     #: The allowed values of settings that are one of a few words.
     _choices: dict[str, tuple] = {}
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if "transform" in vars(cls):
+            cls.transform = _checked_transform(cls.transform)
+
+    def __sklearn_tags__(self):
+        # The models have ``transform`` (the data as the circuit sees it).
+        tags = super().__sklearn_tags__()
+        tags.transformer_tags = TransformerTags(preserves_dtype=[])
+        return tags
 
     def fit(self, X, y):
         """Train the model.
@@ -73,10 +90,11 @@ class QuantumClassifier(ClassifierMixin, BaseEstimator):
         if len(classes) < 2:
             raise ValueError(
                 f"{type(self).__name__} needs at least two classes, "
-                f"got {classes.tolist()}."
+                f"got {classes.tolist()} in n_samples={len(y)}."
             )
         self._check_n_features(X.shape[1])
         if len(classes) == 2:
+            self._in_fit = True
             try:
                 self._fit(X, np.where(y == classes[1], 1, -1))
             except RuntimeError as error:  # JAX wraps errors from a backend
@@ -86,11 +104,17 @@ class QuantumClassifier(ClassifierMixin, BaseEstimator):
                 if wrong is None:
                     raise
                 raise ValueError(wrong[1]) from error
+            finally:
+                del self._in_fit
         else:
             self.ovr_ = OneVsRest(clone(self)).fit(X, y)
         self.classes_ = classes
         self.n_features_in_ = X.shape[1]
         return self
+
+    def fit_transform(self, X, y):
+        """Fit the model, then return ``transform(X)``."""
+        return self.fit(X, y).transform(X)
 
     def predict(self, X):
         """Predicted labels, taken from ``classes_``.
@@ -161,6 +185,22 @@ class QuantumClassifier(ClassifierMixin, BaseEstimator):
     def _rebuild(self) -> None:
         """Build the compiled circuits of a fitted model again."""
         self.construct_model()
+
+
+def _checked_transform(transform):
+    """A fitted model checks what it is asked to transform."""
+
+    @functools.wraps(transform)
+    def wrapper(self, X, *args, **kwargs):
+        if "n_features_in_" in vars(self):
+            X = self._check_new(X)
+            if "ovr_" in vars(self):  # every copy prepares the data alike
+                self = self.ovr_.estimators_[0]
+        elif self.params_ is None and not vars(self).get("_in_fit"):
+            check_is_fitted(self)  # raises: there is nothing to transform with
+        return transform(self, X, *args, **kwargs)
+
+    return wrapper
 
 
 def image_size(model, n_features: int, smallest: int) -> int:

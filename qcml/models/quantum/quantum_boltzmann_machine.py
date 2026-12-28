@@ -123,18 +123,10 @@ class QuantumBoltzmannMachine(QuantumClassifier):
         self.scaling = scaling
         self.random_state = random_state
 
-        if max_vmap is None:
-            self.max_vmap = self.batch_size
-        else:
-            self.max_vmap = max_vmap
+        self.max_vmap = max_vmap
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
-        self.params_ = None  # Dictionary containing the trainable parameters
-        self.n_qubits = None
-        self.n_visible = None  # number of visible qubits
-        self.scaler = None  # data scaler will be fitted on training data
-        self.circuit = None
 
     def generate_key(self):
         return jax.random.PRNGKey(self.rng_.integers(1000000))
@@ -189,7 +181,9 @@ class QuantumBoltzmannMachine(QuantumClassifier):
         if self.jit:
             model = jax.jit(model)
         self.forward = jax.vmap(model, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
+        self.chunked_forward = chunk_vmapped_fn(
+            self.forward, 1, self.max_vmap or self.batch_size
+        )
 
         return self.forward
 
@@ -317,7 +311,9 @@ class QuantumBoltzmannMachineSeparable(QuantumBoltzmannMachine):
         if self.jit:
             model = jax.jit(model)
         self.forward = jax.vmap(model, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
+        self.chunked_forward = chunk_vmapped_fn(
+            self.forward, 1, self.max_vmap or self.batch_size
+        )
 
         return self.forward
 

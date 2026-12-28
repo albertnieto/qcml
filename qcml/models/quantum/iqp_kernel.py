@@ -85,7 +85,7 @@ class IQPKernelClassifier(QuantumClassifier):
         scaling=1.0,
         max_vmap=250,
         dev_type="default.qubit",
-        qnode_kwargs={"interface": "jax-jit", "diff_method": None},
+        qnode_kwargs=None,
         rescale=True,
         backend=None,
     ):
@@ -104,10 +104,6 @@ class IQPKernelClassifier(QuantumClassifier):
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
-        self.params_ = None
-        self.n_qubits_ = None
-        self.scaler = None  # data scaler will be fitted on training data
-        self.circuit = None
         self.backend = backend
 
     def generate_key(self):

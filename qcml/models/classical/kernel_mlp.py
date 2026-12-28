@@ -212,17 +212,17 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
         loss = jnp.mean(optax.softmax_cross_entropy(logits=logits, labels=batch["y"]))
         return loss
 
-    def fit(self, X_train, y_train):
+    def fit(self, X, y):
         # Train on class indices 0..k-1, whatever the labels are (e.g. -1 and 1).
         check_parameters(self)
-        vars(self).pop("state", None)
-        X_train, y_train = check_X_y(X_train, y_train, dtype=[np.float64, np.float32])
+        vars(self).pop("state_", None)
+        X_train, y_train = check_X_y(X, y, dtype=[np.float64, np.float32])
         check_classification_targets(y_train)
         self.classes_ = np.unique(y_train)
         if len(self.classes_) < 2:
             raise ValueError(
                 f"KernelMLPClassifier needs at least two classes, got "
-                f"{self.classes_.tolist()}."
+                f"{self.classes_.tolist()} in n_samples={len(y_train)}."
             )
         self.n_outputs_ = (
             len(self.classes_) if self.num_classes is None else self.num_classes
@@ -297,8 +297,9 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
                     state = best_state
                     break
 
-        self.state = state
-        self.model = model
+        self.n_iter_ = epoch
+        self.state_ = state
+        self.model_ = model
         return self
 
     def evaluate(self, state, model, X, y):
@@ -356,7 +357,7 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
                 logger.debug(f"Padded batch size to {batch_X.shape}")
 
             # Predict logits for the batch
-            batch_logits = self.model.apply({"params": self.state.params}, batch_X)
+            batch_logits = self.model_.apply({"params": self.state_.params}, batch_X)
 
             logger.debug(f"batch_logits shape: {batch_logits.shape}")
 
@@ -388,23 +389,23 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
         return np.asarray(jax.nn.softmax(self._logits(X), axis=1))
 
     def __sklearn_is_fitted__(self):
-        return "state" in vars(self)
+        return "state_" in vars(self)
 
     def __getstate__(self):
         # The training state and the module hold functions that cannot be saved;
         # the trained weights are enough to build them again.
         state = dict(super().__getstate__())
-        if "state" in state:
-            state["state"] = state["state"].params
-            state.pop("model", None)
+        if "state_" in state:
+            state["state_"] = state["state_"].params
+            state.pop("model_", None)
         return state
 
     def __setstate__(self, state):
-        params = state.pop("state", None)
+        params = state.pop("state_", None)
         super().__setstate__(state)
         if params is not None:
-            self.state, self.model = self.create_train_state(
+            self.state_, self.model_ = self.create_train_state(
                 jax.random.PRNGKey(0),
                 jnp.ones((self.batch_size, self.n_features_in_)),
             )
-            self.state = self.state.replace(params=params)
+            self.state_ = self.state_.replace(params=params)

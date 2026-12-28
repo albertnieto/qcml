@@ -58,11 +58,13 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         self.max_iter = max_iter
         self.params = params
         self.random_state = random_state
-        self.fitted = False
-        self.alpha = None
-        self.sv = None
-        self.sv_y = None
-        self.original_labels = None  # Store original labels
+
+    # What ``fit`` learns, under the names used before qcml 0.3.3.
+    alpha = property(lambda self: getattr(self, "alpha_", None))
+    sv = property(lambda self: getattr(self, "sv_", None))
+    sv_y = property(lambda self: getattr(self, "sv_y_", None))
+    original_labels = property(lambda self: getattr(self, "classes_", None))
+    fitted = property(lambda self: "alpha_" in vars(self))
 
     def _is_fitted(self):
         """Check if the model is fitted."""
@@ -72,6 +74,7 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         tags = super().__sklearn_tags__()
         # With a kernel matrix, cross-validation must split rows and columns.
         tags.input_tags.pairwise = self.kernel == "precomputed"
+        tags.classifier_tags.multi_class = False
         return tags
 
     def __sklearn_is_fitted__(self):
@@ -130,7 +133,7 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         ValueError: For NaN or infinite values, a number of classes other than
             two, or a precomputed matrix that is not square and symmetric.
         """
-        self.fitted = False
+        vars(self).pop("alpha_", None)
         if not callable(self.kernel) and self.kernel not in ("rbf", "precomputed"):
             raise ValueError(
                 f'kernel must be "rbf", "precomputed" or a function, got {self.kernel!r}.'
@@ -140,7 +143,8 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         classes = np.unique(y)
         if len(classes) != 2:
             raise ValueError(
-                f"KernelPerceptron needs exactly two classes, got {classes.tolist()}."
+                "Only binary classification is supported: KernelPerceptron needs "
+                f"exactly two classes, got {classes.tolist()} in n_samples={len(y)}."
             )
 
         if self.kernel == "precomputed":
@@ -164,6 +168,7 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         if self.n_iter != -1:
             for _ in range(self.n_iter):
                 alpha = self._fit_iteration(K, y_transformed, alpha)
+            iter_idx = self.n_iter
         else:
             while not converged and iter_idx < self.max_iter:
                 alpha_new = self._fit_iteration(K, y_transformed, alpha)
@@ -172,12 +177,12 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
                 iter_idx += 1
 
         sv = np.asarray(alpha > 1e-5)
-        self.alpha = alpha[sv]
-        self.sv = X[sv] if self.kernel != "precomputed" else np.arange(K.shape[0])[sv]
-        self.sv_y = y_transformed[sv]
-        self.classes_ = self.original_labels = classes
+        self.alpha_ = alpha[sv]
+        self.sv_ = X[sv] if self.kernel != "precomputed" else np.arange(K.shape[0])[sv]
+        self.sv_y_ = y_transformed[sv]
+        self.classes_ = classes
         self.n_features_in_ = X.shape[1]
-        self.fitted = True
+        self.n_iter_ = iter_idx
         return self
 
     def project(self, X):
@@ -214,7 +219,7 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         array: Predicted class labels, taken from ``classes_``.
         """
         check_is_fitted(self)
-        if np.ndim(X) == 1:
+        if isinstance(X, (list, tuple, np.ndarray)) and np.ndim(X) == 1:
             X = np.reshape(X, (1, -1))
         positive = np.asarray(self.project(X) >= 0)
         return self.classes_[positive.astype(int)]

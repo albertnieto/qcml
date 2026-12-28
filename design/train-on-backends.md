@@ -1,6 +1,6 @@
 # Faster training on other simulators (issue #28)
 
-Status: waiting for approval. Nothing here is built.
+Status: built; see the pull request for the measured numbers.
 
 ## Why
 

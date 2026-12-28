@@ -20,12 +20,12 @@ import jax.numpy as jnp
 import numpy as np
 import pennylane as qml
 
+from qcml.backends.recorded import model_qnode
 from qcml.backends.pennylane_device import (
     circuit_backend,
     make_device,
     qnode_settings,
 )
-from qcml.backends.recorded import model_qnode
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn, input_scaler, make_kernel_classifier
@@ -80,6 +80,9 @@ class AnsatzEmbeddingKernel(QuantumClassifier):
     def _rebuild(self):
         self.construct_circuit()
 
+    #: Used when ``qnode_kwargs`` is None.
+    _qnode_defaults = {"interface": "jax-jit", "diff_method": None}
+
     def __init__(
         self,
         classifier=None,
@@ -90,7 +93,7 @@ class AnsatzEmbeddingKernel(QuantumClassifier):
         scaling=1.0,
         max_vmap=250,
         dev_type="default.qubit",
-        qnode_kwargs={"interface": "jax-jit", "diff_method": None},
+        qnode_kwargs=None,
         rescale=True,
         backend=None,
     ):
@@ -110,10 +113,6 @@ class AnsatzEmbeddingKernel(QuantumClassifier):
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
-        self.params_ = None
-        self.n_qubits_ = None
-        self.scaler = None  # data scaler will be fitted on training data
-        self.circuit = None
         self.backend = backend
 
     def generate_key(self):
@@ -151,7 +150,10 @@ class AnsatzEmbeddingKernel(QuantumClassifier):
         wires = dev.wires.tolist()
 
         @model_qnode(
-            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+            dev,
+            **qnode_settings(
+                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
+            ),
         )
         def kernel_circuit(x):
             params = self.ansatz_params_
@@ -185,7 +187,7 @@ class AnsatzEmbeddingKernel(QuantumClassifier):
 
         circuit = self.construct_circuit()
         self.batched_circuit = chunk_vmapped_fn(
-            jax.vmap(circuit, 0), start=0, max_vmap=self.max_vmap
+            jax.vmap(circuit, 0), start=0, max_vmap=self.max_vmap or self.batch_size
         )
         kernel_values = self.batched_circuit(Z)[:, 0]
 

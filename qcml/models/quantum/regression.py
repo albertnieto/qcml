@@ -33,12 +33,12 @@ from sklearn.preprocessing import MinMaxScaler
 from sklearn.utils import check_array, check_X_y
 from sklearn.utils.validation import check_is_fitted
 
+from qcml.backends.recorded import model_qnode
 from qcml.backends.pennylane_device import (
     circuit_backend,
     make_device,
     qnode_settings,
 )
-from qcml.backends.recorded import model_qnode
 from qcml.kernels import quantum_kernels
 from qcml.models.classical.kernel_models import (
     GaussianProcessCustom,

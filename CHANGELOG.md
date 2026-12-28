@@ -32,6 +32,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
   and a circuit size that is not a whole number (#32); wrong counts and noise
   levels in data generators (#33); wrong model settings such as `batch_size=0`
   or `learning_rate=-1`, checked when `fit` starts (#34).
+- Models pass scikit-learn's estimator checks, with a short list of expected
+  failures in `tests/models/test_sklearn_checks.py` (#36). `transform` checks its
+  input and needs a fitted model; `__init__` stores only settings;
+  `SVCCustom.predict_proba` exists only with `probability=True`; `SVCCustom` and
+  `KernelPerceptron` have `n_iter_`, and `KernelPerceptron` says it takes two
+  classes.
 
 ### Changed
 
@@ -39,6 +45,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
   once and only its angles are computed again (`VanillaQNN` on Qulacs, 20 steps:
   42 s before, 8 s after, same results) (#28). It is still much slower than
   training without a backend.
+- `KernelMLPClassifier.fit` takes `X, y` (was `X_train, y_train`); what it learns
+  is in `state_` and `model_` (was `state` and `model`) (#36).
+- The default of `qnode_kwargs` is `None`, meaning the same settings as before;
+  the default of `output_channels` is the tuple `(32, 64)` (#36).
 - Quantum kernel matrices are faster, with the same values up to rounding: when
   both data sets are the same, each point is simulated once instead of twice, and
   the Z and ZZ feature maps compute all their phases together (about 20 times

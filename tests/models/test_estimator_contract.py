@@ -127,6 +127,9 @@ def test_a_multiclass_model_can_be_pickled():
 def test_predict_before_fit(name):
     X, _ = _data(name)
     model = build(name)
+    if name == "SVCCustom":  # like SVC, it has predict_proba only when asked
+        assert not hasattr(model, "predict_proba")
+        model.set_params(probability=True)
     with pytest.raises(NotFittedError):
         model.predict(X)
     with pytest.raises(NotFittedError):

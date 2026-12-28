@@ -20,12 +20,12 @@ import optax
 import pennylane as qml
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.backends.recorded import model_qnode
 from qcml.backends.pennylane_device import (
     circuit_backend,
     make_device,
     qnode_settings,
 )
-from qcml.backends.recorded import model_qnode
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.model import chunk_vmapped_fn, train
 
@@ -69,6 +69,9 @@ class IQPVariationalClassifier(QuantumClassifier):
                 f"it needs at least 2 features, got {n_features}."
             )
 
+    #: Used when ``qnode_kwargs`` is None.
+    _qnode_defaults = {"interface": "jax"}
+
     def __init__(
         self,
         repeats=1,
@@ -82,7 +85,7 @@ class IQPVariationalClassifier(QuantumClassifier):
         random_state=42,
         scaling=1.0,
         dev_type="default.qubit",
-        qnode_kwargs={"interface": "jax"},
+        qnode_kwargs=None,
         backend=None,
     ):
         # attributes that do not depend on data
@@ -99,17 +102,10 @@ class IQPVariationalClassifier(QuantumClassifier):
         self.scaling = scaling
         self.random_state = random_state
 
-        if max_vmap is None:
-            self.max_vmap = self.batch_size
-        else:
-            self.max_vmap = max_vmap
+        self.max_vmap = max_vmap
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
-        self.params_ = None  # Dictionary containing the trainable parameters
-        self.n_qubits_ = None
-        self.scaler = None  # data scaler will be fitted on training data
-        self.circuit = None
         self.backend = backend
 
     def generate_key(self):
@@ -121,7 +117,10 @@ class IQPVariationalClassifier(QuantumClassifier):
         )
 
         @model_qnode(
-            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+            dev,
+            **qnode_settings(
+                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
+            ),
         )
         def circuit(params, x):
             """
@@ -139,7 +138,9 @@ class IQPVariationalClassifier(QuantumClassifier):
         if self.jit and circuit_backend(self.backend) is None:
             circuit = jax.jit(circuit)
         self.forward = jax.vmap(circuit, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
+        self.chunked_forward = chunk_vmapped_fn(
+            self.forward, 1, self.max_vmap or self.batch_size
+        )
 
         return self.forward
 

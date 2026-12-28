@@ -22,12 +22,12 @@ import pennylane as qml
 from jax import numpy as jnp
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml.backends.recorded import model_qnode
 from qcml.backends.pennylane_device import (
     circuit_backend,
     make_device,
     qnode_settings,
 )
-from qcml.backends.recorded import model_qnode
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn, train
@@ -86,6 +86,9 @@ class DataReuploadingClassifier(QuantumClassifier):
 
     _choices = {"observable_type": ("single", "half", "full")}
 
+    #: Used when ``qnode_kwargs`` is None.
+    _qnode_defaults = {"interface": "jax-jit"}
+
     def __init__(
         self,
         n_layers=4,
@@ -98,7 +101,7 @@ class DataReuploadingClassifier(QuantumClassifier):
         jit=True,
         scaling=1.0,
         dev_type="default.qubit",
-        qnode_kwargs={"interface": "jax-jit"},
+        qnode_kwargs=None,
         random_state=42,
         backend=None,
     ):
@@ -115,17 +118,10 @@ class DataReuploadingClassifier(QuantumClassifier):
         self.scaling = scaling
         self.random_state = random_state
 
-        if max_vmap is None:
-            self.max_vmap = self.batch_size
-        else:
-            self.max_vmap = max_vmap
+        self.max_vmap = max_vmap
 
         # data-dependant attributes
         # which will be initialised by calling "fit"
-        self.params_ = None  # dictionary containing the trainable parameters
-        self.n_qubits_ = None
-        self.scaler = None  # data preprocessing
-        self.circuit = None
         self.backend = backend
 
     def generate_key(self):
@@ -139,7 +135,10 @@ class DataReuploadingClassifier(QuantumClassifier):
         )
 
         @model_qnode(
-            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+            dev,
+            **qnode_settings(
+                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
+            ),
         )
         def circuit(params, x):
             """A variational quantum circuit with data reuploading.
@@ -191,7 +190,9 @@ class DataReuploadingClassifier(QuantumClassifier):
         if self.jit and circuit_backend(self.backend) is None:
             circuit_as_array = jax.jit(circuit_as_array)
         self.forward = jax.vmap(circuit_as_array, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
+        self.chunked_forward = chunk_vmapped_fn(
+            self.forward, 1, self.max_vmap or self.batch_size
+        )
 
         return self.forward
 
@@ -352,7 +353,10 @@ class DataReuploadingClassifierNoScaling(DataReuploadingClassifier):
         )
 
         @model_qnode(
-            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+            dev,
+            **qnode_settings(
+                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
+            ),
         )
         def circuit(params, x):
             """A variational quantum circuit with data reuploading.
@@ -393,7 +397,9 @@ class DataReuploadingClassifierNoScaling(DataReuploadingClassifier):
         if self.jit and circuit_backend(self.backend) is None:
             circuit_as_array = jax.jit(circuit_as_array)
         self.forward = jax.vmap(circuit_as_array, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
+        self.chunked_forward = chunk_vmapped_fn(
+            self.forward, 1, self.max_vmap or self.batch_size
+        )
 
         return self.forward
 
@@ -425,7 +431,10 @@ class DataReuploadingClassifierNoTrainableEmbedding(DataReuploadingClassifier):
         )
 
         @model_qnode(
-            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+            dev,
+            **qnode_settings(
+                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
+            ),
         )
         def circuit(params, x):
             """A variational quantum circuit with data reuploading.
@@ -486,7 +495,9 @@ class DataReuploadingClassifierNoTrainableEmbedding(DataReuploadingClassifier):
         if self.jit and circuit_backend(self.backend) is None:
             circuit_as_array = jax.jit(circuit_as_array)
         self.forward = jax.vmap(circuit_as_array, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
+        self.chunked_forward = chunk_vmapped_fn(
+            self.forward, 1, self.max_vmap or self.batch_size
+        )
 
         return self.forward
 
@@ -559,7 +570,10 @@ class DataReuploadingClassifierSeparable(DataReuploadingClassifier):
         )
 
         @model_qnode(
-            dev, **qnode_settings(self.qnode_kwargs, circuit_backend(self.backend))
+            dev,
+            **qnode_settings(
+                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
+            ),
         )
         def circuit(params, x):
             """A variational quantum circuit with data reuploading.
@@ -604,6 +618,8 @@ class DataReuploadingClassifierSeparable(DataReuploadingClassifier):
         if self.jit and circuit_backend(self.backend) is None:
             circuit_as_array = jax.jit(circuit_as_array)
         self.forward = jax.vmap(circuit_as_array, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(self.forward, 1, self.max_vmap)
+        self.chunked_forward = chunk_vmapped_fn(
+            self.forward, 1, self.max_vmap or self.batch_size
+        )
 
         return self.forward
