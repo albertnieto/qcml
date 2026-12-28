@@ -35,6 +35,14 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - `compare(..., margin=0.03)` tests whether two models are equal within a margin
   (`p_equivalent`), and `compare(..., resampled=0.25)` corrects the p-value when
   every seed splits the same real dataset again.
+- Sample-based quantum diagonalization, SQD (`qcml.algorithms.sqd`): the lowest
+  energy of a molecule from measured bit strings. It repairs results with the
+  wrong number of electrons (`recover_configurations`).
+- Six datasets from quantum papers: `cluster_phases`, `xxz_phases`, `ntangled`,
+  `graph_connectivity`, `forrelation` and, for regression,
+  `heisenberg_correlation`. With `shots`, the measured ones get the noise of a
+  limited number of measurements. `concentratable_entanglement` measures how
+  entangled a state is.
 - `tools/speed.py` times every backend and math library, and a guide explains
   the results and why some choices are slow (#28).
 - The benchmark trains one copy per class of any two-class estimator that sets

@@ -83,6 +83,7 @@ from qcml.algorithms.shor import (
     order_finding_circuit,
     order_from_measurement,
 )
+from qcml.algorithms.sqd import SQDResult, recover_configurations, sqd
 from qcml.algorithms.ssvqe import SSVQEResult, ssvqe
 from qcml.algorithms.state_preparation import (
     dicke_circuit,
@@ -124,6 +125,9 @@ from qcml.algorithms.walks import (
 )
 
 __all__ = [
+    "SQDResult",
+    "recover_configurations",
+    "sqd",
     "AdaptVQEResult",
     "AmplificationResult",
     "AmplitudeEstimationResult",

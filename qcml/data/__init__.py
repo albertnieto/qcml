@@ -40,6 +40,15 @@ from qcml.data.quantum import (
     generate_ising_phases,
     generate_labeling_cosets,
 )
+from qcml.data.quantum_states import (
+    concentratable_entanglement,
+    generate_cluster_phases,
+    generate_forrelation,
+    generate_graph_connectivity,
+    generate_heisenberg_correlation,
+    generate_ntangled,
+    generate_xxz_phases,
+)
 from qcml.data.real import (
     load_breast_cancer,
     load_digits,
@@ -67,6 +76,13 @@ from qcml.data.timeseries import (
 from qcml.data.two_curves import generate_two_curves
 
 __all__ = [
+    "concentratable_entanglement",
+    "generate_cluster_phases",
+    "generate_forrelation",
+    "generate_graph_connectivity",
+    "generate_heisenberg_correlation",
+    "generate_ntangled",
+    "generate_xxz_phases",
     "discrete_log_kernel",
     "engineered_labels",
     "generate_adhoc",
