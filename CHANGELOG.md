@@ -10,6 +10,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Removed
 
+- **Breaking:** `qcml.simulator`, deprecated since 0.2.1. Use `qcml.circuits.Circuit`
+  with `qcml.backends.get_backend` instead:
+  `QuantumCircuit(2).h(0).cnot(0, 1)` becomes
+  `Circuit(2, [("h", (0,)), ("cx", (0, 1))])`, `sim.get_probabilities()` becomes
+  `get_backend("pennylane").probabilities(circuit)`, and `sim.measure_all(num_shots=10)`
+  becomes `.sample(circuit, shots=10)`, which returns bits and not state numbers.
 - **Breaking:** everything specific to one external engine: the two
   `realsv_*` kernels, the `RealSV*` models, `qcml.kernels.realsv_backend` and
   its guide. Other engines plug in through `register_backend` or the

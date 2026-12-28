@@ -155,14 +155,14 @@ print(search.summary_frame()[["classifier", "best_params", "test_accuracy"]])
 ### Simular un circuito
 
 ```python
-from qcml.simulator import QuantumCircuit, QuantumSimulator
+from qcml.backends import get_backend
+from qcml.circuits import Circuit
 
-bell = QuantumCircuit(2).h(0).cnot(0, 1)
+bell = Circuit(2, [("h", (0,)), ("cx", (0, 1))])
 
-sim = QuantumSimulator(2, seed=7)
-sim.run(bell)
-sim.get_probabilities()  # array([0.5, 0. , 0. , 0.5])
-sim.measure_all(num_shots=10)  # solo 0 (|00>) y 3 (|11>)
+backend = get_backend("pennylane")
+backend.probabilities(bell)  # array([0.5, 0. , 0. , 0.5])
+backend.sample(bell, shots=10, seed=7)  # solo 00 y 11, una fila por medida
 ```
 
 ## Contenido
@@ -173,7 +173,7 @@ sim.measure_all(num_shots=10)  # solo 0 (|00>) y 3 (|11>)
 | `qcml.models` | Clasificadores cuánticos de la literatura y modelos clásicos de referencia (SVC, SVC lineal, perceptrón, perceptrón kernel, MLP, MLP kernel). |
 | `qcml.bench` | `GridSearch`, `ParameterGrid`, `ModelEvaluator`, rejillas de kernels predefinidas y utilidades de checkpoints. |
 | `qcml.data` | Generadores de datos sintéticos y un cargador de CSV. |
-| `qcml.simulator` | Simulador de vector de estado con backends NumPy, JAX y PyTorch. |
+| `qcml.circuits`, `qcml.backends` | Circuitos que se describen una vez y se simulan con PennyLane, Qiskit, Cirq, QuTiP o Qulacs. |
 | `qcml.utils` | Cálculo de matrices de Gram, transformaciones kernel, logging y gráficos. |
 
 ## Estado
