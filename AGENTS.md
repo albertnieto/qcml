@@ -18,6 +18,14 @@ and synthetic dataset generators. It is public,
 published on PyPI as `qcml`, cited through Zenodo, and used for research:
 **numerical correctness matters more than anything else.**
 
+## When you finish a task
+
+When you finish a task, send the user a push notification, if your tool can send
+one: one line that says what is done and what needs a decision.
+
+This file is the only one with instructions for agents. Do not add a second one
+(`CLAUDE.md`, `GEMINI.md`, ...).
+
 ## Setup
 
 Use [uv](https://docs.astral.sh/uv/). Python 3.11+ is required.
