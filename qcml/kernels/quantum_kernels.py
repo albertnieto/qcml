@@ -114,19 +114,33 @@ _CHUNK_SIZE = 128
 this size, so a compiled simulation is reused for data sets of any size."""
 
 
+_SMALL_GRAM = 1 << 16
+"""Up to this many entries, NumPy is quicker than sending the states to JAX."""
+
+
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
 
 
-def _as_matrix(X) -> jnp.ndarray:
-    """Return ``X`` as a float64 JAX array of shape ``(n_samples, n_features)``."""
-    X = jnp.asarray(X, dtype=jnp.float64)
+def _as_matrix(X, module=jnp):
+    """Return ``X`` as a float64 array of shape ``(n_samples, n_features)``."""
+    X = module.asarray(X, dtype=module.float64)
     if X.ndim != 2:
         raise ValueError(
             f"Expected a 2D array of shape (n_samples, n_features), got {X.shape}."
         )
     return X
+
+
+def _scaled(X1, X2, scale: float, backend) -> tuple:
+    """Both inputs as matrices times ``scale``; the same object if they are the same.
+
+    Added backends read NumPy arrays, so for them nothing goes through JAX.
+    """
+    module = jnp if circuit_backend(backend) is None else np
+    first = scale * _as_matrix(X1, module)
+    return first, first if X2 is X1 else scale * _as_matrix(X2, module)
 
 
 def _map_in_chunks(fn: Callable, X: jnp.ndarray) -> jnp.ndarray:
@@ -162,7 +176,7 @@ def _map_both(fn: Callable, X1, X2) -> tuple:
     return first, first if _same_data(X1, X2) else fn(X2)
 
 
-def _backend_states(backend, circuit_of: Callable, X) -> jnp.ndarray:
+def _backend_states(backend, circuit_of: Callable, X) -> np.ndarray:
     """The states of ``circuit_of(x)`` for every row, run on ``backend``.
 
     One circuit runs with a table of angles, so that a backend can do all rows in
@@ -175,7 +189,7 @@ def _backend_states(backend, circuit_of: Callable, X) -> jnp.ndarray:
         states = np.stack([np.asarray(backend.state(circuit_of(x))) for x in X])
     else:
         states = backend.state(*_with_parameters(circuit_of(X.T), len(X)))
-    return jnp.asarray(states, dtype=jnp.complex128)
+    return np.asarray(states, dtype=np.complex128)
 
 
 def _with_parameters(circuit: Circuit, n_rows: int) -> tuple[Circuit, np.ndarray]:
@@ -200,14 +214,18 @@ def _backend_gram(backend, circuit_of: Callable, X1, X2) -> jnp.ndarray:
         circuits1 = [circuit_of(x) for x in np.asarray(X1)]
         circuits2 = [circuit_of(x) for x in np.asarray(X2)]
         return jnp.asarray(backend.overlaps(circuits1, circuits2))
-    return _fidelity_gram(
-        *_map_both(lambda X: _backend_states(backend, circuit_of, X), X1, X2)
+    states1, states2 = _map_both(
+        lambda X: _backend_states(backend, circuit_of, X), X1, X2
     )
+    if len(states1) * len(states2) > _SMALL_GRAM:
+        states1, states2 = jnp.asarray(states1), jnp.asarray(states2)
+    return jnp.asarray(_fidelity_gram(states1, states2))
 
 
 def _fidelity_gram(states1: jnp.ndarray, states2: jnp.ndarray) -> jnp.ndarray:
     """``|<psi2_j|psi1_i>|^2`` for state vectors of shape ``(n, 2**n_qubits)``."""
-    return jnp.abs(states1 @ states2.conj().T) ** 2
+    overlaps = states1 @ states2.conj().T
+    return overlaps.real**2 + overlaps.imag**2
 
 
 def _product_fidelity_gram(states1: jnp.ndarray, states2: jnp.ndarray) -> jnp.ndarray:
@@ -279,11 +297,10 @@ def _separable_gram(X1, X2, encoding_layers: int = 1, scale: float = 1.0, backen
         return _backend_gram(
             backend,
             lambda x: feature_maps.separable_circuit(x, int(encoding_layers)),
-            scale * _as_matrix(X1),
-            scale * _as_matrix(X2),
+            *_scaled(X1, X2, scale, backend),
         )
     states_fn = _separable_states_fn(int(encoding_layers))
-    X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
+    X1, X2 = _scaled(X1, X2, scale, backend)
     return _product_fidelity_gram(
         *_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2)
     )
@@ -360,10 +377,9 @@ def _angle_gram(X1, X2, rotation: str = "Y", scale: float = 1.0, backend=None):
         return _backend_gram(
             backend,
             lambda x: feature_maps.angle_circuit(x, rotation),
-            scale * _as_matrix(X1),
-            scale * _as_matrix(X2),
+            *_scaled(X1, X2, scale, backend),
         )
-    X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
+    X1, X2 = _scaled(X1, X2, scale, backend)
     return _product_fidelity_gram(
         *_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2)
     )
@@ -548,7 +564,7 @@ def _iqp_gram(
     scale: float = 1.0,
     backend=None,
 ):
-    X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
+    X1, X2 = _scaled(X1, X2, scale, backend)
     if circuit_backend(backend) is not None:
         if feature_map not in _IQP_FEATURE_MAPS:
             raise ValueError(
@@ -797,7 +813,7 @@ def _pauli_gram(
     scale: float = 1.0,
     backend=None,
 ):
-    X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
+    X1, X2 = _scaled(X1, X2, scale, backend)
     paulis = (paulis,) if isinstance(paulis, str) else tuple(paulis)
     if circuit_backend(backend) is not None:
         for pauli in paulis:
@@ -1013,7 +1029,7 @@ def _hardware_efficient_gram(
     scale: float = 1.0,
     backend=None,
 ):
-    X1, X2 = scale * _as_matrix(X1), scale * _as_matrix(X2)
+    X1, X2 = _scaled(X1, X2, scale, backend)
     states_fn = _hardware_efficient_states_fn(
         X1.shape[1], int(layers), tuple(rotations), entangler, entanglement
     )
@@ -1282,7 +1298,7 @@ def _pqk_backend_features(
     if getattr(backend, "counts_only", False):  # a real device: no states
         circuits = [circuit_of(x) for x in np.asarray(X)]
         return jnp.asarray(backend.expectations(circuits, words))
-    states = _backend_states(backend, circuit_of, X)
+    states = jnp.asarray(_backend_states(backend, circuit_of, X))
     values = [expectation_of_state(states, [(w, 1.0)], n_qubits) for w in words]
     return jnp.stack(values, axis=1)
 

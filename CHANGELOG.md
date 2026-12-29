@@ -21,6 +21,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - Quantum kernels on an added backend send all data points in one call instead of
   one call per point. The values are the same. Your own backend must accept a table
   of parameters in `state`, which `check_backend` has always tested.
+- Small kernels on an added backend no longer go through JAX: 60 points on 4 qubits
+  take half the time.
 - `get_backend` searches the installed packages only the first time a name is used;
   every later kernel or model on that backend starts several milliseconds sooner.
 - `QuantumMetricLearner` compiles one circuit for training instead of three: 5 steps
