@@ -491,6 +491,11 @@ class Backend(ABC):
 
         return Objective(value, value_and_grad)
 
+    @property
+    def _own_gradients(self) -> bool:
+        """Whether :meth:`weighted_gradient` is the backend's own."""
+        return type(self).weighted_gradient is not Backend.weighted_gradient
+
     def measured_values(self, circuit: Circuit, params, measured) -> np.ndarray:
         """Several results of a circuit side by side, one row per row of ``params``.
 

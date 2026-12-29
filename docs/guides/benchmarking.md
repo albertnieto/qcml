@@ -356,7 +356,7 @@ print(
 |---|---|
 | `fit_seconds`, `predict_seconds` | Time for the whole run; time to score the test part |
 | `peak_memory_mb` | How much the program's memory grew (Linux only) |
-| `circuit_runs` | Circuits the model asked to run |
+| `circuit_runs` | Circuits the model asked to run, one for each set of angles |
 | `n_qubits`, `n_gates` | Size of the largest circuit |
 | `shots` | Measurements used, on hardware or a noisy machine |
 

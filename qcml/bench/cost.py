@@ -18,9 +18,12 @@ Used by ``run_benchmark(cost=True)``.
 
 from __future__ import annotations
 
+import math
 import os
 import threading
 from pathlib import Path
+
+import numpy as np
 
 from qcml.backends import get_backend
 from qcml.backends.base import Backend
@@ -74,9 +77,10 @@ class CountingBackend(Backend):
     """Passes everything on to another backend and counts the circuits.
 
     Attributes:
-        circuit_runs: Circuits whose result was asked for. A simulator gives the
-            exact kernel from one state per sample; a real computer needs one
-            circuit per pair of samples.
+        circuit_runs: Circuits whose result was asked for; a table of parameters
+            is one circuit per row. A simulator gives the exact kernel from one
+            state per sample; a real computer needs one circuit per pair of
+            samples. A backend with its own gradients counts one per row for them.
         n_qubits: Qubits of the widest circuit.
         n_gates: Gates of the longest circuit.
 
@@ -133,8 +137,28 @@ class CountingBackend(Backend):
 
     def _count(self, method: str, circuit: Circuit, *args, **kwargs):
         self._size(circuit)
-        self.circuit_runs += 1
+        place = 1 if method in ("expectation", "gradient") else 0  # after circuit
+        params = kwargs.get("params", args[place] if len(args) > place else None)
+        table = method not in ("objective", "expectation_objective")
+        rows = np.shape(params)[:-1] if table and params is not None else ()
+        self.circuit_runs += math.prod(rows)
         return getattr(self.inner, method)(circuit, *args, **kwargs)
+
+    @property
+    def _own_gradients(self) -> bool:
+        return self.inner._own_gradients
+
+    def measured_values(self, circuit, params, measured):
+        if type(self.inner).measured_values is Backend.measured_values:
+            return super().measured_values(circuit, params, measured)
+        return self._count("measured_values", circuit, params, measured)
+
+    def weighted_gradient(self, circuit, params, measured, weights, wanted=None):
+        if self._own_gradients:
+            return self._count(
+                "weighted_gradient", circuit, params, measured, weights, wanted
+            )
+        return super().weighted_gradient(circuit, params, measured, weights, wanted)
 
     def state(self, circuit, *args, **kwargs):
         return self._count("state", circuit, *args, **kwargs)

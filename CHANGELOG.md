@@ -25,6 +25,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
   every later kernel or model on that backend starts several milliseconds sooner.
 - No warning about slow training for a backend that has its own gradients.
 
+### Fixed
+
+- `run_benchmark(cost=True)`: the column `circuit_runs` counted a table of
+  parameters as one circuit. Now each row counts, so trained models show higher
+  (correct) numbers than before. Scores do not change.
+
 ## [0.4.0] - 2026-12-28
 
 **Breaking changes** (details below):
