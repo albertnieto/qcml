@@ -104,6 +104,7 @@ class QuantumMetricLearner(QuantumClassifier):
 
     #: Used when ``qnode_kwargs`` is None.
     _qnode_defaults = {"interface": "jax-jit"}
+    _compiled = (*QuantumClassifier._compiled, "overlaps")
 
     def __init__(
         self,
