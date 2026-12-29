@@ -27,6 +27,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- `pip install "qcml[braket]"` works again next to NumPy 2.6. Amazon's simulator
+  needs numba, and without a lower limit installers took a version from 2021 that
+  cannot be built on a present Python. numba 0.61 or newer is asked for now.
 - `run_benchmark(cost=True)`: the column `circuit_runs` counted a table of
   parameters as one circuit. Now each row counts, so trained models show higher
   (correct) numbers than before. Scores do not change.
