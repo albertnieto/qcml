@@ -181,6 +181,7 @@ class QuantumMetricLearner(QuantumClassifier):
             res = chunked_overlaps(params, X1, X2)
             return jnp.mean(res)
 
+        self.overlaps = overlaps
         self.forward = model
         self.chunked_forward = chunked_model
 
@@ -242,9 +243,13 @@ class QuantumMetricLearner(QuantumClassifier):
             where rho_A is the average embedded state of class A. Each overlap is
             estimated from pairs of independently sampled points.
             """
-            aa = self.forward(params, X1=A_pairs[:, 0], X2=A_pairs[:, 1])
-            bb = self.forward(params, X1=B_pairs[:, 0], X2=B_pairs[:, 1])
-            ab = self.forward(params, X1=A_pairs[:, 0], X2=B_pairs[:, 0])
+            # One call for all pairs: three calls would compile the circuit three times.
+            overlaps = self.overlaps(
+                params,
+                jnp.concatenate([A_pairs[:, 0], B_pairs[:, 0], A_pairs[:, 0]]),
+                jnp.concatenate([A_pairs[:, 1], B_pairs[:, 1], B_pairs[:, 0]]),
+            )
+            aa, bb, ab = jnp.mean(overlaps.reshape(3, -1), axis=1)
             d_hs = -ab + 0.5 * (aa + bb)
             return 1 - d_hs
 

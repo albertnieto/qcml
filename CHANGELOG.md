@@ -23,6 +23,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
   of parameters in `state`, which `check_backend` has always tested.
 - `get_backend` searches the installed packages only the first time a name is used;
   every later kernel or model on that backend starts several milliseconds sooner.
+- `QuantumMetricLearner` compiles one circuit for training instead of three: 5 steps
+  on 5 qubits took 35 s and take 10 s now. The results are the same.
+- Models that measure a projector on a bit string train on the fast path of backends.
+  Before, `QuantumMetricLearner` on a backend needed minutes for a few steps.
 - No warning about slow training for a backend that has its own gradients.
 
 ### Fixed

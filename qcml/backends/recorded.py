@@ -161,6 +161,7 @@ class _Plan:
                 gates.append((name, qubits, *slots, *extra))
             found["gates"] = gates
             found["measured"] = [self._measured(m) for m in tape.measurements]
+            found["picked"] = [self._picked(m) for m in tape.measurements]
             found["single"] = not isinstance(returned[0], (tuple, list))
             return jnp.stack(values) if values else jnp.zeros(0)
 
@@ -170,6 +171,7 @@ class _Plan:
             raise _NotRecordable("its gates depend on the values") from error
         self.circuit = Circuit(len(dev.wires), found["gates"])
         self.measured, self.single = found["measured"], found["single"]
+        self.picked = found["picked"]
         self.sizes = [size for _, _, size in self.measured]
         self.asked = [(kind, what) for kind, what, _ in self.measured]
         self.angles = jax.jit(angles)
@@ -182,9 +184,22 @@ class _Plan:
             wires = measurement.wires or self.dev.wires
             qubits = [self.dev.wires.index(w) for w in wires]
             return "probabilities", qubits, 2 ** len(qubits)
+        if self._picked(measurement) is not None:
+            qubits = [self.dev.wires.index(w) for w in measurement.obs.wires]
+            return "probabilities", qubits, 2 ** len(qubits)
         if name == "ExpectationMP" and measurement.obs.pauli_rep is not None:
             return "expectation", self.dev._words(measurement.obs), 1
         raise _NotRecordable(f"it measures {name}")
+
+    @staticmethod
+    def _picked(measurement) -> int | None:
+        """Which probability is the mean of a projector on one bit string."""
+        if type(measurement).__name__ != "ExpectationMP" or not isinstance(
+            measurement.obs, qml.ops.qubit.observables.BasisStateProjector
+        ):
+            return None
+        bits = np.asarray(measurement.obs.data[0], dtype=int)
+        return int("".join(map(str, bits)), 2)
 
     def _trained(self, params, data, n_angles, data_gradient) -> np.ndarray:
         """Which angles need a slope: found by differentiating once."""
@@ -253,8 +268,12 @@ class _Plan:
     def __call__(self, params, data):
         flat = self.run(self.angles(params, data))
         parts, start = [], 0
-        for kind, _, size in self.measured:
+        for (kind, _, size), picked in zip(self.measured, self.picked, strict=True):
             part = flat[..., start : start + size]
-            parts.append(part[..., 0] if kind == "expectation" else part)
+            if kind == "expectation":
+                part = part[..., 0]
+            elif picked is not None:
+                part = part[..., picked]
+            parts.append(part)
             start += size
         return parts[0] if self.single else tuple(parts)

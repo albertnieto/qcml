@@ -77,11 +77,28 @@ def _probabilities(w, x):
     return qml.probs(wires=[1, 0])
 
 
-@pytest.mark.parametrize("fn", [_controlled, _probabilities])
+def _projector(w, x):
+    qml.RX(x[0], wires=0)
+    qml.CRY(w[0], wires=[0, 1])
+    qml.RY(w[1] + x[1], wires=2)
+    qml.CNOT(wires=[2, 0])
+    return (
+        qml.expval(qml.Projector([1, 0], wires=[2, 1])),
+        qml.expval(qml.PauliZ(1)),
+    )
+
+
+def test_the_mean_of_a_projector_is_recorded():
+    """It is one probability. Through PennyLane, training on it took minutes."""
+    node = model_qnode(BackendDevice(Mine(), 3), interface="jax-jit")(_projector)
+    assert node.recorded(jnp.ones(4), jnp.ones(2))
+
+
+@pytest.mark.parametrize("fn", [_controlled, _probabilities, _projector])
 def test_values_and_gradients_match_pennylane(fn):
     rng = np.random.default_rng(0)
     w, x = jnp.asarray(rng.normal(size=4)), jnp.asarray(rng.normal(size=(3, 2)))
-    (value, gradient), (expected, expected_gradient) = _both(fn, 2, w, x)
+    (value, gradient), (expected, expected_gradient) = _both(fn, 3, w, x)
     np.testing.assert_allclose(value, expected, atol=1e-10)
     np.testing.assert_allclose(gradient, expected_gradient, atol=1e-10)
 
