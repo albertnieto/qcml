@@ -602,7 +602,7 @@ def test_the_same_data_runs_once_on_a_backend():
 
     X = np.random.default_rng(0).uniform(0, 3, (4, 2))
     K = qk.zz_feature_map_kernel.gram_matrix(X, X, backend=Counting())
-    assert Counting.runs == 4
+    assert Counting.runs == 1  # one table with all points, not two
     np.testing.assert_allclose(
         K, qk.zz_feature_map_kernel.gram_matrix(X, X), atol=1e-12
     )

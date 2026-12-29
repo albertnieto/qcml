@@ -83,6 +83,7 @@ from qcml._validation import check_finite, check_kernel_inputs
 from qcml.backends import get_backend
 from qcml.backends.base import expectation_of_state
 from qcml.backends.pennylane_device import circuit_backend
+from qcml.circuits import Circuit, Parameter
 from qcml.kernels import feature_maps
 from qcml.kernels._shapes import pairwise
 
@@ -162,11 +163,34 @@ def _map_both(fn: Callable, X1, X2) -> tuple:
 
 
 def _backend_states(backend, circuit_of: Callable, X) -> jnp.ndarray:
-    """The states of ``circuit_of(x)`` for every row, run on ``backend``."""
+    """The states of ``circuit_of(x)`` for every row, run on ``backend``.
+
+    One circuit runs with a table of angles, so that a backend can do all rows in
+    one go.
+    """
     if isinstance(backend, str):
         backend = get_backend(backend)
-    states = [np.asarray(backend.state(circuit_of(x))) for x in np.asarray(X)]
-    return jnp.asarray(np.stack(states), dtype=jnp.complex128)
+    X = np.asarray(X)
+    if circuit_of is feature_maps.amplitude_circuit:  # its values are the states
+        states = np.stack([np.asarray(backend.state(circuit_of(x))) for x in X])
+    else:
+        states = backend.state(*_with_parameters(circuit_of(X.T), len(X)))
+    return jnp.asarray(states, dtype=jnp.complex128)
+
+
+def _with_parameters(circuit: Circuit, n_rows: int) -> tuple[Circuit, np.ndarray]:
+    """Arrays of angles as parameters, and the table with one row per data point."""
+    gates, columns, place = [], [], {}
+    for name, qubits, *values in circuit.gates:
+        for i, value in enumerate(values):
+            if np.ndim(value) == 1:
+                key = np.asarray(value).tobytes()
+                if key not in place:  # the same feature again
+                    place[key] = Parameter(len(columns))
+                    columns.append(value)
+                values[i] = place[key]
+        gates.append((name, qubits, *values))
+    return Circuit(circuit.n_qubits, gates), np.reshape(columns, (-1, n_rows)).T
 
 
 def _backend_gram(backend, circuit_of: Callable, X1, X2) -> jnp.ndarray:

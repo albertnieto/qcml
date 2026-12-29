@@ -87,9 +87,17 @@ def train(
 
     backend = getattr(model, "backend", None)
     if backend is not None:
+        from qcml.backends import Backend, get_backend
         from qcml.backends.pennylane_device import circuit_backend
 
-        if circuit_backend(backend) is not None:
+        added = circuit_backend(backend)
+        if isinstance(added, str):
+            added = get_backend(added)
+        # a backend with its own gradients needs no extra runs
+        if (
+            added is not None
+            and type(added).weighted_gradient is Backend.weighted_gradient
+        ):
             warnings.warn(
                 f"Training on backend={backend!r} is much slower than without it "
                 "(often 10 times or more): every gradient needs two more circuit "

@@ -61,6 +61,7 @@ class NoGlobalPhase(Wrapper):
 @pytest.fixture(autouse=True)
 def clean_registry(monkeypatch):
     monkeypatch.setattr(qcml.backends, "_REGISTERED", {})
+    monkeypatch.setattr(qcml.backends, "_FOUND", {})
 
 
 def test_register_backend():
@@ -128,6 +129,19 @@ def test_installed_backends_are_found(installed_package):
     assert get_backend("other").name == "other"
     # a built-in cannot be replaced
     assert get_backend("pennylane").__class__.__name__ == "PennyLaneBackend"
+
+
+def test_installed_packages_are_searched_once_per_backend(
+    installed_package, monkeypatch
+):
+    first = get_backend("other")
+
+    def fail(**kwargs):
+        raise AssertionError("searched again")
+
+    monkeypatch.setattr(qcml.backends, "entry_points", fail)
+    assert type(get_backend("other")) is type(first)
+    assert get_backend("other") is not first  # a new object, as before
 
 
 def test_a_broken_installed_backend_says_why(installed_package):

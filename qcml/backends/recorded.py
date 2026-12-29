@@ -18,7 +18,7 @@ Through :class:`~qcml.backends.pennylane_device.BackendDevice`, PennyLane builds
 new circuit object for every run, which training does thousands of times. Here the
 gates are recorded once as a :class:`~qcml.circuits.Circuit` whose angles are
 parameters. JAX computes the angles, the backend gets one table with a row per
-run, and the gradient is the parameter-shift rule carried back by JAX.
+run, and the gradient comes from :meth:`~qcml.backends.Backend.weighted_gradient`.
 
 A circuit that cannot be recorded (gates that take an array, sampling, other
 measurements, gates that depend on the data) runs through PennyLane as before.
@@ -33,7 +33,6 @@ import jax.numpy as jnp
 import numpy as np
 import pennylane as qml
 
-from qcml.backends.base import _CONTROLLED
 from qcml.backends.pennylane_device import _SAME, BackendDevice, _supported
 from qcml.circuits import Circuit, Parameter
 
@@ -172,6 +171,7 @@ class _Plan:
         self.circuit = Circuit(len(dev.wires), found["gates"])
         self.measured, self.single = found["measured"], found["single"]
         self.sizes = [size for _, _, size in self.measured]
+        self.asked = [(kind, what) for kind, what, _ in self.measured]
         self.angles = jax.jit(angles)
         self.trained = self._trained(params, data, shape[0], data_gradient)
         self.run = self._differentiable()
@@ -206,56 +206,21 @@ class _Plan:
             used |= np.any(np.asarray(slope).reshape(n_angles, -1) != 0, axis=1)
         return np.flatnonzero(used)
 
-    def _values(self, table: np.ndarray) -> np.ndarray:
-        """What is measured, for every row of angles, side by side."""
-        backend = self.dev.backend
-        columns = []
-        for kind, what, _ in self.measured:
-            if kind == "expectation":
-                values = backend.expectation(self.circuit, what, table)
-                columns.append(np.asarray(values).reshape(len(table), 1))
-            else:
-                values = backend.probabilities(self.circuit, table, qubits=what)
-                columns.append(np.asarray(values).reshape(len(table), -1))
-        return np.concatenate(columns, axis=1).astype(float)
-
     def _forward(self, angles):
         angles = np.asarray(angles, dtype=float)
         table = angles.reshape(int(np.prod(angles.shape[:-1])), angles.shape[-1])
-        return self._values(table).reshape(angles.shape[:-1] + (sum(self.sizes),))
+        values = self.dev.backend.measured_values(self.circuit, table, self.asked)
+        return values.reshape(angles.shape[:-1] + (sum(self.sizes),))
 
     def _backward(self, angles, cotangent):
-        """``cotangent . d(values)/d(angles)`` by the parameter-shift rule."""
+        """``cotangent . d(values)/d(angles)``, from the backend."""
         angles = np.asarray(angles, dtype=float)
-        cotangent = np.asarray(cotangent, dtype=float)
         table = angles.reshape(int(np.prod(angles.shape[:-1])), angles.shape[-1])
-        weights = cotangent.reshape(len(table), -1)
-        controlled = {
-            slot.index
-            for gate in self.circuit.gates
-            if gate[0] in _CONTROLLED
-            for slot in gate[2:]
-            if isinstance(slot, Parameter)
-        }
-        root = np.sqrt(2)
-        moves = []  # (angle, step, factor)
-        for i in self.trained:
-            if i in controlled:  # the four-term rule
-                near, far = (root + 1) / (4 * root), -(root - 1) / (4 * root)
-                for step, factor in ((np.pi / 2, near), (3 * np.pi / 2, far)):
-                    moves += [(i, step, factor), (i, -step, -factor)]
-            else:
-                moves += [(i, np.pi / 2, 0.5), (i, -np.pi / 2, -0.5)]
-        gradient = np.zeros_like(table)
-        if moves:
-            moved = np.repeat(table[None], len(moves), axis=0)
-            for k, (i, step, _) in enumerate(moves):
-                moved[k, :, i] += step
-            values = self._values(moved.reshape(-1, table.shape[1]))
-            values = values.reshape(len(moves), len(table), -1)
-            for k, (i, _, factor) in enumerate(moves):
-                gradient[:, i] += factor * np.sum(values[k] * weights, axis=1)
-        return gradient.reshape(angles.shape)
+        weights = np.asarray(cotangent, dtype=float).reshape(len(table), -1)
+        gradient = self.dev.backend.weighted_gradient(
+            self.circuit, table, self.asked, weights, wanted=self.trained
+        )
+        return np.asarray(gradient, dtype=float).reshape(angles.shape)
 
     def _differentiable(self):
         size = sum(self.sizes)

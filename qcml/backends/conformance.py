@@ -86,6 +86,13 @@ def _results(backend: Backend, circuit: Circuit, params):
     if params is not None and params.ndim == 1:
         objective = backend.expectation_objective(circuit, _OBSERVABLE)
         yield "gradient", lambda: objective.value_and_grad(params)[1]
+    if params is not None and params.ndim == 2:
+        measured = [("expectation", _OBSERVABLE), ("probabilities", [2, 0])]
+        weights = np.random.default_rng(1).normal(size=(len(params), 5))
+        yield (
+            "weighted gradient",
+            lambda: backend.weighted_gradient(circuit, params, measured, weights),
+        )
 
 
 def _noisy() -> tuple[Circuit, NoiseModel]:
@@ -109,7 +116,8 @@ def check_backend(backend: str | Backend, atol: float = 1e-6) -> None:
     """Compare a backend with PennyLane on circuits that use every gate.
 
     It compares states (with their global phase), probabilities, expectation
-    values and gradients, also for a batch of parameters, and the density matrix
+    values and gradients, also for a batch of parameters (with
+    :meth:`~qcml.backends.base.Backend.weighted_gradient`), and the density matrix
     of a circuit with noise and a measurement, which uses the backend's
     :meth:`~qcml.backends.base.Backend.apply_kraus`.
 

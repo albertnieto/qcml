@@ -288,7 +288,8 @@ learns the same as without it.
 `"pennylane"` is the simulator a model uses anyway, so it runs just as fast. On
 every other backend **training is much slower** (10 to 60 times in a measurement,
 see [Speed](speed.md)): each gradient takes two more runs per trainable angle. The
-model warns about it. Quantum kernel models train no angles, so this does not
+model warns about it. An added backend that computes gradients itself is the exception.
+Quantum kernel models train no angles, so this does not
 concern them.
 
 ```python

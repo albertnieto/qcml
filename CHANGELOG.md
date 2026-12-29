@@ -8,6 +8,23 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- `Backend.weighted_gradient`: gradients of many weighted results at once, which is
+  what training asks for. Every backend has it; one with its own gradients can
+  replace it and then trains without the extra runs of the parameter-shift rule.
+  `check_backend` tests it.
+- `Backend.measured_values`: several results of a circuit side by side.
+
+### Changed
+
+- Quantum kernels on an added backend send all data points in one call instead of
+  one call per point. The values are the same. Your own backend must accept a table
+  of parameters in `state`, which `check_backend` has always tested.
+- `get_backend` searches the installed packages only the first time a name is used;
+  every later kernel or model on that backend starts several milliseconds sooner.
+- No warning about slow training for a backend that has its own gradients.
+
 ## [0.4.0] - 2026-12-28
 
 **Breaking changes** (details below):

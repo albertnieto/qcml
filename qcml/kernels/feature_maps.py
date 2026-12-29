@@ -17,6 +17,10 @@ Each function takes one data point and returns the :class:`~qcml.circuits.Circui
 that prepares :math:`|\phi(x)\rangle` from :math:`|0\rangle`, so any backend can
 run it. The formulas are those of the kernels in
 :mod:`qcml.kernels.quantum_kernels`, which also have a faster built-in path.
+
+Except for ``amplitude_circuit``, a feature ``x[i]`` can also be an array with one
+value per data point. The angles of the circuit are then arrays, and running it
+gives one state per data point.
 """
 
 from __future__ import annotations
@@ -37,19 +41,24 @@ __all__ = [
 ]
 
 
+def _number(value):
+    """One value, or an array with one value per data point."""
+    return np.asarray(value, dtype=float) if np.ndim(value) else float(value)
+
+
 def separable_circuit(x, encoding_layers: int = 1) -> Circuit:
     """``RX(pi/4)`` then ``RY(x_i)`` on qubit ``i``, ``encoding_layers`` times."""
     gates = []
     for _ in range(encoding_layers):
         for q, value in enumerate(x):
-            gates += [("rx", (q,), np.pi / 4), ("ry", (q,), float(value))]
+            gates += [("rx", (q,), np.pi / 4), ("ry", (q,), _number(value))]
     return Circuit(len(x), gates)
 
 
 def angle_circuit(x, rotation: str = "Y") -> Circuit:
     """One rotation per feature, about the axis ``rotation``."""
     name = {"X": "rx", "Y": "ry", "Z": "rz"}[rotation]
-    return Circuit(len(x), [(name, (q,), float(value)) for q, value in enumerate(x)])
+    return Circuit(len(x), [(name, (q,), _number(value)) for q, value in enumerate(x)])
 
 
 def amplitude_circuit(amplitudes) -> Circuit:
@@ -60,7 +69,7 @@ def amplitude_circuit(amplitudes) -> Circuit:
 
 def iqp_circuit(x, repeats: int = 1, feature_map: str = "pennylane") -> Circuit:
     """Hadamards and data-dependent phases, see ``iqp_embedding_kernel``."""
-    x = [float(v) for v in x]
+    x = [_number(v) for v in x]
     n = len(x)
     havlicek = feature_map == "havlicek"
     gates = []
@@ -91,9 +100,12 @@ def pauli_circuit(x, terms: list, repeats: int = 2) -> Circuit:
         gates += [("h", (q,)) for q in range(len(x))]
         for group, word in terms:
             group = tuple(int(q) for q in group)
-            angle = x[group[0]] if len(group) == 1 else np.prod(np.pi - x[list(group)])
+            if len(group) == 1:
+                angle = x[group[0]]
+            else:
+                angle = np.prod(np.pi - x[list(group)], axis=0)
             # pauli_rot is exp(-i angle P / 2), its first letter for group[0]
-            gates.append(("pauli_rot", group, 2 * float(angle), word[::-1]))
+            gates.append(("pauli_rot", group, 2 * _number(angle), word[::-1]))
     return Circuit(len(x), gates)
 
 
@@ -106,7 +118,7 @@ def hardware_efficient_circuit(
     gates = []
     for _ in range(layers):
         for q, value in enumerate(x):
-            gates += [(name, (q,), float(value)) for name in names]
+            gates += [(name, (q,), _number(value)) for name in names]
         gates += [(two, tuple(pair)) for pair in pairs]
     return Circuit(len(x), gates)
 
@@ -117,7 +129,7 @@ def covariant_circuit(x, edges: list, fiducial_angle: float = np.pi / 2) -> Circ
     gates = [("ry", (q,), fiducial_angle) for q in range(n)]
     gates += [("cz", tuple(edge)) for edge in edges]
     for q in range(n):
-        gates += [("rz", (q,), float(x[2 * q + 1])), ("rx", (q,), float(x[2 * q]))]
+        gates += [("rz", (q,), _number(x[2 * q + 1])), ("rx", (q,), _number(x[2 * q]))]
     return Circuit(n, gates)
 
 
@@ -140,7 +152,7 @@ def hamiltonian_circuit(x, angles, step: float, trotter_steps: int) -> Circuit:
     for _ in range(trotter_steps):
         for j, value in enumerate(x):
             gates += [
-                (name, (j, j + 1), step * float(value))
+                (name, (j, j + 1), step * _number(value))
                 for name in ("rxx", "ryy", "rzz")
             ]
     return Circuit(len(x) + 1, gates)

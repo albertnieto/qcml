@@ -79,6 +79,22 @@ def test_the_pennylane_name_takes_the_built_in_path(monkeypatch):
             getattr(qk, name).gram_matrix(X, X, backend="pennylane", **settings)
 
 
+def test_all_points_are_one_call():
+    mine = Counting()
+    X = np.random.default_rng(0).uniform(-1, 1, (9, 4))
+    for name, n_features, settings in CASES:
+        if n_features == 4 or name == "zz_feature_map_kernel":
+            mine.calls = 0
+            getattr(qk, name).gram_matrix(X, X, backend=mine, **settings)
+            assert mine.calls == 1, name
+
+
+def test_a_circuit_without_data():
+    X = np.ones((3, 2))
+    K = qk.separable_kernel.gram_matrix(X, X, encoding_layers=0, backend=Counting())
+    np.testing.assert_allclose(K, np.ones((3, 3)))
+
+
 def test_your_own_backend_runs_the_circuits():
     mine = Counting()
     x, y = np.array([0.1, 0.2]), np.array([0.5, -0.3])

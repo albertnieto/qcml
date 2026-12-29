@@ -122,11 +122,24 @@ def test_the_pennylane_backend_trains_as_fast_as_no_backend():
 
 def test_training_on_another_backend_warns_that_it_is_slow():
     X, y = _data("VanillaQNN")
-    model = models.VanillaQNN(max_steps=1, batch_size=4, backend=Counting())
+    for backend in (Counting(), "qiskit"):  # an object or a name
+        model = models.VanillaQNN(max_steps=1, batch_size=4, backend=backend)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", ConvergenceWarning)
+            with pytest.warns(UserWarning, match="much slower"):
+                model.fit(X, y)
+
+
+def test_no_warning_for_a_backend_with_its_own_gradients():
+    class Own(Counting):
+        def weighted_gradient(self, *args, **kwargs):
+            return super().weighted_gradient(*args, **kwargs)
+
+    X, y = _data("VanillaQNN")
     with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
         warnings.simplefilter("ignore", ConvergenceWarning)
-        with pytest.warns(UserWarning, match="much slower"):
-            model.fit(X, y)
+        models.VanillaQNN(max_steps=1, batch_size=4, backend=Own()).fit(X, y)
 
 
 def test_a_model_on_a_backend_device_can_be_pickled():

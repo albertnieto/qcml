@@ -36,7 +36,8 @@ rough: on the same computer they changed by up to 1.5 times between runs.
 **Training on any backend other than PennyLane.** Without a backend, JAX
 compiles the whole circuit and gets all gradients in one pass. A backend cannot
 be compiled that way, so each gradient needs two more circuit runs per trained
-angle (the *parameter-shift rule*).
+angle (the *parameter-shift rule*). An added backend that has its own gradients
+(`weighted_gradient`, see [Circuits](circuits.md)) does not need them.
 
 qcml records a model's circuit once and afterwards only computes its angles, so
 the time goes into running circuits, not into building them. Measured with
@@ -56,8 +57,9 @@ Some circuits cannot be recorded and are built again for every run: gates that
 take a whole array (`AmplitudeEmbedding`, used by two models), sampling, and
 hardware backends.
 
-**Kernels on an added backend** run one circuit per data point. That is fast
-enough for most data; the built-in path computes all points in one batch.
+**Kernels on an added backend** send all data points in one call, as one circuit
+with a table of angles. How fast that is depends on the simulator: some do all rows
+at once, others one after the other.
 
 ## Faster repeated training
 

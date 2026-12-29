@@ -117,11 +117,7 @@ def shift_gradient(measure: Callable, circuit: Circuit, params) -> np.ndarray:
         ValueError: If a parameter is inside an ``if`` or ``while`` block, where
             the rule does not hold.
     """
-    for gate in circuit.gates:
-        if gate[0] in ("if", "while") and any(
-            isinstance(v, Parameter) for inner in walk([gate]) for v in inner[2:]
-        ):
-            raise ValueError("a parameter inside an if or while block has no gradient")
+    _refuse_trained_blocks(circuit)
     params = np.asarray(params, dtype=float)
     gates = circuit.resolved(params)
     gradient = np.zeros(len(params))
@@ -151,6 +147,34 @@ def shift_gradient(measure: Callable, circuit: Circuit, params) -> np.ndarray:
     return gradient
 
 
+def _one_slot_each(circuit: Circuit) -> tuple[Circuit, list[Parameter]]:
+    """``circuit`` with a parameter of its own for every value that is trained.
+
+    Value ``k`` of the new circuit is ``sources[k]`` of the old one. A circuit that
+    already uses each parameter once, as it is, comes back unchanged.
+    """
+    used = [v for gate in circuit.gates for v in gate[2:] if isinstance(v, Parameter)]
+    if used == [Parameter(i) for i in range(circuit.n_params)]:
+        return circuit, used
+    count = iter(range(len(used)))
+    gates = [
+        (
+            *g[:2],
+            *(Parameter(next(count)) if isinstance(v, Parameter) else v for v in g[2:]),
+        )
+        for g in circuit.gates
+    ]
+    return Circuit(circuit.n_qubits, gates), used
+
+
+def _refuse_trained_blocks(circuit: Circuit) -> None:
+    for gate in circuit.gates:
+        if gate[0] in ("if", "while") and any(
+            isinstance(v, Parameter) for inner in walk([gate]) for v in inner[2:]
+        ):
+            raise ValueError("a parameter inside an if or while block has no gradient")
+
+
 def expectation_of_state(state, observable: Sequence[tuple[str, float]], n_qubits: int):
     """Expectation value of a sum of Pauli words in state vectors.
 
@@ -166,6 +190,30 @@ def expectation_of_state(state, observable: Sequence[tuple[str, float]], n_qubit
         moved = phase * (state[..., index ^ flip] if flip else state)
         total = total + coefficient * xp.sum(xp.conj(state) * moved, axis=-1).real
     return total
+
+
+def _check_weighted(circuit: Circuit, params, measured, weights, wanted) -> tuple:
+    """The input of :meth:`Backend.weighted_gradient` as arrays and a set."""
+    _refuse_trained_blocks(circuit)
+    params = np.asarray(params, dtype=float)
+    if params.ndim != 2 or params.shape[1] != circuit.n_params:
+        raise ValueError(
+            f"params needs one row per run with {circuit.n_params} values, "
+            f"got the shape {params.shape}"
+        )
+    n_values = 0
+    for kind, what in measured:
+        if kind not in ("expectation", "probabilities"):
+            raise ValueError(
+                f"measured takes 'expectation' and 'probabilities', got {kind!r}"
+            )
+        n_values += 1 if kind == "expectation" else 2 ** len(what)
+    weights = np.asarray(weights, dtype=float)
+    if weights.shape != (len(params), n_values):
+        raise ValueError(
+            f"weights needs the shape {(len(params), n_values)}, got {weights.shape}"
+        )
+    return params, weights, set(range(circuit.n_params) if wanted is None else wanted)
 
 
 class Objective(NamedTuple):
@@ -442,6 +490,104 @@ class Backend(ABC):
             return value(params), shift_gradient(measure, circuit, params)
 
         return Objective(value, value_and_grad)
+
+    def measured_values(self, circuit: Circuit, params, measured) -> np.ndarray:
+        """Several results of a circuit side by side, one row per row of ``params``.
+
+        Args:
+            circuit: The circuit.
+            params: Shape ``(rows, n_params)``.
+            measured: Pairs ``("expectation", observable)``, which give one column,
+                and ``("probabilities", qubits)``, which give ``2**len(qubits)``.
+
+        Returns:
+            Real numbers of shape ``(rows, n_values)``.
+        """
+        columns = []
+        for kind, what in measured:
+            if kind == "expectation":
+                values = self.expectation(circuit, what, params)
+            elif kind == "probabilities":
+                values = self.probabilities(circuit, params, qubits=what)
+            else:
+                raise ValueError(
+                    f"measured takes 'expectation' and 'probabilities', got {kind!r}"
+                )
+            columns.append(np.asarray(values).reshape(len(params), -1))
+        return np.concatenate(columns, axis=1).astype(float)
+
+    def weighted_gradient(
+        self,
+        circuit: Circuit,
+        params,
+        measured,
+        weights,
+        wanted: Sequence[int] | None = None,
+    ) -> np.ndarray:
+        r"""Slopes of a weighted sum of results, for many rows of parameters.
+
+        Row ``r`` of the result is the gradient of
+        :math:`\sum_k w_{rk} v_k(\theta_r)`, where :math:`v_k` are the columns of
+        :meth:`measured_values`. Training a model asks for this in every step.
+
+        Here it costs two circuit runs per angle and row (parameter-shift rule;
+        four for an angle of a controlled gate). A simulator that can go backwards
+        through a circuit should replace this method: for one row the weighted sum
+        is a single observable, so one pass is enough for all angles.
+        :func:`qcml.backends.check_backend` tests it.
+
+        Args:
+            circuit: The circuit. Its fixed values are single values, no batches.
+            params: Shape ``(rows, n_params)``.
+            measured: As for :meth:`measured_values`.
+            weights: Real numbers of shape ``(rows, n_values)``.
+            wanted: Parameters whose slope is needed (default: all). The others
+                may be left at 0.
+
+        Returns:
+            Shape ``(rows, n_params)``.
+
+        Raises:
+            ValueError: If a shape does not fit, or a parameter is inside an ``if``
+                or ``while`` block.
+        """
+        params, weights, wanted = _check_weighted(
+            circuit, params, measured, weights, wanted
+        )
+        gradient = np.zeros_like(params)
+        circuit, sources = _one_slot_each(circuit)
+        controlled = {
+            v.index
+            for gate in circuit.gates
+            if gate[0] in _CONTROLLED
+            for v in gate[2:]
+            if isinstance(v, Parameter)
+        }
+        root = np.sqrt(2)
+        moves = []  # (slot, step, factor)
+        for slot, source in enumerate(sources):
+            if source.index not in wanted or source.scale == 0:
+                continue
+            if slot in controlled:  # the four-term rule
+                near, far = (root + 1) / (4 * root), -(root - 1) / (4 * root)
+                for step, factor in ((np.pi / 2, near), (3 * np.pi / 2, far)):
+                    moves += [(slot, step, factor), (slot, -step, -factor)]
+            else:
+                moves += [(slot, np.pi / 2, 0.5), (slot, -np.pi / 2, -0.5)]
+        if not moves or not len(params):
+            return gradient
+        table = np.stack([s.value(params) for s in sources], axis=1)
+        moved = np.repeat(table[None], len(moves), axis=0)
+        for k, (slot, step, _) in enumerate(moves):
+            moved[k, :, slot] += step
+        values = self.measured_values(
+            circuit, moved.reshape(-1, table.shape[1]), measured
+        ).reshape(len(moves), len(params), -1)
+        for k, (slot, _, factor) in enumerate(moves):
+            source = sources[slot]
+            slope = factor * np.sum(values[k] * weights, axis=1)
+            gradient[:, source.index] += source.scale * slope
+        return gradient
 
     def gradient(
         self,

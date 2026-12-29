@@ -49,6 +49,7 @@ _CLASSES = {
     "qulacs": "QulacsBackend",
 }
 _REGISTERED: dict[str, Callable[[], Backend]] = {}
+_FOUND: dict[str, Callable[[], Backend]] = {}  # from installed packages, once used
 
 
 def register_backend(name: str, factory: Callable[[], Backend]) -> None:
@@ -106,8 +107,9 @@ def available_backends() -> tuple[str, ...]:
 
 def _added_backend(name: str) -> Backend:
     """A backend from :func:`register_backend` or from an installed package."""
-    factory = _REGISTERED.get(name)
-    if factory is None:
+    factory = _REGISTERED.get(name) or _FOUND.get(name)
+    point = None
+    if factory is None:  # reads the files of every package, so do it only once
         point = _installed().get(name)
         if point is None:
             raise ValueError(
@@ -119,6 +121,8 @@ def _added_backend(name: str) -> Backend:
         raise ImportError(f"the backend {name!r} could not load: {error}") from error
     if not isinstance(backend, Backend):
         raise ImportError(f"the backend {name!r} is not a Backend: {backend!r}")
+    if point is not None:
+        _FOUND[name] = point.load()
     return backend
 
 

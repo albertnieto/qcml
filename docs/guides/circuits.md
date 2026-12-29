@@ -134,8 +134,23 @@ run_benchmark(
 )  # a benchmark
 ```
 
-Training is much slower on an added backend than on the built-in PennyLane one:
-see [Models](models.md). A model of your own that only tells two classes apart
+Training needs the gradient of many circuits at once. qcml gets it from extra runs
+of your backend, which is much slower than the built-in PennyLane way: see
+[Models](models.md). If your simulator can compute gradients itself, for example by
+going backwards through the circuit once (the *adjoint method*), replace the method
+`weighted_gradient`; `check_backend` compares it with PennyLane too:
+
+```python
+class FastGradients(MyBackend):
+    def weighted_gradient(self, circuit, params, measured, weights, wanted=None):
+        # Your fast code goes here; this example calls qcml's version.
+        return super().weighted_gradient(circuit, params, measured, weights, wanted)
+
+
+check_backend(FastGradients())
+```
+
+A model of your own that only tells two classes apart
 says so with scikit-learn's tag `classifier_tags.multi_class = False`; the
 benchmark then trains one copy of it per class.
 
