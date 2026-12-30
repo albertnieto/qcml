@@ -31,6 +31,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
   15 times on 7. The numbers are the same up to rounding.
 - qcml's simulator prepares a circuit once and keeps it, so that a later call only sends the
   new parameters. On small circuits `state` and `expectation` are 3 to 6 times faster.
+- Training is up to 14 % faster for models with many gates: a slow lookup of the trained
+  parameters is gone.
 - The default backend is `"qcml"` instead of `"pennylane"`, in `get_backend` and in every
   algorithm. The numbers are the same up to rounding. Inside `jax.jit` or `jax.grad`, ask
   for `get_backend("pennylane")`; the new default takes only numbers.

@@ -423,21 +423,25 @@ the simulation.
       81 % (12); `VanillaQNN` 38 % (4) to 72 % (8). NumPy: 2 to 20 %.
 - [x] The random bits for the batches (`utils/random.py`) in Rust, and the number of
       parameters of a circuit counted once.
-- [ ] Still to do for that step: the tests that compare with JAX (they cannot run on an
-      Intel Mac, where JAX has no wheel), and times on a quiet machine: other programs were
-      running during the measurement.
+- [x] The tests that compare with JAX passed on 2026-12-30, on Linux and on an Intel Mac
+      (JAX from conda-forge).
+- [x] Times on a quiet Linux machine, one processor, after circuits are prepared once.
+      Share of the time inside Rust for one state and one gradient: 4 qubits 11 and 15 %,
+      8 qubits 31 and 44 %, 12 qubits 87 and 89 %, 16 qubits 99 and 98 %.
 - [x] Prepare a circuit once and keep it (2026-12-30). It is kept in Python, with the
       `Circuit`: the cost was reading the gate list on every call, not building the Rust
       side. A state of 4 and 8 qubits takes 9 and 15 microseconds instead of 45 and 87.
       Circuits with an array in a gate (a start state, a matrix, a batch of values) are
       read each time, as before; most kernels are such circuits.
-- [ ] Move whole loops to Rust where the measurement says so: the kernel matrix (states
-      and overlaps together), the training step (run, slopes, update of the parameters).
-- [ ] Compare NumPy with other libraries for what stays in Python (candidates: a Rust
-      library such as `faer` or `ndarray`, and our own code). Keep NumPy arrays as input
-      and output, because scikit-learn, pandas and the users have them.
-- [ ] Decide with the numbers, and write the reason here. A change stays only if the whole
-      flow gets clearly faster and the results do not change.
+- [x] Move whole loops to Rust: not done, after measuring (2026-12-30). Kernel matrices of
+      200 points spend their time in the state simulation (Rust) and in the product of the
+      states (compiled BLAS). Training spends 45 to 80 % in Rust, the slower models 63 to
+      79 % at 8 qubits, and takes 4 s or less for 200 steps of 100 points. The one slow part
+      in Python was a lookup in a `range` with NumPy integers, which is fixed.
+- [x] Another library instead of NumPy: not tried. NumPy was 2 to 20 % of the flows
+      measured, so it cannot make a whole flow clearly faster.
+- [x] Decided (2026-12-30): NumPy stays for input, output and what remains in Python. Rust
+      is used for loops over states and gates.
 
 ## JAX and PennyLane as optional installs
 

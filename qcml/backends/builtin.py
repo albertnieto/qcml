@@ -250,7 +250,8 @@ class _Trained:
         slots = np.full(len(self.fixed), -1, dtype=np.int64)
         slots[self.trained] = np.arange(len(self.trained))
         if wanted is not None:
-            left_out = [i not in wanted for i in self.index]
+            # not "i not in wanted": for a NumPy integer a range is searched one by one
+            left_out = ~np.isin(self.index, np.fromiter(wanted, np.int64))
             slots[np.array(self.trained, dtype=int)[left_out]] = -1
         kinds, qubits, matrices, *_ = self.program
         by_gate = _native.slopes(
