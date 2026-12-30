@@ -168,14 +168,12 @@ def test_custom_perceptron_learns_separable_data_with_any_labels(labels):
 
 def test_weinet_uses_all_nine_shift_operators():
     """Wei et al. (2021), Eqs. 9-10: Q_k = S(a) (x) S(b) for all 9 pairs (a, b)."""
-    from qcml.models.quantum.weinet import WeiNet
-
-    model = WeiNet(jit=False)
+    model = M.WeiNet()
     model.rng_ = np.random.default_rng(0)
     model.initialize(16)  # 4x4 images, 4 qubits
     x = np.random.default_rng(1).uniform(size=16)
-    outputs = np.array([np.array(circuit(x)) for circuit in model.circuits])
-    assert len(outputs) == 9
+    outputs = model._means(x[None])[0]
+    assert len(outputs) == len(model.circuits) == 9
     for i in range(9):
         for j in range(i):
             assert not np.allclose(outputs[i], outputs[j]), (i, j)
@@ -222,16 +220,14 @@ def _qbm_reference(thetas, x, n_qubits, n_visible, observable_type, temperature)
     [("full", "sum"), ("half", "sum"), ("half", "product"), ("single", "product")],
 )
 def test_quantum_boltzmann_machine_matches_the_paper(visible_qubits, observable_type):
-    from qcml.models.quantum.quantum_boltzmann_machine import QuantumBoltzmannMachine
-
-    model = QuantumBoltzmannMachine(
-        visible_qubits=visible_qubits, observable_type=observable_type, jit=False
+    model = M.QuantumBoltzmannMachine(
+        visible_qubits=visible_qubits, observable_type=observable_type
     )
     model.rng_ = np.random.default_rng(0)
     model.initialize(4)
-    thetas = np.asarray(model.params_["thetas"]) * 0.3
+    thetas = model.params_["thetas"] * 0.3
     X = np.random.default_rng(1).normal(size=(3, 4))
-    got = np.asarray(model.forward(thetas, X))
+    got = model.forward({"thetas": thetas}, X)
     want = [
         _qbm_reference(thetas, x, 4, model.n_visible, observable_type, 1.0) for x in X
     ]
@@ -239,13 +235,12 @@ def test_quantum_boltzmann_machine_matches_the_paper(visible_qubits, observable_
 
 
 def test_metric_learning_pairs_are_drawn_independently():
-    import jax
-
     from qcml.models.quantum.quantum_metric_learning import _random_pairs
+    from qcml.utils import random
 
     A = np.arange(50.0)[:, None]
     B = 100 + np.arange(3.0)[:, None]
-    A_pairs, B_pairs = _random_pairs(A, B, jax.random.PRNGKey(0), 64)
+    A_pairs, B_pairs = _random_pairs(A, B, random.key(0), 64)
     assert A_pairs.shape == (64, 2, 1)
     assert B_pairs.shape == (64, 2, 1)
     # within-class pairs are not just a point with itself (that overlap is always 1)

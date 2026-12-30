@@ -15,36 +15,17 @@
 
 import warnings
 
-import jax
 import numpy as np
-import optax
-import pennylane as qml
-from jax import numpy as jnp
-from sklearn.preprocessing import MinMaxScaler
 
-from qcml.backends.base import circuit_backend
-from qcml.backends.pennylane_device import make_device, qnode_settings
-from qcml.backends.recorded import model_qnode
-from qcml.models.quantum._base import QuantumClassifier
-from qcml.utils.model import chunk_vmapped_fn, train
-
-jax.config.update("jax_enable_x64", True)
-
-
-def get_batch(batch_size, A, B, keys):
-    """Convenience function to get a batch of data."""
-    if batch_size > min(len(A), len(B)):
-        raise ValueError(
-            f"Trying to select {batch_size} of {min(len(A), len(B))} data. "
-            f"Is the batch size too low?"
-        )
-    select_A = jax.random.choice(
-        keys[0], jnp.array(range(len(A))), shape=(batch_size,), replace=False
-    )
-    select_B = jax.random.choice(
-        keys[1], jnp.array(range(len(B))), shape=(batch_size,), replace=False
-    )
-    return A[select_A], B[select_B]
+from qcml.backends.builtin import _Trained as Prepared
+from qcml.circuits import Circuit, Parameter
+from qcml.models.quantum._circuit_model import (
+    CircuitClassifier,
+    is_own,
+    weights_and_data,
+)
+from qcml.utils import random
+from qcml.utils.circuits import _pattern_wires
 
 
 def _random_pairs(A, B, key, batch_size):
@@ -55,13 +36,64 @@ def _random_pairs(A, B, key, batch_size):
     the pairs is an unbiased estimate of ``tr(rho_A^2)``, ``tr(rho_B^2)`` and,
     pairing ``A[:, 0]`` with ``B[:, 0]``, of ``tr(rho_A rho_B)``.
     """
-    key_a, key_b = jax.random.split(key)
-    idx_a = jax.random.randint(key_a, (batch_size, 2), 0, len(A))
-    idx_b = jax.random.randint(key_b, (batch_size, 2), 0, len(B))
+    key_a, key_b = random.split(np.asarray(key))
+    idx_a = random.randint(key_a, (batch_size, 2), 0, len(A))
+    idx_b = random.randint(key_b, (batch_size, 2), 0, len(B))
     return A[idx_a], B[idx_b]
 
 
-class QuantumMetricLearner(QuantumClassifier):
+def _three_pairs(A, B, key, batch_size):
+    """For each member of a batch a pair from ``A``, one from ``B`` and one of both.
+
+    Shape ``(batch_size, 3, 2, n_features)``, and zeros in place of labels.
+    """
+    a, b = _random_pairs(A, B, key, batch_size)
+    both = np.stack([a[:, 0], b[:, 0]], axis=1)
+    return np.stack([a, b, both], axis=1), np.zeros(batch_size)
+
+
+class _Overlaps:
+    """The overlaps of pairs of states and their slopes, on qcml's own simulator.
+
+    A row of a table has the weights, the first and the second data point. Each state is
+    calculated once, also if it is in several pairs.
+    """
+
+    def __init__(self, embedding: Circuit, n_weights: int) -> None:
+        self.n, self.n_weights = embedding.n_qubits, n_weights
+        self.n_params = embedding.n_params
+        self.embedding = Prepared(embedding)
+
+    def _states(self, table):
+        n_data = self.n_params - self.n_weights
+        weights = table[0, : self.n_weights]
+        points, which = np.unique(
+            table[:, self.n_weights :].reshape(-1, n_data), axis=0, return_inverse=True
+        )
+        rows = np.broadcast_to(weights, (len(points), len(weights)))
+        angles, states = self.embedding.run(np.concatenate([rows, points], axis=1))
+        first, second = which.reshape(-1, 2).T
+        amplitudes = np.einsum("ri,ri->r", states[first].conj(), states[second])
+        return angles, states, first, second, amplitudes
+
+    def values(self, table, starts=None) -> np.ndarray:
+        return np.abs(self._states(table)[-1])[:, None] ** 2
+
+    def gradient(self, table, slopes, wanted=None, starts=None) -> np.ndarray:
+        """The slopes for the weights are those of all rows together, in row 0."""
+        angles, states, first, second, amplitudes = self._states(table)
+        weights = slopes(np.abs(amplitudes)[:, None] ** 2) * amplitudes[:, None]
+        cotangents = np.zeros_like(states)
+        np.add.at(cotangents, first, weights.conj() * states[second])
+        np.add.at(cotangents, second, weights * states[first])
+        wanted = range(self.n_weights)
+        found = self.embedding.slopes(angles, states, cotangents, self.n_params, wanted)
+        gradient = np.zeros(table.shape)
+        gradient[0, : self.n_weights] = found[:, : self.n_weights].sum(axis=0)
+        return gradient
+
+
+class QuantumMetricLearner(CircuitClassifier):
     """
     Following https://arxiv.org/abs/2001.03622.
 
@@ -95,13 +127,9 @@ class QuantumMetricLearner(QuantumClassifier):
         qnode_kwargs (str): The keyword arguments passed to the circuit qnode
         scaling (float): Factor by which to scale the input data.
         backend: qcml backend (a name or a ``Backend``) that runs the circuits
-            instead of ``dev_type``; gradients then use the parameter-shift rule.
+            instead of qcml's own simulator.
 
     """
-
-    #: Used when ``qnode_kwargs`` is None.
-    _qnode_defaults = {"interface": "jax-jit"}
-    _compiled = (*QuantumClassifier._compiled, "overlaps")
 
     def __init__(
         self,
@@ -138,82 +166,79 @@ class QuantumMetricLearner(QuantumClassifier):
         # which will be initialised by calling "fit"
         self.backend = backend
 
-    def generate_key(self):
-        return jax.random.PRNGKey(self.rng_.integers(1000000))
-
-    def construct_model(self):
-        dev = make_device(
-            self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
-        )
-        wires = range(self.n_qubits_)
-
-        @model_qnode(
-            dev,
-            **qnode_settings(
-                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
-            ),
-        )
-        def circuit(params, x1, x2):
-            qml.QAOAEmbedding(features=x1, weights=params["weights"], wires=wires)
-            qml.adjoint(qml.QAOAEmbedding)(
-                features=x2, weights=params["weights"], wires=wires
-            )
-            return qml.expval(
-                qml.Projector(np.array([0] * self.n_qubits_), wires=wires)
-            )
-
-        self.circuit = circuit
-
-        if self.jit and circuit_backend(self.backend) is None:
-            circuit = jax.jit(circuit)
-        overlaps = jax.vmap(circuit, in_axes=(None, 0, 0))
-        chunked_overlaps = chunk_vmapped_fn(
-            overlaps, start=1, max_vmap=self.max_vmap or self.batch_size
-        )
-
-        def model(params, X1=None, X2=None):
-            res = overlaps(params, X1, X2)
-            return jnp.mean(res)
-
-        def chunked_model(params, X1=None, X2=None):
-            res = chunked_overlaps(params, X1, X2)
-            return jnp.mean(res)
-
-        self.overlaps = overlaps
-        self.forward = model
-        self.chunked_forward = chunked_model
-
-        return self.forward
-
-    def initialize(self, n_features, classes=None):
-        """Initialize attributes that depend on the number of features and the class labels.
-
-        Args:
-            n_features (int): Number of features that the classifier expects
-            classes (array-like): class labels that the classifier expects
-        """
-        if classes is None:
-            classes = [-1, 1]
-
-        self.classes_ = classes
-        self.n_classes_ = len(self.classes_)
-        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
-            raise ValueError(
-                f"{type(self).__name__} supports binary labels -1 and 1, "
-                f"got {list(self.classes_)}."
-            )
-
+    def _qubits_for(self, n_features):
         self.n_features_ = n_features
-        self.n_qubits_ = (
-            self.n_features_ + 1
-        )  # +1 to add constant features as described in the plots
-        self.initialize_params()
-        self.construct_model()
+        return n_features + 1  # +1 to add constant features as described in the plots
+
+    def _embedding(self) -> tuple[Circuit, int]:
+        """The gates of ``qml.QAOAEmbedding``, and how many weights they have."""
+        n = self.n_qubits_
+        pairs = [tuple(pair) for pair in _pattern_wires(range(n), "ring")]
+        size = len(pairs) + n
+        weights, x = weights_and_data(size * self.n_layers, n - 1)
+        data = [("rx", (q,), x[q]) for q in range(n - 1)] + [("h", (n - 1,))]
+        gates = list(data)
+        for layer in range(self.n_layers):
+            some = weights[size * layer : size * (layer + 1)]
+            gates += [("rzz", pair, w) for pair, w in zip(pairs, some, strict=False)]
+            gates += [("ry", (q,), some[len(pairs) + q]) for q in range(n)]
+            gates += data
+        return Circuit(n, gates), len(weights)
+
+    def _circuit(self):
+        """The embedding of one point, then the inverse embedding of another. All qubits
+        are 0 with a probability equal to the overlap of the two states."""
+        embedding, n_weights = self._embedding()
+        n = self.n_qubits_
+
+        def of_second(gate):
+            name, qubits, *angles = gate
+            angles = [
+                -(Parameter(a.index + n - 1) if a.index >= n_weights else a)
+                for a in angles
+            ]
+            return (name, qubits, *angles)
+
+        back = [of_second(gate) for gate in reversed(embedding.gates)]
+        return Circuit(n, [*embedding.gates, *back]), ["0" * n]
+
+    def _simulated(self, circuit, words):
+        if is_own(self.backend):
+            return _Overlaps(*self._embedding())
+        return super()._simulated(circuit, words)
+
+    def _angles(self, params, X, xp):
+        """``X`` has pairs of points: its last axes are 2 and the features."""
+        pairs = X.reshape(-1, 2 * X.shape[-1])
+        weights = params["weights"].reshape(-1)
+        weights = xp.broadcast_to(weights, (len(pairs), len(weights)))
+        return xp.concatenate([weights, pairs], axis=1)
+
+    def _output(self, means, params, xp):
+        return means[:, 0]
+
+    def _output_slopes(self, means, params, slopes):
+        return slopes[:, None], {}
+
+    def _loss(self, output, y, params, xp):
+        """Cost 1 - D_hs of Lloyd et al. (2020), estimated from random pairs.
+
+        D_hs = 1/2 tr[(rho_A - rho_B)^2] = 1/2 (tr rho_A^2 + tr rho_B^2) - tr rho_A rho_B,
+        where rho_A is the average embedded state of class A. Each overlap is
+        estimated from pairs of independently sampled points.
+        """
+        aa, bb, ab = xp.mean(output.reshape(-1, 3), axis=0)
+        return 1 - (0.5 * (aa + bb) - ab)
+
+    def _loss_slopes(self, output, y, params):
+        n = len(output) // 3
+        return np.tile([-0.5, -0.5, 1.0], n) / n, {}
 
     def initialize_params(self):
-        shape = qml.QAOAEmbedding.shape(n_layers=self.n_layers, n_wires=self.n_qubits_)
-        weights = jax.random.normal(key=self.generate_key(), shape=shape) * 0.1
-        self.params_ = {"weights": weights}
+        n = self.n_qubits_
+        # one weight for each pair of neighbours in the ring and for each qubit
+        shape = (self.n_layers, {1: 1, 2: 3}.get(n, 2 * n))
+        self.params_ = {"weights": random.normal(self.generate_key(), shape) * 0.1}
 
     def _fit(self, X, y):
         """Fit the model to data X and labels y.
@@ -223,54 +248,15 @@ class QuantumMetricLearner(QuantumClassifier):
             y (np.ndarray): Labels of shape (n_samples,)
         """
         self.rng_ = np.random.default_rng(self.random_state)
-
         self.initialize(X.shape[1], classes=np.unique(y))
-
-        self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
-        self.scaler.fit(X)
+        self.scaler = self._new_scaler().fit(X)
         X = self.transform(X)
-
-        # split data
-        A = jnp.array(X[y == -1])
-        B = jnp.array(X[y == 1])
-
-        def loss_fn(params, A_pairs, B_pairs):
-            """Cost 1 - D_hs of Lloyd et al. (2020), estimated from random pairs.
-
-            D_hs = 1/2 tr[(rho_A - rho_B)^2] = 1/2 (tr rho_A^2 + tr rho_B^2) - tr rho_A rho_B,
-            where rho_A is the average embedded state of class A. Each overlap is
-            estimated from pairs of independently sampled points.
-            """
-            # One call for all pairs: three calls would compile the circuit three times.
-            overlaps = self.overlaps(
-                params,
-                jnp.concatenate([A_pairs[:, 0], B_pairs[:, 0], A_pairs[:, 0]]),
-                jnp.concatenate([A_pairs[:, 1], B_pairs[:, 1], B_pairs[:, 0]]),
-            )
-            aa, bb, ab = jnp.mean(overlaps.reshape(3, -1), axis=1)
-            d_hs = -ab + 0.5 * (aa + bb)
-            return 1 - d_hs
-
-        if self.jit and circuit_backend(self.backend) is None:
-            loss_fn = jax.jit(loss_fn)
-
-        optimizer = optax.adam
-        self.params_ = train(
-            self,
-            loss_fn,
-            optimizer,
-            A,
-            B,
-            self.generate_key,
-            convergence_interval=self.convergence_interval,
-            batch_fn=_random_pairs,
-        )
-
+        A, B = X[y == -1], X[y == 1]
+        self._train(A, B, _three_pairs)
         self.params_["examples_-1"] = A
         self.params_["examples_+1"] = B
         # Fixes which examples predictions are compared with.
         self.reference_seed_ = int(self.rng_.integers(1_000_000))
-
         return self
 
     def _predict_proba(self, X):
@@ -286,13 +272,9 @@ class QuantumMetricLearner(QuantumClassifier):
         """
         if "examples_-1" not in self.params_:
             raise ValueError("Model cannot predict without fitting to data first.")
-
         X = self.transform(X)
-
-        max_examples = min(
-            len(self.params_["examples_-1"]), len(self.params_["examples_+1"])
-        )
-        n_examples = self.n_examples_predict
+        A, B = self.params_["examples_-1"], self.params_["examples_+1"]
+        n_examples, max_examples = self.n_examples_predict, min(len(A), len(B))
         if n_examples > max_examples:
             warnings.warn(
                 f"n_examples_predict={n_examples} is larger than the smallest class; "
@@ -300,36 +282,17 @@ class QuantumMetricLearner(QuantumClassifier):
                 stacklevel=2,
             )
             n_examples = max_examples
-
-        A_examples, B_examples = get_batch(
-            n_examples,
-            self.params_["examples_-1"],
-            self.params_["examples_+1"],
-            jax.random.split(jax.random.PRNGKey(self.reference_seed_)),
+        keys = random.split(random.key(self.reference_seed_))
+        examples = np.concatenate(
+            [
+                some[random.permutation(k, len(some))[:n_examples]]
+                for some, k in zip((A, B), keys, strict=True)
+            ]
         )
-
-        predictions = []
-        for x in X:
-            # create list [x, x, x, ...] to get overlaps with A_examples = [a1, a2, a3...] and B_examples
-            x_tiled = jnp.tile(x, (n_examples, 1))
-
-            pred_a = jnp.mean(self.chunked_forward(self.params_, A_examples, x_tiled))
-            pred_b = jnp.mean(self.chunked_forward(self.params_, B_examples, x_tiled))
-
-            # normalise to [0,1]
-            predictions.append([pred_a / (pred_a + pred_b), pred_b / (pred_a + pred_b)])
-
-        return jnp.array(predictions)
-
-    def transform(self, X, preprocess=True):
-        """
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-        """
-        if preprocess:
-            if self.scaler is None:
-                # if the model is unfitted, initialise the scaler here
-                self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
-                self.scaler.fit(X)
-            X = self.scaler.transform(X)
-        return X * self.scaling
+        # each point with each example
+        pairs = np.empty((len(X), len(examples), 2, X.shape[1]))
+        pairs[:, :, 0], pairs[:, :, 1] = examples, X[:, None]
+        weights = {"weights": self.params_["weights"]}
+        overlaps = self.forward(weights, pairs.reshape(-1, 2, X.shape[1]))
+        closeness = np.asarray(overlaps).reshape(len(X), 2, -1).mean(axis=2)
+        return closeness / closeness.sum(axis=1, keepdims=True)

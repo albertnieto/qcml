@@ -50,6 +50,10 @@ def odds_loss_slopes(model, output, y, params):
     return 6 * (expit(6 * output) - (y > 0)) / len(y), {}
 
 
+def _is_zeros(word: str) -> bool:
+    return not word.strip("0")
+
+
 def weights_and_data(n_weights: int, n_data: int) -> tuple[list, list]:
     """The parameters of a model's circuit: the trained angles, then the data."""
     slots = [Parameter(i) for i in range(n_weights + n_data)]
@@ -104,7 +108,11 @@ class CircuitModel:
     # The steps of a model --------------------------------------------------
 
     def _circuit(self) -> tuple[Circuit, list[str]]:
-        """The circuit and the Pauli words that are measured."""
+        """The circuit and the Pauli words that are measured.
+
+        The word ``"00...0"`` stands for the probability that all qubits are 0. It
+        cannot be used with others.
+        """
         raise NotImplementedError
 
     def _angles(self, params, X, xp):
@@ -173,8 +181,11 @@ class CircuitModel:
             self._run = _Compiled(self, circuit, words)
             self.circuit = self._run.circuit
         else:
-            self._run = _Simulated(self.backend, circuit, words)
+            self._run = self._simulated(circuit, words)
             self.circuit = circuit
+
+    def _simulated(self, circuit, words):
+        return _Simulated(self.backend, circuit, words)
 
     def forward(self, params, X):
         """The output of the model for each row of transformed data."""
@@ -220,19 +231,22 @@ class CircuitModel:
         """The columns of :meth:`_angles` whose slopes are needed (None: all)."""
         return range(params["weights"].size // self._copies)
 
-    def _train(self, X, y) -> None:
+    def _train(self, X, y, batch_fn=None) -> None:
         """Train ``params_`` on transformed data."""
         interval = getattr(self, "convergence_interval", 200)
         if self._uses_pennylane():
-            self.params_ = _train_with_jax(self, X, y, interval)
+            self.params_ = _train_with_jax(self, X, y, interval, batch_fn)
             return
-        warn_if_slow(self, stacklevel=6)
+        if not isinstance(self._run, NoCircuit):
+            warn_if_slow(self, stacklevel=6)
         self.params_ = descend(
             self,
             self._value_and_grad,
-            (np.asarray(X, dtype=float), np.asarray(y)),
+            np.asarray(X, dtype=float),
+            np.asarray(y),
             self.generate_key,
             convergence_interval=interval,
+            batch_fn=batch_fn,
         )
 
 
@@ -314,6 +328,11 @@ class CircuitClassifier(CircuitModel, QuantumClassifier):
         return X * self.scaling
 
 
+def is_own(backend) -> bool:
+    """Whether ``backend`` is qcml's own simulator."""
+    return backend is None or backend == "qcml" or type(backend) is QcmlBackend
+
+
 class _Simulated:
     """The measured means of a circuit and their slopes, on a qcml backend."""
 
@@ -321,9 +340,14 @@ class _Simulated:
         if isinstance(backend, str):
             backend = get_backend(backend)
         self.backend, self.circuit, self.n = backend, circuit, circuit.n_qubits
-        self.measured = [("expectation", [(word, 1.0)]) for word in words]
-        own = backend is None or type(backend) is QcmlBackend
-        self.own = Trainable(circuit, self.measured) if own else None
+        self.zeros = _is_zeros(words[0])
+        if self.zeros:
+            self.measured = [("probabilities", list(range(self.n)))]
+        else:
+            self.measured = [("expectation", [(word, 1.0)]) for word in words]
+        self.own = None
+        if is_own(backend) and not self.zeros:
+            self.own = Trainable(circuit, self.measured)
 
     def _each(self, starts):
         """The circuit behind each start state, with the row it belongs to."""
@@ -337,7 +361,8 @@ class _Simulated:
         if self.own is not None:
             return self.own.values(table, starts)
         if starts is None:
-            return self.backend.measured_values(self.circuit, table, self.measured)
+            means = self.backend.measured_values(self.circuit, table, self.measured)
+            return means[:, :1] if self.zeros else means
         return np.concatenate(
             [
                 self.backend.measured_values(circuit, table[row], self.measured)
@@ -350,6 +375,8 @@ class _Simulated:
         if self.own is not None:
             return self.own.gradient(table, slopes, wanted, starts)
         weights = slopes(self.values(table, starts))
+        if self.zeros:
+            weights = np.pad(weights, ((0, 0), (0, 2**self.n - 1)))
         run = self.backend.weighted_gradient
         if starts is None:
             return np.asarray(run(self.circuit, table, self.measured, weights, wanted))
@@ -380,6 +407,9 @@ class _Compiled:
                 qml.StatePrep(start, wires=range(circuit.n_qubits))
             for gate in circuit.resolved(angles):
                 _apply(*gate)
+            if _is_zeros(words[0]):
+                wires = range(circuit.n_qubits)
+                return [qml.expval(qml.Projector(np.zeros(len(wires), int), wires))]
             return [qml.expval(qml.pauli.string_to_pauli_word(w)) for w in words]
 
         self.circuit = run
@@ -415,7 +445,7 @@ class NoCircuit:
         return slopes(table)
 
 
-def _train_with_jax(model: CircuitModel, X, y, interval) -> dict:
+def _train_with_jax(model: CircuitModel, X, y, interval, batch_fn) -> dict:
     import jax
     import jax.numpy as jnp
     import optax
@@ -432,4 +462,5 @@ def _train_with_jax(model: CircuitModel, X, y, interval) -> dict:
         jnp.asarray(y),
         model.generate_key,
         convergence_interval=interval,
+        batch_fn=batch_fn,
     )

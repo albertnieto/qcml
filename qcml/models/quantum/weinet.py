@@ -13,21 +13,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from math import ceil, factorial
+from math import ceil, log2
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-import optax
-import pennylane as qml
+from scipy.special import expit, softmax
 
-from qcml.backends.base import circuit_backend
-from qcml.backends.pennylane_device import make_device, qnode_settings
-from qcml.backends.recorded import model_qnode
-from qcml.models.quantum._base import QuantumClassifier, image_size
-from qcml.utils.model import chunk_vmapped_fn, train
-
-jax.config.update("jax_enable_x64", True)
+from qcml.circuits import Circuit
+from qcml.models.quantum._base import image_size
+from qcml.models.quantum._circuit_model import (
+    CircuitClassifier,
+    NoCircuit,
+    _Compiled,
+    _Simulated,
+)
+from qcml.utils import random
 
 _FILTER_MASKS = {
     "edge_detect": [[-1, -1, -1], [-1, 8, -1], [-1, -1, -1]],
@@ -53,7 +52,7 @@ def _filter_mask(filter_name):
     return np.array(_FILTER_MASKS[filter_name])
 
 
-class WeiNet(QuantumClassifier):
+class WeiNet(CircuitClassifier):
     """
     Quantum convolutional neural network from https://arxiv.org/abs/2104.06918v3  (see fig 2 of plots)
 
@@ -91,24 +90,13 @@ class WeiNet(QuantumClassifier):
         random_state (int): Seed used for pseudorandom number generation.
         scaling (float): Factor by which to scale the input data.
         backend: qcml backend (a name or a ``Backend``) that runs the circuits
-            instead of ``dev_type``; gradients then use the parameter-shift rule.
+            instead of qcml's own simulator.
     """
 
-    _compiled = ("circuit", "circuits", "forward", "chunked_forward")
+    _compiled = ("circuits", "_run")
 
     def _check_n_features(self, n_features):
         image_size(self, n_features, 3)
-
-    def _rebuild(self):
-        self.construct_unitaries()
-        self.construct_models()
-        self.forward = jax.vmap(self.forward_fn, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
-
-    #: Used when ``qnode_kwargs`` is None.
-    _qnode_defaults = {"interface": "jax-jit"}
 
     def __init__(
         self,
@@ -143,9 +131,6 @@ class WeiNet(QuantumClassifier):
         # which will be initialised by calling "fit"
         self.backend = backend
 
-    def generate_key(self):
-        return jax.random.PRNGKey(self.rng_.integers(1000000))
-
     def construct_unitaries(self):
         """Build the cyclic shift matrices that make up the operators Q_k.
 
@@ -164,119 +149,98 @@ class WeiNet(QuantumClassifier):
                 shift[i, (i + k) % self.height_] = 1.0
             self.unitaries.append(shift)
 
-    def construct_models(self):
+    def _words(self) -> list[str]:
+        """Z on each qubit and on each pair, and the identity. The last qubit of the
+        height and of the width are left out: the pooling layer loses them."""
+        n = self.n_qubits_
+        kept = [q for q in range(n - 1) if q != n // 2 - 1]
+        groups = []
+        for i, q in enumerate(kept):
+            groups += [(q,), *((q, other) for other in kept[i + 1 :])]
+        groups.append(())
+        return ["".join("IZ"[q in group] for q in range(n)) for group in groups]
+
+    def construct_model(self):
         """
         constructs the 9 circuits used for the convolutional layer (Q_k in the plots).
         """
-
-        # get the operators that are used for prediction. We don't include the self.height_ qubit or the last
-        # qubit as per the plots, since there are lost in the pooling layer
-        operators = []
-        for i in range(self.n_qubits_ - 1):
-            if i != int(self.n_qubits_ / 2) - 1:
-                operators.append(qml.PauliZ(wires=i))
-                for j in range(i + 1, self.n_qubits_ - 1):
-                    if j != int(self.n_qubits_ / 2) - 1:
-                        operators.append(qml.PauliZ(wires=i) @ qml.PauliZ(wires=j))
-        operators.append(qml.Identity(wires=0))
-
-        wires = range(self.n_qubits_)
-        dev = make_device(
-            self.dev_type, wires=wires, backend=circuit_backend(self.backend)
-        )
-
-        def make_circuit(nu, mu):
-            # Build each circuit in its own scope so it keeps its own (nu, mu).
-            # A closure inside the loop would see only the last values (2, 2),
-            # which made all nine filters identical.
-            @model_qnode(
-                dev,
-                **qnode_settings(
-                    self.qnode_kwargs or self._qnode_defaults,
-                    circuit_backend(self.backend),
-                ),
+        self.construct_unitaries()
+        self._run = NoCircuit()  # the circuits run once, see _train
+        self.circuits = [
+            Circuit(
+                self.n_qubits_,
+                [("unitary", tuple(range(self.n_qubits_)), np.kron(rows, columns))],
             )
-            def circuit(x):
-                qml.AmplitudeEmbedding(
-                    jnp.reshape(x, -1), wires=wires, normalize=True, pad_with=0.0
-                )
-                qml.QubitUnitary(
-                    jnp.kron(self.unitaries[nu], self.unitaries[mu]),
-                    wires=wires,
-                )
-                return [qml.expval(op) for op in operators]
+            for rows in self.unitaries
+            for columns in self.unitaries
+        ]
 
-            return circuit
+    def _uses_pennylane(self):
+        return False
 
-        circuits = []
-        for nu in range(3):
-            for mu in range(3):
-                circuit = make_circuit(nu, mu)
-                self.circuit = circuit  # the last circuit is kept as an example
-                if self.jit and circuit_backend(self.backend) is None:
-                    circuit = jax.jit(circuit)
-                circuits.append(circuit)
+    def _means(self, X) -> np.ndarray:
+        """The measured means: one row per image and circuit.
 
-        self.circuits = circuits
+        No angle in the circuits is trained, so they run once for each image.
+        """
+        states = X.reshape(len(X), -1)
+        states = states / np.linalg.norm(states, axis=1, keepdims=True)
+        nothing, words = np.zeros((len(X), 0)), self._words()
+        means = []
+        for circuit in self.circuits:
+            if CircuitClassifier._uses_pennylane(self):
+                run = _Compiled(self, circuit, words)
+            else:
+                run = _Simulated(self.backend, circuit, words)
+            means.append(np.asarray(run.values(nothing, states)))
+        return np.stack(means, axis=1)
 
-    def forward_fn(self, params, x):
+    def _angles(self, params, X, xp):
         """
         We have taken some shortcuts here compared to the plots description but the result is the same.
         Since we trace out the ancilla register, the final hadamards in the circuit diagram have no effect, and the process
         is equivalent to classically sampling one of the unitaries Q_i, parameterised by params['s'].
         """
-        probs = jax.nn.softmax(params["s"])
-        expvals = jnp.array(
-            [probs[i] * jnp.array(self.circuits[i](x)).T for i in range(9)]
-        )
-        expvals = jnp.sum(expvals, axis=0)
-        out = jnp.sum(params["weights"] * expvals)
-        # out = jax.nn.sigmoid(out)  # convert to a probability
-        # out = jnp.vstack((out, 1 - out)).T  # convert to 'two neurons'
-        # out = jnp.reshape(out, (2))
-        return out
+        return xp.einsum("k,rkw->rw", softmax(params["s"]), X)
 
-    def initialize(self, n_features, classes=None):
-        """Initialize attributes that depend on the number of features and the class labels.
+    def _angles_slopes(self, params, X, slopes):
+        chances = softmax(params["s"])
+        each = np.einsum("rkw,rw->k", X, slopes)
+        return {"s": chances * (each - chances @ each)}
 
-        Args:
-            n_features (int): Number of features that the classifier expects
-            classes (array-like): class labels that the classifier expects
-        """
-        if classes is None:
-            classes = [-1, 1]
+    def _trained_angles(self, params):
+        return None  # all
 
-        self.classes_ = classes
-        self.n_classes_ = len(self.classes_)
-        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
-            raise ValueError(
-                f"{type(self).__name__} supports binary labels -1 and 1, "
-                f"got {list(self.classes_)}."
-            )
+    def _output(self, means, params, xp):
+        return means @ params["weights"]
 
-        im_height = int(jnp.sqrt(n_features))
-        self.n_qubits_ = 2 * ceil(jnp.log2(im_height))
-        self.height_ = 2 ** (self.n_qubits_ // 2)
-        self.width_ = 2 ** (self.n_qubits_ // 2)
-        self.initialize_params()
-        self.construct_unitaries()
-        self.construct_models()
+    def _output_slopes(self, means, params, slopes):
+        return np.outer(slopes, params["weights"]), {"weights": slopes @ means}
+
+    def _loss(self, output, y, params, xp):
+        # we use the usual cross entropy
+        return xp.mean(xp.logaddexp(0.0, output) - output * (y > 0))
+
+    def _loss_slopes(self, output, y, params):
+        return (expit(output) - (y > 0)) / len(y), {}
+
+    def _probabilities(self, output):
+        return np.c_[1 - expit(output), expit(output)]
+
+    def _qubits_for(self, n_features):
+        n = 2 * ceil(log2(int(np.sqrt(n_features))))
+        self.height_ = self.width_ = 2 ** (n // 2)
+        return n
 
     def initialize_params(self):
         """
         initialise the trainable parameters
         """
         # no of expvals that are combined with weights
-        n_expvals = int(
-            self.n_qubits_
-            - 1
-            + factorial(self.n_qubits_ - 2) / 2 / factorial(self.n_qubits_ - 4)
-        )
-
+        n_expvals = len(self._words())
         self.params_ = {
-            "s": jax.random.normal(self.generate_key(), shape=(9,)),
-            "weights": jax.random.normal(self.generate_key(), shape=(n_expvals,))
-            / n_expvals,
+            "s": random.normal(self.generate_key(), (9,)),
+            "weights": random.normal(self.generate_key(), (n_expvals,)) / n_expvals,
         }
 
     def _fit(self, X, y):
@@ -287,39 +251,8 @@ class WeiNet(QuantumClassifier):
             y (np.ndarray): Labels of shape (n_samples,)
         """
         self.rng_ = np.random.default_rng(self.random_state)
-
         self.initialize(X.shape[1], classes=np.unique(y))
-        y = jnp.array(y, dtype=int)
-        X = self.transform(X)
-
-        # initialise the model
-        self.construct_unitaries()
-        self.construct_models()
-        self.forward = jax.vmap(self.forward_fn, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
-
-        def loss_fn(params, X, y):
-            # we use the usual cross entropy
-            y = jax.nn.relu(y)  # convert to 0,1 labels
-            vals = self.forward(params, X)
-            loss = jnp.mean(optax.sigmoid_binary_cross_entropy(vals, y))
-            return loss
-
-        if self.jit and circuit_backend(self.backend) is None:
-            loss_fn = jax.jit(loss_fn)
-        optimizer = optax.adam
-        self.params_ = train(
-            self,
-            loss_fn,
-            optimizer,
-            X,
-            y,
-            self.generate_key,
-            convergence_interval=self.convergence_interval,
-        )
-
+        self._train(self._means(self.transform(X)), y)
         return self
 
     def _predict_proba(self, X):
@@ -332,23 +265,18 @@ class WeiNet(QuantumClassifier):
             y_pred_proba (np.ndarray): Predicted label probabilities of shape
             (n_samples, n_classes)
         """
-        X = self.transform(X)
-        p1 = jax.nn.sigmoid(self.chunked_forward(self.params_, X))
-        predictions_2d = jnp.c_[1 - p1, p1]
-        return predictions_2d
+        return self._probabilities(
+            self.forward(self.params_, self._means(self.transform(X)))
+        )
 
     def transform(self, X, preprocess=True):
-        """
+        """The images with zeros up to a power of 2 rows and columns, as
+        ``(n_samples, 1, height, width)``.
+
         Args:
             X (np.ndarray): Data of shape (n_samples, n_features)
         """
-
-        # put in NCHW format. We assume square images
-        im_height = int(jnp.sqrt(X.shape[1]))
-        X = jnp.reshape(X, (X.shape[0], 1, im_height, im_height))
-
-        X = self.scaling * X
-
-        padded_X = np.zeros([X.shape[0], X.shape[1], self.height_, self.width_])
-        padded_X[: X.shape[0], : X.shape[1], : X.shape[2], : X.shape[3]] = X
-        return jnp.array(padded_X)
+        size = int(np.sqrt(X.shape[1]))
+        padded = np.zeros((len(X), 1, self.height_, self.width_))
+        padded[:, 0, :size, :size] = self.scaling * np.reshape(X, (-1, size, size))
+        return padded

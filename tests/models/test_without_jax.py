@@ -26,6 +26,8 @@ import qcml.models as M
 from qcml.encoding import AngleEncoding
 from qcml.models.classical.kernel_perceptron import KernelPerceptron
 from qcml.models.classical.perceptron import Perceptron
+from qcml.models.quantum.quantum_metric_learning import _three_pairs
+from qcml.utils import random
 from tests import slow_versions as slow
 
 
@@ -81,10 +83,15 @@ for name in ("IQPKernelClassifier", "SeparableKernelClassifier", "ProjectedQuant
         assert model.predict_proba(X[:3]).shape == (3, 2)
 for name in ("VanillaQNN", "SeparableVariationalClassifier", "IQPVariationalClassifier",
              "CircuitCentricClassifier", "DataReuploadingClassifier",
-             "DressedQuantumCircuitClassifier"):
+             "DressedQuantumCircuitClassifier", "QuantumMetricLearner",
+             "QuantumBoltzmannMachine", "QuantumBoltzmannMachineSeparable"):
     model = getattr(M, name)(max_steps=2).fit(X, y)
     assert model.predict_proba(X).shape == (len(X), 2)
 assert M.QuantumNeuralNetworkRegressor(max_steps=2).fit(X, y).predict(X).shape == y.shape
+for name in ("AnsatzEmbeddingKernel", "QuantumKitchenSinks"):
+    assert getattr(M, name)().fit(X, y).predict_proba(X).shape == (len(X), 2)
+images = rng.uniform(size=(20, 16))
+assert M.WeiNet(max_steps=2).fit(images, y).predict_proba(images).shape == (len(X), 2)
 for name in ("QuantumSVR", "QuantumKernelRidge", "QuantumGaussianProcess"):
     assert getattr(M, name)().fit(X, X[:, 0]).predict(X).shape == y.shape
 print(sorted({"jax", "flax", "optax", "pennylane"} & set(sys.modules)))
@@ -129,6 +136,16 @@ TRAINED = [
     ("DataReuploadingClassifierSeparable", {"observable_type": "half"}),
     ("DressedQuantumCircuitClassifier", {"n_layers": 2}),
     ("DressedQuantumCircuitClassifierSeparable", {"n_layers": 2}),
+    ("QuantumMetricLearner", {"n_layers": 2}),
+]
+_VISIBLE = {"visible_qubits": "full", "temperature": 2.0}
+ONLY_NUMPY = [
+    ("DressedQuantumCircuitClassifierOnlyNN", {}),
+    ("QuantumBoltzmannMachine", _VISIBLE),
+    ("QuantumBoltzmannMachine", {**_VISIBLE, "observable_type": "product"}),
+    ("QuantumBoltzmannMachineSeparable", _VISIBLE),
+    ("QuantumBoltzmannMachineSeparable", {**_VISIBLE, "observable_type": "product"}),
+    ("WeiNet", {}),
 ]
 
 
@@ -174,17 +191,20 @@ def test_each_prediction_is_compared_with_its_own_label():
         assert slopes[name][k] == pytest.approx((moved[0] - moved[1]) / 2e-5, abs=1e-7)
 
 
-@pytest.mark.parametrize(
-    "name", [n for n, _ in TRAINED] + ["DressedQuantumCircuitClassifierOnlyNN"]
-)
-def test_slopes_of_the_loss(name):
+@pytest.mark.parametrize(("name", "settings"), TRAINED + ONLY_NUMPY)
+def test_slopes_of_the_loss(name, settings):
     """Compared with small steps of each parameter."""
-    X, y = _data(6, 7)
-    model = getattr(M, name)(max_steps=1, batch_size=4, **dict(TRAINED).get(name, {}))
+    X, y = _data(6, {"WeiNet": 9}.get(name, 4 if "Boltzmann" in name else 7))
+    model = getattr(M, name)(max_steps=1, batch_size=4, max_vmap=4, **settings)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         model.fit(X, y)
     X = np.asarray(model.transform(X))
+    if name == "WeiNet":
+        X = model._means(X)
+    if name == "QuantumMetricLearner":
+        A, B = model.params_.pop("examples_-1"), model.params_.pop("examples_+1")
+        X, y = _three_pairs(A, B, random.key(0), 5)
 
     def loss(params):
         return model._loss(model.forward(params, X), y, params, np)
@@ -215,3 +235,26 @@ def test_regression_gives_the_same_as_with_jax(encoding):
         theirs.fit(X, y)
     np.testing.assert_allclose(ours.loss_history_, theirs.loss_history_, rtol=1e-9)
     np.testing.assert_allclose(ours.predict(X), theirs.predict(X), atol=1e-9)
+
+
+def test_kitchen_sinks_draw_the_same_samples_as_with_pennylane():
+    X, y = _data(20, 3)
+    ours = M.QuantumKitchenSinks(n_episodes=4).fit(X, y)
+    theirs = M.QuantumKitchenSinks(n_episodes=4, backend="pennylane").fit(X, y)
+    np.testing.assert_array_equal(ours.transform(X), theirs.transform(X))
+
+
+def test_models_on_another_pennylane_device():
+    pytest.importorskip("pennylane_lightning")
+    X, y = _data(8, 2)
+    settings = {"dev_type": "lightning.qubit"}
+    kernels = [
+        M.AnsatzEmbeddingKernel(**some).fit(X, y).precompute_kernel(X, X)
+        for some in ({}, settings)
+    ]
+    np.testing.assert_allclose(*kernels, atol=1e-8)
+    samples = [
+        M.QuantumKitchenSinks(n_episodes=4, **some).fit(X, y).transform(X)
+        for some in ({}, settings)
+    ]
+    np.testing.assert_array_equal(*samples)

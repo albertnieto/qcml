@@ -15,19 +15,13 @@
 
 import time
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-import pennylane as qml
 
-from qcml.backends.base import circuit_backend
-from qcml.backends.pennylane_device import make_device, qnode_settings
-from qcml.backends.recorded import model_qnode
+from qcml.circuits import Circuit
+from qcml.kernels.quantum_kernels import _backend_gram, _fidelity_gram, _way
 from qcml.models.quantum._base import QuantumClassifier
-from qcml.utils.circuits import broadcast
-from qcml.utils.model import chunk_vmapped_fn, input_scaler, make_kernel_classifier
-
-jax.config.update("jax_enable_x64", True)
+from qcml.utils.circuits import _pattern_wires
+from qcml.utils.model import input_scaler, make_kernel_classifier
 
 
 class AnsatzEmbeddingKernel(QuantumClassifier):
@@ -45,22 +39,18 @@ class AnsatzEmbeddingKernel(QuantumClassifier):
     kernel.
 
     We precompute the kernel matrix from the data directly, and pass it to scikit-learn's support vector
-    classifier SVC. This  allows us to benefit from JAX parallelisation when computing the kernel
-    matrices.
-
-    The model requires evaluating a number of circuits given by the square of the number of data
-    samples, and is therefore only appropriate for relatively small datasets.
+    classifier SVC. A simulator runs one circuit for each data sample. A real device runs
+    one for each pair of samples, which is only possible for small datasets.
 
     Args:
         classifier: ``None`` or ``"svc"`` (default SVC), ``"perceptron"``, or a scikit-learn
             estimator that accepts a precomputed kernel matrix. It is cloned on every ``fit``.
         repeats (int): number of times the IQP structure is repeated in the embedding circuit.
         C (float): regularization parameter for SVC. Lower values imply stronger regularization.
-        jit (bool): Whether to use just in time compilation.
+        jit (bool): Has no effect; kept for old code.
         dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'.
-        max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
-            must divide batch_size.
-        qnode_kwargs (str): the key word arguments passed to the circuit qnode.
+        max_vmap (int or None): Has no effect; kept for old code.
+        qnode_kwargs (str): Has no effect; kept for old code.
         scaling (float): Factor by which to scale the input data.
         random_state (int): seed used for reproducibility.
         rescale (bool): ``True`` (default) first maps every feature of the training
@@ -69,16 +59,13 @@ class AnsatzEmbeddingKernel(QuantumClassifier):
             features as they are; choose it to tune the scaling outside the model, for example with
             ``feature_scaling`` in :func:`qcml.bench.run_benchmark`.
         backend: qcml backend (a name or a ``Backend``) that runs the circuits
-            instead of ``dev_type``; gradients then use the parameter-shift rule.
+            instead of qcml's own simulator.
     """
 
-    _compiled = ("circuit", "batched_circuit")
+    _compiled = ()
 
     def _rebuild(self):
-        self.construct_circuit()
-
-    #: Used when ``qnode_kwargs`` is None.
-    _qnode_defaults = {"interface": "jax-jit", "diff_method": None}
+        """Nothing is compiled."""
 
     def __init__(
         self,
@@ -112,58 +99,20 @@ class AnsatzEmbeddingKernel(QuantumClassifier):
         # which will be initialised by calling "fit"
         self.backend = backend
 
-    def generate_key(self):
-        return jax.random.PRNGKey(self.rng_.integers(1000000))
-
-    def construct_circuit(self):
-        def layer(x, params, wires, i0=0, inc=1):
-            """Building block of the embedding ansatz"""
-            i = i0
-            for j, wire in enumerate(wires):
-                qml.Hadamard(wires=[wire])
-                qml.RZ(x[i % len(x)], wires=[wire])
-                i += inc
-                qml.RY(params[0, j], wires=[wire])
-            # A ring of two qubits has one pair, and one qubit has none.
-            n_pairs = len(wires) if len(wires) > 2 else len(wires) - 1
-            if n_pairs:
-                broadcast(
-                    unitary=qml.CRZ,
-                    pattern="ring",
-                    wires=wires,
-                    parameters=params[1][:n_pairs],
-                )
-
-        def ansatz(x, params, wires):
-            """The embedding ansatz"""
-            for j, layer_params in enumerate(params):
-                layer(x, layer_params, wires, i0=j * len(wires))
-
-        num_wires = self.n_qubits_
-
-        dev = make_device(
-            self.dev_type, wires=num_wires, backend=circuit_backend(self.backend)
-        )
-        wires = dev.wires.tolist()
-
-        @model_qnode(
-            dev,
-            **qnode_settings(
-                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
-            ),
-        )
-        def kernel_circuit(x):
-            params = self.ansatz_params_
-            ansatz(x[: self.n_qubits_], params, wires=wires)
-            adjoint_ansatz = qml.adjoint(ansatz)
-            adjoint_ansatz(x[self.n_qubits_ :], params, wires=wires)
-            return qml.probs(wires=wires)
-
-        self.circuit = kernel_circuit
-
-        if self.jit and circuit_backend(self.backend) is None:
-            kernel_circuit = jax.jit(kernel_circuit)
-        return kernel_circuit
+    def _circuit_of(self, x) -> Circuit:
+        """The embedding circuit of a data point (or of a column for each feature)."""
+        n = self.n_qubits_
+        # A ring of two qubits has one pair, and one qubit has none.
+        pairs = _pattern_wires(range(n), "ring")
+        gates = []
+        for rotations, ring in self.ansatz_params_:
+            for q in range(n):
+                gates += [("h", (q,)), ("rz", (q,), x[q]), ("ry", (q,), rotations[q])]
+            gates += [
+                ("crz", tuple(pair), angle)
+                for pair, angle in zip(pairs, ring, strict=False)
+            ]
+        return Circuit(n, gates)
 
     def precompute_kernel(self, X1, X2):
         """
@@ -174,24 +123,13 @@ class AnsatzEmbeddingKernel(QuantumClassifier):
         Returns:
             kernel_matrix (np.array): matrix of size (len(X1),len(X2)) with elements K(x_1,x_2)
         """
-        dim1 = len(X1)
-        dim2 = len(X2)
+        way = _way(X1, X2, self.backend, self.dev_type)
+        if way is not None:
+            return _backend_gram(way, self._circuit_of, X1, X2)
+        from qcml.kernels._quantum_jax import circuit_states
 
-        # concatenate all pairs of vectors
-        Z = jnp.array(
-            [np.concatenate((X1[i], X2[j])) for i in range(dim1) for j in range(dim2)]
-        )
-
-        circuit = self.construct_circuit()
-        self.batched_circuit = chunk_vmapped_fn(
-            jax.vmap(circuit, 0), start=0, max_vmap=self.max_vmap or self.batch_size
-        )
-        kernel_values = self.batched_circuit(Z)[:, 0]
-
-        # reshape the values into the kernel matrix
-        kernel_matrix = np.reshape(kernel_values, (dim1, dim2))
-
-        return kernel_matrix
+        states = [circuit_states(self._circuit_of, X, self.dev_type) for X in (X1, X2)]
+        return np.asarray(_fidelity_gram(*states))
 
     def initialize(self, n_features, classes=None):
         """Initialize attributes that depend on the number of features and the class labels.
@@ -212,8 +150,6 @@ class AnsatzEmbeddingKernel(QuantumClassifier):
             )
 
         self.n_qubits_ = n_features
-
-        self.construct_circuit()
 
     def _fit(self, X, y):
         """Fit the model to data X and labels y. Uses sklearn's SVM classifier

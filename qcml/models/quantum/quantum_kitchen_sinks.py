@@ -15,21 +15,20 @@
 
 import time
 
-import jax
 import numpy as np
-import pennylane as qml
 from sklearn.base import clone
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 from sklearn.utils.extmath import softmax
 
+from qcml.backends import get_backend
 from qcml.backends.base import circuit_backend
-from qcml.backends.pennylane_device import make_device, qnode_settings
+from qcml.circuits import Circuit, Parameter
 from qcml.models.quantum._base import QuantumClassifier
-from qcml.utils.circuits import broadcast
-from qcml.utils.model import chunk_vmapped_fn
+from qcml.utils import random
+from qcml.utils.circuits import _pattern_wires
 
-jax.config.update("jax_enable_x64", True)
+_NUMBERS_AT_ONCE = 1 << 22  # numbers in the states calculated together
 
 
 def _unregularised_logistic_regression():
@@ -82,16 +81,13 @@ class QuantumKitchenSinks(QuantumClassifier):
             features.
         max_vmap (int or None): The maximum size of a chunk to vectorise over. Lower values use less memory.
             must divide batch_size.
-        jit (bool): Whether to use just in time compilation.
+        jit (bool): Has no effect; kept for old code.
         dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'
-        qnode_kwargs (str): the key word arguments passed to the circuit qnode.
+        qnode_kwargs (str): Has no effect; kept for old code.
         random_state (int): Seed used for pseudorandom number generation.
         backend: qcml backend (a name or a ``Backend``) that runs the circuits
-            instead of ``dev_type``; gradients then use the parameter-shift rule.
+            instead of qcml's own simulator.
     """
-
-    #: Used when ``qnode_kwargs`` is None.
-    _qnode_defaults = {"interface": "jax", "diff_method": None}
 
     def __init__(
         self,
@@ -124,8 +120,10 @@ class QuantumKitchenSinks(QuantumClassifier):
         # which will be initialised by calling "fit"
         self.backend = backend
 
+    _compiled = ("circuit",)
+
     def generate_key(self):
-        return jax.random.PRNGKey(self.rng_.integers(1000000))
+        return random.key(int(self.rng_.integers(1000000)))
 
     def construct_model(self):
         """
@@ -133,39 +131,40 @@ class QuantumKitchenSinks(QuantumClassifier):
         It is not clear from the plots how to generalise this to higher qubit numbers.
         This is a simple generalisation of the circuit in Fig 2(c).
         """
+        n = self.n_qubits_
+        pairs = _pattern_wires(range(n), "double") + [[i, i + 2] for i in range(n - 2)]
+        gates = [("rx", (q,), Parameter(q)) for q in range(n)]
+        self.circuit = Circuit(n, gates + [("cx", tuple(pair)) for pair in pairs])
 
-        pattern = [[i, i + 2] for i in range(0, self.n_qubits_ - 2)]
+    def forward(self, Q):
+        """One measurement of every qubit for each row of angles."""
+        backend = self.backend
+        if isinstance(backend, str):
+            backend = get_backend(backend)
+        if getattr(backend, "counts_only", False):  # a real device
+            return backend.sample(self.circuit, Q, shots=1)[:, 0]
+        # The same random number for every row, which the reference results use. It is
+        # the number that PennyLane's simulator drew from this key.
+        key = self.device_key_
+        for i in (1, 1, 1, 0, 1):
+            key = random.split(key)[i]
+        chance = 1 - random.uniform(key, (1,))
+        shifts = np.arange(self.n_qubits_)[::-1]
+        step = self.max_vmap or max(1, _NUMBERS_AT_ONCE >> self.n_qubits_)
+        samples = []
+        for i in range(0, len(Q), step):
+            sums = np.cumsum(self._chances(backend, Q[i : i + step]), axis=1)
+            outcomes = np.sum(sums < chance * sums[:, -1:], axis=1)
+            samples.append((outcomes[:, None] >> shifts) & 1)
+        return np.concatenate(samples)
 
-        dev = make_device(
-            self.dev_type,
-            wires=self.n_qubits_,
-            seed=self.device_key_,
-            backend=circuit_backend(self.backend),
-        )
+    def _chances(self, backend, Q) -> np.ndarray:
+        if circuit_backend(backend) is None and self.dev_type != "default.qubit":
+            from qcml.kernels._quantum_jax import circuit_states
 
-        @qml.set_shots(1)
-        @qml.qnode(
-            dev,
-            **qnode_settings(
-                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
-            ),
-        )
-        def circuit(Q):
-
-            for i, q in enumerate(Q):
-                qml.RX(q, wires=i)
-            broadcast(qml.CNOT, wires=range(self.n_qubits_), pattern="double")
-            broadcast(qml.CNOT, wires=range(self.n_qubits_), pattern=pattern)
-
-            return qml.sample(wires=range(self.n_qubits_))
-
-        self.circuit = circuit
-
-        if self.jit and circuit_backend(self.backend) is None:
-            circuit = jax.jit(circuit)
-        circuit = chunk_vmapped_fn(jax.vmap(circuit), 0, self.max_vmap or 100000)
-
-        self.forward = circuit
+            states = circuit_states(self.circuit.bind, Q, self.dev_type)
+            return np.abs(states) ** 2
+        return np.asarray((backend or get_backend()).probabilities(self.circuit, Q))
 
     def initialize(self, n_features, classes=None):
         """Initialize attributes that depend on the number of features and the class labels.
@@ -200,18 +199,10 @@ class QuantumKitchenSinks(QuantumClassifier):
 
     def initialize_params(self):
         # initialise the parameters
-        omegas = jax.random.normal(
-            key=self.generate_key(),
-            shape=(self.n_episodes, self.n_qubits_, self.n_features_),
-        ) * np.sqrt(self.var)
-        betas = (
-            2
-            * np.pi
-            * jax.random.uniform(
-                key=self.generate_key(), shape=(self.n_episodes, self.n_qubits_)
-            )
-        )
-        self.params_ = {"omegas": np.array(omegas), "betas": np.array(betas)}
+        shape = (self.n_episodes, self.n_qubits_, self.n_features_)
+        omegas = random.normal(self.generate_key(), shape) * np.sqrt(self.var)
+        betas = random.uniform(self.generate_key(), shape[:2])
+        self.params_ = {"omegas": omegas, "betas": 2 * np.pi * betas}
 
     def _fit(self, X, y):
         """Fit the model to data X and labels y.
@@ -280,17 +271,11 @@ class QuantumKitchenSinks(QuantumClassifier):
             X = self.scaler.transform(X)
         X = X * self.scaling
 
-        n_data = X.shape[0]
-        input_features = np.zeros([self.n_episodes, n_data, self.n_qubits_])
-        for e in range(self.n_episodes):
-            stacked_beta = np.stack([self.params_["betas"][e] for __ in range(n_data)])
-            input_features[e] = (self.params_["omegas"][e] @ X.T + stacked_beta.T).T
-        input_features = np.reshape(input_features, (n_data * self.n_episodes, -1))
-
-        features = self.forward(input_features)
-        features = np.reshape(features, (self.n_episodes, n_data, -1))
-        features = np.array([features[:, i, :] for i in range(n_data)])
-        features = np.reshape(features, (n_data, -1))
+        # (samples, episodes, qubits)
+        angles = np.einsum("eqf,rf->req", self.params_["omegas"], X)
+        angles = angles + self.params_["betas"]
+        features = self.forward(angles.reshape(-1, self.n_qubits_))
+        features = features.reshape(len(X), -1)
 
         if self.scaler2 is None:
             self.scaler2 = StandardScaler().fit(features)

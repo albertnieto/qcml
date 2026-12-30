@@ -30,6 +30,9 @@ from qcml.models.classical.kernel_perceptron import (
 )
 from qcml.models.classical.perceptron import Perceptron as PerceptronCustom_base
 from qcml.models.classical.svc import SVCCustom as SVCCustom_Base
+from qcml.models.quantum.ansatz_embedding_kernel import (
+    AnsatzEmbeddingKernel as AnsatzEmbeddingKernel,
+)
 from qcml.models.quantum.circuit_centric import CircuitCentricClassifier
 from qcml.models.quantum.data_reuploading import (
     DataReuploadingClassifier,
@@ -53,6 +56,18 @@ from qcml.models.quantum.kernel_regression import (
 )
 from qcml.models.quantum.kernel_regression import QuantumSVR as QuantumSVR
 from qcml.models.quantum.projected_quantum_kernel import ProjectedQuantumKernel
+from qcml.models.quantum.quantum_boltzmann_machine import (
+    QuantumBoltzmannMachine as QuantumBoltzmannMachine,
+)
+from qcml.models.quantum.quantum_boltzmann_machine import (
+    QuantumBoltzmannMachineSeparable as QuantumBoltzmannMachineSeparable,
+)
+from qcml.models.quantum.quantum_kitchen_sinks import (
+    QuantumKitchenSinks as QuantumKitchenSinks,
+)
+from qcml.models.quantum.quantum_metric_learning import (
+    QuantumMetricLearner as QuantumMetricLearner,
+)
 from qcml.models.quantum.regression import (
     QuantumNeuralNetworkRegressor as QuantumNeuralNetworkRegressor,
 )
@@ -60,6 +75,7 @@ from qcml.models.quantum.separable import SeparableVariationalClassifier
 from qcml.models.quantum.separable_kernel import SeparableKernelClassifier
 from qcml.models.quantum.tree_tensor import TreeTensorClassifier
 from qcml.models.quantum.vanilla_qnn import VanillaQNN
+from qcml.models.quantum.weinet import WeiNet as WeiNet
 
 if TYPE_CHECKING:
     from qcml.models.classical.kernel_mlp import (
@@ -68,28 +84,12 @@ if TYPE_CHECKING:
     from qcml.models.classical.kernel_mlp import (
         MLPClassifierCustom as MLPClassifierCustom,
     )
-    from qcml.models.quantum.ansatz_embedding_kernel import (
-        AnsatzEmbeddingKernel as AnsatzEmbeddingKernel,
-    )
     from qcml.models.quantum.convolutional_neural_network import (
         ConvolutionalNeuralNetwork as ConvolutionalNeuralNetwork,
-    )
-    from qcml.models.quantum.quantum_boltzmann_machine import (
-        QuantumBoltzmannMachine as QuantumBoltzmannMachine,
-    )
-    from qcml.models.quantum.quantum_boltzmann_machine import (
-        QuantumBoltzmannMachineSeparable as QuantumBoltzmannMachineSeparable,
-    )
-    from qcml.models.quantum.quantum_kitchen_sinks import (
-        QuantumKitchenSinks as QuantumKitchenSinks,
-    )
-    from qcml.models.quantum.quantum_metric_learning import (
-        QuantumMetricLearner as QuantumMetricLearner,
     )
     from qcml.models.quantum.quanvolutional_neural_network import (
         QuanvolutionalNeuralNetwork as QuanvolutionalNeuralNetwork,
     )
-    from qcml.models.quantum.weinet import WeiNet as WeiNet
 
 __all__ = [
     "CircuitCentricClassifier",
@@ -129,16 +129,10 @@ __all__ = [
 # The models that JAX trains are loaded when they are first used, because JAX, Flax and
 # PennyLane take seconds to load.
 _LATER = {
-    "AnsatzEmbeddingKernel": "quantum.ansatz_embedding_kernel",
     "ConvolutionalNeuralNetwork": "quantum.convolutional_neural_network",
     "KernelMLPClassifier": "classical.kernel_mlp",
     "MLPClassifierCustom": "classical.kernel_mlp",
-    "QuantumBoltzmannMachine": "quantum.quantum_boltzmann_machine",
-    "QuantumBoltzmannMachineSeparable": "quantum.quantum_boltzmann_machine",
-    "QuantumKitchenSinks": "quantum.quantum_kitchen_sinks",
-    "QuantumMetricLearner": "quantum.quantum_metric_learning",
     "QuanvolutionalNeuralNetwork": "quantum.quanvolutional_neural_network",
-    "WeiNet": "quantum.weinet",
 }
 
 

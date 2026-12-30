@@ -16,37 +16,113 @@
 
 import itertools
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-import optax
 from sklearn.preprocessing import StandardScaler
 
-from qcml.models.quantum._base import QuantumClassifier
-from qcml.utils.model import chunk_vmapped_fn, train
-
-jax.config.update("jax_enable_x64", True)
-
-sigmaZ = jnp.array([[1, 0], [0, -1]])
-sigmaX = jnp.array([[0, 1], [1, 0]])
-sigmaY = jnp.array([[0, -1j], [1j, 0]])
+from qcml.measurement import signs
+from qcml.models.quantum._circuit_model import CircuitClassifier
+from qcml.utils import random
 
 
-def tensor_ops(ops, idxs, n_qubits):
+def _zs(n: int, qubits) -> np.ndarray:
+    """The diagonal of the product of Z on ``qubits``."""
+    return signs("".join("Z" if q in qubits else "I" for q in range(n)))
+
+
+class _GibbsState:
+    r"""Expectation values of a diagonal observable in :math:`e^{-H/T}/Z`.
+
+    Each row of a table has the coefficients of the terms of ``H``: Z and X of each
+    qubit in turn, then ZZ of each pair.
     """
-    Returns a tensor product of two operators acting at indexes idxs in an n_qubit system
-    """
-    tensor_op = 1.0
-    for i in range(n_qubits):
-        if i in idxs:
-            j = idxs.index(i)
-            tensor_op = jnp.kron(tensor_op, ops[j])
-        else:
-            tensor_op = jnp.kron(tensor_op, jnp.eye(2))
-    return tensor_op
+
+    def __init__(self, n: int, observable: np.ndarray, temperature: float) -> None:
+        self.n = 2 * n  # a matrix has 4**n numbers
+        self.observable, self.temperature = observable, temperature
+        self.index = np.arange(2**n)
+        self.flipped = [self.index ^ (1 << (n - 1 - q)) for q in range(n)]
+        pairs = itertools.combinations(range(n), 2)
+        self.diagonals = np.array(
+            [_zs(n, q) for q in [*((q,) for q in range(n)), *pairs]]
+        )
+        # the columns of the terms that are diagonal
+        self.columns = [*range(0, 2 * n, 2), *range(2 * n, 2 * n + n * (n - 1) // 2)]
+
+    def _solve(self, table) -> tuple:
+        """Eigenvalues of ``-H/T`` (the largest is 0), eigenvectors, ``Z`` and rho."""
+        H = np.zeros((len(table), len(self.index), len(self.index)))
+        H[:, self.index, self.index] = table[:, self.columns] @ self.diagonals
+        for q, flipped in enumerate(self.flipped):
+            H[:, self.index, flipped] = table[:, 2 * q + 1, None]
+        values, vectors = np.linalg.eigh(-H / self.temperature)
+        values -= values[:, -1:]
+        weights = np.exp(values)
+        total = weights.sum(axis=1)
+        chances = np.einsum("rik,rk->ri", vectors**2, weights) / total[:, None]
+        return values, vectors, total, chances @ self.observable
+
+    def values(self, table, starts=None) -> np.ndarray:
+        return self._solve(table)[3][:, None]
+
+    def gradient(self, table, slopes, wanted=None, starts=None) -> np.ndarray:
+        values, vectors, total, means = self._solve(table)
+        # The derivative of exp(L) in the basis of its eigenvectors has the factors
+        # (exp(a) - exp(b)) / (a - b) for the eigenvalues a and b.
+        a, b = values[:, :, None], values[:, None, :]
+        gap = np.abs(a - b)
+        factors = -np.expm1(-gap) / np.where(gap > 0, gap, 1.0)
+        factors = np.exp(np.maximum(a, b)) * np.where(gap > 0, factors, 1.0)
+        back = vectors.transpose(0, 2, 1)
+        inner = factors * (back @ (self.observable[:, None] * vectors))
+        rho = (vectors * np.exp(values)[:, None]) @ back
+        matrix = vectors @ inner @ back - means[:, None, None] * rho
+        matrix *= -(slopes(means[:, None])[:, 0] / total / self.temperature)[
+            :, None, None
+        ]
+        gradient = np.empty(table.shape)
+        diagonal = matrix[:, self.index, self.index]
+        gradient[:, self.columns] = diagonal @ self.diagonals.T
+        for q, flipped in enumerate(self.flipped):
+            gradient[:, 2 * q + 1] = matrix[:, self.index, flipped].sum(axis=1)
+        return gradient
 
 
-class QuantumBoltzmannMachine(QuantumClassifier):
+class _QubitGibbsStates:
+    """The same for each qubit on its own: the means of Z."""
+
+    n = 0
+
+    def __init__(self, temperature: float) -> None:
+        self.temperature = temperature
+
+    def values(self, table, starts=None) -> np.ndarray:
+        z, x = table[:, 0::2], table[:, 1::2]
+        length = np.hypot(z, x)
+        return -z * _tanh_ratio(length, self.temperature)
+
+    def gradient(self, table, slopes, wanted=None, starts=None) -> np.ndarray:
+        z, x = table[:, 0::2], table[:, 1::2]
+        length = np.hypot(z, x)
+        ratio = _tanh_ratio(length, self.temperature)
+        slopes = slopes(-z * ratio)
+        # the derivative of the ratio, divided by the length
+        flat = (1 - (ratio * length) ** 2) / self.temperature - ratio
+        safe = np.where(length > 1e-6, length, 1.0)
+        change = np.where(length > 1e-6, flat / safe**2, 0.0)
+        gradient = np.empty(table.shape)
+        gradient[:, 0::2] = -slopes * (ratio + z**2 * change)
+        gradient[:, 1::2] = -slopes * z * x * change
+        return gradient
+
+
+def _tanh_ratio(length, temperature):
+    """``tanh(length / temperature) / length``, also for the length 0."""
+    safe = np.where(length > 0, length, 1.0)
+    ratio = np.tanh(safe / temperature) / safe
+    return np.where(length > 0, ratio, 1 / temperature)
+
+
+class QuantumBoltzmannMachine(CircuitClassifier):
     """
     Variational Quantum Boltzmann Machine from https://arxiv.org/abs/2006.06004
 
@@ -128,157 +204,47 @@ class QuantumBoltzmannMachine(QuantumClassifier):
         # data-dependant attributes
         # which will be initialised by calling "fit"
 
-    def generate_key(self):
-        return jax.random.PRNGKey(self.rng_.integers(1000000))
+    def _uses_pennylane(self):
+        return False
+
+    def _new_scaler(self):
+        return StandardScaler()
+
+    def _qubits_for(self, n_features):
+        n = self.n_qubits = n_features
+        self.n_visible = {"single": 1, "half": n // 2, "full": n}[self.visible_qubits]
+        self.n_params_ = 2 * n + n * (n - 1) // 2
+        return n
 
     def construct_model(self):
-        singles = list(itertools.combinations(np.arange(self.n_qubits), 1))
-        doubles = list(itertools.combinations(np.arange(self.n_qubits), 2))
-        self.n_params_ = 2 * len(singles) + len(doubles)
-
+        n, visible = self.n_qubits, range(self.n_visible)
         if self.observable_type == "sum":
-            obs = (
-                sum(
-                    [
-                        tensor_ops([sigmaZ], (i,), self.n_qubits)
-                        for i in range(self.n_visible)
-                    ]
-                )
-                / self.n_visible
-            )
-        elif self.observable_type == "product":
-            obs = tensor_ops(
-                [sigmaZ] * self.n_visible, tuple(range(self.n_visible)), self.n_qubits
-            )
-
-        def gibbs_state(thetas, x):
-
-            H = jnp.zeros([2**self.n_qubits, 2**self.n_qubits])
-            count = 0
-            for idxs in singles:
-                H = H + tensor_ops([sigmaZ], idxs, self.n_qubits) * jnp.dot(
-                    thetas[count], x
-                )
-                count = count + 1
-                H = H + tensor_ops([sigmaX], idxs, self.n_qubits) * jnp.dot(
-                    thetas[count], x
-                )
-                count = count + 1
-
-            for idxs in doubles:
-                H = H + tensor_ops([sigmaZ, sigmaZ], idxs, self.n_qubits) * jnp.dot(
-                    thetas[count], x
-                )
-                count = count + 1
-
-            state = jax.scipy.linalg.expm(-H / self.temperature, max_squarings=32)
-            return state / jnp.trace(state)
-
-        def model(thetas, x):
-            state = gibbs_state(thetas, x)
-            return jnp.trace(jnp.matmul(state, obs))
-
-        if self.jit:
-            model = jax.jit(model)
-        self.forward = jax.vmap(model, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
-
-        return self.forward
-
-    def initialize(self, n_features, classes=None):
-        """Initialize attributes that depend on the number of features and the class labels.
-
-        Args:
-            n_features (int): Number of features that the classifier expects
-            classes (array-like): class labels that the classifier expects
-        """
-        if classes is None:
-            classes = [-1, 1]
-
-        self.classes_ = classes
-        self.n_classes_ = len(self.classes_)
-        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
-            raise ValueError(
-                f"{type(self).__name__} supports binary labels -1 and 1, "
-                f"got {list(self.classes_)}."
-            )
-
-        self.n_qubits = n_features
-
-        if self.visible_qubits == "single":
-            self.n_visible = 1
-        elif self.visible_qubits == "half":
-            self.n_visible = self.n_qubits // 2
-        elif self.visible_qubits == "full":
-            self.n_visible = self.n_qubits
-
-        self.construct_model()
-        self.initialize_params()
+            observable = sum(_zs(n, (q,)) for q in visible) / self.n_visible
+        else:
+            observable = _zs(n, visible)
+        self._run = _GibbsState(n, observable, self.temperature)
 
     def initialize_params(self):
         # initialise the trainable parameters
-        params = jax.random.normal(
-            shape=(self.n_params_, self.n_qubits), key=self.generate_key()
-        )
-        self.params_ = {"thetas": params}
+        shape = (self.n_params_, self.n_qubits)
+        self.params_ = {"thetas": random.normal(self.generate_key(), shape)}
 
-    def _fit(self, X, y):
-        """Fit the model to data X and labels y.
+    def _angles(self, params, X, xp):
+        return X @ params["thetas"].T
 
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-            y (np.ndarray): Labels of shape (n_samples,)
-        """
-        self.rng_ = np.random.default_rng(self.random_state)
-        self.initialize(X.shape[1], classes=np.unique(y))
+    def _angles_slopes(self, params, X, slopes):
+        return {"thetas": slopes.T @ X}
 
-        self.scaler = StandardScaler()
-        self.scaler.fit(X)
-        X = self.transform(X)
+    def _trained_angles(self, params):
+        return None  # all
 
-        optimizer = optax.adam
+    def _loss(self, output, y, params, xp):
+        # binary cross entropy loss
+        return -xp.mean(xp.log((1 + xp.where(y > 0, output, -output)) / 2))
 
-        def loss_fn(params, X, y):
-            # binary cross entropy loss
-            vals = self.forward(params["thetas"], X)
-            probs = (1 + vals) / 2
-            y = jax.nn.relu(y)  # convert to 0,1
-            return jnp.mean(-y * jnp.log(probs) - (1 - y) * jnp.log(1 - probs))
-
-        if self.jit:
-            loss_fn = jax.jit(loss_fn)
-        self.params_ = train(self, loss_fn, optimizer, X, y, self.generate_key)
-
-        return self
-
-    def _predict_proba(self, X):
-        """Predict label probabilities for data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-
-        Returns:
-            y_pred_proba (np.ndarray): Predicted label probabilities of shape
-            (n_samples, n_classes)
-        """
-        X = self.transform(X)
-        predictions = self.forward(self.params_["thetas"], X)
-        predictions_2d = np.c_[(1 - predictions) / 2, (1 + predictions) / 2]
-        return predictions_2d
-
-    def transform(self, X):
-        """
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-        """
-        if self.scaler is None:
-            # if the model is unfitted, initialise the scaler here
-            self.scaler = StandardScaler()
-            self.scaler.fit(X)
-
-        return self.scaler.transform(X) * self.scaling
+    def _loss_slopes(self, output, y, params):
+        sign = np.where(y > 0, 1, -1)
+        return -sign / (1 + sign * output) / len(y), {}
 
 
 class QuantumBoltzmannMachineSeparable(QuantumBoltzmannMachine):
@@ -289,37 +255,26 @@ class QuantumBoltzmannMachineSeparable(QuantumBoltzmannMachine):
     single-qubit states and each visible qubit is computed on its own.
     """
 
+    def _qubits_for(self, n_features):
+        n = super()._qubits_for(n_features)
+        self.n_params_ = 2 * n
+        return n
+
     def construct_model(self):
-        def qubit_gibbs_state(thetas, x):
-            H = sigmaZ * jnp.dot(thetas[0], x) + sigmaX * jnp.dot(thetas[1], x)
-            state = jax.scipy.linalg.expm(-H / self.temperature, max_squarings=32)
-            return state / jnp.trace(state)
+        self._run = _QubitGibbsStates(self.temperature)
 
-        def model(thetas, x):
-            gibbs_states = [
-                qubit_gibbs_state(thetas[2 * i : 2 * i + 2, :], x)
-                for i in range(self.n_visible)
-            ]
-            expvals = jnp.array(
-                [jnp.trace(jnp.matmul(state, sigmaZ)) for state in gibbs_states]
-            )
+    def _output(self, means, params, xp):
+        visible = means[:, : self.n_visible]
+        if self.observable_type == "sum":
+            return visible.mean(axis=1)
+        return visible.prod(axis=1)
+
+    def _output_slopes(self, means, params, slopes):
+        found = np.zeros(means.shape)
+        for q in range(self.n_visible):
             if self.observable_type == "sum":
-                return jnp.mean(expvals)
-            elif self.observable_type == "product":
-                return jnp.prod(expvals)
-
-        if self.jit:
-            model = jax.jit(model)
-        self.forward = jax.vmap(model, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
-
-        return self.forward
-
-    def initialize_params(self):
-        # initialise the trainable parameters
-        params = jax.random.normal(
-            shape=(2 * self.n_qubits, self.n_qubits), key=self.generate_key()
-        )
-        self.params_ = {"thetas": params}
+                found[:, q] = slopes / self.n_visible
+            else:
+                others = [k for k in range(self.n_visible) if k != q]
+                found[:, q] = slopes * means[:, others].prod(axis=1)
+        return found, {}

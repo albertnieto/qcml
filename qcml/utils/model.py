@@ -183,29 +183,36 @@ def _batch_size(model, batch_size=None) -> tuple[int, int]:
 
 
 def descend(
-    model, value_and_grad, data, new_key, convergence_interval=200, batch_size=None
+    model, value_and_grad, X, y, new_key, convergence_interval=200, batch_fn=None
 ) -> dict:
     """:func:`train` without JAX: the same batches and the same steps (Adam).
 
     Args:
         model: As for :func:`train`; ``model.params_`` is a dictionary of NumPy arrays.
-        value_and_grad (Callable): ``value_and_grad(params, *batch)`` returns the mean
-            loss of the batch and a dictionary with the slope for each parameter.
-        data: Arrays with one row per sample. A batch takes the same rows of each.
+        value_and_grad (Callable): ``value_and_grad(params, X_batch, y_batch)`` returns
+            the mean loss of the batch and a dictionary with the slopes for each
+            parameter.
+        X (np.ndarray): Inputs with one row per sample.
+        y (np.ndarray): Labels.
         new_key (Callable): Returns a new key for :mod:`qcml.utils.random`.
         convergence_interval (int, optional): As for :func:`train`.
-        batch_size (int, optional): As for :func:`train`.
+        batch_fn (Callable, optional): As for :func:`train`.
 
     Returns:
         The trained parameters.
     """
-    batch_size, at_once = _batch_size(model, batch_size)
+    batch_size, at_once = _batch_size(model)
     adam = Adam(model.learning_rate)
 
     def step(params, state):
-        rows = random.randint(new_key(), (batch_size,), 0, len(data[0]))
+        key = new_key()
+        if batch_fn is None:
+            rows = random.randint(key, (batch_size,), 0, len(X))
+            batch = X[rows], y[rows]
+        else:
+            batch = batch_fn(X, y, key, batch_size=batch_size)
         pieces = [
-            value_and_grad(params, *(part[rows[i : i + at_once]] for part in data))
+            value_and_grad(params, *(part[i : i + at_once] for part in batch))
             for i in range(0, batch_size, at_once)
         ]
         loss = np.mean([loss for loss, _ in pieces])

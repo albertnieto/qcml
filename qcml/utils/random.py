@@ -29,7 +29,7 @@ import math
 import numpy as np
 from scipy.special import erfinv
 
-__all__ = ["bits", "key", "normal", "randint", "split", "uniform"]
+__all__ = ["bits", "key", "normal", "permutation", "randint", "split", "uniform"]
 
 _ROTATIONS = (13, 15, 26, 6, 17, 29, 16, 24)
 _PARITY = np.uint32(0x1BD11BDA)
@@ -94,3 +94,18 @@ def randint(key: np.ndarray, shape: tuple, low: int, high: int) -> np.ndarray:
     above = np.uint64(2**64 % int(span))
     offset = ((first % span) * above + second % span) % span
     return low + offset.astype(np.int64)
+
+
+def permutation(key: np.ndarray, count: int) -> np.ndarray:
+    """The numbers from 0 to ``count - 1`` in random order, as
+    ``jax.random.permutation``.
+
+    Its first ``n`` numbers are ``jax.random.choice(key, count, (n,), replace=False)``.
+    """
+    order = np.arange(count)
+    # sorted by random 32-bit numbers, often enough that equal ones do not matter
+    for _ in range(math.ceil(3 * math.log(max(1, count)) / math.log(2**32 - 1))):
+        key, other = split(key)
+        first, second = _threefry(other, np.arange(count, dtype=np.uint64))
+        order = order[np.argsort(first ^ second, kind="stable")]
+    return order

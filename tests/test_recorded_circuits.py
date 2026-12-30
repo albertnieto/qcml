@@ -170,8 +170,6 @@ def test_training_on_a_backend_gives_the_same_model(monkeypatch):
 def test_every_quantum_model_gives_the_same_results_on_a_backend(name, monkeypatch):
     if not issubclass(getattr(M, name), QuantumClassifier):
         pytest.skip("not a quantum model")
-    if name == "QuantumKitchenSinks":
-        pytest.skip("it samples, and each simulator draws its own samples")
     # The SVC of the kernel models stops early by default, and where it stops depends
     # on the last digit of the kernel. Here it calculates to the end.
     rough = _PrecomputedProbabilitySVC._svc

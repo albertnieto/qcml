@@ -353,3 +353,18 @@ def pqk_features_fn(
         return [qml.expval(observable(factors)) for factors in observables]
 
     return jax.jit(jax.vmap(lambda x: jnp.stack(circuit(x))))
+
+
+def circuit_states(circuit_of: Callable, X, dev_type: str) -> np.ndarray:
+    """The states of ``circuit_of(x)`` for every row, from a PennyLane device."""
+    from qcml.backends.pennylane import _apply
+
+    n = circuit_of(X[0]).n_qubits
+
+    @qml.qnode(qml.device(dev_type, wires=n))
+    def state(x):
+        for gate in circuit_of(x).gates:
+            _apply(*gate)
+        return qml.state()
+
+    return np.stack([np.asarray(state(x)) for x in np.asarray(X)])

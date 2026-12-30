@@ -34,15 +34,23 @@ While the version is below 1.0, minor versions may contain breaking changes.
   `QuantumGaussianProcess`, `SVCCustom` and the perceptrons. `qcml.models` loads JAX only
   when you use a model that trains with it, so importing a kernel model takes 1.2 s
   instead of 3.8.
-- 14 trained models run on qcml's own simulator, without JAX and PennyLane:
-  `VanillaQNN`, `SeparableVariationalClassifier`, `IQPVariationalClassifier`,
-  `CircuitCentricClassifier`, `TreeTensorClassifier`, `QuantumNeuralNetworkRegressor` and
-  all `DataReuploadingClassifier...` and `DressedQuantumCircuitClassifier...`. Training on
-  60 points takes 0.1 to 1.2 s instead of 1 to 28. The start, the batches and the scores
-  are the same as before (except for `TreeTensorClassifier`, see "Fixed").
-  `backend="pennylane"`, another `dev_type` or `qnode_kwargs` still train with JAX. On a
-  real device all predictions go out in one job, not one job per batch. The attribute
-  `circuit` of such a model is now a qcml `Circuit`, and `chunked_forward` is gone.
+- All quantum models except the two convolutional networks run without JAX and PennyLane:
+  - `VanillaQNN`, `SeparableVariationalClassifier`, `IQPVariationalClassifier`,
+    `CircuitCentricClassifier`, `TreeTensorClassifier`, `QuantumMetricLearner`,
+    `QuantumNeuralNetworkRegressor` and all `DataReuploadingClassifier...` and
+    `DressedQuantumCircuitClassifier...` train on qcml's own simulator. Training on 60
+    points takes 0.1 to 1.2 s instead of 1 to 28.
+  - `QuantumBoltzmannMachine` and `QuantumBoltzmannMachineSeparable` use NumPy: 10 to 80
+    times faster.
+  - `WeiNet` runs its circuits once for each image, not in every step, and
+    `AnsatzEmbeddingKernel` once for each point, not for each pair: 40 to 400 times faster.
+  - `QuantumKitchenSinks` is 20 to 80 times faster and draws the same samples.
+
+  The start, the batches and the scores are the same as before (except for
+  `TreeTensorClassifier`, see "Fixed"). `backend="pennylane"`, another `dev_type` or
+  `qnode_kwargs` still train with JAX. On a real device all predictions go out in one job,
+  not one job per batch. The attribute `circuit` of such a model is now a qcml `Circuit`,
+  and `chunked_forward` is gone.
 - `KernelPerceptron` trains about 9 times faster, with the same result. It and
   `PerceptronCustom` return NumPy arrays instead of JAX arrays.
 - Expectation values of many Pauli words come from one Rust call that copies nothing.

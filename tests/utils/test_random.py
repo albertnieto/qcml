@@ -62,3 +62,12 @@ def test_same_whole_numbers_as_jax(seed, low, high):
             random.randint(ours, (32,), 0, high),
             jax.random.choice(theirs, high, (32,)),
         )
+
+
+@pytest.mark.parametrize("count", [1, 2, 7, 3000])
+def test_permutation(count):
+    ours = random.permutation(random.key(5), count)
+    key = jax.random.PRNGKey(5)
+    np.testing.assert_array_equal(ours, jax.random.permutation(key, count))
+    some = jax.random.choice(key, count, (count // 2,), replace=False)
+    np.testing.assert_array_equal(ours[: count // 2], some)
