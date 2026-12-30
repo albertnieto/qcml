@@ -21,9 +21,9 @@ import numpy as np
 import pytest
 
 from qcml import _native
-from qcml.backends import check_backend, get_backend
+from qcml.backends import builtin, check_backend, get_backend
 from qcml.backends._matrix import MatrixBackend
-from qcml.backends.base import Backend, WeightedForm
+from qcml.backends.base import Backend, WeightedForm, _pauli_action
 from qcml.circuits import Circuit, Parameter
 from tests import slow_versions as slow
 
@@ -253,3 +253,19 @@ print(ChebyshevEncoding(2).kernel_derivative([[0.1]], [[0.4]]))
 """
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize(("n", "rows"), [(1, 3), (4, 5), (10, 3), (15, 2)])
+def test_means_of_many_words_at_once(n, rows):
+    """Below and above the sizes at which the Rust code cuts a state into pieces."""
+    rng = np.random.default_rng(n)
+    states = rng.normal(size=(rows, 2**n)) + 1j * rng.normal(size=(rows, 2**n))
+    words = ["".join(rng.choice(list("IXYZ"), n)) for _ in range(6)] + ["Z" * n]
+    means = builtin.word_means(states, words, n)
+    index = np.arange(2**n)
+    for word, column in zip(words, means.T, strict=True):
+        flip, phase = _pauli_action(word)
+        moved = phase * states[:, index ^ flip]
+        expected = np.sum(states.conj() * moved, axis=1).real
+        np.testing.assert_allclose(column, expected, rtol=1e-10, atol=1e-8)
+    assert builtin.word_means(states, [], n).shape == (rows, 0)

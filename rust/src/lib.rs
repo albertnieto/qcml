@@ -34,6 +34,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(state::states, m)?)?;
     m.add_function(wrap_pyfunction!(state::slopes, m)?)?;
     m.add_function(wrap_pyfunction!(words::add_words, m)?)?;
+    m.add_function(wrap_pyfunction!(words::word_means, m)?)?;
     m.add_function(wrap_pyfunction!(tableau::gates, m)?)?;
     m.add_function(wrap_pyfunction!(tableau::measure, m)?)?;
     m.add_function(wrap_pyfunction!(tableau::product, m)?)?;

@@ -257,15 +257,12 @@ def _outcomes(n: int, qubits) -> np.ndarray:
 
 
 class _Operator:
-    """``O psi``, where ``O`` is the weighted sum of what is measured in each row.
+    """``O psi``, where ``O`` is the weighted sum of what is measured in each row."""
 
-    ``once``: it is used a single time, so nothing is prepared for the next times.
-    """
-
-    def __init__(self, n: int, measured, once: bool = False) -> None:
+    def __init__(self, n: int, measured) -> None:
         self.outcomes = []  # the column of each basis state's weight
         self.diagonal: dict = {}  # column: values
-        moving = []  # (column, qubits to flip, qubits that give a sign, factor)
+        self.columns, moving = [], []  # words that flip a qubit, and their columns
         column = 0
         for kind, what in measured:
             if kind == "probabilities":
@@ -274,20 +271,14 @@ class _Operator:
                 continue
             _check_words(what, n)
             for word, coefficient in what:
-                flip, signs = _bits(word, "XY"), _bits(word, "YZ")
-                if flip or once:
-                    factor = coefficient * (-1j) ** word.count("Y")
-                    moving.append((column, flip, signs, factor))
+                if "X" in word or "Y" in word:
+                    self.columns.append(column)
+                    moving.append((word, coefficient))
                 else:
                     values = coefficient * _pauli_action(word)[1].real
                     self.diagonal[column] = self.diagonal.get(column, 0) + values
             column += 1
-        self.columns = [m[0] for m in moving]
-        self.moving = (
-            np.array([m[1] for m in moving], dtype=np.int64),
-            np.array([m[2] for m in moving], dtype=np.int64),
-            np.array([m[3] for m in moving], dtype=complex),
-        )
+        self.moving = _masks(moving)
 
     def __call__(self, states: np.ndarray, weights: np.ndarray) -> np.ndarray:
         if self.outcomes or self.diagonal:
@@ -430,9 +421,23 @@ class QcmlBackend(Backend):
 
 def averages(states: np.ndarray, observable, n: int) -> np.ndarray:
     """The expectation value of ``observable`` in each row of ``states``."""
-    operator = _Operator(n, [("expectation", observable)], once=True)
-    moved = operator(states, np.ones((len(states), 1)))
-    return np.array([np.vdot(a, b).real for a, b in zip(states, moved)])
+    coefficients = np.array([c for _, c in observable], dtype=float)
+    return word_means(states, [word for word, _ in observable], n) @ coefficients
+
+
+def word_means(states: np.ndarray, words, n: int) -> np.ndarray:
+    """The mean of each Pauli word in each row of ``states``, shape ``(rows, words)``."""
+    _check_words([(word, 1.0) for word in words], n)
+    return _native.word_means(states, *_masks([(word, 1.0) for word in words]))
+
+
+def _masks(terms) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Each word as the qubits it flips, the qubits that give a sign, and a factor."""
+    return (
+        np.array([_bits(word, "XY") for word, _ in terms], dtype=np.int64),
+        np.array([_bits(word, "YZ") for word, _ in terms], dtype=np.int64),
+        np.array([c * (-1j) ** word.count("Y") for word, c in terms], dtype=complex),
+    )
 
 
 def _run(program: _Program, n: int, start, count: int) -> np.ndarray:

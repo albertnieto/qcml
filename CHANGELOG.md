@@ -29,6 +29,7 @@ While the version is below 1.0, minor versions may contain breaking changes.
   NumPy data the result is a NumPy array instead of a JAX array, with the same numbers up
   to rounding. JAX arrays still go through JAX, also inside `jax.jit` and `jax.grad`, and
   `backend="pennylane"` or another `dev_type` still uses PennyLane.
+- Expectation values of many Pauli words come from one Rust call that copies nothing.
 - The check that an added backend returns states of length 1 no longer copies them: 64
   states of 12 qubits take 6 ms instead of 14.
 - The slowest loops of qcml are now written in Rust and installed ready to use. The

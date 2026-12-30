@@ -82,7 +82,8 @@ import numpy as np
 
 from qcml._validation import check_finite, check_kernel_inputs
 from qcml.backends import get_backend
-from qcml.backends.base import circuit_backend, expectation_of_state
+from qcml.backends.base import circuit_backend
+from qcml.backends.builtin import word_means
 from qcml.circuits import Circuit, Parameter
 from qcml.kernels import feature_maps
 from qcml.kernels._shapes import pairwise
@@ -1028,8 +1029,7 @@ def _pqk_backend_features(
         circuits = [circuit_of(x) for x in np.asarray(X)]
         return np.asarray(backend.expectations(circuits, words))
     states = _backend_states(backend, circuit_of, X)
-    values = [expectation_of_state(states, [(w, 1.0)], n_qubits) for w in words]
-    return np.stack(values, axis=1)
+    return word_means(np.ascontiguousarray(states), words, n_qubits)
 
 
 def projected_quantum_features(
