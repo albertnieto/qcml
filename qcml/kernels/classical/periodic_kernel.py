@@ -12,6 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Periodic kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Source: scikit-learn 1.10.0, ``sklearn.gaussian_process.kernels.ExpSineSquared``, followed exactly.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

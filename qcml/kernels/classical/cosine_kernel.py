@@ -12,6 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Cosine kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Source: scikit-learn 1.10.0, ``sklearn.metrics.pairwise.cosine_similarity``, followed exactly.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

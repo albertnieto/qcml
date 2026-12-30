@@ -12,6 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Arc cosine kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Source: the arc-cosine kernel of Cho and Saul (2009). That paper was not read; degree 1
+was compared with the form in Lee et al., arXiv:1711.00165v3, appendix B, Eq. (11).
+"""
+
 from ._backend import check_inputs, get_backend
 
 

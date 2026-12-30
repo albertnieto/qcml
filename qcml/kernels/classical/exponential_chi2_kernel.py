@@ -12,6 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Exponential chi2 kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Source: scikit-learn 1.10.0, ``sklearn.metrics.pairwise.chi2_kernel``, followed exactly for one ``gamma``.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

@@ -13,6 +13,12 @@
 # limitations under the License.
 
 
+"""Rbf kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Source: scikit-learn 1.10.0, ``sklearn.metrics.pairwise.rbf_kernel``, followed exactly, also in the default ``gamma``;
+one ``gamma`` per feature is own design.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

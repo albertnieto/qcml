@@ -13,6 +13,11 @@
 # limitations under the License.
 
 
+"""Linear kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Source: scikit-learn 1.10.0, ``sklearn.metrics.pairwise.linear_kernel``, followed exactly.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

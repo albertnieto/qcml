@@ -13,6 +13,11 @@
 # limitations under the License.
 
 
+"""Histogram intersection kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Own implementation of the standard form ``sum min(x_i, y_i)``; no paper was read.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

@@ -12,6 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Inverse multiquadric kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Own implementation of the standard form ``(||x - y||^2 + c^2)^-beta``; no paper was read.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

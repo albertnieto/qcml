@@ -13,6 +13,12 @@
 # limitations under the License.
 
 
+"""Polynomial kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Source: scikit-learn 1.10.0, ``sklearn.metrics.pairwise.polynomial_kernel``. Differs: the dot product is not
+multiplied by a ``gamma`` (scikit-learn's default is ``1 / n_features``).
+"""
+
 from ._backend import check_inputs, get_backend
 
 

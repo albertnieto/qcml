@@ -12,6 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Spectral mixture kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Source: Wilson and Adams, arXiv:1302.4245v3, Eq. (12), followed exactly. The default
+parameters are own design.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

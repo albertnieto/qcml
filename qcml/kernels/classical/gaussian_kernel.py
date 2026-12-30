@@ -13,6 +13,11 @@
 # limitations under the License.
 
 
+"""Gaussian kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Source: the same function as :func:`~qcml.kernels.rbf_kernel`, with ``gamma`` 1 by default.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

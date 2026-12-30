@@ -13,6 +13,12 @@
 # limitations under the License.
 
 
+"""Sigmoid kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Source: scikit-learn 1.10.0, ``sklearn.metrics.pairwise.sigmoid_kernel``. Differs: ``alpha`` (their ``gamma``) defaults to 1
+and ``c`` to 0; scikit-learn uses ``1 / n_features`` and 1.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

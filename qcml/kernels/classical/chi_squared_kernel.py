@@ -13,6 +13,13 @@
 # limitations under the License.
 
 
+"""Chi squared kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Own design choice: the additive kernel ``sum 2 x y / (x + y)``, with ``eps`` against a
+division by 0. It is not ``sklearn.metrics.pairwise.additive_chi2_kernel``, which is
+``-sum (x - y)^2 / (x + y)``. No paper was read for this form.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

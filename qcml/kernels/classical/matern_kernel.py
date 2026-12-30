@@ -12,6 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Matern kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Source: scikit-learn 1.10.0, ``sklearn.gaussian_process.kernels.Matern``, followed exactly for ``nu`` 0.5, 1.5 and 2.5.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

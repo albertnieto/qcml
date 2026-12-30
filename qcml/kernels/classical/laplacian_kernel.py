@@ -13,6 +13,12 @@
 # limitations under the License.
 
 
+"""Laplacian kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Source: scikit-learn 1.10.0, ``sklearn.metrics.pairwise.laplacian_kernel``. Differs: ``gamma`` defaults to 1, not
+``1 / n_features``, and can be one number per feature.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

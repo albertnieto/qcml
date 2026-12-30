@@ -13,6 +13,11 @@
 # limitations under the License.
 
 
+"""Anova kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Own design: ``(sum_i exp(-sigma (x_i - y_i)^2))^d``. No paper was read for this form.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

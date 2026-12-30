@@ -12,6 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Rational quadratic kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Source: scikit-learn 1.10.0, ``sklearn.gaussian_process.kernels.RationalQuadratic``, followed exactly; one length scale per
+feature is own design.
+"""
+
 from ._backend import check_inputs, get_backend
 
 

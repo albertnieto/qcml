@@ -12,6 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Cauchy kernel; the NumPy, JAX and PyTorch versions compute the same formula.
+
+Own design choice of the standard form ``1 / (1 + ||x - y||^2 / l^2)``; no paper was read.
+"""
+
 from ._backend import check_inputs, get_backend
 
 
