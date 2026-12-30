@@ -25,6 +25,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
   the functions that take a JAX function from you (`CircuitODESolver`,
   `fisher_information`, `effective_dimension`) and `Encoding.apply`. Importing them no
   longer switches JAX to 64-bit numbers either.
+- The check that an added backend returns states of length 1 no longer copies them: 64
+  states of 12 qubits take 6 ms instead of 14.
 - The slowest loops of qcml are now written in Rust and installed ready to use. The
   results are the same. Circuits with noise or measurement run 10 to 90 times faster (10
   qubits: 0.11 s instead of 11 s), `error_correction.logical_error_rate` 12 to 27 times,

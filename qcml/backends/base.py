@@ -45,8 +45,10 @@ def _checked_state(state: Callable) -> Callable:
         if np.shape(result) != want:
             problem = f"an array of shape {np.shape(result)}, not {want}"
         elif (values := _concrete(result)) is not None:
-            norms = np.linalg.norm(values, axis=-1)
-            if not np.all(np.abs(norms - 1) < 1e-4):  # also catches NaN
+            # The squared length without a copy of the states, which can be large.
+            parts = np.ascontiguousarray(values, dtype=complex).view(float)
+            squares = np.einsum("...i,...i->...", parts, parts)
+            if not np.all(np.abs(np.sqrt(squares) - 1) < 1e-4):  # also catches NaN
                 problem = "a state that does not have length 1"
         if problem:
             raise ValueError(
