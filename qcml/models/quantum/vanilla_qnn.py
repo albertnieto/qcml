@@ -104,3 +104,4 @@ class VanillaQNN(CircuitClassifier):
 
     _loss = _circuit_model.odds_loss
     _loss_slopes = _circuit_model.odds_loss_slopes
+    _native_loss = _circuit_model._ODDS

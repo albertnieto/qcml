@@ -183,7 +183,14 @@ def _batch_size(model, batch_size=None) -> tuple[int, int]:
 
 
 def descend(
-    model, value_and_grad, X, y, new_key, convergence_interval=200, batch_fn=None
+    model,
+    value_and_grad,
+    X,
+    y,
+    new_key,
+    convergence_interval=200,
+    batch_fn=None,
+    step_of=None,
 ) -> dict:
     """:func:`train` without JAX: the same batches and the same steps (Adam).
 
@@ -197,6 +204,9 @@ def descend(
         new_key (Callable): Returns a new key for :mod:`qcml.utils.random`.
         convergence_interval (int, optional): As for :func:`train`.
         batch_fn (Callable, optional): As for :func:`train`.
+        step_of (Callable, optional): Replaces the step that is made here from
+            ``value_and_grad``: ``step_of(params, state)`` returns the new parameters,
+            the state and the loss.
 
     Returns:
         The trained parameters.
@@ -221,7 +231,8 @@ def descend(
         return params, state, loss
 
     params = {name: np.asarray(p, dtype=float) for name, p in model.params_.items()}
-    return _steps(model, step, params, adam.start(params), convergence_interval)
+    start = adam.start(params)
+    return _steps(model, step_of or step, params, start, convergence_interval)
 
 
 class Adam:

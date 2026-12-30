@@ -433,11 +433,13 @@ the simulation.
       side. A state of 4 and 8 qubits takes 9 and 15 microseconds instead of 45 and 87.
       Circuits with an array in a gate (a start state, a matrix, a batch of values) are
       read each time, as before; most kernels are such circuits.
-- [x] Move whole loops to Rust: not done, after measuring (2026-12-30). Kernel matrices of
-      200 points spend their time in the state simulation (Rust) and in the product of the
-      states (compiled BLAS). Training spends 45 to 80 % in Rust, the slower models 63 to
-      79 % at 8 qubits, and takes 4 s or less for 200 steps of 100 points. The one slow part
-      in Python was a lookup in a `range` with NumPy integers, which is fixed.
+- [x] Move whole loops to Rust where the measurement says so. Kernel matrices: not moved,
+      their time is in the state simulation (Rust) and in the product of the states
+      (compiled BLAS). Training: moved (2026-12-30) for the five classifiers whose output
+      is one word of Z letters (`rust/src/train.rs`): 1.1 to 4.6 times faster on one
+      processor, 1.5 to 9.6 times on four, at 4 and 8 qubits, 200 steps of 100 points.
+- [ ] Training steps in Rust for the other circuit models (the regressor, data
+      reuploading, dressed circuits and more), after measuring each.
 - [x] Another library instead of NumPy: not tried. NumPy was 2 to 20 % of the flows
       measured, so it cannot make a whole flow clearly faster.
 - [x] Decided (2026-12-30): NumPy stays for input, output and what remains in Python. Rust

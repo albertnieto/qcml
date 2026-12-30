@@ -16,7 +16,11 @@
 import numpy as np
 
 from qcml.circuits import Circuit
-from qcml.models.quantum._circuit_model import CircuitClassifier, weights_and_data
+from qcml.models.quantum._circuit_model import (
+    _SQUARE,
+    CircuitClassifier,
+    weights_and_data,
+)
 from qcml.utils import random
 
 
@@ -123,6 +127,8 @@ class TreeTensorClassifier(CircuitClassifier):
 
     def _loss_slopes(self, output, y, params):
         return 2 * (output - y) / len(y), {}
+
+    _native_loss = _SQUARE
 
     def transform(self, X, preprocess=True):
         """

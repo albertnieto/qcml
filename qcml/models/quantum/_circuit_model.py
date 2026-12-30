@@ -28,6 +28,7 @@ import numpy as np
 from scipy.special import expit
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml import _native
 from qcml._extras import needed_for
 from qcml.backends import get_backend
 from qcml.backends.base import circuit_backend
@@ -35,7 +36,7 @@ from qcml.backends.builtin import QcmlBackend, Trainable
 from qcml.circuits import Circuit, Parameter
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils import random
-from qcml.utils.model import descend, train, warn_if_slow
+from qcml.utils.model import Adam, descend, train, warn_if_slow
 
 _ROWS_AT_ONCE = 1 << 20  # numbers in the states of one batch of predictions
 
@@ -240,15 +241,137 @@ class CircuitModel:
             return
         if not isinstance(self._run, NoCircuit):
             warn_if_slow(self, stacklevel=6)
+        X, y = np.asarray(X, dtype=float), np.asarray(y)
+        fast = _NativeSteps.of(self, X, y) if batch_fn is None else None
         self.params_ = descend(
             self,
             self._value_and_grad,
-            np.asarray(X, dtype=float),
-            np.asarray(y),
+            X,
+            y,
             self.generate_key,
             convergence_interval=interval,
             batch_fn=batch_fn,
+            step_of=fast,
         )
+        if fast is not None:
+            fast.finish()
+
+
+# The losses of rust/src/train.rs: the number there, and a factor.
+_ODDS = (0, 1.0)  # odds_loss
+_HALF_SQUARE = (1, 0.5)
+_SQUARE = (1, 1.0)
+_WRONG = (2, 1.0)  # mean(1 - output * y) / 2
+
+# What Rust does in place of these methods. A class that declares ``_native_loss``
+# promises that its own versions of them fit; a subclass that changes one does not.
+_REPLACED = ("_loss", "_loss_slopes", "_angles", "_angles_slopes", "_starts")
+_REPLACED += ("_output", "_output_slopes", "_trained_angles", "_value_and_grad")
+_BLOCK = 50  # steps in one call
+
+
+class _NativeSteps:
+    """Training steps made in Rust, a block at a time and handed out one by one.
+
+    The loop that decides when to stop stays in :func:`qcml.utils.model.descend`.
+    """
+
+    @classmethod
+    def of(cls, model: CircuitModel, X, y) -> _NativeSteps | None:
+        """The steps for ``model``, or ``None`` if Python has to make them."""
+        kind = type(model)
+        declared = next((c for c in kind.__mro__ if "_native_loss" in vars(c)), None)
+        if declared is None or any(
+            getattr(kind, name) is not getattr(declared, name) for name in _REPLACED
+        ):
+            return None
+        run = model._run
+        if not isinstance(run, _Simulated) or run.own is None or len(run.measured) != 1:
+            return None
+        [(word, factor)] = run.measured[0][1]
+        names = ["weights"] + ([model._offset] if model._offset else [])
+        if factor != 1 or set(word) - set("IZ") or set(model.params_) != set(names):
+            return None
+        return cls(model, X, y, word, names)
+
+    def __init__(self, model, X, y, word: str, names: list) -> None:
+        self.model, self.names, self.y = model, names, y.astype(float)
+        self.shapes = [np.shape(model.params_[name]) for name in names]
+        prepared = model._run.own.prepared
+        copies = model._copies
+        per_copy = model.params_["weights"].size // copies
+        # what the data put into the circuit does not change while training
+        table = np.ascontiguousarray(model._angles(model.params_, X, np)[:, per_copy:])
+        starts = model._starts(X, np)
+        if starts is None:
+            starts = prepared.start
+        else:
+            starts = np.ascontiguousarray(starts, dtype=complex)
+        program = prepared.program
+        self.fixed_arguments = (
+            (prepared.n, program.kinds, program.qubits, program.matrices),
+            (prepared.fixed, np.array(prepared.trained, dtype=np.int64)),
+            (prepared.index, prepared.scale, prepared.offset),
+            int("".join("01"[letter == "Z"] for letter in word), 2),
+            (table, starts, self.y, copies, model._offset is not None),
+        )
+        count = sum(int(np.prod(shape)) for shape in self.shapes)
+        self.mean, self.square = np.zeros(count), np.zeros(count)
+        self.done = 0  # steps of the blocks before this one
+        self.served = 0  # steps of this block that were handed out
+        self.block: list = []
+        self.before = None  # the random generator before this block
+
+    def __call__(self, params: dict, state):
+        if self.served == len(self.block):
+            self._compute(params)
+        new, loss = self.block[self.served]
+        self.served += 1
+        return new, state, loss
+
+    def _compute(self, params: dict) -> None:
+        model = self.model
+        self.done += len(self.block)
+        steps = max(1, min(_BLOCK, model.max_steps - self.done))
+        self.before = model.rng_.bit_generator.state
+        batches = np.stack(
+            [
+                random.randint(
+                    model.generate_key(), (model.batch_size,), 0, len(self.y)
+                )
+                for _ in range(steps)
+            ]
+        ).astype(np.int64)
+        flat = np.concatenate([np.ravel(params[name]) for name in self.names])
+        adam = Adam(model.learning_rate)
+        taken, losses, self.mean, self.square = _native.train_steps(
+            *self.fixed_arguments,
+            model._native_loss,
+            batches,
+            (flat, self.mean, self.square, self.done),
+            (adam.learning_rate, *adam.decays, adam.eps),
+        )
+        ends = np.cumsum([int(np.prod(shape)) for shape in self.shapes])[:-1]
+        self.block = [
+            (
+                {
+                    name: part.reshape(shape).copy()
+                    for name, part, shape in zip(
+                        self.names, np.split(row, ends), self.shapes, strict=True
+                    )
+                },
+                loss,
+            )
+            for row, loss in zip(taken, losses, strict=True)
+        ]
+        self.served = 0
+
+    def finish(self) -> None:
+        """Leave the random generator as if no step had been made ahead."""
+        if self.before is not None:
+            self.model.rng_.bit_generator.state = self.before
+            for _ in range(self.served):
+                self.model.generate_key()
 
 
 class CircuitClassifier(CircuitModel, QuantumClassifier):

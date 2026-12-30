@@ -229,7 +229,7 @@ struct Matrix {
 }
 
 /// One circuit; every row of a batch has its own angles.
-struct Circuit<'a> {
+pub(crate) struct Circuit<'a> {
     kinds: &'a [u8],
     /// Three for each gate; unused ones are 0.
     qubits: &'a [u32],
@@ -237,7 +237,7 @@ struct Circuit<'a> {
 }
 
 impl<'a> Circuit<'a> {
-    fn new(
+    pub(crate) fn new(
         n: usize,
         kinds: &'a [u8],
         qubits: &'a [u32],
@@ -315,7 +315,13 @@ impl<'a> Circuit<'a> {
         psi.copy_from_slice(room);
     }
 
-    fn run(&self, psi: &mut [C], thetas: &[f64]) {
+    /// Whether a slope is asked for a gate that has no angle.
+    pub(crate) fn takes_no_slope(&self, slots: &[i64]) -> bool {
+        let bad = |(&kind, &slot): (&u8, &i64)| slot >= 0 && kind > CRZ;
+        self.kinds.iter().zip(slots).any(bad)
+    }
+
+    pub(crate) fn run(&self, psi: &mut [C], thetas: &[f64]) {
         let mut room = Vec::new();
         for (k, &theta) in thetas.iter().enumerate() {
             self.step(psi, k, theta, false, &mut room);
@@ -323,7 +329,14 @@ impl<'a> Circuit<'a> {
     }
 
     /// Slopes for the parameters `slots`; -1 is a fixed gate. Overwrites both vectors.
-    fn sweep(&self, psi: &mut [C], lam: &mut [C], thetas: &[f64], slots: &[i64], out: &mut [f64]) {
+    pub(crate) fn sweep(
+        &self,
+        psi: &mut [C],
+        lam: &mut [C],
+        thetas: &[f64],
+        slots: &[i64],
+        out: &mut [f64],
+    ) {
         let mut room = Vec::new();
         // Before the first gate with a parameter there is nothing left to find.
         let first = slots.iter().position(|&s| s >= 0).unwrap_or(slots.len());

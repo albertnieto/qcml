@@ -17,6 +17,7 @@ import numpy as np
 
 from qcml.circuits import Circuit
 from qcml.models.quantum._circuit_model import (
+    _HALF_SQUARE,
     CircuitClassifier,
     entangling_layers,
     weights_and_data,
@@ -135,6 +136,8 @@ class CircuitCentricClassifier(CircuitClassifier):
 
     def _loss_slopes(self, output, y, params):
         return (output - y) / len(y), {}
+
+    _native_loss = _HALF_SQUARE
 
     def transform(self, X, preprocess=False):
         """

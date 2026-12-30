@@ -31,6 +31,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
   15 times on 7. The numbers are the same up to rounding.
 - qcml's simulator prepares a circuit once and keeps it, so that a later call only sends the
   new parameters. On small circuits `state` and `expectation` are 3 to 6 times faster.
+- `VanillaQNN`, `SeparableVariationalClassifier`, `IQPVariationalClassifier`,
+  `CircuitCentricClassifier` and `TreeTensorClassifier` make their training steps in Rust
+  on qcml's simulator: 1.1 to 4.6 times faster on one processor and 1.5 to 9.6 times on
+  four (4 and 8 qubits), with the same batches and results equal to rounding.
 - Training is up to 14 % faster for models with many gates: a slow lookup of the trained
   parameters is gone.
 - The default backend is `"qcml"` instead of `"pennylane"`, in `get_backend` and in every

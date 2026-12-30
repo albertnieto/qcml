@@ -26,6 +26,7 @@ mod qutrit;
 mod random;
 mod state;
 mod tableau;
+mod train;
 mod words;
 
 use pyo3::prelude::*;
@@ -41,6 +42,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(state::apply_matrix, m)?)?;
     m.add_function(wrap_pyfunction!(state::states, m)?)?;
     m.add_function(wrap_pyfunction!(state::slopes, m)?)?;
+    m.add_function(wrap_pyfunction!(train::train_steps, m)?)?;
     m.add_function(wrap_pyfunction!(words::add_words, m)?)?;
     m.add_function(wrap_pyfunction!(words::word_means, m)?)?;
     m.add_function(wrap_pyfunction!(tableau::gates, m)?)?;
