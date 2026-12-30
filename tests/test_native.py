@@ -230,3 +230,29 @@ def test_apply_matrix_matches_the_python_loop(qubits):
         rtol=0,
         atol=1e-10,
     )
+
+
+@pytest.mark.parametrize("qubits", [(0,), (2,), (2, 0), (0, 1, 2)])
+def test_apply_qutrit_channel_matches_numpy(qubits):
+    n, k = 3, len(qubits)
+    rng = np.random.default_rng(11)
+
+    def random(*shape):
+        return rng.standard_normal(shape) + 1j * rng.standard_normal(shape)
+
+    rho, kraus = random(9**n), random(2, 3**k, 3**k)
+    expected = 0
+    for matrix in kraus:
+        tensor = matrix.reshape((3,) * (2 * k))
+        inputs = list(range(k, 2 * k))
+        half = np.tensordot(tensor, rho.reshape((3,) * (2 * n)), (inputs, list(qubits)))
+        half = np.moveaxis(half, range(k), qubits)
+        columns = [n + q for q in qubits]
+        whole = np.tensordot(tensor.conj(), half, (inputs, columns))
+        expected = expected + np.moveaxis(whole, range(k), columns)
+    np.testing.assert_allclose(
+        _native.apply_qutrit_channel(rho, kraus, list(qubits)),
+        expected.reshape(-1),
+        rtol=0,
+        atol=1e-10,
+    )

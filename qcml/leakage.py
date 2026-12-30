@@ -30,6 +30,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from qcml import _native
 from qcml.backends import density
 from qcml.circuits import Circuit
 from qcml.circuits.matrices import gate_matrix
@@ -102,6 +103,16 @@ def _else(k: int) -> np.ndarray:
     return out
 
 
+def _sandwich(rho: np.ndarray, kraus, qubits: tuple) -> np.ndarray:
+    """``sum K rho K^dagger`` for matrices on three-level ``qubits``."""
+    out = _native.apply_qutrit_channel(
+        np.ascontiguousarray(rho, dtype=complex).reshape(-1),
+        np.array(kraus, dtype=complex, order="C"),
+        list(qubits),
+    )
+    return out.reshape(rho.shape)
+
+
 class _Qutrits(density._DensityMatrix):
     """The density matrix with a third level per qubit."""
 
@@ -116,7 +127,11 @@ class _Qutrits(density._DensityMatrix):
         matrix = gate_matrix(name, k, values)
         if k:
             matrix = _lift(matrix, k) + _else(k)
-        return density._apply(rho, matrix, qubits, self.n)
+        return (
+            _sandwich(rho, [matrix], qubits)
+            if k
+            else density._apply(rho, matrix, qubits, 0)
+        )
 
     def channel(self, rho, kraus, qubits: tuple):
         k = len(qubits)
@@ -125,7 +140,9 @@ class _Qutrits(density._DensityMatrix):
         else:  # an error of the two levels leaves leaked qubits alone
             lifted = [_lift(matrix, k) for matrix in kraus]
             lifted.append(_else(k))
-        return sum(density._apply(rho, m, qubits, self.n) for m in lifted)
+        if not k:
+            return sum(density._apply(rho, m, qubits, 0) for m in lifted)
+        return _sandwich(rho, lifted, qubits)
 
     def after_gate(self, rho, qubits: tuple):
         if self.leak is not None:
@@ -135,10 +152,8 @@ class _Qutrits(density._DensityMatrix):
 
     def measure(self, out: dict, key, rho, qubit: int, bit: int, noise) -> None:
         for outcome, levels in ((0, (0,)), (1, (1, 2))):
-            projected = sum(
-                density._apply(rho, np.diag(np.eye(3)[level]), (qubit,), self.n)
-                for level in levels
-            )
+            projectors = [np.diag(np.eye(3)[level]) for level in levels]
+            projected = _sandwich(rho, projectors, (qubit,))
             wrong = noise.readout_of(qubit)[outcome]
             self.add(out, density._with_bit(key, bit, outcome), (1 - wrong) * projected)
             if wrong:

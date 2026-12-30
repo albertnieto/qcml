@@ -108,7 +108,7 @@ impl Density<'_> {
 }
 
 /// `sum K (x) conj(K)` for matrices of `size` rows that lie one after another.
-fn together(kraus: &[C], size: usize) -> Vec<C> {
+pub(crate) fn together(kraus: &[C], size: usize) -> Vec<C> {
     let side = size * size;
     let mut out = vec![ZERO; side * side];
     for matrix in kraus.chunks_exact(side) {
