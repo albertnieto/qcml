@@ -341,7 +341,8 @@ impl<'a> Circuit<'a> {
 
 /// Final states, one for each row of `angles`, which has one column per gate.
 ///
-/// Each row starts in `start`, or in `|0...0>`. Returns shape `(rows, 2**n)`.
+/// `start` has one start state for all rows or one for each; without it all start in
+/// `|0...0>`. Returns shape `(rows, 2**n)`.
 #[pyfunction]
 pub fn states<'py>(
     py: Python<'py>,
@@ -350,7 +351,7 @@ pub fn states<'py>(
     qubits: PyReadonlyArray1<'py, u32>,
     matrices: Vec<(PyReadonlyArray3<'py, C>, Vec<usize>)>,
     angles: PyReadonlyArray2<'py, f64>,
-    start: Option<PyReadonlyArray1<'py, C>>,
+    start: Option<PyReadonlyArray2<'py, C>>,
 ) -> PyResult<Bound<'py, PyArray2<C>>> {
     if !(1..=32).contains(&n) {
         return Err(PyValueError::new_err("between 1 and 32 qubits"));
@@ -358,7 +359,9 @@ pub fn states<'py>(
     let circuit = Circuit::new(n, kinds.as_slice()?, qubits.as_slice()?, &matrices)?;
     let (rows, width, dim) = (angles.shape()[0], angles.shape()[1], 1usize << n);
     let start = start.as_ref().map(|s| s.as_slice()).transpose()?;
-    if width != circuit.kinds.len() || start.is_some_and(|s| s.len() != dim) {
+    if width != circuit.kinds.len()
+        || start.is_some_and(|s| s.len() != dim && s.len() != rows * dim)
+    {
         return Err(PyValueError::new_err(
             "the angles or the start state do not fit",
         ));
@@ -370,7 +373,8 @@ pub fn states<'py>(
         let out = out.as_slice_mut()?;
         let one = |(row, psi): (usize, &mut [C])| {
             match start {
-                Some(start) => psi.copy_from_slice(start),
+                Some(start) if start.len() == dim => psi.copy_from_slice(start),
+                Some(start) => psi.copy_from_slice(&start[row * dim..][..dim]),
                 None => psi[0] = C::new(1.0, 0.0),
             }
             circuit.run(psi, &angles[row * width..][..width]);

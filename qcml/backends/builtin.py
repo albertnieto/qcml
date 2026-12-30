@@ -201,7 +201,7 @@ def _start(gates, n: int) -> tuple[np.ndarray | None, list]:
     start = np.zeros((2,) * n, dtype=complex)
     block = values.reshape((2,) * len(qubits)).transpose(np.argsort(qubits))
     start[tuple(index)] = block / np.linalg.norm(values)
-    return start.reshape(-1), gates[1:]
+    return start.reshape(1, -1), gates[1:]
 
 
 class _Trained:
@@ -221,14 +221,16 @@ class _Trained:
             [0.0 if isinstance(a, Parameter) else a for a in angles], dtype=float
         )
 
-    def run(self, params: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Angles and final states (without the global phase) for rows of parameters."""
+    def run(self, params: np.ndarray, start=None) -> tuple[np.ndarray, np.ndarray]:
+        """Angles and final states (without the global phase) for rows of parameters.
+
+        ``start``: a start state for each row, instead of the circuit's own.
+        """
+        start = self.start if start is None else np.ascontiguousarray(start, complex)
         angles = np.tile(self.fixed, (len(params), 1))
         angles[:, self.trained] = params[:, self.index] * self.scale + self.offset
         kinds, qubits, matrices, *_ = self.program
-        return angles, _native.states(
-            self.n, kinds, qubits, matrices, angles, self.start
-        )
+        return angles, _native.states(self.n, kinds, qubits, matrices, angles, start)
 
     def slopes(self, angles, states, cotangents, n_params: int, wanted=None):
         """The gradient for each row. Overwrites ``states`` and ``cotangents``."""
@@ -436,16 +438,19 @@ class Trainable:
         n = self.prepared.n
         return np.stack([averages(states, what, n) for what in self.observables], 1)
 
-    def values(self, params) -> np.ndarray:
-        """Shape ``(rows, n_measured)``, for one circuit run per row of ``params``."""
-        return self._values(self.prepared.run(params)[1])
+    def values(self, params, start=None) -> np.ndarray:
+        """Shape ``(rows, n_measured)``, for one circuit run per row of ``params``.
 
-    def gradient(self, params, weigh: Callable, wanted=None) -> np.ndarray:
+        ``start``: a start state for each row, instead of all qubits 0.
+        """
+        return self._values(self.prepared.run(params, start)[1])
+
+    def gradient(self, params, weigh: Callable, wanted=None, start=None) -> np.ndarray:
         """Slopes of a loss for each row, from one run forwards and one backwards.
 
         ``weigh`` gets the values and returns the slope of the loss for each.
         """
-        angles, states = self.prepared.run(params)
+        angles, states = self.prepared.run(params, start)
         cotangents = self.operator(states, weigh(self._values(states)))
         return self.prepared.slopes(angles, states, cotangents, self.n_params, wanted)
 

@@ -201,6 +201,27 @@ def test_overlaps_with_fixed_states():
     np.testing.assert_allclose(any_function.value_and_grad(params)[1], want, atol=1e-10)
 
 
+def test_training_with_a_start_state_for_each_row():
+    rng = np.random.default_rng(5)
+    n, rows = 3, 4
+    gates = [("rx", (0,), Parameter(0)), ("cx", (0, 2)), ("ry", (2,), Parameter(1))]
+    observable = [("ZIZ", 0.7), ("IXI", -0.4)]
+    starts = rng.normal(size=(rows, 2**n)) + 1j * rng.normal(size=(rows, 2**n))
+    starts /= np.linalg.norm(starts, axis=1, keepdims=True)
+    params, weights = rng.normal(size=(rows, 2)), rng.normal(size=(rows, 1))
+    trained = builtin.Trainable(Circuit(n, gates), [("expectation", observable)])
+    values = trained.values(params, starts)
+    slopes = trained.gradient(params, lambda _: weights, start=starts)
+    for row in range(rows):
+        whole = Circuit(n, [("amplitudes", (0, 1, 2), starts[row]), *gates])
+        value = BUILTIN.expectation(whole, observable, params[row])
+        assert values[row, 0] == pytest.approx(value, abs=1e-12)
+        slope = weights[row, 0] * BUILTIN.gradient(whole, observable, params[row])
+        np.testing.assert_allclose(slopes[row], slope, atol=1e-12)
+    with pytest.raises(ValueError, match="start state"):
+        trained.values(params, starts[:3])
+
+
 def test_wrong_input_of_the_compiled_part_is_refused():
     def run(kinds, qubits, angles, matrices=(), start=None, n=2):
         return _native.states(
@@ -224,7 +245,7 @@ def test_wrong_input_of_the_compiled_part_is_refused():
         ([14], [0, 0, 0], [0.0]),
         ([14], [0, 0, 0], [0.0], [(pair, [0, 1])]),
         ([14], [0, 0, 0], [0.0], [(pair, [5])]),
-        ([0], [0, 0, 0], [0.0], (), np.ones(2, dtype=complex)),
+        ([0], [0, 0, 0], [0.0], (), np.ones((1, 2), dtype=complex)),
         ([], [], [], (), None, 0),
     ):
         with pytest.raises(ValueError, match=r"."):

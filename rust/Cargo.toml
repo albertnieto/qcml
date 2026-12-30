@@ -12,8 +12,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 num-complex = "0.4"
-numpy = "0.26"
-pyo3 = { version = "0.26", features = ["abi3-py311", "extension-module"] }
+numpy = "0.30"
+pyo3 = { version = "0.30", features = ["abi3-py311", "extension-module"] }
 rayon = "1.10"
 
 [profile.release]
@@ -24,4 +24,4 @@ codegen-units = 1
 all = "warn"
 
 [build-dependencies]
-pyo3-build-config = "0.26"
+pyo3-build-config = "0.30"
