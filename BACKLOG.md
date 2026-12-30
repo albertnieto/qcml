@@ -431,6 +431,8 @@ the simulation.
 - [x] Quantum kernels (`kernels/quantum_kernels.py`): the built-in simulator as the normal
       way. The values are the same up to rounding.
 - [ ] Kernels from your own circuit (`kernels/custom.py`), which take a PennyLane function.
+- [x] The random numbers of `jax.random` without JAX (`utils/random.py`), so that a model
+      starts from the same values and draws the same batches.
 - [ ] Quantum models (`models/quantum/`) and `utils/model.py`: training without JAX. The
       published benchmark scores must not change.
 - [x] Models that only use kernels, and the perceptrons.
