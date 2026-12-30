@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Classifiers that train the angles of one circuit and measure one Pauli word.
+"""Models that train the numbers in one circuit with gradients.
 
 A model gives its circuit once, as a :class:`~qcml.circuits.Circuit`. Three things can
 run it:
@@ -25,6 +25,7 @@ run it:
 from __future__ import annotations
 
 import numpy as np
+from scipy.special import expit
 from sklearn.preprocessing import MinMaxScaler
 
 from qcml.backends import get_backend
@@ -36,6 +37,17 @@ from qcml.utils import random
 from qcml.utils.model import descend, train, warn_if_slow
 
 _ROWS_AT_ONCE = 1 << 20  # numbers in the states of one batch of predictions
+
+
+def odds_loss(model, output, y, params, xp):
+    """Cross entropy with the labels, from the logarithm of the odds of the label 1."""
+    # we multiply by 6 because a relevant domain of the sigmoid function is [-6,6]
+    odds = 6 * output
+    return xp.mean(xp.logaddexp(0.0, odds) - odds * (y > 0))
+
+
+def odds_loss_slopes(model, output, y, params):
+    return 6 * (expit(6 * output) - (y > 0)) / len(y), {}
 
 
 def weights_and_data(n_weights: int, n_data: int) -> tuple[list, list]:
@@ -60,61 +72,187 @@ def entangling_layers(weights: list, n: int, two: str = "cz") -> list:
     return gates
 
 
-class CircuitClassifier(QuantumClassifier):
-    """Base class: a model gives its circuit, its loss and its start values.
+class CircuitModel:
+    """Trains the numbers in ``params_`` with one circuit; the base of the models here.
 
-    The model's value is the measured mean, plus ``params_[_offset]`` if there is one.
-    ``params_["weights"]`` holds the trained angles, in the order of the circuit's first
-    parameters. The other parameters are the columns of :meth:`_columns`.
+    For each sample the model computes
+
+    ``angles -> circuit -> measured means -> output -> loss``
+
+    and a subclass gives the steps. Each one exists twice: the step itself, with ``xp``
+    being NumPy or ``jax.numpy``, and ``..._slopes``, which takes the slopes of the loss
+    with respect to the result of the step and returns those with respect to its input.
+    With JAX the slopes are not used.
     """
 
-    _compiled = ("circuit", "_run")
     _run = None
+    qnode_kwargs = None
 
-    #: The PennyLane settings used when ``qnode_kwargs`` is None.
-    _qnode_defaults = {"interface": "jax"}
-
-    #: The result is the mean over so many copies of the circuit, each with its own part
-    #: of the weights and of the data.
+    #: The circuit runs so many times for each sample, one time for each qubit of a
+    #: model without entanglement.
     _copies = 1
 
-    #: Whether :meth:`_columns` gives a start state for each sample instead of angles.
+    #: Whether the data are start states instead of angles.
     _loads_states = False
 
     #: The name of a trained number that is added to the measured mean.
     _offset: str | None = None
 
-    # What a model defines -------------------------------------------------
+    #: Seeds of keys are drawn below this number.
+    _seeds = 1_000_000
 
-    def _circuit(self) -> tuple[Circuit, str]:
-        """The circuit and the Pauli word that is measured."""
+    # The steps of a model --------------------------------------------------
+
+    def _circuit(self) -> tuple[Circuit, list[str]]:
+        """The circuit and the Pauli words that are measured."""
         raise NotImplementedError
 
-    def _qubits_for(self, n_features: int) -> int:
-        return n_features
+    def _angles(self, params, X, xp):
+        """All parameters of the circuit: one row per sample and copy.
 
-    def _columns(self, X) -> np.ndarray:
-        """The angles that depend on the data, one row per sample."""
-        return X
+        By default the trained ``weights``, then the data.
+        """
+        weights = params["weights"].reshape(self._copies, -1)
+        shape = (len(X), *weights.shape)
+        parts = [xp.broadcast_to(weights, shape)]
+        if not self._loads_states:
+            parts.append(X.reshape(len(X), self._copies, -1))
+        table = xp.concatenate(parts, axis=2)
+        return table.reshape(-1, table.shape[2])
 
-    def _loss(self, values, y, xp):
-        """The loss of each sample. ``xp`` is NumPy or ``jax.numpy``."""
+    def _angles_slopes(self, params, X, slopes) -> dict:
+        weights = params["weights"]
+        slopes = slopes[:, : weights.size // self._copies]
+        slopes = slopes.reshape(-1, weights.size).sum(axis=0)
+        return {"weights": slopes.reshape(weights.shape)}
+
+    def _starts(self, X, xp):
+        """The start state of each sample, or None if all qubits start in 0."""
+        return X if self._loads_states else None
+
+    def _output(self, means, params, xp):
+        """The result for each sample from the means, which have a column per word.
+
+        By default the mean over the copies, plus the offset.
+        """
+        values = means.reshape(-1, self._copies * means.shape[1]).mean(axis=1)
+        return values if self._offset is None else values + params[self._offset]
+
+    def _output_slopes(self, means, params, slopes) -> tuple[np.ndarray, dict]:
+        """The slopes for the means and for the parameters used in this step."""
+        columns = self._copies * means.shape[1]
+        for_means = np.repeat(slopes / columns, columns).reshape(means.shape)
+        if self._offset is None:
+            return for_means, {}
+        shape = np.shape(params[self._offset])
+        return for_means, {self._offset: np.full(shape, slopes.sum())}
+
+    def _loss(self, output, y, params, xp):
+        """The mean loss of the samples."""
         raise NotImplementedError
 
-    def _slope(self, values, y) -> np.ndarray:
-        """The derivative of each sample's loss with respect to its value."""
+    def _loss_slopes(self, output, y, params) -> tuple[np.ndarray, dict]:
+        """The slopes for the output and for the parameters used in this step."""
         raise NotImplementedError
 
-    # Shared ---------------------------------------------------------------
+    # Shared ----------------------------------------------------------------
 
     def generate_key(self) -> np.ndarray:
         """A key for :mod:`qcml.utils.random` or ``jax.random``."""
-        return random.key(int(self.rng_.integers(1000000)))
+        return random.key(int(self.rng_.integers(self._seeds)))
 
     def _uses_pennylane(self) -> bool:
         if self.backend is None:
             return self.dev_type != "default.qubit" or self.qnode_kwargs is not None
         return circuit_backend(self.backend) is None
+
+    def construct_model(self):
+        """Prepare the circuit for whatever runs it."""
+        circuit, words = self._circuit()
+        if self._uses_pennylane():
+            self._run = _Compiled(self, circuit, words)
+            self.circuit = self._run.circuit
+        else:
+            self._run = _Simulated(self.backend, circuit, words)
+            self.circuit = circuit
+
+    def forward(self, params, X):
+        """The output of the model for each row of transformed data."""
+        if self._uses_pennylane():
+            import jax.numpy as jnp
+
+            params = {name: jnp.asarray(p) for name, p in params.items()}
+            X = jnp.asarray(X)
+            means = self._run.values(self._angles(params, X, jnp), self._starts(X, jnp))
+            return self._output(means, params, jnp)
+        X = np.asarray(X, dtype=float)
+        params = {name: np.asarray(p, dtype=float) for name, p in params.items()}
+        step = max(1, (_ROWS_AT_ONCE >> self._run.n) // self._copies)
+        means = [
+            self._run.values(self._angles(params, some, np), self._starts(some, np))
+            for some in (X[i : i + step] for i in range(0, len(X), step))
+        ]
+        return self._output(np.concatenate(means), params, np)
+
+    def _value_and_grad(self, params, X, y):
+        found = {}
+
+        def slopes_of(means):
+            output = self._output(means, params, np)
+            found["loss"] = self._loss(output, y, params, np)
+            slopes, found["a"] = self._loss_slopes(output, y, params)
+            slopes, found["b"] = self._output_slopes(means, params, slopes)
+            return slopes
+
+        slopes = self._run.gradient(
+            self._angles(params, X, np),
+            slopes_of,
+            self._trained_angles(params),
+            self._starts(X, np),
+        )
+        gradient = {name: np.zeros_like(p) for name, p in params.items()}
+        for part in (found["a"], found["b"], self._angles_slopes(params, X, slopes)):
+            for name, slope in part.items():
+                gradient[name] = gradient[name] + slope
+        return found["loss"], gradient
+
+    def _trained_angles(self, params):
+        """The columns of :meth:`_angles` whose slopes are needed (None: all)."""
+        return range(params["weights"].size // self._copies)
+
+    def _train(self, X, y) -> None:
+        """Train ``params_`` on transformed data."""
+        interval = getattr(self, "convergence_interval", 200)
+        if self._uses_pennylane():
+            self.params_ = _train_with_jax(self, X, y, interval)
+            return
+        warn_if_slow(self, stacklevel=6)
+        self.params_ = descend(
+            self,
+            self._value_and_grad,
+            (np.asarray(X, dtype=float), np.asarray(y)),
+            self.generate_key,
+            convergence_interval=interval,
+        )
+
+
+class CircuitClassifier(CircuitModel, QuantumClassifier):
+    """The base of the classifiers for the labels -1 and 1."""
+
+    _compiled = ("circuit", "_run")
+
+    def _qubits_for(self, n_features: int) -> int:
+        return n_features
+
+    def _new_scaler(self):
+        return MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
+
+    def _probabilities(self, output) -> np.ndarray:
+        """The probability of each label from the output."""
+        # A trained offset can move the output out of [-1, 1]. Clipping keeps these
+        # numbers probabilities and does not change the predicted label.
+        output = np.clip(output, -1.0, 1.0)
+        return np.c_[(1 - output) / 2, (1 + output) / 2]
 
     def initialize(self, n_features, classes=None):
         """Initialize attributes that depend on the number of features and the class labels.
@@ -135,66 +273,6 @@ class CircuitClassifier(QuantumClassifier):
         self.initialize_params()
         self.construct_model()
 
-    def construct_model(self):
-        """Prepare the circuit for whatever runs it."""
-        circuit, word = self._circuit()
-        if self._uses_pennylane():
-            self.circuit, self._run = _with_pennylane(self, circuit, word)
-        else:
-            self.circuit = circuit
-            self._run = _Simulated(self, circuit, word)
-
-    def forward(self, params, X):
-        """The value for each row of ``X``."""
-        return self._predictions(params, self._columns(X))
-
-    def _predictions(self, params, columns):
-        if self._uses_pennylane():
-            return self._run(params, columns)
-        weights = np.asarray(params["weights"], dtype=float)
-        step = max(1, (_ROWS_AT_ONCE >> self._run.n) // self._copies)
-        parts = [
-            self._run.values(*self._table(weights, columns[i : i + step]))
-            for i in range(0, len(columns), step)
-        ]
-        return self._combined(np.concatenate(parts), params)
-
-    def _combined(self, means, params) -> np.ndarray:
-        values = means.reshape(-1, self._copies).mean(axis=1)
-        return values if self._offset is None else values + params[self._offset]
-
-    def _table(self, weights, columns) -> tuple[np.ndarray, np.ndarray | None]:
-        """All parameters of the circuit, one row per sample and copy; start states."""
-        if self._loads_states:
-            shape = (len(columns), weights.size)
-            return np.broadcast_to(weights.reshape(-1), shape), columns
-        weights = weights.reshape(self._copies, -1)
-        columns = np.reshape(columns, (len(columns), self._copies, -1))
-        shape = (*columns.shape[:2], weights.shape[1])
-        both = (np.broadcast_to(weights, shape), columns)
-        table = np.concatenate(both, axis=2)
-        return table.reshape(-1, table.shape[2]), None
-
-    def _value_and_grad(self, params, columns, y):
-        weights = params["weights"]
-        table, starts = self._table(weights, columns)
-        found = {}
-
-        def slopes(means):
-            values = self._combined(means, params)
-            found["loss"] = np.mean(self._loss(values, y, np))
-            found["slopes"] = self._slope(values, y) / len(y)
-            return np.repeat(found["slopes"] / self._copies, self._copies)
-
-        size = weights.size // self._copies
-        gradient = self._run.gradient(table, slopes, range(size), starts)[:, :size]
-        gradient = gradient.reshape(-1, weights.size).sum(axis=0)
-        gradients = {"weights": gradient.reshape(weights.shape)}
-        if self._offset is not None:
-            total = np.sum(found["slopes"])
-            gradients[self._offset] = np.full(np.shape(params[self._offset]), total)
-        return found["loss"], gradients
-
     def _fit(self, X, y):
         """Fit the model to data X and labels y.
 
@@ -205,21 +283,8 @@ class CircuitClassifier(QuantumClassifier):
         self.rng_ = np.random.default_rng(self.random_state)
         self.initialize(X.shape[1], np.unique(y))
         if not self._loads_states:
-            self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
-            self.scaler.fit(X)
-        columns = self._columns(self.transform(X))
-        interval = getattr(self, "convergence_interval", 200)
-        if self._uses_pennylane():
-            self.params_ = _train_with_jax(self, columns, y, interval)
-        else:
-            warn_if_slow(self, stacklevel=5)
-            self.params_ = descend(
-                self,
-                self._value_and_grad,
-                (columns, np.asarray(y)),
-                self.generate_key,
-                convergence_interval=interval,
-            )
+            self.scaler = self._new_scaler().fit(X)
+        self._train(self.transform(X), y)
         return self
 
     def _predict_proba(self, X):
@@ -232,14 +297,11 @@ class CircuitClassifier(QuantumClassifier):
             y_pred_proba (np.ndarray): Predicted label probabilities of shape
             (n_samples, n_classes)
         """
-        values = np.asarray(self.forward(self.params_, self.transform(X)))
-        # A trained offset can move the value out of [-1, 1]. Clipping keeps these
-        # numbers probabilities and does not change the predicted label.
-        values = np.clip(values, -1.0, 1.0)
-        return np.c_[(1 - values) / 2, (1 + values) / 2]
+        output = self.forward(self.params_, self.transform(X))
+        return self._probabilities(np.asarray(output))
 
     def transform(self, X, preprocess=True):
-        """The data as the circuit gets it.
+        """The data as :meth:`forward` takes it.
 
         Args:
             X (np.ndarray): Data of shape (n_samples, n_features)
@@ -247,21 +309,19 @@ class CircuitClassifier(QuantumClassifier):
         if preprocess:
             if self.scaler is None:
                 # if the model is unfitted, initialise the scaler here
-                self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
-                self.scaler.fit(X)
+                self.scaler = self._new_scaler().fit(X)
             X = self.scaler.transform(X)
         return X * self.scaling
 
 
 class _Simulated:
-    """The measured mean of a circuit and its slopes, on a qcml backend."""
+    """The measured means of a circuit and their slopes, on a qcml backend."""
 
-    def __init__(self, model: CircuitClassifier, circuit: Circuit, word: str) -> None:
-        backend = model.backend
+    def __init__(self, backend, circuit: Circuit, words: list[str]) -> None:
         if isinstance(backend, str):
             backend = get_backend(backend)
         self.backend, self.circuit, self.n = backend, circuit, circuit.n_qubits
-        self.measured = [("expectation", [(word, 1.0)])]
+        self.measured = [("expectation", [(word, 1.0)]) for word in words]
         own = backend is None or type(backend) is QcmlBackend
         self.own = Trainable(circuit, self.measured) if own else None
 
@@ -273,27 +333,23 @@ class _Simulated:
             yield slice(row, row + 1), Circuit(self.n, gates)
 
     def values(self, table, starts=None) -> np.ndarray:
-        """One mean for each row of parameters."""
+        """One row of means for each row of parameters."""
         if self.own is not None:
-            return self.own.values(table, starts)[:, 0]
+            return self.own.values(table, starts)
         if starts is None:
-            means = self.backend.measured_values(self.circuit, table, self.measured)
-        else:
-            means = np.concatenate(
-                [
-                    self.backend.measured_values(circuit, table[row], self.measured)
-                    for row, circuit in self._each(starts)
-                ]
-            )
-        return means[:, 0]
+            return self.backend.measured_values(self.circuit, table, self.measured)
+        return np.concatenate(
+            [
+                self.backend.measured_values(circuit, table[row], self.measured)
+                for row, circuit in self._each(starts)
+            ]
+        )
 
     def gradient(self, table, slopes, wanted, starts=None) -> np.ndarray:
         """The gradient for each row. ``slopes`` gets the means and gives the slopes."""
         if self.own is not None:
-            return self.own.gradient(
-                table, lambda means: slopes(means[:, 0])[:, None], wanted, starts
-            )
-        weights = slopes(self.values(table, starts))[:, None]
+            return self.own.gradient(table, slopes, wanted, starts)
+        weights = slopes(self.values(table, starts))
         run = self.backend.weighted_gradient
         if starts is None:
             return np.asarray(run(self.circuit, table, self.measured, weights, wanted))
@@ -305,67 +361,75 @@ class _Simulated:
         )
 
 
-def _with_pennylane(model: CircuitClassifier, circuit: Circuit, word: str):
-    """The circuit as a QNode, and a function for the values of a whole batch."""
-    import jax
-    import jax.numpy as jnp
-    import pennylane as qml
+class _Compiled:
+    """The measured means of a circuit, from PennyLane and JAX."""
 
-    from qcml.backends.pennylane import _apply
+    def __init__(self, model: CircuitModel, circuit: Circuit, words: list[str]) -> None:
+        import jax
+        import jax.numpy as jnp
+        import pennylane as qml
 
-    jax.config.update("jax_enable_x64", True)
-    device = qml.device(model.dev_type, wires=circuit.n_qubits)
+        from qcml.backends.pennylane import _apply
 
-    @qml.qnode(device, **(model.qnode_kwargs or model._qnode_defaults))
-    def run(weights, x):
-        if model._loads_states:
-            qml.StatePrep(x, wires=range(circuit.n_qubits))
-        else:
-            weights = jnp.concatenate([weights, x])
-        for gate in circuit.resolved(weights):
-            _apply(*gate)
-        return qml.expval(qml.pauli.string_to_pauli_word(word))
+        jax.config.update("jax_enable_x64", True)
+        device = qml.device(model.dev_type, wires=circuit.n_qubits)
 
-    def value(weights, x):
-        parts = (jnp.reshape(a, (model._copies, -1)) for a in (weights, x))
-        return jnp.mean(jax.vmap(run)(*parts))
+        @qml.qnode(device, **(model.qnode_kwargs or {"interface": "jax"}))
+        def run(angles, start):
+            if start is not None:
+                qml.StatePrep(start, wires=range(circuit.n_qubits))
+            for gate in circuit.resolved(angles):
+                _apply(*gate)
+            return [qml.expval(qml.pauli.string_to_pauli_word(w)) for w in words]
 
-    batch = jax.vmap(value, in_axes=(None, 0))
-    if model.jit:
-        batch = jax.jit(batch)
-    size = model.max_vmap or model.batch_size
+        self.circuit = run
+        batch = jax.vmap(lambda angles, start: jnp.stack(run(angles, start)))
+        self.batch = jax.jit(batch) if model.jit else batch
+        self.size = (model.max_vmap or model.batch_size) * model._copies
 
-    def values(params, columns):
-        offset = 0.0 if model._offset is None else params[model._offset]
-        if len(columns) <= size:
-            return batch(params["weights"], jnp.asarray(columns)) + offset
+    def values(self, table, starts=None):
+        """One row of means for each row of parameters."""
+        import jax.numpy as jnp
+
+        if len(table) <= self.size:
+            return self.batch(table, starts)
         # every piece has the same size, so that it is compiled once
-        rows = np.arange(-(-len(columns) // size) * size) % len(columns)
-        padded = jnp.asarray(columns)[rows]
+        n_pieces = -(-len(table) // self.size)
+        rows = np.arange(n_pieces * self.size).reshape(n_pieces, -1) % len(table)
         pieces = [
-            batch(params["weights"], padded[i : i + size])
-            for i in range(0, len(padded), size)
+            self.batch(table[some], None if starts is None else starts[some])
+            for some in rows
         ]
-        return jnp.concatenate(pieces)[: len(columns)] + offset
-
-    return run, values
+        return jnp.concatenate(pieces)[: len(table)]
 
 
-def _train_with_jax(model: CircuitClassifier, columns, y, interval) -> dict:
+class NoCircuit:
+    """Stands for a circuit that returns its angles, in a model without a circuit."""
+
+    n = 0
+
+    def values(self, table, starts=None) -> np.ndarray:
+        return table
+
+    def gradient(self, table, slopes, wanted=None, starts=None) -> np.ndarray:
+        return slopes(table)
+
+
+def _train_with_jax(model: CircuitModel, X, y, interval) -> dict:
     import jax
     import jax.numpy as jnp
     import optax
 
-    def loss_fn(params, columns, y):
-        return jnp.mean(model._loss(model._run(params, columns), y, jnp))
+    def loss_fn(params, X, y):
+        return model._loss(model.forward(params, X), y, params, jnp)
 
     model.params_ = jax.tree.map(jnp.asarray, model.params_)
     return train(
         model,
         jax.jit(loss_fn) if model.jit else loss_fn,
         optax.adam,
-        columns,
-        y,
+        jnp.asarray(X),
+        jnp.asarray(y),
         model.generate_key,
         convergence_interval=interval,
     )

@@ -14,9 +14,9 @@
 # limitations under the License.
 
 import numpy as np
-from scipy.special import expit
 
 from qcml.circuits import Circuit
+from qcml.models.quantum import _circuit_model
 from qcml.models.quantum._circuit_model import (
     CircuitClassifier,
     entangling_layers,
@@ -100,7 +100,7 @@ class SeparableVariationalClassifier(CircuitClassifier):
             gates += entangling_layers(weights[3 * layer : 3 * layer + 3], 1)
             gates.append(("ry", (0,), x))
         gates += entangling_layers(weights[-3:], 1)
-        return Circuit(1, gates), "Z"
+        return Circuit(1, gates), ["Z"]
 
     def initialize_params(self):
         # initialise the trainable parameters
@@ -108,11 +108,5 @@ class SeparableVariationalClassifier(CircuitClassifier):
         angles = random.uniform(self.generate_key(), shape)
         self.params_ = {"weights": 2 * np.pi * angles}
 
-    def _loss(self, values, y, xp):
-        # we multiply by 6 because a relevant domain of the sigmoid function is [-6,6]
-        # cross entropy with the labels 0 and 1, from the logarithm of the odds
-        odds = 6 * values
-        return xp.logaddexp(0.0, odds) - odds * (y > 0)
-
-    def _slope(self, values, y):
-        return 6 * (expit(6 * values) - (y > 0))
+    _loss = _circuit_model.odds_loss
+    _loss_slopes = _circuit_model.odds_loss_slopes

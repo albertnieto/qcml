@@ -113,12 +113,13 @@ class IQPVariationalClassifier(CircuitClassifier):
             gates += [("rz", (q,), x[q]) for q in range(n)]
             gates += [("rzz", pair, x[n + k]) for k, pair in enumerate(pairs)]
         gates += entangling_layers(weights, n)
-        return Circuit(n, gates), "ZZ" + "I" * (n - 2)
+        return Circuit(n, gates), ["ZZ" + "I" * (n - 2)]
 
-    def _columns(self, X):
-        """The features, then the product of each pair."""
+    def _angles(self, params, X, xp):
+        """The trained angles, the features and the product of each pair."""
         left, right = np.triu_indices(X.shape[1], 1)
-        return np.concatenate([X, X[:, left] * X[:, right]], axis=1)
+        data = xp.concatenate([X, X[:, left] * X[:, right]], axis=1)
+        return super()._angles(params, data, xp)
 
     def initialize_params(self):
         # initialise the trainable parameters
@@ -126,8 +127,8 @@ class IQPVariationalClassifier(CircuitClassifier):
         angles = random.uniform(self.generate_key(), shape)
         self.params_ = {"weights": 2 * np.pi * angles}
 
-    def _loss(self, values, y, xp):
-        return (1 - values * y) / 2  # the probability of a wrong classification
+    def _loss(self, output, y, params, xp):
+        return xp.mean(1 - output * y) / 2  # the probability of a wrong classification
 
-    def _slope(self, values, y):
-        return -y / 2
+    def _loss_slopes(self, output, y, params):
+        return -y / 2 / len(y), {}

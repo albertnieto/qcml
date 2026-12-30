@@ -13,22 +13,32 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-import optax
-import pennylane as qml
+from scipy.special import softmax
 from sklearn.preprocessing import StandardScaler
 
-from qcml.backends.base import circuit_backend
-from qcml.backends.pennylane_device import make_device, qnode_settings
-from qcml.backends.recorded import model_qnode
-from qcml.models.quantum._base import QuantumClassifier
-from qcml.utils.circuits import broadcast
-from qcml.utils.model import chunk_vmapped_fn, train
+from qcml.circuits import Circuit
+from qcml.models.quantum._circuit_model import (
+    CircuitClassifier,
+    NoCircuit,
+    weights_and_data,
+)
+from qcml.utils import random
+from qcml.utils.circuits import _pattern_wires
 
 
-class DressedQuantumCircuitClassifier(QuantumClassifier):
+def _layer(weights, X, xp):
+    """A layer of a neural network whose outputs are angles."""
+    return xp.tanh(X @ weights.T) * np.pi / 2
+
+
+def _layer_slopes(weights, X, slopes) -> tuple[np.ndarray, np.ndarray]:
+    """The slopes for the weights and for the input."""
+    inner = slopes * (1 - np.tanh(X @ weights.T) ** 2) * np.pi / 2
+    return inner.T @ X, inner @ weights
+
+
+class DressedQuantumCircuitClassifier(CircuitClassifier):
     r"""
     Dressed quantum circuit from https://arxiv.org/abs/1912.08278. The model consists of the following sequence
         * a single layer fully connected trainable neural network with tanh activation function
@@ -53,11 +63,8 @@ class DressedQuantumCircuitClassifier(QuantumClassifier):
         scaling (float): Factor by which to scale the input data.
         random_state (int): Seed used for pseudorandom number generation.
         backend: qcml backend (a name or a ``Backend``) that runs the circuits
-            instead of ``dev_type``; gradients then use the parameter-shift rule.
+            instead of qcml's own simulator.
     """
-
-    #: Used when ``qnode_kwargs`` is None.
-    _qnode_defaults = {"interface": "jax-jit"}
 
     def __init__(
         self,
@@ -92,180 +99,79 @@ class DressedQuantumCircuitClassifier(QuantumClassifier):
         # which will be initialised by calling "fit"
         self.backend = backend
 
-    def generate_key(self):
-        return jax.random.PRNGKey(self.rng_.integers(1000000))
-
-    def input_transform(self, params, x):
-        """
-        The first neural network that we implment as matrix multiplication.
-        """
-        x = jnp.matmul(params["input_weights"], x)
-        x = jnp.tanh(x) * jnp.pi / 2
-        return x
-
-    def output_transform(self, params, x):
-        """
-        The final neural network
-        """
-        x = jnp.matmul(params["output_weights"], x)
-        return x
-
-    def construct_model(self):
-        dev = make_device(
-            self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
-        )
-
-        @model_qnode(
-            dev,
-            data_gradient=True,  # x comes out of a trained network
-            **qnode_settings(
-                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
-            ),
-        )
-        def circuit(params, x):
-            """
-            The variational circuit taken from the plots
-            """
-            # data encoding
-            for i in range(self.n_qubits_):
-                qml.Hadamard(wires=i)
-                qml.RY(x[i], wires=i)
-            # trainable unitary
-            for layer in range(self.n_layers):
-                for i in range(self.n_qubits_):
-                    qml.RY(params["circuit_weights"][layer, i], wires=i)
-                broadcast(qml.CNOT, wires=range(self.n_qubits_), pattern="ring")
-
-            return [qml.expval(qml.PauliZ(wires=i)) for i in range(self.n_qubits_)]
-
-        self.circuit = circuit
-
-        def dressed_circuit(params, x):
-            x = self.input_transform(params, x)
-            x = jnp.array(circuit(params, x)).T
-            x = self.output_transform(params, x)
-            return x
-
-        if self.jit and circuit_backend(self.backend) is None:
-            dressed_circuit = jax.jit(dressed_circuit)
-        self.forward = jax.vmap(dressed_circuit, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
-
-        return self.forward
-
-    def initialize(self, n_features, classes=None):
-        """Initialize attributes that depend on the number of features and the class labels.
-        Args:
-            n_features (int): Number of features that the classifier expects
-            classes (array-like): class labels that the classifier expects
-        """
-        if classes is None:
-            classes = [-1, 1]
-
-        self.classes_ = classes
-        self.n_classes_ = len(self.classes_)
-        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
-            raise ValueError(
-                f"{type(self).__name__} supports binary labels -1 and 1, "
-                f"got {list(self.classes_)}."
-            )
-
+    def _qubits_for(self, n_features):
         self.n_features_ = n_features
-        self.n_qubits_ = self.n_features_
+        return n_features
 
-        self.initialize_params()
-        self.construct_model()
+    def _new_scaler(self):
+        return StandardScaler()
+
+    def _circuit(self):
+        """
+        The variational circuit taken from the plots
+        """
+        n = self.n_qubits_
+        weights, x = weights_and_data(n * self.n_layers, n)
+        # data encoding
+        gates = [("h", (q,)) for q in range(n)]
+        gates += [("ry", (q,), x[q]) for q in range(n)]
+        # trainable unitary
+        for layer in range(self.n_layers):
+            gates += [("ry", (q,), weights[layer * n + q]) for q in range(n)]
+            gates += [("cx", tuple(pair)) for pair in _pattern_wires(range(n), "ring")]
+        return Circuit(n, gates), ["I" * q + "Z" + "I" * (n - 1 - q) for q in range(n)]
+
+    def _angles(self, params, X, xp):
+        """The weights of the circuit, then the outputs of the first neural network."""
+        weights = params["circuit_weights"].reshape(-1)
+        weights = xp.broadcast_to(weights, (len(X), len(weights)))
+        x = _layer(params["input_weights"], X, xp)
+        return xp.concatenate([weights, x], axis=1)
+
+    def _angles_slopes(self, params, X, slopes):
+        weights = params["circuit_weights"]
+        for_x = slopes[:, weights.size :]
+        return {
+            "circuit_weights": slopes[:, : weights.size]
+            .sum(axis=0)
+            .reshape(weights.shape),
+            "input_weights": _layer_slopes(params["input_weights"], X, for_x)[0],
+        }
+
+    def _trained_angles(self, params):
+        return None  # all
+
+    def _output(self, means, params, xp):
+        """The final neural network."""
+        return means @ params["output_weights"].T
+
+    def _output_slopes(self, means, params, slopes):
+        return slopes @ params["output_weights"], {"output_weights": slopes.T @ means}
+
+    def _loss(self, output, y, params, xp):
+        # cross entropy; the columns are the labels -1 and 1
+        logs = output - xp.logaddexp(output[:, :1], output[:, 1:])
+        return -xp.mean(xp.where(y > 0, logs[:, 1], logs[:, 0]))
+
+    def _loss_slopes(self, output, y, params):
+        labels = np.stack([y <= 0, y > 0], axis=1)
+        return (softmax(output, axis=1) - labels) / len(y), {}
+
+    def _probabilities(self, output):
+        return softmax(output, axis=1)
+
+    def _start_weights(self, *shape) -> np.ndarray:
+        return random.normal(self.generate_key(), shape) / self.n_features_
 
     def initialize_params(self):
         # initialise the trainable parameters
-        circuit_weights = (
-            2
-            * jnp.pi
-            * jax.random.uniform(
-                shape=(self.n_layers, self.n_qubits_), key=self.generate_key()
-            )
-        )
-        input_weights = (
-            jax.random.normal(
-                shape=(self.n_qubits_, self.n_qubits_), key=self.generate_key()
-            )
-            / self.n_features_
-        )
-        output_weights = (
-            jax.random.normal(shape=(2, self.n_qubits_), key=self.generate_key())
-            / self.n_features_
-        )
+        n = self.n_qubits_
+        angles = random.uniform(self.generate_key(), (self.n_layers, n))
         self.params_ = {
-            "circuit_weights": circuit_weights,
-            "input_weights": input_weights,
-            "output_weights": output_weights,
+            "circuit_weights": 2 * np.pi * angles,
+            "input_weights": self._start_weights(n, n),
+            "output_weights": self._start_weights(2, n),
         }
-
-    def _fit(self, X, y):
-        """Fit the model to data X and labels y.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-            y (np.ndarray): Labels of shape (n_samples,)
-        """
-        self.rng_ = np.random.default_rng(self.random_state)
-
-        self.scaler = StandardScaler()
-        self.scaler.fit(X)
-        X = self.transform(X)
-
-        self.initialize(X.shape[1], classes=np.unique(y))
-
-        optimizer = optax.adam
-
-        def loss_fn(params, X, y):
-            vals = self.forward(params, X)
-            # convert to 0,1 one hot encoded labels
-            labels = jax.nn.one_hot(jax.nn.relu(y), 2)
-            return jnp.mean(optax.softmax_cross_entropy(vals, labels))
-
-        if self.jit and circuit_backend(self.backend) is None:
-            loss_fn = jax.jit(loss_fn)
-        self.params_ = train(
-            self,
-            loss_fn,
-            optimizer,
-            X,
-            y,
-            self.generate_key,
-            convergence_interval=self.convergence_interval,
-        )
-
-        return self
-
-    def _predict_proba(self, X):
-        """Predict label probabilities for data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-
-        Returns:
-            y_pred_proba (np.ndarray): Predicted label probabilities of shape
-            (n_samples, n_classes)
-        """
-        X = self.transform(X)
-        return jax.nn.softmax(self.chunked_forward(self.params_, X))
-
-    def transform(self, X, preprocess=True):
-        """
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-        """
-        if preprocess:
-            if self.scaler is None:
-                # if the model is unfitted, initialise the scaler here
-                self.scaler = StandardScaler()
-                self.scaler.fit(X)
-
-            X = self.scaler.transform(X)
-        return X * self.scaling
 
 
 class DressedQuantumCircuitClassifierOnlyNN(DressedQuantumCircuitClassifier):
@@ -278,49 +184,30 @@ class DressedQuantumCircuitClassifierOnlyNN(DressedQuantumCircuitClassifier):
     """
 
     def construct_model(self):
-        def dressed_circuit(params, x):
-            x = self.input_transform(params, x)
-            x = self.mid_transform(params, x)
-            x = self.output_transform(params, x)
-            return x
+        """There is no circuit: its place is taken by the middle layer."""
+        self._run = NoCircuit()
 
-        if self.jit and circuit_backend(self.backend) is None:
-            dressed_circuit = jax.jit(dressed_circuit)
-        self.forward = jax.vmap(dressed_circuit, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
+    def _uses_pennylane(self):
+        return False
 
-        return self.forward
+    def _angles(self, params, X, xp):
+        x = _layer(params["input_weights"], X, xp)
+        return _layer(params["mid_weights"], x, xp)
+
+    def _angles_slopes(self, params, X, slopes):
+        x = _layer(params["input_weights"], X, np)
+        middle, slopes = _layer_slopes(params["mid_weights"], x, slopes)
+        first, _ = _layer_slopes(params["input_weights"], X, slopes)
+        return {"mid_weights": middle, "input_weights": first}
 
     def initialize_params(self):
         # initialise the trainable parameters
-        mid_weights = (
-            jax.random.normal(
-                shape=(self.n_qubits_, self.n_qubits_), key=self.generate_key()
-            )
-            / self.n_features_
-        )
-        input_weights = (
-            jax.random.normal(
-                shape=(self.n_qubits_, self.n_qubits_), key=self.generate_key()
-            )
-            / self.n_features_
-        )
-        output_weights = (
-            jax.random.normal(shape=(2, self.n_qubits_), key=self.generate_key())
-            / self.n_features_
-        )
+        n = self.n_qubits_
         self.params_ = {
-            "mid_weights": mid_weights,
-            "input_weights": input_weights,
-            "output_weights": output_weights,
+            "mid_weights": self._start_weights(n, n),
+            "input_weights": self._start_weights(n, n),
+            "output_weights": self._start_weights(2, n),
         }
-
-    def mid_transform(self, params, x):
-        x = jnp.matmul(params["mid_weights"], x)
-        x = jnp.tanh(x) * jnp.pi / 2
-        return x
 
 
 class DressedQuantumCircuitClassifierSeparable(DressedQuantumCircuitClassifier):
@@ -330,46 +217,30 @@ class DressedQuantumCircuitClassifierSeparable(DressedQuantumCircuitClassifier):
     gates (Hadamard and ``RY`` encoding, trainable ``RY`` layers).
     """
 
-    def construct_model(self):
-        dev = make_device(
-            self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
-        )
+    @property
+    def _copies(self):
+        return self.n_qubits_
 
-        @model_qnode(
-            dev,
-            data_gradient=True,  # x comes out of a trained network
-            **qnode_settings(
-                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
-            ),
-        )
-        def circuit(params, x):
-            """
-            The variational circuit taken from the plots
-            """
-            # data encoding
-            for i in range(self.n_qubits_):
-                qml.Hadamard(wires=i)
-                qml.RY(x[i], wires=i)
-            # trainable unitary
-            for layer in range(self.n_layers):
-                for i in range(self.n_qubits_):
-                    qml.RY(params["circuit_weights"][layer, i], wires=i)
+    def _circuit(self):
+        """The circuit of one qubit."""
+        weights, (x,) = weights_and_data(self.n_layers, 1)
+        gates = [("h", (0,)), ("ry", (0,), x)]
+        gates += [("ry", (0,), weight) for weight in weights]
+        return Circuit(1, gates), ["Z"]
 
-            return [qml.expval(qml.PauliZ(wires=i)) for i in range(self.n_qubits_)]
+    def _angles(self, params, X, xp):
+        # (samples, layers, qubits) to one row per sample and qubit
+        table = super()._angles(params, X, xp).reshape(len(X), -1, self._copies)
+        return table.transpose(0, 2, 1).reshape(len(X) * self._copies, -1)
 
-        self.circuit = circuit
+    def _angles_slopes(self, params, X, slopes):
+        slopes = slopes.reshape(len(X), self._copies, -1).transpose(0, 2, 1)
+        return super()._angles_slopes(params, X, slopes.reshape(len(X), -1))
 
-        def dressed_circuit(params, x):
-            x = self.input_transform(params, x)
-            x = jnp.array(circuit(params, x)).T
-            x = self.output_transform(params, x)
-            return x
+    def _output(self, means, params, xp):
+        return super()._output(means.reshape(-1, self._copies), params, xp)
 
-        if self.jit and circuit_backend(self.backend) is None:
-            dressed_circuit = jax.jit(dressed_circuit)
-        self.forward = jax.vmap(dressed_circuit, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
-
-        return self.forward
+    def _output_slopes(self, means, params, slopes):
+        means = means.reshape(-1, self._copies)
+        slopes, found = super()._output_slopes(means, params, slopes)
+        return slopes.reshape(-1, 1), found

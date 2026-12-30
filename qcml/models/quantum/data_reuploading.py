@@ -15,24 +15,15 @@
 
 from math import ceil
 
-import jax
 import numpy as np
-import optax
-import pennylane as qml
-from jax import numpy as jnp
-from sklearn.preprocessing import MinMaxScaler
 
-from qcml.backends.base import circuit_backend
-from qcml.backends.pennylane_device import make_device, qnode_settings
-from qcml.backends.recorded import model_qnode
-from qcml.models.quantum._base import QuantumClassifier
-from qcml.utils.circuits import broadcast
-from qcml.utils.model import chunk_vmapped_fn, train
-
-jax.config.update("jax_enable_x64", True)
+from qcml.circuits import Circuit
+from qcml.models.quantum._circuit_model import CircuitClassifier, weights_and_data
+from qcml.utils import random
+from qcml.utils.circuits import _pattern_wires
 
 
-class DataReuploadingClassifier(QuantumClassifier):
+class DataReuploadingClassifier(CircuitClassifier):
     r"""
     Data reuploading classifier from https://arxiv.org/abs/1907.02085. Here we code the 'multi-qubit classifier'.
     The model consists of layers of trainable data encoding unitaries. Each subsequent sequence of 3 elements of
@@ -78,13 +69,12 @@ class DataReuploadingClassifier(QuantumClassifier):
         scaling (float): Factor by which to scale the input data.
         random_state (int): Seed used for pseudorandom number generation.
         backend: qcml backend (a name or a ``Backend``) that runs the circuits
-            instead of ``dev_type``; gradients then use the parameter-shift rule.
+            instead of qcml's own simulator.
     """
 
     _choices = {"observable_type": ("single", "half", "full")}
 
-    #: Used when ``qnode_kwargs`` is None.
-    _qnode_defaults = {"interface": "jax-jit"}
+    _seeds = 100_000
 
     def __init__(
         self,
@@ -121,122 +111,111 @@ class DataReuploadingClassifier(QuantumClassifier):
         # which will be initialised by calling "fit"
         self.backend = backend
 
-    def generate_key(self):
-        return jax.random.PRNGKey(self.rng_.integers(100000))
+    def _qubits_for(self, n_features):
+        n = ceil(n_features / 3)
+        self.observable_weight = {"single": 1, "half": max(1, n // 2), "full": n}[
+            self.observable_type
+        ]
+        return n
 
-    def construct_model(self):
-        """Construct the quantum circuit used in the model."""
+    def _rotations(self, angles) -> list:
+        """One rotation with three angles on each qubit."""
+        gates = []
+        for q in range(self.n_qubits_):
+            for name, angle in zip(
+                ("rz", "ry", "rz"), angles[3 * q : 3 * q + 3], strict=True
+            ):
+                gates.append((name, (q,), angle))
+        return gates
 
-        dev = make_device(
-            self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
-        )
+    def _layers(self, angles) -> list:
+        """Rotations with CZ gates between them. ``angles``: a list for each layer."""
+        gates = []
+        for layer, some in enumerate(angles):
+            gates += self._rotations(some)
+            if layer < len(angles) - 1:
+                pattern = "double_odd" if layer % 2 else "double"
+                pairs = _pattern_wires(range(self.n_qubits_), pattern)
+                gates += [("cz", tuple(pair)) for pair in pairs]
+        return gates
 
-        @model_qnode(
-            dev,
-            **qnode_settings(
-                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
-            ),
-        )
-        def circuit(params, x):
-            """A variational quantum circuit with data reuploading.
+    def _words(self) -> list[str]:
+        """Z on each qubit that the loss uses."""
+        n = self.n_qubits_
+        return [
+            "I" * q + "Z" + "I" * (n - 1 - q) for q in range(self.observable_weight)
+        ]
 
-            Args:
-                params (array[float]): dictionary of parameters
-                x (array[float]): input vector
+    def _circuit(self):
+        """Layers of rotations U(theta + w * x) (Perez-Salinas et al. 2020, Eq. 5;
+        Bowles et al. 2024, Eq. C1), with CZ gates between them."""
+        size = 3 * self.n_qubits_
+        angles, _ = weights_and_data(size * (self.n_layers + 1), 0)
+        layers = [angles[i : i + size] for i in range(0, len(angles), size)]
+        return Circuit(self.n_qubits_, self._layers(layers)), self._words()
 
-            Returns:
-                list: Expectation values of Pauli Z on each qubit
-            """
-            for layer in range(self.n_layers):
-                x_idx = 0  # to keep track of the data index
-                for i in range(self.n_qubits_):
-                    # one rotation U(theta + w * x) per qubit (Perez-Salinas et
-                    # al. 2020, Eq. 5; Bowles et al. 2024, Eq. C1)
-                    angles = (
-                        x[x_idx : x_idx + 3]
-                        * params["omegas"][layer, x_idx : x_idx + 3]
-                        + params["thetas"][i, layer, :]
-                    )
-                    qml.Rot(*angles, wires=i)
+    def _thetas(self, params):
+        """The trained angles, one row for each layer."""
+        return params["thetas"].transpose(1, 0, 2).reshape(self.n_layers + 1, -1)
 
-                    x_idx += 3
-                if layer % 2 == 0:
-                    broadcast(qml.CZ, wires=range(self.n_qubits_), pattern="double")
-                else:
-                    broadcast(qml.CZ, wires=range(self.n_qubits_), pattern="double_odd")
+    def _thetas_slopes(self, slopes) -> np.ndarray:
+        """From slopes for each sample and layer."""
+        slopes = slopes.sum(axis=0).reshape(self.n_layers + 1, -1, 3)
+        return slopes.transpose(1, 0, 2)
 
-            # final reupload without CZs
-            x_idx = 0
-            for i in range(self.n_qubits_):
-                angles = (
-                    x[x_idx : x_idx + 3]
-                    * params["omegas"][self.n_layers, x_idx : x_idx + 3]
-                    + params["thetas"][i, self.n_layers, :]
-                )
-                qml.Rot(*angles, wires=i)
-                x_idx += 3
+    def _angles(self, params, X, xp):
+        # w * x for each sample and layer
+        moved = X[:, None] * params["omegas"] if "omegas" in params else X[:, None]
+        return (moved + self._thetas(params)).reshape(len(X), -1)
 
-            return [qml.expval(qml.PauliZ(wires=[i])) for i in range(self.n_qubits_)]
+    def _angles_slopes(self, params, X, slopes):
+        slopes = slopes.reshape(len(X), self.n_layers + 1, -1)
+        found = {"thetas": self._thetas_slopes(slopes)}
+        if "omegas" in params:
+            found["omegas"] = (slopes * X[:, None]).sum(axis=0)
+        return found
 
-        self.circuit = circuit
+    def _trained_angles(self, params):
+        return None  # all
 
-        def circuit_as_array(params, x):
-            # pennylane returns a list in the circuit above, so we need this
-            return jnp.array(circuit(params, x))
+    def _output(self, means, params, xp):
+        return means
 
-        if self.jit and circuit_backend(self.backend) is None:
-            circuit_as_array = jax.jit(circuit_as_array)
-        self.forward = jax.vmap(circuit_as_array, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
-
-        return self.forward
-
-    def initialize(self, n_features, classes=None):
-        """Initialize attributes that depend on the number of features and the class labels.
-        Args:
-            n_features (int): Number of features that the classifier expects
-            classes (array-like): class labels that the classifier expects
-        """
-        if classes is None:
-            classes = [-1, 1]
-
-        self.classes_ = classes
-        self.n_classes_ = len(self.classes_)
-        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
-            raise ValueError(
-                f"{type(self).__name__} supports binary labels -1 and 1, "
-                f"got {list(self.classes_)}."
-            )
-
-        self.n_features = n_features
-        self.n_qubits_ = ceil(self.n_features / 3)
-
-        if self.observable_type == "single":
-            self.observable_weight = 1
-        elif self.observable_type == "half":
-            if self.n_qubits_ == 1:
-                self.observable_weight = 1
-            else:
-                self.observable_weight = self.n_qubits_ // 2
-        elif self.observable_type == "full":
-            self.observable_weight = self.n_qubits_
-
-        self.initialize_params()
-        self.construct_model()
+    def _output_slopes(self, means, params, slopes):
+        return slopes, {}
 
     def initialize_params(self):
         # This initialization is the same as found here:
         # https://github.com/AdrianPerezSalinas/universal_qlassifier/blob/master/problem_gen.py
-        thetas = jax.random.uniform(
-            self.generate_key(), shape=(self.n_qubits_, self.n_layers + 1, 3)
-        )
-        omegas = jax.random.uniform(
-            self.generate_key(), shape=(self.n_layers + 1, self.n_qubits_ * 3)
-        )
-        alphas = jnp.ones(shape=(2, self.observable_weight))
-        self.params_ = {"thetas": thetas, "omegas": omegas, "alphas": alphas}
+        n, layers = self.n_qubits_, self.n_layers + 1
+        self.params_ = {
+            "thetas": random.uniform(self.generate_key(), (n, layers, 3)),
+            "omegas": random.uniform(self.generate_key(), (layers, n * 3)),
+            "alphas": np.ones((2, self.observable_weight)),
+        }
+
+    def _loss(self, output, y, params, xp):
+        # eqn 23 in plots. Class -1 is trained towards |1> and class +1 towards |0>;
+        # predict_proba uses the same assignment.
+        low, high = self._errors(output, y, params)
+        return xp.sum(low**2 + high**2) / 2 / len(y)
+
+    @staticmethod
+    def _errors(output, y, params):
+        """Weighted fidelities with |1> and |0>, minus the label as 0 or 1."""
+        alphas, label = params["alphas"], (1 + y[:, None]) / 2
+        low = alphas[0] * (1 - output) / 2 - (1 - label)
+        return low, alphas[1] * (1 + output) / 2 - label
+
+    def _loss_slopes(self, output, y, params):
+        low, high = self._errors(output, y, params)
+        alphas = params["alphas"]
+        for_alphas = [
+            (low * (1 - output)).sum(axis=0),
+            (high * (1 + output)).sum(axis=0),
+        ]
+        slopes = (alphas[1] * high - alphas[0] * low) / 2 / len(y)
+        return slopes, {"alphas": np.array(for_alphas) / 2 / len(y)}
 
     def _fit(self, X, y):
         """Fit the model to data X and labels y.
@@ -247,91 +226,25 @@ class DataReuploadingClassifier(QuantumClassifier):
         """
         self.rng_ = np.random.default_rng(self.random_state)
         self.initialize(X.shape[1], classes=np.unique(y))
-
-        self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
-        self.scaler.fit(X)
-        X = self.transform(X)
-
-        def loss_fn(params, x, y):
-            y_mat = jnp.vstack(
-                [y for __ in range(self.observable_weight)]
-            ).T  # repeated columns of labels
-            y_mat0 = (1 - y_mat) / 2
-            y_mat1 = (1 + y_mat) / 2
-            alpha_mat0 = jnp.vstack(
-                [params["alphas"][0, :] for __ in range(len(x))]
-            )  # repeated rows of alpha parameters
-            alpha_mat1 = jnp.vstack([params["alphas"][1, :] for __ in range(len(x))])
-
-            expvals = self.forward(params, x)
-            # Class -1 is trained towards |1> and class +1 towards |0>; predict_proba
-            # uses the same assignment.
-            probs0 = (1 - expvals[:, : self.observable_weight]) / 2  # fidelity with |1>
-            probs1 = (1 + expvals[:, : self.observable_weight]) / 2  # fidelity with |0>
-            loss = (
-                1
-                / 2
-                * (
-                    jnp.sum(
-                        (alpha_mat0 * probs0 - y_mat0) ** 2
-                        + (alpha_mat1 * probs1 - y_mat1) ** 2
-                    )
-                )
-            )  # eqn 23 in plots
-            return loss / len(y)
-
-        if self.jit and circuit_backend(self.backend) is None:
-            loss_fn = jax.jit(loss_fn)
-        self.construct_model()
+        self.scaler = self._new_scaler().fit(X)
+        # Drawn a second time, as in the first version: other start values would
+        # change the published scores.
         self.initialize_params()
-        optimizer = optax.adam
-
-        self.params_ = train(
-            self,
-            loss_fn,
-            optimizer,
-            X,
-            y,
-            self.generate_key,
-            convergence_interval=self.convergence_interval,
-        )
-
+        self._train(self.transform(X), y)
         return self
 
-    def _predict_proba(self, X):
-        """Predict label probabilities for data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-
-        Returns:
-            y_pred_proba (np.ndarray): Predicted label probabilities of shape
-            (n_samples, n_classes)
-        """
-        X = self.transform(X)
-        predictions = self.chunked_forward(self.params_, X)
-        predictions = jnp.mean(
-            predictions[:, : self.observable_weight], axis=1
-        )  # use mean of expvals over relevant qubits
-        predictions_2d = np.c_[(1 - predictions) / 2, (1 + predictions) / 2]
-        return predictions_2d
+    def _probabilities(self, output):
+        # use mean of expvals over relevant qubits
+        return super()._probabilities(output.mean(axis=1))
 
     def transform(self, X, preprocess=True):
-        """
+        """The data as the circuit gets it, with zeros up to a multiple of 3 features.
+
         Args:
             X (np.ndarray): Data of shape (n_samples, n_features)
         """
-        if preprocess:
-            if self.scaler is None:
-                # if the model is unfitted, initialise the scaler here
-                self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
-                self.scaler.fit(X)
-
-            X = self.scaler.transform(X)
-
-        X = X * self.scaling
-        X = jnp.pad(X, ((0, 0), (0, (3 - X.shape[1]) % 3)), "constant")
-        return X
+        X = super().transform(X, preprocess)
+        return np.pad(X, ((0, 0), (0, -X.shape[1] % 3)))
 
 
 class DataReuploadingClassifierNoScaling(DataReuploadingClassifier):
@@ -342,73 +255,12 @@ class DataReuploadingClassifierNoScaling(DataReuploadingClassifier):
     weights ``w``.
     """
 
-    def construct_model(self):
-        """Construct the quantum circuit used in the model."""
-
-        dev = make_device(
-            self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
-        )
-
-        @model_qnode(
-            dev,
-            **qnode_settings(
-                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
-            ),
-        )
-        def circuit(params, x):
-            """A variational quantum circuit with data reuploading.
-
-            Args:
-                params (array[float]): dictionary of parameters
-                x (array[float]): input vector
-
-            Returns:
-                list: Expectation values of Pauli Z on each qubit
-            """
-            for layer in range(self.n_layers):
-                x_idx = 0  # to keep track of the data index
-                for i in range(self.n_qubits_):
-                    angles = x[x_idx : x_idx + 3] + params["thetas"][i, layer, :]
-                    qml.Rot(*angles, wires=i)
-                    x_idx += 3
-                if layer % 2 == 0:
-                    broadcast(qml.CZ, wires=range(self.n_qubits_), pattern="double")
-                else:
-                    broadcast(qml.CZ, wires=range(self.n_qubits_), pattern="double_odd")
-
-            # final reupload without CZs
-            x_idx = 0
-            for i in range(self.n_qubits_):
-                angles = x[x_idx : x_idx + 3] + params["thetas"][i, self.n_layers, :]
-                qml.Rot(*angles, wires=i)
-                x_idx += 3
-
-            return [qml.expval(qml.PauliZ(wires=[i])) for i in range(self.n_qubits_)]
-
-        self.circuit = circuit
-
-        def circuit_as_array(params, x):
-            # pennylane returns a list in the circuit above, so we need this
-            return jnp.array(circuit(params, x))
-
-        if self.jit and circuit_backend(self.backend) is None:
-            circuit_as_array = jax.jit(circuit_as_array)
-        self.forward = jax.vmap(circuit_as_array, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
-
-        return self.forward
-
     def initialize_params(self):
-        # This initialization is the same as found here:
-        # https://github.com/AdrianPerezSalinas/universal_qlassifier/blob/master/problem_gen.py
-        thetas = jax.random.uniform(
-            self.generate_key(), shape=(self.n_qubits_, self.n_layers + 1, 3)
-        )
-
-        alphas = jnp.ones(shape=(2, self.observable_weight))
-        self.params_ = {"thetas": thetas, "alphas": alphas}
+        shape = (self.n_qubits_, self.n_layers + 1, 3)
+        self.params_ = {
+            "thetas": random.uniform(self.generate_key(), shape),
+            "alphas": np.ones((2, self.observable_weight)),
+        }
 
 
 class DataReuploadingClassifierNoTrainableEmbedding(DataReuploadingClassifier):
@@ -420,83 +272,27 @@ class DataReuploadingClassifierNoTrainableEmbedding(DataReuploadingClassifier):
     not re-uploaded between trainable layers.
     """
 
-    def construct_model(self):
-        """Construct the quantum circuit used in the model."""
+    def _circuit(self):
+        size, half = 3 * self.n_qubits_, 3 * self.n_qubits_ * (self.n_layers + 1)
+        trained, encoding = weights_and_data(half, half)
+        gates = []
+        for i in range(0, half, size):
+            gates += self._rotations(encoding[i : i + size])
+        gates += self._layers([trained[i : i + size] for i in range(0, half, size)])
+        return Circuit(self.n_qubits_, gates), self._words()
 
-        dev = make_device(
-            self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
-        )
+    def _angles(self, params, X, xp):
+        encoding = (X[:, None] * params["omegas"]).reshape(len(X), -1)
+        trained = self._thetas(params).reshape(-1)
+        trained = xp.broadcast_to(trained, (len(X), len(trained)))
+        return xp.concatenate([trained, encoding], axis=1)
 
-        @model_qnode(
-            dev,
-            **qnode_settings(
-                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
-            ),
-        )
-        def circuit(params, x):
-            """A variational quantum circuit with data reuploading.
-
-            Args:
-                params (array[float]): dictionary of parameters
-                x (array[float]): input vector
-
-            Returns:
-                list: Expectation values of Pauli Z on each qubit
-            """
-            for layer in range(self.n_layers):
-                x_idx = 0  # to keep track of the data index
-                for i in range(self.n_qubits_):
-                    angles = (
-                        x[x_idx : x_idx + 3]
-                        * params["omegas"][layer, x_idx : x_idx + 3]
-                    )
-                    qml.Rot(*angles, wires=i)
-                    x_idx += 3
-
-            # final reupload without CZs
-            x_idx = 0
-            for i in range(self.n_qubits_):
-                angles = (
-                    x[x_idx : x_idx + 3]
-                    * params["omegas"][self.n_layers, x_idx : x_idx + 3]
-                )
-                qml.Rot(*angles, wires=i)
-                x_idx += 3
-
-            for layer in range(self.n_layers):
-                x_idx = 0  # to keep track of the data index
-                for i in range(self.n_qubits_):
-                    angles = params["thetas"][i, layer, :]
-                    qml.Rot(*angles, wires=i)
-                    x_idx += 3
-                if layer % 2 == 0:
-                    broadcast(qml.CZ, wires=range(self.n_qubits_), pattern="double")
-                else:
-                    broadcast(qml.CZ, wires=range(self.n_qubits_), pattern="double_odd")
-
-                # final reupload without CZs
-            x_idx = 0
-            for i in range(self.n_qubits_):
-                angles = params["thetas"][i, self.n_layers, :]
-                qml.Rot(*angles, wires=i)
-                x_idx += 3
-
-            return [qml.expval(qml.PauliZ(wires=[i])) for i in range(self.n_qubits_)]
-
-        self.circuit = circuit
-
-        def circuit_as_array(params, x):
-            # pennylane returns a list in the circuit above, so we need this
-            return jnp.array(circuit(params, x))
-
-        if self.jit and circuit_backend(self.backend) is None:
-            circuit_as_array = jax.jit(circuit_as_array)
-        self.forward = jax.vmap(circuit_as_array, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
-
-        return self.forward
+    def _angles_slopes(self, params, X, slopes):
+        slopes = slopes.reshape(len(X), 2, self.n_layers + 1, -1)
+        return {
+            "thetas": self._thetas_slopes(slopes[:, 0]),
+            "omegas": (slopes[:, 1] * X[:, None]).sum(axis=0),
+        }
 
 
 class DataReuploadingClassifierNoCost(DataReuploadingClassifier):
@@ -507,48 +303,21 @@ class DataReuploadingClassifierNoCost(DataReuploadingClassifier):
     on the predicted class probabilities.
     """
 
-    def _fit(self, X, y):
-        """Fit the model to data X and labels y.
+    def _chance(self, output, xp):
+        """The probability of the label 1, as in predict_proba."""
+        return xp.clip((1 + output.mean(axis=1)) / 2, 1e-12, 1 - 1e-12)
 
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-            y (np.ndarray): Labels of shape (n_samples,)
-        """
-        self.rng_ = np.random.default_rng(self.random_state)
-        self.initialize(X.shape[1], classes=np.unique(y))
+    def _loss(self, output, y, params, xp):
+        # Binary cross entropy (Bowles et al. 2024, Sec. VI, Fig. 15)
+        chance, label = self._chance(output, xp), (1 + y) / 2
+        return -xp.mean(label * xp.log(chance) + (1 - label) * xp.log(1 - chance))
 
-        self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
-        self.scaler.fit(X)
-        X = self.transform(X)
-
-        def loss_fn(params, X, y):
-            # Binary cross entropy (Bowles et al. 2024, Sec. VI, Fig. 15) on the
-            # same class probability that predict_proba returns:
-            # P(+1) = (1 + mean_j <Z_j>) / 2 over the first observable_weight qubits.
-            expvals = jnp.mean(
-                self.forward(params, X)[:, : self.observable_weight], axis=1
-            )
-            p_plus = jnp.clip((1 + expvals) / 2, 1e-12, 1 - 1e-12)
-            y01 = (1 + y) / 2
-            return -jnp.mean(y01 * jnp.log(p_plus) + (1 - y01) * jnp.log(1 - p_plus))
-
-        if self.jit and circuit_backend(self.backend) is None:
-            loss_fn = jax.jit(loss_fn)
-        self.construct_model()
-        self.initialize_params()
-        optimizer = optax.adam
-
-        self.params_ = train(
-            self,
-            loss_fn,
-            optimizer,
-            X,
-            y,
-            self.generate_key,
-            convergence_interval=self.convergence_interval,
-        )
-
-        return self
+    def _loss_slopes(self, output, y, params):
+        chance, label = self._chance(output, np), (1 + y) / 2
+        slopes = (1 - label) / (1 - chance) - label / chance
+        slopes *= (chance > 1e-12) & (chance < 1 - 1e-12)  # flat where clipped
+        slopes = slopes / 2 / output.size
+        return np.broadcast_to(slopes[:, None], output.shape).copy(), {}
 
 
 class DataReuploadingClassifierSeparable(DataReuploadingClassifier):
@@ -559,64 +328,31 @@ class DataReuploadingClassifierSeparable(DataReuploadingClassifier):
     qubit at a time.
     """
 
-    def construct_model(self):
-        """Construct the quantum circuit used in the model."""
+    @property
+    def _copies(self):
+        return self.n_qubits_
 
-        dev = make_device(
-            self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
-        )
+    def _circuit(self):
+        """The circuit of one qubit."""
+        angles, _ = weights_and_data(3 * (self.n_layers + 1), 0)
+        names = ("rz", "ry", "rz") * (self.n_layers + 1)
+        gates = [(name, (0,), a) for name, a in zip(names, angles, strict=True)]
+        return Circuit(1, gates), ["Z"]
 
-        @model_qnode(
-            dev,
-            **qnode_settings(
-                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
-            ),
-        )
-        def circuit(params, x):
-            """A variational quantum circuit with data reuploading.
+    def _angles(self, params, X, xp):
+        # (samples, layers, qubits, 3) to one row per sample and qubit
+        table = super()._angles(params, X, xp)
+        table = table.reshape(len(X), self.n_layers + 1, self._copies, 3)
+        return table.transpose(0, 2, 1, 3).reshape(len(X) * self._copies, -1)
 
-            Args:
-                params (array[float]): dictionary of parameters
-                x (array[float]): input vector
+    def _angles_slopes(self, params, X, slopes):
+        slopes = slopes.reshape(len(X), self._copies, self.n_layers + 1, 3)
+        return super()._angles_slopes(params, X, slopes.transpose(0, 2, 1, 3))
 
-            Returns:
-                list: Expectation values of Pauli Z on each qubit
-            """
-            for layer in range(self.n_layers):
-                x_idx = 0  # to keep track of the data index
-                for i in range(self.n_qubits_):
-                    angles = (
-                        x[x_idx : x_idx + 3]
-                        * params["omegas"][layer, x_idx : x_idx + 3]
-                        + params["thetas"][i, layer, :]
-                    )
-                    qml.Rot(*angles, wires=i)
-                    x_idx += 3
+    def _output(self, means, params, xp):
+        return means.reshape(-1, self._copies)[:, : self.observable_weight]
 
-            # final reupload without CZs
-            x_idx = 0
-            for i in range(self.n_qubits_):
-                angles = (
-                    x[x_idx : x_idx + 3]
-                    * params["omegas"][self.n_layers, x_idx : x_idx + 3]
-                    + params["thetas"][i, self.n_layers, :]
-                )
-                qml.Rot(*angles, wires=i)
-                x_idx += 3
-
-            return [qml.expval(qml.PauliZ(wires=[i])) for i in range(self.n_qubits_)]
-
-        self.circuit = circuit
-
-        def circuit_as_array(params, x):
-            # pennylane returns a list in the circuit above, so we need this
-            return jnp.array(circuit(params, x))
-
-        if self.jit and circuit_backend(self.backend) is None:
-            circuit_as_array = jax.jit(circuit_as_array)
-        self.forward = jax.vmap(circuit_as_array, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
-
-        return self.forward
+    def _output_slopes(self, means, params, slopes):
+        both = np.zeros((len(slopes), self._copies))
+        both[:, : self.observable_weight] = slopes
+        return both.reshape(-1, 1), {}

@@ -435,9 +435,11 @@ the simulation.
       starts from the same values and draws the same batches.
 - [x] The base for models that train a circuit (`models/quantum/_circuit_model.py`), used by
       `VanillaQNN`, `SeparableVariationalClassifier`, `IQPVariationalClassifier`,
-      `CircuitCentricClassifier` and `TreeTensorClassifier`.
+      `CircuitCentricClassifier`, `TreeTensorClassifier`, `QuantumNeuralNetworkRegressor`
+      and all data-reuploading and dressed models.
 - [ ] The other quantum models that train. The published benchmark scores must not change.
-      Next: `QuantumNeuralNetworkRegressor` and the data-reuploading models.
+      Left: `QuantumMetricLearner`, the Boltzmann machines, `QuantumKitchenSinks`,
+      `AnsatzEmbeddingKernel`, `WeiNet` and the two convolutional networks.
 - [x] Models that only use kernels, and the perceptrons.
 - [ ] Classical models that train with JAX (`KernelMLP`), `models/generative.py`.
 - [ ] Then: `pip install qcml` without JAX, Flax, Optax and PennyLane, which become extras,

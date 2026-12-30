@@ -31,6 +31,18 @@ from qcml.models.classical.kernel_perceptron import (
 from qcml.models.classical.perceptron import Perceptron as PerceptronCustom_base
 from qcml.models.classical.svc import SVCCustom as SVCCustom_Base
 from qcml.models.quantum.circuit_centric import CircuitCentricClassifier
+from qcml.models.quantum.data_reuploading import (
+    DataReuploadingClassifier,
+    DataReuploadingClassifierNoCost,
+    DataReuploadingClassifierNoScaling,
+    DataReuploadingClassifierNoTrainableEmbedding,
+    DataReuploadingClassifierSeparable,
+)
+from qcml.models.quantum.dressed_quantum_circuit import (
+    DressedQuantumCircuitClassifier,
+    DressedQuantumCircuitClassifierOnlyNN,
+    DressedQuantumCircuitClassifierSeparable,
+)
 from qcml.models.quantum.iqp_kernel import IQPKernelClassifier
 from qcml.models.quantum.iqp_variational import IQPVariationalClassifier
 from qcml.models.quantum.kernel_regression import (
@@ -41,6 +53,9 @@ from qcml.models.quantum.kernel_regression import (
 )
 from qcml.models.quantum.kernel_regression import QuantumSVR as QuantumSVR
 from qcml.models.quantum.projected_quantum_kernel import ProjectedQuantumKernel
+from qcml.models.quantum.regression import (
+    QuantumNeuralNetworkRegressor as QuantumNeuralNetworkRegressor,
+)
 from qcml.models.quantum.separable import SeparableVariationalClassifier
 from qcml.models.quantum.separable_kernel import SeparableKernelClassifier
 from qcml.models.quantum.tree_tensor import TreeTensorClassifier
@@ -59,30 +74,6 @@ if TYPE_CHECKING:
     from qcml.models.quantum.convolutional_neural_network import (
         ConvolutionalNeuralNetwork as ConvolutionalNeuralNetwork,
     )
-    from qcml.models.quantum.data_reuploading import (
-        DataReuploadingClassifier as DataReuploadingClassifier,
-    )
-    from qcml.models.quantum.data_reuploading import (
-        DataReuploadingClassifierNoCost as DataReuploadingClassifierNoCost,
-    )
-    from qcml.models.quantum.data_reuploading import (
-        DataReuploadingClassifierNoScaling as DataReuploadingClassifierNoScaling,
-    )
-    from qcml.models.quantum.data_reuploading import (
-        DataReuploadingClassifierNoTrainableEmbedding as DataReuploadingClassifierNoTrainableEmbedding,
-    )
-    from qcml.models.quantum.data_reuploading import (
-        DataReuploadingClassifierSeparable as DataReuploadingClassifierSeparable,
-    )
-    from qcml.models.quantum.dressed_quantum_circuit import (
-        DressedQuantumCircuitClassifier as DressedQuantumCircuitClassifier,
-    )
-    from qcml.models.quantum.dressed_quantum_circuit import (
-        DressedQuantumCircuitClassifierOnlyNN as DressedQuantumCircuitClassifierOnlyNN,
-    )
-    from qcml.models.quantum.dressed_quantum_circuit import (
-        DressedQuantumCircuitClassifierSeparable as DressedQuantumCircuitClassifierSeparable,
-    )
     from qcml.models.quantum.quantum_boltzmann_machine import (
         QuantumBoltzmannMachine as QuantumBoltzmannMachine,
     )
@@ -97,9 +88,6 @@ if TYPE_CHECKING:
     )
     from qcml.models.quantum.quanvolutional_neural_network import (
         QuanvolutionalNeuralNetwork as QuanvolutionalNeuralNetwork,
-    )
-    from qcml.models.quantum.regression import (
-        QuantumNeuralNetworkRegressor as QuantumNeuralNetworkRegressor,
     )
     from qcml.models.quantum.weinet import WeiNet as WeiNet
 
@@ -143,21 +131,12 @@ __all__ = [
 _LATER = {
     "AnsatzEmbeddingKernel": "quantum.ansatz_embedding_kernel",
     "ConvolutionalNeuralNetwork": "quantum.convolutional_neural_network",
-    "DataReuploadingClassifier": "quantum.data_reuploading",
-    "DataReuploadingClassifierNoCost": "quantum.data_reuploading",
-    "DataReuploadingClassifierNoScaling": "quantum.data_reuploading",
-    "DataReuploadingClassifierNoTrainableEmbedding": "quantum.data_reuploading",
-    "DataReuploadingClassifierSeparable": "quantum.data_reuploading",
-    "DressedQuantumCircuitClassifier": "quantum.dressed_quantum_circuit",
-    "DressedQuantumCircuitClassifierOnlyNN": "quantum.dressed_quantum_circuit",
-    "DressedQuantumCircuitClassifierSeparable": "quantum.dressed_quantum_circuit",
     "KernelMLPClassifier": "classical.kernel_mlp",
     "MLPClassifierCustom": "classical.kernel_mlp",
     "QuantumBoltzmannMachine": "quantum.quantum_boltzmann_machine",
     "QuantumBoltzmannMachineSeparable": "quantum.quantum_boltzmann_machine",
     "QuantumKitchenSinks": "quantum.quantum_kitchen_sinks",
     "QuantumMetricLearner": "quantum.quantum_metric_learning",
-    "QuantumNeuralNetworkRegressor": "quantum.regression",
     "QuanvolutionalNeuralNetwork": "quantum.quanvolutional_neural_network",
     "WeiNet": "quantum.weinet",
 }

@@ -109,7 +109,7 @@ class TreeTensorClassifier(CircuitClassifier):
             gates += [("cx", (q + step, q)) for q in range(0, n, 2 * step)]
             step *= 2
         gates.append(("ry", (0,), next(left)))
-        return Circuit(n, gates), "Z" + "I" * (n - 1)
+        return Circuit(n, gates), ["Z" + "I" * (n - 1)]
 
     def initialize_params(self):
         # initialise the trainable parameters
@@ -118,11 +118,11 @@ class TreeTensorClassifier(CircuitClassifier):
         bias = 0.1 * random.normal(self.generate_key(), (1,))
         self.params_ = {"weights": weights, "bias": bias}
 
-    def _loss(self, values, y, xp):
-        return (values - y) ** 2
+    def _loss(self, output, y, params, xp):
+        return xp.mean((output - y) ** 2)
 
-    def _slope(self, values, y):
-        return 2 * (values - y)
+    def _loss_slopes(self, output, y, params):
+        return 2 * (output - y) / len(y), {}
 
     def transform(self, X, preprocess=True):
         """

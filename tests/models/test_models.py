@@ -256,17 +256,16 @@ def test_metric_learning_pairs_are_drawn_independently():
 
 def test_data_reuploading_uses_one_rotation_per_qubit_and_layer():
     """Perez-Salinas et al. (2020), Eq. 5: L(i) = U(theta_i + w_i * x)."""
-    import pennylane as qml
+    from qcml.models import DataReuploadingClassifier
 
-    from qcml.models.quantum.data_reuploading import DataReuploadingClassifier
-
-    model = DataReuploadingClassifier(n_layers=2, jit=False)
+    model = DataReuploadingClassifier(n_layers=2)
     model.rng_ = np.random.default_rng(0)
     model.initialize(3)
+    assert [gate[0] for gate in model.circuit.gates] == ["rz", "ry", "rz"] * 3
     x = np.array([0.1, 0.2, 0.3])
-    tape = qml.workflow.construct_tape(model.circuit)(model.params_, x)
-    n_rot = sum(op.name == "Rot" for op in tape.operations)
-    assert n_rot == (model.n_layers + 1) * model.n_qubits_
+    angles = model._angles(model.params_, x[None], np)[0].reshape(3, 3)
+    thetas, omegas = model.params_["thetas"][0], model.params_["omegas"]
+    np.testing.assert_allclose(angles, thetas + omegas * x)
 
 
 @pytest.mark.slow

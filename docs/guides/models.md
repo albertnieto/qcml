@@ -275,7 +275,7 @@ only match them when it sees the original features: it scores 1.0 with
 | `batch_size` | Training points per step (default 32). |
 | `convergence_interval` | Training stops when the average loss of the last `convergence_interval` steps no longer differs from the interval before, relative to the noise. |
 | `max_vmap` | Largest chunk of the batch simulated at once. Lower it if you run out of memory. Must divide `batch_size`. |
-| `jit` | Compile the model with JAX (faster after the first step). |
+| `jit` | Compile the model with JAX, where JAX runs it (faster after the first step). |
 | `scaling` | Factor applied to the standardised features. |
 | `random_state` | Seed for the initial parameters and the batches. |
 

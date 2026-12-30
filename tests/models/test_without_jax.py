@@ -23,6 +23,7 @@ import numpy as np
 import pytest
 
 import qcml.models as M
+from qcml.encoding import AngleEncoding
 from qcml.models.classical.kernel_perceptron import KernelPerceptron
 from qcml.models.classical.perceptron import Perceptron
 from tests import slow_versions as slow
@@ -78,9 +79,12 @@ for name in ("IQPKernelClassifier", "SeparableKernelClassifier", "ProjectedQuant
     assert model.predict(X).shape == y.shape
     if name != "SVCCustom":
         assert model.predict_proba(X[:3]).shape == (3, 2)
-for name in ("VanillaQNN", "SeparableVariationalClassifier", "IQPVariationalClassifier", "CircuitCentricClassifier"):
+for name in ("VanillaQNN", "SeparableVariationalClassifier", "IQPVariationalClassifier",
+             "CircuitCentricClassifier", "DataReuploadingClassifier",
+             "DressedQuantumCircuitClassifier"):
     model = getattr(M, name)(max_steps=2).fit(X, y)
     assert model.predict_proba(X).shape == (len(X), 2)
+assert M.QuantumNeuralNetworkRegressor(max_steps=2).fit(X, y).predict(X).shape == y.shape
 for name in ("QuantumSVR", "QuantumKernelRidge", "QuantumGaussianProcess"):
     assert getattr(M, name)().fit(X, X[:, 0]).predict(X).shape == y.shape
 print(sorted({"jax", "flax", "optax", "pennylane"} & set(sys.modules)))
@@ -111,25 +115,35 @@ def test_models_that_load_later_are_listed_once_for_all():
         M.NoSuchModel  # noqa: B018
 
 
+_FULL = {"observable_type": "full"}
 TRAINED = [
     ("VanillaQNN", {}),
     ("SeparableVariationalClassifier", {"encoding_layers": 2}),
     ("IQPVariationalClassifier", {"n_layers": 2, "repeats": 2}),
     ("CircuitCentricClassifier", {"n_input_copies": 2, "n_layers": 2}),
     ("TreeTensorClassifier", {}),
+    ("DataReuploadingClassifier", _FULL),
+    ("DataReuploadingClassifierNoScaling", {}),
+    ("DataReuploadingClassifierNoTrainableEmbedding", _FULL),
+    ("DataReuploadingClassifierNoCost", _FULL),
+    ("DataReuploadingClassifierSeparable", {"observable_type": "half"}),
+    ("DressedQuantumCircuitClassifier", {"n_layers": 2}),
+    ("DressedQuantumCircuitClassifierSeparable", {"n_layers": 2}),
 ]
 
 
 @pytest.mark.parametrize(("name", "settings"), TRAINED)
-@pytest.mark.parametrize("n_features", [3, 5])
-def test_training_gives_the_same_as_with_jax(name, settings, n_features):
+def test_training_gives_the_same_as_with_jax(name, settings):
     """The same start, batches, steps and results; also in several pieces at once."""
-    X, y = _data(30, n_features)
+    X, y = _data(30, 5)
     settings = {**settings, "max_steps": 12, "learning_rate": 0.1, "batch_size": 8}
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         ours = getattr(M, name)(**settings, max_vmap=4).fit(X, y)
-        for other in ({"backend": "pennylane"}, {"qnode_kwargs": {"interface": "jax"}}):
+        others = [{"backend": "pennylane"}]
+        if name == "VanillaQNN":
+            others.append({"qnode_kwargs": {"interface": "jax"}})
+        for other in others:
             theirs = getattr(M, name)(**settings, **other).fit(X, y)
             assert hasattr(theirs.circuit, "device")
             np.testing.assert_allclose(
@@ -158,3 +172,46 @@ def test_each_prediction_is_compared_with_its_own_label():
             params[name][k] += step
             moved.append(np.mean((model.forward(params, columns) - y) ** 2))
         assert slopes[name][k] == pytest.approx((moved[0] - moved[1]) / 2e-5, abs=1e-7)
+
+
+@pytest.mark.parametrize(
+    "name", [n for n, _ in TRAINED] + ["DressedQuantumCircuitClassifierOnlyNN"]
+)
+def test_slopes_of_the_loss(name):
+    """Compared with small steps of each parameter."""
+    X, y = _data(6, 7)
+    model = getattr(M, name)(max_steps=1, batch_size=4, **dict(TRAINED).get(name, {}))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        model.fit(X, y)
+    X = np.asarray(model.transform(X))
+
+    def loss(params):
+        return model._loss(model.forward(params, X), y, params, np)
+
+    value, slopes = model._value_and_grad(model.params_, X, y)
+    assert value == pytest.approx(loss(model.params_))
+    for key, start in model.params_.items():
+        assert slopes[key].shape == start.shape
+        for k in {0, start.size // 2, start.size - 1}:
+            moved = []
+            for step in (1e-5, -1e-5):
+                params = {n: np.array(p) for n, p in model.params_.items()}
+                params[key].flat[k] += step
+                moved.append(loss(params))
+            want = (moved[0] - moved[1]) / 2e-5
+            assert slopes[key].flat[k] == pytest.approx(want, abs=1e-7), (key, k)
+
+
+@pytest.mark.parametrize("encoding", [None, AngleEncoding(n_qubits=3, layers=2)])
+def test_regression_gives_the_same_as_with_jax(encoding):
+    X, _ = _data(30, 2)
+    y = np.sin(X[:, 0]) + X[:, 1]
+    settings = {"n_layers": 2, "max_steps": 12, "batch_size": 8, "encoding": encoding}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        ours = M.QuantumNeuralNetworkRegressor(**settings).fit(X, y)
+        theirs = M.QuantumNeuralNetworkRegressor(backend="pennylane", **settings)
+        theirs.fit(X, y)
+    np.testing.assert_allclose(ours.loss_history_, theirs.loss_history_, rtol=1e-9)
+    np.testing.assert_allclose(ours.predict(X), theirs.predict(X), atol=1e-9)

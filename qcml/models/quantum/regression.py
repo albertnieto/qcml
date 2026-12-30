@@ -15,29 +15,25 @@
 
 from __future__ import annotations
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-import optax
-import pennylane as qml
 from sklearn.base import BaseEstimator, RegressorMixin
 from sklearn.utils import check_array, check_X_y
 from sklearn.utils.validation import check_is_fitted
 
-from qcml.backends.base import circuit_backend
-from qcml.backends.pennylane_device import make_device, qnode_settings
-from qcml.backends.recorded import model_qnode
+from qcml.circuits import Circuit, Parameter
+from qcml.models.quantum._circuit_model import (
+    CircuitModel,
+    entangling_layers,
+    weights_and_data,
+)
 from qcml.models.quantum.kernel_regression import _angle_scaler
-from qcml.utils.model import chunk_vmapped_fn, train
 
 __all__ = [
     "QuantumNeuralNetworkRegressor",
 ]
 
-jax.config.update("jax_enable_x64", True)
 
-
-class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
+class QuantumNeuralNetworkRegressor(CircuitModel, RegressorMixin, BaseEstimator):
     r"""A trained circuit that predicts a number.
 
     Each layer writes the input into the qubits (by default ``RX`` angles, one
@@ -58,9 +54,9 @@ class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
             steps; ``None`` runs ``max_steps`` steps.
         max_vmap (int): Largest group of points simulated at once (default:
             ``batch_size``).
-        jit (bool): Compile with JAX (not used with a ``backend``).
+        jit (bool): Compile with JAX (used with ``backend="pennylane"`` or ``dev_type``).
         backend: Where to run the circuits (a qcml backend or its name).
-        dev_type (str): PennyLane device, used without ``backend``.
+        dev_type (str): Another PennyLane device, used without ``backend``.
         random_state (int): Seed of the start angles and the batches.
         encoding: A :class:`~qcml.encoding.Encoding` that writes the input,
             instead of ``RX``. The input is then given to it as it is, times
@@ -109,38 +105,44 @@ class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
             return self.n_features_in_
         return self.encoding.n_qubits(self.n_features_in_)
 
-    def _build(self):
+    def _circuit(self):
         n = self._n_qubits()
-        dev = make_device(self.dev_type, wires=n, backend=circuit_backend(self.backend))
+        size = 3 * n
+        if self.encoding is None:
+            encoding = [("rx", (q,), Parameter(q)) for q in range(n)]
+        else:
+            encoding = self.encoding.template(self.n_features_in_).gates
+        n_data = sum(isinstance(v, Parameter) for g in encoding for v in g[2:])
+        weights, x = weights_and_data(size * self.n_layers, n_data)
+        gates = []
+        for layer in range(self.n_layers):
+            for name, qubits, *values in encoding:
+                values = [x[v.index] if isinstance(v, Parameter) else v for v in values]
+                gates.append((name, qubits, *values))
+            some = weights[size * layer : size * (layer + 1)]
+            gates += entangling_layers(some, n, "cx")
+        return Circuit(n, gates), ["I" * q + "Z" + "I" * (n - 1 - q) for q in range(n)]
 
-        @model_qnode(
-            dev, **qnode_settings({"interface": "jax"}, circuit_backend(self.backend))
-        )
-        def circuit(weights, x):
-            for layer in range(self.n_layers):
-                if self.encoding is None:
-                    for q in range(n):
-                        qml.RX(x[q], wires=q)
-                else:
-                    self.encoding.apply(x, range(n))
-                qml.StronglyEntanglingLayers(weights[layer : layer + 1], wires=range(n))
-            return qml.expval(qml.sum(*[qml.PauliZ(q) for q in range(n)]))
+    def _data(self, X):
+        """The angles that depend on the input."""
+        if self.encoding is None:
+            return self.scaler_.transform(X) * self.scaling
+        # the encoding decides what its input means
+        return np.array([self.encoding.angles(x) for x in X * self.scaling])
 
-        if self.jit and circuit_backend(self.backend) is None:
-            circuit = jax.jit(circuit)
-        forward = jax.vmap(circuit, in_axes=(None, 0))
+    def _output(self, means, params, xp):
+        return params["a"] * super()._output(means, params, xp) + params["b"]
 
-        def predict(params, X):
-            z = forward(params["weights"], X) / n
-            return params["a"] * z + params["b"]
+    def _output_slopes(self, means, params, slopes):
+        z = super()._output(means, params, np)
+        for_means, _ = super()._output_slopes(means, params, slopes * params["a"])
+        return for_means, {"a": slopes @ z, "b": slopes.sum()}
 
-        size = self.max_vmap or self.batch_size
-        return predict, chunk_vmapped_fn(predict, 1, size)
+    def _loss(self, output, y, params, xp):
+        return xp.mean((output - y) ** 2)
 
-    def _angles(self, X):
-        if self.encoding is not None:  # it decides what its input means
-            return jnp.asarray(X * self.scaling)
-        return jnp.asarray(self.scaler_.transform(X) * self.scaling)
+    def _loss_slopes(self, output, y, params):
+        return 2 * (output - y) / len(y), {}
 
     def fit(self, X, y):
         """Train the angles on ``(X, y)``."""
@@ -151,31 +153,15 @@ class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
         self.y_mean_ = float(y.mean())
         self.y_scale_ = float(y.std()) or 1.0
         self.scaler_ = _angle_scaler(X)
-        rng = np.random.default_rng(self.random_state)
+        self.rng_ = np.random.default_rng(self.random_state)
+        shape = (self.n_layers, self._n_qubits(), 3)
         self.params_ = {
-            "weights": jnp.asarray(
-                rng.uniform(0, 2 * np.pi, (self.n_layers, self._n_qubits(), 3))
-            ),
-            "a": jnp.asarray(1.0),
-            "b": jnp.asarray(0.0),
+            "weights": self.rng_.uniform(0, 2 * np.pi, shape),
+            "a": np.array(1.0),
+            "b": np.array(0.0),
         }
-        self._forward_, self._chunked_ = self._build()
-        predict = self._forward_
-
-        def loss_fn(params, X, y):
-            return jnp.mean((predict(params, X) - y) ** 2)
-
-        if self.jit and circuit_backend(self.backend) is None:
-            loss_fn = jax.jit(loss_fn)
-        self.params_ = train(
-            self,
-            loss_fn,
-            optax.adam,
-            self._angles(X),
-            jnp.asarray((y - self.y_mean_) / self.y_scale_),
-            lambda: jax.random.PRNGKey(int(rng.integers(1_000_000))),
-            convergence_interval=self.convergence_interval,
-        )
+        self.construct_model()
+        self._train(self._data(X), (y - self.y_mean_) / self.y_scale_)
         return self
 
     def predict(self, X):
@@ -187,15 +173,15 @@ class QuantumNeuralNetworkRegressor(RegressorMixin, BaseEstimator):
                 f"X has {X.shape[1]} features, the model was fitted with "
                 f"{self.n_features_in_}."
             )
-        out = np.asarray(self._chunked_(self.params_, self._angles(X)))
-        return self.y_mean_ + self.y_scale_ * out.reshape(-1)
+        output = np.asarray(self.forward(self.params_, self._data(X)))
+        return self.y_mean_ + self.y_scale_ * output
 
     # the compiled circuit cannot be pickled: it is rebuilt when a model is loaded
     def __getstate__(self):
         state = super().__getstate__()
-        return {k: v for k, v in state.items() if k not in ("_forward_", "_chunked_")}
+        return {k: v for k, v in state.items() if k not in ("circuit", "_run")}
 
     def __setstate__(self, state):
         super().__setstate__(state)
         if "params_" in state:
-            self._forward_, self._chunked_ = self._build()
+            self.construct_model()

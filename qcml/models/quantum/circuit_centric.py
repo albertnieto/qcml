@@ -115,15 +115,14 @@ class CircuitCentricClassifier(CircuitClassifier):
     def _circuit(self):
         n = self.n_qubits_
         weights, _ = weights_and_data(3 * n * self.n_layers, 0)
-        return Circuit(n, entangling_layers(weights, n, "cx")), "Z" + "I" * (n - 1)
+        return Circuit(n, entangling_layers(weights, n, "cx")), ["Z" + "I" * (n - 1)]
 
-    def _columns(self, X):
-        """The start states: ``n_input_copies`` copies of each sample side by side."""
-        X = np.asarray(X, dtype=float)
-        copies = X
+    def _starts(self, X, xp):
+        """``n_input_copies`` copies of each sample side by side."""
+        states = X
         for _ in range(self.n_input_copies - 1):
-            copies = np.einsum("ri,rj->rij", copies, X).reshape(len(X), -1)
-        return copies
+            states = xp.einsum("ri,rj->rij", states, X).reshape(len(X), -1)
+        return states
 
     def initialize_params(self):
         # initialise the trainable parameters
@@ -131,11 +130,11 @@ class CircuitCentricClassifier(CircuitClassifier):
         weights = random.uniform(self.generate_key(), shape, 0.0, 2 * np.pi)
         self.params_ = {"weights": weights, "b": np.array(0.01)}
 
-    def _loss(self, values, y, xp):
-        return 0.5 * (values - y) ** 2
+    def _loss(self, output, y, params, xp):
+        return 0.5 * xp.mean((output - y) ** 2)
 
-    def _slope(self, values, y):
-        return values - y
+    def _loss_slopes(self, output, y, params):
+        return (output - y) / len(y), {}
 
     def transform(self, X, preprocess=False):
         """
