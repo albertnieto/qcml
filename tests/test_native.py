@@ -31,6 +31,19 @@ def _complex(rng, *shape):
     return rng.normal(size=shape) + 1j * rng.normal(size=shape)
 
 
+# --- random bits --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("count", [0, 1, 2, 7, 1000])
+@pytest.mark.parametrize(
+    "key", [(0, 0), (1, 2), (0xFFFFFFFF, 0xFFFFFFFF), (0x1BD11BDA, 7)]
+)
+def test_threefry_matches_python(key, count):
+    np.testing.assert_array_equal(
+        _native.threefry(*key, count), slow.threefry(*key, count)
+    )
+
+
 # --- density matrices ---------------------------------------------------------------
 
 

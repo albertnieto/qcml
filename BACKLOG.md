@@ -419,10 +419,9 @@ the simulation.
       81 % (12); `VanillaQNN` 38 % (4) to 72 % (8). NumPy: 2 to 20 %.
 - [x] The random bits for the batches (`utils/random.py`) in Rust, and the number of
       parameters of a circuit counted once.
-- [ ] Still to do for that step: a test in `tests/test_native.py` that compares
-      `_native.threefry` with `tests/slow_versions.py`, all other tests (only
-      `tests/utils/test_random.py` and the timed tasks ran), a line in the changelog, and
-      times on a quiet machine: other programs were running during the measurement.
+- [ ] Still to do for that step: the tests that compare with JAX (they cannot run on an
+      Intel Mac, where JAX has no wheel), and times on a quiet machine: other programs were
+      running during the measurement.
 - [ ] Prepare a circuit once and keep it: the list of gates becomes a Rust object, and a run
       only sends the new parameters.
 - [ ] Move whole loops to Rust where the measurement says so: the kernel matrix (states
