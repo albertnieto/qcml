@@ -72,7 +72,8 @@ qcml/
   circuits/               ir.py (Circuit), matrices.py, classical.py, recording.py, openqasm.py, decompose.py,
                           synthesis.py, two_qubit.py, simplify.py, resources.py; PennyLane encodings
                           and ansatze (loaded only when used)
-  backends/               base.py (shared tasks), one file per backend, conformance.py (check_backend),
+  backends/               base.py (shared tasks), builtin.py (qcml's own simulator, the default),
+                          one file per other backend, conformance.py (check_backend),
                           _matrix.py (shared by the backends that use qcml's matrices),
                           pennylane_device.py (runs the quantum models on any backend),
                           recorded.py (records a circuit once, to train it on a backend)
@@ -184,6 +185,9 @@ tools/                    developer scripts, not shipped in the wheel
   SVC wrappers. The test suite must stay free of `FutureWarning`s from qcml.
 - Importing quantum kernels or quantum models enables JAX 64-bit mode
   (`jax_enable_x64`) globally. This matches the upstream benchmarks.
+- Circuits, noise, algorithms and encodings must load without JAX and PennyLane
+  (`tests/backends/test_builtin.py` checks it). Import them inside the function that
+  needs them.
 - Simulator qubit order: qubit 0 is the **most significant** bit (same as
   PennyLane).
 

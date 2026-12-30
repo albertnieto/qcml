@@ -163,7 +163,7 @@ def fourier_surrogate(
     observable: Sequence[tuple[str, float]],
     shots: int | None = None,
     seed: int = 0,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
 ) -> FourierSurrogate:
     """Copy a trained quantum model into a classical one (Eqs. 5 to 8).
 

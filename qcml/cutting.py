@@ -163,7 +163,7 @@ def cut_expectation(
     partition: Sequence[int],
     params=None,
     *,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
     shots: int | None = None,
     seed: int = 0,
 ) -> CutResult:
@@ -268,7 +268,7 @@ def cut_wires(
     cuts: Sequence[tuple[int, int]],
     params=None,
     *,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
     shots: int | None = None,
     seed: int = 0,
 ) -> CutResult:

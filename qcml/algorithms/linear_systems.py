@@ -183,7 +183,7 @@ def hhl(
     constant: float | None = None,
     clock_state: str = "sine",
     *,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
 ) -> HHLResult:
     """Solve ``A x = b`` with HHL; see :func:`hhl_circuit` for the arguments.
 
@@ -311,7 +311,7 @@ def vqls(
     initial_params=None,
     max_iterations: int = 500,
     seed: int = 0,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
 ) -> VQLSResult:
     r"""Train a circuit whose state solves ``A x = b``.
 
@@ -435,7 +435,7 @@ def vqls_hadamard_cost(
     *,
     shots: int | None = None,
     seed: int = 0,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
 ) -> float:
     r"""The local cost as hardware would measure it, with Hadamard tests.
 

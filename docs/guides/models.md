@@ -282,11 +282,11 @@ only match them when it sees the original features: it scores 1.0 with
 ## Running a quantum model on another backend
 
 A **backend** is the library that runs a circuit. Every quantum model takes
-`backend=`: `"pennylane"`, `"qiskit"`, or [your own](circuits.md). The model
+`backend=`: `"pennylane"`, `"qcml"`, `"qiskit"`, or [your own](circuits.md). The model
 learns the same as without it.
 
-`"pennylane"` is the simulator a model uses anyway, so it runs just as fast. On
-every other backend **training is much slower** (10 to 60 times in a measurement,
+`"pennylane"` is the simulator a model uses anyway, so it runs just as fast. `"qcml"` has its own gradients and is about as fast. On
+the other backends **training is much slower** (10 to 60 times in a measurement,
 see [Speed](speed.md)): each gradient takes two more runs per trainable angle. The
 model warns about it. An added backend that computes gradients itself is the exception.
 Quantum kernel models train no angles, so this does not

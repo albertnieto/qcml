@@ -21,6 +21,7 @@ them. ``docs/examples.md`` only includes the scripts of ``examples/``, which
 from __future__ import annotations
 
 import re
+import sys
 import textwrap
 from pathlib import Path
 
@@ -44,7 +45,21 @@ def _missing_package(error: BaseException | None) -> str | None:
     return None
 
 
+@pytest.fixture
+def jax_settings():
+    """A page may set a folder for compiled code; the next tests must not write there."""
+    yield
+    if "jax" in sys.modules:
+        import jax
+        from jax.experimental.compilation_cache import compilation_cache
+
+        if jax.config.jax_compilation_cache_dir is not None:
+            jax.config.update("jax_compilation_cache_dir", None)
+            compilation_cache.reset_cache()
+
+
 @pytest.mark.slow
+@pytest.mark.usefixtures("jax_settings")
 @pytest.mark.parametrize("page", PAGES, ids=lambda p: str(p.relative_to(ROOT)))
 def test_the_code_of_a_page_runs(page, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # examples may write files

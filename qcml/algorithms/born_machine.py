@@ -256,7 +256,7 @@ class QuantumCircuitBornMachine(BaseEstimator):
         max_iterations: int = 500,
         learning_rate: float = 0.1,
         shots: int | None = None,
-        backend: str | Backend = "pennylane",
+        backend: str | Backend = "qcml",
         random_state: int | None = 0,
     ) -> None:
         self.depth = depth

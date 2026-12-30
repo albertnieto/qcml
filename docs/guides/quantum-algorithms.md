@@ -28,7 +28,7 @@ from qcml.problems import transverse_field_ising
 
 hamiltonian = transverse_field_ising(3, field=0.7)
 exact = expm(-1j * hamiltonian.matrix())[:, 0]  # t = 1, starting from |000>
-backend = get_backend("pennylane")
+backend = get_backend()
 
 for order in (1, 2, 4):
     state = backend.state(trotter_circuit(hamiltonian, 1.0, steps=10, order=order))

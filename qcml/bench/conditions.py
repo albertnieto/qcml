@@ -57,7 +57,7 @@ def noisy_backends(
     shots: int = 1024,
     *,
     seed: int = 0,
-    simulator: str = "pennylane",
+    simulator: str = "qcml",
     ideal: bool = True,
 ) -> dict:
     """Simulated machines for :func:`compare_backends`.

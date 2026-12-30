@@ -243,7 +243,7 @@ circuit = state_preparation_circuit(exact[1][:, 0])  # stands in for a good gues
 
 # Measure, then replace four results in five with random bits: heavy noise.
 rng = np.random.default_rng(1)
-samples = get_backend("pennylane").sample(circuit, shots=40, seed=0)
+samples = get_backend().sample(circuit, shots=40, seed=0)
 noise = rng.integers(0, 2, size=samples.shape)
 samples = np.where(rng.random((40, 1)) < 0.8, noise, samples)
 
@@ -278,9 +278,10 @@ with random `samples` before you give credit to the quantum part.
 | `"COBYLA"`, `"Nelder-Mead"`, `"Powell"` | no gradient |
 | `"rotosolve"` | no gradient; only if each value is used once, in a gate without controls |
 
-The **gradient** says how the cost changes when each value changes. On PennyLane,
-JAX computes it. On other backends qcml uses the *parameter shift rule*: it runs
-the circuit again with one value moved, which gives the exact gradient.
+The **gradient** says how the cost changes when each value changes. qcml's
+own simulator, the default, goes backwards through the circuit once. On PennyLane, JAX
+computes it. On other backends qcml uses the *parameter shift rule*: it runs the
+circuit again with one value moved. All three give the exact gradient.
 
 You can also use the optimizers and gradients directly:
 
@@ -288,7 +289,7 @@ You can also use the optimizers and gradients directly:
 from qcml.backends import get_backend
 from qcml.optim import minimize
 
-backend = get_backend("pennylane")
+backend = get_backend()
 ansatz = hardware_efficient(2, layers=1)
 cost = backend.objective(
     ansatz, lambda state: abs(state[0]) ** 2
@@ -350,7 +351,7 @@ circuit = Circuit(
     ],
 )
 observable = [("ZZ", -1.0), ("XI", -0.5)]
-backend = get_backend("pennylane")
+backend = get_backend()
 
 found = minimize(
     lambda x: float(backend.expectation(circuit, observable, x)),

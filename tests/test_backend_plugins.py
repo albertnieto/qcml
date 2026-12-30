@@ -68,7 +68,7 @@ def test_register_backend():
     register_backend("mine", Wrapper)
     assert isinstance(get_backend("mine"), Wrapper)
     assert "mine" in available_backends()
-    assert available_backends()[:2] == ("pennylane", "qiskit")
+    assert available_backends()[:2] == ("qcml", "pennylane")
 
 
 @pytest.mark.parametrize(

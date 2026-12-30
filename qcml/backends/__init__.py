@@ -14,8 +14,8 @@
 
 """Backends: the libraries that run a :class:`~qcml.circuits.Circuit`.
 
-A backend only computes states. A third-party library is imported when its
-backend is first asked for.
+A backend only computes states. The default one, ``"qcml"``, needs no other library.
+The others import theirs when they are first asked for.
 """
 
 from __future__ import annotations
@@ -37,11 +37,13 @@ __all__ = [
     "register_backend",
 ]
 
-BACKENDS = ("pennylane", "qiskit", "cirq", "qutip", "qulacs")
+BACKENDS = ("qcml", "pennylane", "qiskit", "cirq", "qutip", "qulacs")
 """The backends that come with qcml."""
 
 ENTRY_POINT_GROUP = "qcml.backends"
+_FILES = {"qcml": "builtin"}  # the others are called like their file
 _CLASSES = {
+    "qcml": "QcmlBackend",
     "pennylane": "PennyLaneBackend",
     "qiskit": "QiskitBackend",
     "cirq": "CirqBackend",
@@ -126,13 +128,15 @@ def _added_backend(name: str) -> Backend:
     return backend
 
 
-def get_backend(name: str = "pennylane") -> Backend:
+def get_backend(name: str = "qcml") -> Backend:
     """The backend called ``name``.
 
     Args:
-        name: ``"pennylane"`` (default), ``"qiskit"``, ``"cirq"``, ``"qutip"``
-            or ``"qulacs"`` (each needs ``qcml[<name>]``), or one added with :func:`register_backend` or by an installed
-            package.
+        name: ``"qcml"`` (default), the simulator that comes with qcml;
+            ``"pennylane"``, which also works inside ``jax.jit`` and ``jax.grad``;
+            ``"qiskit"``, ``"cirq"``, ``"qutip"`` or ``"qulacs"`` (each needs
+            ``qcml[<name>]``); or one added with :func:`register_backend` or by an
+            installed package.
 
     Raises:
         ValueError: For an unknown name.
@@ -142,15 +146,15 @@ def get_backend(name: str = "pennylane") -> Backend:
         >>> from qcml.backends import get_backend
         >>> from qcml.circuits import Circuit
         >>> bell = Circuit(2, [("h", (0,)), ("cx", (0, 1))])
-        >>> get_backend("pennylane").probabilities(bell).round(2).tolist()
+        >>> get_backend().probabilities(bell).round(2).tolist()
         [0.5, 0.0, 0.0, 0.5]
     """
     if name not in _CLASSES:
         return _added_backend(name)
     try:
-        module = import_module(f"{__name__}.{name}")
+        module = import_module(f"{__name__}.{_FILES.get(name, name)}")
     except ImportError as error:
-        if name == "pennylane":
+        if name in ("qcml", "pennylane"):
             raise
         raise ImportError(
             f"the {name} backend needs its library: "

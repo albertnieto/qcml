@@ -7,7 +7,7 @@ classical one on this dataset?**
 
 It is a Python library. It gives you, in one package:
 
-- **Circuits.** Describe a circuit once and run it on PennyLane, Qiskit, Cirq, QuTiP or Qulacs, or
+- **Circuits.** Describe a circuit once and run it on qcml's own simulator, PennyLane, Qiskit, Cirq, QuTiP or Qulacs, or
   read and write it as OpenQASM 3.
 - **Algorithms.** Methods that adjust a circuit to find low energies or good
   answers (VQE, QAOA and others), and methods that need no adjusting: time
@@ -26,7 +26,7 @@ It is a Python library. It gives you, in one package:
   and a stopped run can continue where it left off.
 - **Datasets.** Generators for the synthetic benchmarks used in the quantum
   machine learning literature, each with a "difficulty" setting.
-- **Circuits.** Describe a circuit once and simulate it with PennyLane, Qiskit,
+- **Circuits.** Describe a circuit once and simulate it with qcml, PennyLane, Qiskit,
   Cirq, QuTiP or Qulacs.
 
 ## Where to start

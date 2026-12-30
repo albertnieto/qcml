@@ -21,7 +21,7 @@ circuit = Circuit(
         ("if", (), ("bit", 0), [("x", (1,))], []),  # if it was 1, flip qubit 1
     ],
 )
-backend = get_backend("pennylane")
+backend = get_backend()
 print(backend.probabilities(circuit))  # 0.5 for 00 and 0.5 for 11
 print(backend.bit_probabilities(circuit))  # {'0': 0.5, '1': 0.5}
 ```
@@ -192,7 +192,7 @@ chip = {
 noise = noise_model_from_properties(chip)
 # sx is rx(pi/2); rz is free
 native = Circuit(2, [("rx", (0,), 3.14159265 / 2), ("cx", (0, 1))])
-print(get_backend("pennylane").probabilities(native, noise=noise).round(3))
+print(get_backend().probabilities(native, noise=noise).round(3))
 ```
 
 ### Learn the noise from measurements
@@ -207,7 +207,7 @@ from qcml.backends import get_backend
 from qcml.noise_learning import learn_gate_noise
 
 hidden = NoiseModel(errors=[GateError(pauli_channel({"IX": 0.02}), ["cx"])])
-backend = get_backend("pennylane")
+backend = get_backend()
 
 
 def run(circuit):

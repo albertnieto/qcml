@@ -49,13 +49,26 @@ The noisy circuit has four layers of `ry`, `rz` and a ring of `cx`, with
 depolarizing noise and amplitude damping after every gate. The results are the
 same as before, up to rounding.
 
+The default backend, `"qcml"`, is part of this. A circuit with layers of `ry`, `rz` and
+a ring of `cx` (4 layers, 2 for 20 qubits), one run, in milliseconds:
+
+| task | `"qcml"` | `"pennylane"` | `"qulacs"` |
+|---|---|---|---|
+| state, 4 qubits | 0.10 | 3.3 | 0.31 |
+| state, 12 qubits | 0.55 | 11 | 2.6 |
+| state, 20 qubits | 37 | 316 | 163 |
+| energy and all gradients, 4 qubits | 0.04 | 0.20 | – |
+| energy and all gradients, 12 qubits | 1.3 | 6.0 | – |
+
+The gradients of PennyLane are measured after JAX has compiled them.
+
 ## Why some choices are slow
 
-**Training on any backend other than PennyLane.** Without a backend, JAX
+**Training on Qiskit, Cirq, QuTiP or Qulacs.** Without a backend, JAX
 compiles the whole circuit and gets all gradients in one pass. A backend cannot
 be compiled that way, so each gradient needs two more circuit runs per trained
-angle (the *parameter-shift rule*). An added backend that has its own gradients
-(`weighted_gradient`, see [Circuits](circuits.md)) does not need them.
+angle (the *parameter-shift rule*). `"qcml"`, and an added backend that has its own
+gradients (`weighted_gradient`, see [Circuits](circuits.md)), do not need them.
 
 qcml records a model's circuit once and afterwards only computes its angles, so
 the time goes into running circuits, not into building them. Measured with

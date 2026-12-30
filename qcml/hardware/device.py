@@ -80,7 +80,7 @@ class SimulatedDevice(Device):
         self,
         noise: NoiseModel | None = None,
         seed: int = 0,
-        backend: str = "pennylane",
+        backend: str = "qcml",
     ):
         self.noise = noise
         self.seed = seed

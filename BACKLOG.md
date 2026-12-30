@@ -393,7 +393,45 @@ the time inside other libraries.
 - [x] Noise and mid-circuit measurement (`backends/density.py`).
 - [x] The union-find decoder (`error_correction.py`).
 - [x] The stabilizer simulator (`stabilizer.py`).
-- [ ] State vectors: a built-in simulator that does not need PennyLane for each run, with
-      gradients. The largest part: most kernels, algorithms and trained models use it.
+- [x] State vectors: a built-in simulator with gradients (`backends/builtin.py`), the
+      default of every algorithm.
 - [ ] Random runs with noise (`trajectories.py`) and matrix product states (`mps.py`).
 - [ ] Noise with a third level (`leakage.py`).
+
+### NumPy: needed everywhere, or can the whole flow be faster?
+
+Measured on 2026-12-30 with the built-in simulator, 4 layers: how much of the time is
+spent inside Rust. The rest is Python and NumPy, which prepare the arrays.
+
+| qubits | one state | one gradient |
+|---:|---:|---:|
+| 4 | 3 % | 20 % |
+| 8 | 7 % | 51 % |
+| 12 | 47 % | 91 % |
+| 16 | 96 % | 92 % |
+
+So on small circuits, which most models and kernels use, the preparation costs more than
+the simulation.
+
+- [ ] Measure the whole flow, not only one run: a kernel matrix, a VQE and a trained model,
+      with the share of Python, NumPy, SciPy, scikit-learn and Rust in each.
+- [ ] Prepare a circuit once and keep it: the list of gates becomes a Rust object, and a run
+      only sends the new parameters.
+- [ ] Move whole loops to Rust where the measurement says so: the kernel matrix (states
+      and overlaps together), the training step (run, slopes, update of the parameters).
+- [ ] Compare NumPy with other libraries for what stays in Python (candidates: a Rust
+      library such as `faer` or `ndarray`, and our own code). Keep NumPy arrays as input
+      and output, because scikit-learn, pandas and the users have them.
+- [ ] Decide with the numbers, and write the reason here. A change stays only if the whole
+      flow gets clearly faster and the results do not change.
+
+## JAX and PennyLane as optional installs
+
+- [x] Circuits, noise, algorithms and encodings load and run without them.
+- [ ] Quantum kernels (`kernels/quantum_kernels.py`): the built-in simulator as the normal
+      way. The values must stay the same up to rounding.
+- [ ] Quantum models (`models/quantum/`) and `utils/model.py`: training without JAX. The
+      published benchmark scores must not change.
+- [ ] Classical models that train with JAX (perceptrons, `KernelMLP`), `models/generative.py`.
+- [ ] Then: `pip install qcml` without JAX, Flax, Optax and PennyLane, which become extras,
+      with a clear message where they are needed.

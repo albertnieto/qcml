@@ -10,11 +10,21 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `get_backend("qcml")`: qcml's own simulator, written in Rust. It needs no other
+  library and finds the gradients of all parameters in one pass backwards through the
+  circuit.
 - `Backend.apply_channels`: all gates and errors between two measurements in one call.
   A backend with its own code for noise can replace it, or `apply_kraus` as before.
 
 ### Changed
 
+- The default backend is `"qcml"` instead of `"pennylane"`, in `get_backend` and in every
+  algorithm. The numbers are the same up to rounding. Inside `jax.jit` or `jax.grad`, ask
+  for `get_backend("pennylane")`; the new default takes only numbers.
+- Circuits, noise, algorithms and encodings no longer load JAX or PennyLane, except for
+  the functions that take a JAX function from you (`CircuitODESolver`,
+  `fisher_information`, `effective_dimension`) and `Encoding.apply`. Importing them no
+  longer switches JAX to 64-bit numbers either.
 - The slowest loops of qcml are now written in Rust and installed ready to use. The
   results are the same. Circuits with noise or measurement run 10 to 90 times faster (10
   qubits: 0.11 s instead of 11 s), `error_correction.logical_error_rate` 12 to 27 times,

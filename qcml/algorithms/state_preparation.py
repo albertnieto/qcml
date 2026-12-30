@@ -81,7 +81,7 @@ def dicke_circuit(n_qubits: int, k: int) -> Circuit:
     Examples:
         >>> from qcml.algorithms.state_preparation import dicke_circuit
         >>> from qcml.backends import get_backend
-        >>> probs = get_backend("pennylane").probabilities(dicke_circuit(3, 2))
+        >>> probs = get_backend().probabilities(dicke_circuit(3, 2))
         >>> [round(float(p), 3) for p in probs]
         [0.0, 0.0, 0.0, 0.333, 0.0, 0.333, 0.333, 0.0]
     """

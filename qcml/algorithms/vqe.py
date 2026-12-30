@@ -59,7 +59,7 @@ def vqe(
     hamiltonian,
     ansatz: Circuit | None = None,
     *,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
     method: str | None = None,
     initial_params=None,
     n_starts: int = 3,

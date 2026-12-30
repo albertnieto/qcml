@@ -31,9 +31,8 @@ from qcml.algorithms.common import (
 from qcml.backends import Backend
 from qcml.backends.base import (
     Objective,
-    _array_module,
+    WeightedForm,
     _one_set,
-    expectation_of_state,
     shift_gradient,
 )
 from qcml.circuits import Circuit
@@ -64,7 +63,7 @@ def vqd(
     k: int = 2,
     *,
     beta: float | None = None,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
     method: str | None = None,
     n_starts: int = 3,
     seed: int = 0,
@@ -157,15 +156,8 @@ def vqd(
 
 def _exact(backend, ansatz, hamiltonian, beta, found) -> Objective:
     """Energy plus penalties, from state vectors."""
-
-    def penalised(state):
-        xp = _array_module(state)
-        total = expectation_of_state(state, hamiltonian, hamiltonian.n_qubits)
-        for other in found:
-            total = total + beta * xp.abs(xp.vdot(other, state)) ** 2
-        return total
-
-    return backend.objective(ansatz, penalised)
+    penalties = [(beta, other) for other in found]
+    return backend.objective(ansatz, WeightedForm(list(hamiltonian), penalties))
 
 
 def _measured(

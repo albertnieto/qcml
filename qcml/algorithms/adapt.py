@@ -91,7 +91,7 @@ def adapt_vqe(
     pool: Sequence[str] | None = None,
     *,
     initial: Circuit | None = None,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
     gradient_tol: float = 1e-3,
     max_operators: int = 30,
     method: str = "L-BFGS-B",

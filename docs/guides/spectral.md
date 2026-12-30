@@ -89,7 +89,7 @@ cos_circuit = qsvt_circuit(encoding, qsp_phases(approximate(np.cos, 12)))
 sin_circuit = qsvt_circuit(encoding, qsp_phases(approximate(np.sin, 13)))
 
 # Start in |00>: the first four amplitudes are those with all extra qubits 0.
-backend = get_backend("pennylane")
+backend = get_backend()
 cos_part = np.asarray(backend.state(cos_circuit))[:4]
 sin_part = np.asarray(backend.state(sin_circuit))[:4]
 evolved = (cos_part - 1j * sin_part) / 0.9

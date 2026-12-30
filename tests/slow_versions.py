@@ -44,6 +44,20 @@ def apply_channels(rho, channels):
     return tensor.reshape(rho.shape)
 
 
+def apply_matrix(state, matrix, qubits, n: int) -> np.ndarray:
+    """A small matrix on some qubits of a state vector; qubit 0 is the first bit."""
+    k = len(qubits)
+    out = np.zeros(2**n, dtype=complex)
+    places = [n - 1 - q for q in qubits]
+    for i in range(2**n):
+        row = sum(((i >> p) & 1) << (k - 1 - j) for j, p in enumerate(places))
+        rest = i & ~sum(1 << p for p in places)
+        for column in range(2**k):
+            put = sum(((column >> (k - 1 - j)) & 1) << p for j, p in enumerate(places))
+            out[i] += matrix[row, column] * state[rest | put]
+    return out
+
+
 def union_find(edges, around, first_boundary, defects, erased) -> list[int]:
     """Algorithm 1 of Delfosse and Nickerson with weighted growth, then peeling."""
     parent = list(range(len(around)))

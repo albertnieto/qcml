@@ -171,3 +171,29 @@ def test_the_neural_network_takes_an_encoding():
 def test_what_an_encoding_refuses(call, message):
     with pytest.raises(ValueError, match=message):
         call()
+
+
+@pytest.mark.parametrize("encoding", ENCODINGS, ids=repr)
+def test_slopes_of_the_angles_match_jax(encoding):
+    """The encodings of qcml find them without JAX, encodings of users with it."""
+
+    class Own(type(encoding)):
+        def gates(self, x):
+            return super().gates(x)
+
+    own = Own.__new__(Own)
+    vars(own).update(vars(encoding))
+    for x in X:
+        np.testing.assert_allclose(encoding.angles(x), own.angles(x), atol=1e-15)
+        np.testing.assert_allclose(
+            encoding.angle_jacobian(x), own.angle_jacobian(x), rtol=1e-14
+        )
+
+
+@pytest.mark.parametrize("edge", [1.0, -1.0])
+def test_no_slope_where_arccos_ends(edge):
+    with pytest.raises(ValueError, match="no derivative"):
+        ChebyshevEncoding().angle_jacobian([edge])
+    assert np.isfinite(
+        ChebyshevEncoding().angle_jacobian([np.nextafter(edge, 0)])
+    ).all()

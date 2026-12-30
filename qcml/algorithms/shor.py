@@ -113,7 +113,7 @@ def order_finding(
     n_bits: int | None = None,
     shots: int = 10,
     seed: int = 0,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
 ) -> OrderResult:
     """Run Shor's order finding on a simulator.
 
@@ -217,7 +217,7 @@ def factor(
     attempts: int = 10,
     shots: int = 10,
     seed: int = 0,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
 ) -> tuple[int, int]:
     """Two factors of ``n``, with Shor's algorithm.
 

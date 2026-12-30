@@ -24,8 +24,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
-import jax
-import jax.numpy as jnp
 import numpy as np
 
 from qcml.algorithms.common import as_backend
@@ -48,7 +46,7 @@ def expressibility(
     n_pairs: int = 5000,
     bins: int = 75,
     seed: int = 0,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
 ) -> float:
     r"""How close the states of a circuit are to random states (Sec. II A).
 
@@ -121,7 +119,7 @@ def entangling_capability(
     circuit: Circuit,
     n_samples: int = 5000,
     seed: int = 0,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
 ) -> float:
     """Average :func:`meyer_wallach` over random parameters (Eq. 21).
 
@@ -183,7 +181,7 @@ def gradient_variance(
     parameter: int = 0,
     n_samples: int = 200,
     seed: int = 0,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
 ) -> tuple[float, float]:
     """Mean and variance of one gradient component at random points.
 
@@ -260,6 +258,9 @@ def fisher_information(probabilities: Callable, params, inputs) -> np.ndarray:
         raise ValueError("params must have shape (n_params,) or (n_sets, n_params)")
     if inputs.ndim != 2 or len(inputs) == 0:
         raise ValueError("inputs must have shape (N, n_features)")
+    import jax
+    import jax.numpy as jnp
+
     jax.config.update("jax_enable_x64", True)
 
     def one(theta, x):

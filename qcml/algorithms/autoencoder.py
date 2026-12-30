@@ -239,7 +239,7 @@ class QuantumAutoencoder(BaseEstimator):
         n_latent: int = 1,
         model: str = "B",
         max_iterations: int = 200,
-        backend: str | Backend = "pennylane",
+        backend: str | Backend = "qcml",
         random_state: int | None = 0,
     ) -> None:
         self.n_latent = n_latent

@@ -238,7 +238,7 @@ observable = [("ZZ", 1.0)]
 
 copy = fourier_surrogate(circuit, observable)
 X = np.random.default_rng(0).uniform(0, 2 * np.pi, (20, 2))
-quantum = get_backend("pennylane").expectation(circuit, observable, X)
+quantum = get_backend().expectation(circuit, observable, X)
 print(np.abs(copy.predict(X) - quantum).max())  # close to 0: an exact copy
 
 # learn from data with a random part of the frequencies

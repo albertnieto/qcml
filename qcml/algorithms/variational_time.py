@@ -116,7 +116,7 @@ def variational_imaginary_time(
     time: float,
     steps: int = 100,
     *,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
     rcond: float = 1e-6,
 ) -> EvolutionResult:
     """Follow ``exp(-time H) |psi>`` (normalized) with a parameterized circuit.
@@ -149,7 +149,7 @@ def variational_real_time(
     time: float,
     steps: int = 100,
     *,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
     rcond: float = 1e-6,
 ) -> EvolutionResult:
     """Follow ``exp(-i time H) |psi>`` with a parameterized circuit.

@@ -18,8 +18,8 @@
 qcml helps you answer one question fairly: **does a quantum model beat a
 classical one on this dataset?** It gives you, in one package:
 
-- **Circuits** — describe a circuit once and run it with PennyLane, Qiskit,
-  Cirq, QuTiP or Qulacs;
+- **Circuits** — describe a circuit once and run it with qcml's own fast
+  simulator, PennyLane, Qiskit, Cirq, QuTiP or Qulacs;
   read and write OpenQASM 3
   ([guide](https://albertnieto.github.io/qcml/guides/circuits/)).
 - **Real quantum computers** — send the same circuits, kernels and models to IBM
@@ -177,7 +177,7 @@ from qcml.circuits import Circuit
 
 bell = Circuit(2, [("h", (0,)), ("cx", (0, 1))])
 
-backend = get_backend("pennylane")
+backend = get_backend()
 backend.probabilities(bell)  # array([0.5, 0. , 0. , 0.5])
 backend.sample(bell, shots=10, seed=7)  # only 00 and 11, one row per shot
 ```
@@ -190,7 +190,7 @@ backend.sample(bell, shots=10, seed=7)  # only 00 and 11, one row per shot
 | `qcml.models` | Quantum classifiers: circuit-centric, data re-uploading, dressed quantum circuit, IQP (kernel and variational), projected quantum kernel, quantum Boltzmann machine, quantum kitchen sinks, quantum metric learning, quanvolutional and convolutional networks, separable models, tree tensor network, vanilla QNN, WeiNet, ansatz embedding kernel. Classical baselines: SVC, linear SVC, perceptron, kernel perceptron, MLP, kernel MLP. |
 | `qcml.bench` | `GridSearch`, `ParameterGrid`, `ModelEvaluator`, ready-made kernel grids and checkpoint helpers. |
 | `qcml.data` | Synthetic dataset generators and a CSV loader. |
-| `qcml.circuits`, `qcml.backends` | Circuits described once and simulated with PennyLane, Qiskit, Cirq, QuTiP or Qulacs. |
+| `qcml.circuits`, `qcml.backends` | Circuits described once and simulated with qcml's own simulator, PennyLane, Qiskit, Cirq, QuTiP or Qulacs. |
 | `qcml.utils` | Gram-matrix computation, kernel feature maps, logging and plotting helpers. |
 
 ## Status

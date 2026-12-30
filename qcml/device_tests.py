@@ -311,7 +311,7 @@ def cross_entropy_benchmarking(
     depth: int,
     circuits: int = 20,
     seed: int = 0,
-    backend: str = "pennylane",
+    backend: str = "qcml",
 ) -> XEBResult:
     """The linear cross-entropy benchmark on random circuits.
 
@@ -384,7 +384,7 @@ def quantum_volume(
     circuits: int = 100,
     shots: int = 1024,
     seed: int = 0,
-    backend: str = "pennylane",
+    backend: str = "qcml",
 ) -> QuantumVolumeResult:
     """Whether a device passes the quantum volume test on ``n_qubits`` qubits.
 

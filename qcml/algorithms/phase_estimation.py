@@ -174,7 +174,7 @@ def phase_estimation(
     state_preparation: Circuit | None = None,
     *,
     iterative: bool = False,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
     noise: NoiseModel | None = None,
     shots: int | None = None,
     seed: int = 0,

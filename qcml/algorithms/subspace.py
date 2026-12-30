@@ -164,7 +164,7 @@ def quantum_krylov(
     threshold: float | None = None,
     shots: int | None = None,
     seed: int = 0,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
 ) -> SubspaceResult:
     r"""Energy levels in the space of ``exp(-i H n dt) |phi>``, ``n = 0 .. n_steps``.
 
@@ -293,7 +293,7 @@ def subspace_expansion(
     threshold: float | None = None,
     shots: int | None = None,
     seed: int = 0,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
 ) -> SubspaceResult:
     r"""Ground and excited states around a prepared state.
 
@@ -396,7 +396,7 @@ def qsci(
     n_electrons: int | None = None,
     spin: float | None = None,
     seed: int = 0,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
 ) -> QSCIResult:
     r"""Quantum-selected configuration interaction.
 

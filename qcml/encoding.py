@@ -24,7 +24,8 @@ define only :meth:`Encoding.gates`; from it you get
 
 The derivatives use that every rotation :math:`R(\theta) = e^{-i\theta P/2}`
 obeys :math:`\partial_\theta R(\theta) = \tfrac12 R(\theta + \pi)`, together
-with the chain rule for the angles (from JAX).
+with the chain rule for the angles. The slopes of the angles of your own encodings
+come from JAX; the encodings in this file do not need it.
 
 Example:
     >>> import numpy as np
@@ -41,10 +42,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-import pennylane as qml
 
 from qcml.backends import get_backend
 from qcml.circuits import Circuit, Parameter
@@ -57,26 +55,41 @@ __all__ = [
     "IQPEncoding",
 ]
 
-jax.config.update("jax_enable_x64", True)
-
+# Names in qcml and in PennyLane.
 _ROTATIONS = {
-    "rx": qml.RX,
-    "ry": qml.RY,
-    "rz": qml.RZ,
-    "rxx": qml.IsingXX,
-    "ryy": qml.IsingYY,
-    "rzz": qml.IsingZZ,
-    "pauli_rot": qml.PauliRot,
+    "rx": "RX",
+    "ry": "RY",
+    "rz": "RZ",
+    "rxx": "IsingXX",
+    "ryy": "IsingYY",
+    "rzz": "IsingZZ",
+    "pauli_rot": "PauliRot",
 }
 _FIXED = {
-    "h": qml.Hadamard,
-    "x": qml.PauliX,
-    "y": qml.PauliY,
-    "z": qml.PauliZ,
-    "cx": qml.CNOT,
-    "cz": qml.CZ,
-    "swap": qml.SWAP,
+    "h": "Hadamard",
+    "x": "PauliX",
+    "y": "PauliY",
+    "z": "PauliZ",
+    "cx": "CNOT",
+    "cz": "CZ",
+    "swap": "SWAP",
 }
+_TINY = 1e-30
+
+
+def _jax():
+    """JAX with 64-bit numbers."""
+    import jax
+
+    jax.config.update("jax_enable_x64", True)
+    return jax
+
+
+def _arccos(value):
+    if isinstance(value, (np.ndarray, np.generic)):
+        with np.errstate(invalid="ignore"):  # not a number outside [-1, 1]
+            return np.arccos(value)
+    return _jax().numpy.arccos(value)
 
 
 class Encoding(ABC):
@@ -117,6 +130,20 @@ class Encoding(ABC):
         return gates
 
     @property
+    def _plain(self) -> bool:
+        """Whether :meth:`gates` is one of this file, which works on NumPy arrays."""
+        return type(self).gates.__module__ == __name__
+
+    def _given(self, x):
+        """``x`` as :meth:`gates` gets it: a JAX array for encodings of users."""
+        if not self._plain:
+            try:
+                return _jax().numpy.asarray(x, dtype=float)
+            except ModuleNotFoundError:
+                pass
+        return np.asarray(x, dtype=float)
+
+    @property
     def __name__(self) -> str:
         return type(self).__name__
 
@@ -125,7 +152,9 @@ class Encoding(ABC):
     def template(self, n_features: int) -> Circuit:
         """The circuit with a :class:`~qcml.circuits.Parameter` for each angle."""
         gates, index = [], 0
-        for name, qubits, *values in self._checked_gates(jnp.zeros(n_features)):
+        for name, qubits, *values in self._checked_gates(
+            self._given(np.zeros(n_features))
+        ):
             if name in _ROTATIONS:
                 gates.append((name, qubits, Parameter(index), *values[1:]))
                 index += 1
@@ -133,18 +162,30 @@ class Encoding(ABC):
                 gates.append((name, qubits))
         return Circuit(self.n_qubits(n_features), gates)
 
-    def _angle_function(self, x):
-        values = [g[2] for g in self._checked_gates(x) if g[0] in _ROTATIONS]
-        return jnp.stack([jnp.asarray(v, dtype=float) for v in values])
+    def _angle_values(self, x) -> list:
+        return [g[2] for g in self._checked_gates(x) if g[0] in _ROTATIONS]
 
     def angles(self, x) -> np.ndarray:
         """The rotation angles for ``x``, in the order of :meth:`template`."""
-        return np.asarray(self._angle_function(jnp.asarray(x, dtype=float)))
+        return np.array(self._angle_values(self._given(x)), dtype=float)
 
     def angle_jacobian(self, x) -> np.ndarray:
         """How each angle changes with each feature, ``(n_angles, n_features)``."""
-        jacobian = jax.jacfwd(self._angle_function)(jnp.asarray(x, dtype=float))
-        jacobian = np.asarray(jacobian)
+        if self._plain:
+            # f(x + ih) = f(x) + ih f'(x): exact to rounding for a tiny h.
+            moved = np.asarray(x, dtype=float) + 1j * _TINY * np.eye(len(x))
+            slopes = np.array([self._angle_values(row) for row in moved]).imag / _TINY
+            # Beyond this, the slope is infinite: 1e8 is the largest that numbers
+            # just below 1 can give for arccos.
+            jacobian = np.where(np.abs(slopes) < 1e10, slopes, np.inf).T
+        else:
+            jax = _jax()
+
+            def angles(x):
+                values = self._angle_values(x)
+                return jax.numpy.stack([jax.numpy.asarray(v, float) for v in values])
+
+            jacobian = np.asarray(jax.jacfwd(angles)(self._given(x)))
         if not np.isfinite(jacobian).all():
             raise ValueError(f"the angles have no derivative at x = {np.asarray(x)}")
         return jacobian
@@ -159,15 +200,17 @@ class Encoding(ABC):
 
     def apply(self, x, wires: Sequence | None = None) -> None:
         """Apply the gates inside a PennyLane circuit; ``x`` may be a JAX value."""
+        import pennylane as qml
+
         wires = list(range(self.n_qubits(len(x)))) if wires is None else list(wires)
         for name, qubits, *values in self._checked_gates(x):
             targets = [wires[q] for q in qubits]
             if name == "pauli_rot":
                 qml.PauliRot(values[0], values[1], wires=targets)
             elif name in _ROTATIONS:
-                _ROTATIONS[name](values[0], wires=targets)
+                getattr(qml, _ROTATIONS[name])(values[0], wires=targets)
             else:
-                _FIXED[name](wires=targets)
+                getattr(qml, _FIXED[name])(wires=targets)
 
     def state_derivative(self, x, backend=None) -> np.ndarray:
         r""":math:`\partial\psi(x)/\partial x_i`, shape ``(n_features, 2**n)``.
@@ -242,9 +285,9 @@ class Encoding(ABC):
 
 
 def _backend(backend):
-    """A backend object from a name, an object or ``None`` (PennyLane)."""
+    """A backend object from a name, an object or ``None`` (qcml's own)."""
     if backend is None or isinstance(backend, str):
-        return get_backend(backend or "pennylane")
+        return get_backend(backend or "qcml")
     return backend
 
 
@@ -317,7 +360,7 @@ class ChebyshevEncoding(_Repeated):
         for layer in range(self.layers):
             if layer:
                 out += [("cx", (q, q + 1)) for q in range(n - 1)]
-            out += [("ry", (q,), (q // d + 1) * jnp.arccos(x[q % d])) for q in range(n)]
+            out += [("ry", (q,), (q // d + 1) * _arccos(x[q % d])) for q in range(n)]
         return out
 
 

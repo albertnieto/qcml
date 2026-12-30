@@ -58,7 +58,7 @@ def ssvqe(
     k: int = 2,
     *,
     weights: Sequence[float] | None = None,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
     method: str | None = None,
     n_starts: int = 3,
     seed: int = 0,

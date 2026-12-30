@@ -71,7 +71,7 @@ def metric_tensor(
     params,
     *,
     approximation: str | None = None,
-    backend: str | Backend = "pennylane",
+    backend: str | Backend = "qcml",
 ) -> np.ndarray:
     """The Fubini-Study metric of the state a circuit prepares.
 

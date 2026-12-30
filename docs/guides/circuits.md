@@ -39,7 +39,7 @@ assert same == circuit
 ```python
 from qcml.backends import get_backend
 
-backend = get_backend("pennylane")  # or "qiskit", "cirq", "qutip", "qulacs"
+backend = get_backend()  # qcml's own; or "pennylane", "qiskit", "cirq", ...
 
 state = backend.state(circuit, [0.3])
 probabilities = backend.probabilities(circuit, [0.3], qubits=[0])
@@ -66,7 +66,9 @@ many = backend.state(circuit, np.array([[0.1], [0.2], [0.3]]))
 assert many.shape == (3, 4)
 ```
 
-PennyLane comes with qcml. The other backends are extra installs:
+`"qcml"`, the default, is the simulator inside qcml. It is written in Rust and needs
+no other library. `"pennylane"` is installed with qcml too. The others are extra
+installs:
 
 | Name | Library | Install |
 | --- | --- | --- |
@@ -75,8 +77,10 @@ PennyLane comes with qcml. The other backends are extra installs:
 | `"qutip"` | QuTiP, a physics library | `pip install "qcml[qutip]"` |
 | `"qulacs"` | Qulacs, a fast simulator | `pip install "qcml[qulacs]"` |
 
-All give the same numbers. Only PennyLane computes gradients directly; with the
-others, qcml uses the parameter-shift rule (two extra runs per angle).
+All give the same numbers. qcml's own simulator finds all gradients by going
+backwards through the circuit once (the *adjoint method*), and PennyLane gets them
+from JAX. With the others, qcml uses the parameter-shift rule (two extra runs per
+angle).
 
 ## Your own backend
 
@@ -97,8 +101,8 @@ class MyBackend(Backend):
     name = "mine"
 
     def state(self, circuit, params=None):
-        # Your simulator goes here; this example just asks PennyLane.
-        return get_backend("pennylane").state(circuit, params)
+        # Your simulator goes here; this example just asks qcml's.
+        return get_backend().state(circuit, params)
 
 
 register_backend("mine", MyBackend)
@@ -181,16 +185,25 @@ pairs `(kraus, qubits)`.
 
 ## Training with gradients
 
-The PennyLane backend works inside JAX, so you can compile it and ask for
-gradients (how the result changes when a value changes):
+A gradient says how the result changes when a value changes:
+
+```python
+objective = get_backend().expectation_objective(circuit, [("ZZ", 1.0)])
+value, slopes = objective.value_and_grad([0.3])
+```
+
+The PennyLane backend also works inside JAX. Use it when the circuit is one part of a
+larger JAX calculation:
 
 ```python
 import jax
 import jax.numpy as jnp
 
+in_jax = get_backend("pennylane")
+
 
 def loss(params):
-    return backend.expectation(circuit, [("ZZ", 1.0)], params)
+    return in_jax.expectation(circuit, [("ZZ", 1.0)], params)
 
 
 value, gradient = jax.jit(jax.value_and_grad(loss))(jnp.array([0.3]))

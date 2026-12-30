@@ -45,18 +45,13 @@ from __future__ import annotations
 import warnings
 from collections.abc import Callable, Sequence
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-import pennylane as qml
 from scipy.optimize import least_squares, minimize
 from sklearn.exceptions import ConvergenceWarning
 
 from qcml.encoding import ChebyshevEncoding, Encoding
 
 __all__ = ["CircuitODESolver", "KernelODESolver"]
-
-jax.config.update("jax_enable_x64", True)
 
 _EDGE = 0.9
 
@@ -214,6 +209,11 @@ class CircuitODESolver(_Solver):
             f0: ``f(x0)``, or ``[f(x0), f'(x0)]`` for a second-order equation.
             points: Where the equation should hold.
         """
+        import jax
+        import jax.numpy as jnp
+        import pennylane as qml
+
+        jax.config.update("jax_enable_x64", True)
         points = self._set_interval(x0, points)
         initial = np.atleast_1d(np.asarray(f0, dtype=float))
         order = len(initial)
@@ -285,9 +285,9 @@ class CircuitODESolver(_Solver):
     def predict(self, x) -> np.ndarray:
         """The solution at ``x``."""
         x = self._inside(x)
-        return np.asarray(self._value_(self.params_, jnp.asarray(x)))
+        return np.asarray(self._value_(self.params_, x))
 
     def derivative(self, x) -> np.ndarray:
         """The slope of the solution at ``x``."""
         x = self._inside(x)
-        return np.asarray(self._slope_(self.params_, jnp.asarray(x)))
+        return np.asarray(self._slope_(self.params_, x))

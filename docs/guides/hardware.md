@@ -98,7 +98,7 @@ mostly falls to `0`; `t2` is the time in which a superposition is mostly lost.
 from qcml.backends import get_backend
 from qcml.noise import NoiseModel
 
-backend = get_backend("pennylane")
+backend = get_backend()
 waiting = Circuit(1, [("x", (0,)), ("delay", (0,), 20e-6)])  # seconds
 print(backend.probabilities(waiting, noise=NoiseModel(t1=50e-6, t2=30e-6)))
 ```

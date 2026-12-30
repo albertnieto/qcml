@@ -192,6 +192,25 @@ def expectation_of_state(state, observable: Sequence[tuple[str, float]], n_qubit
     return total
 
 
+class WeightedForm(NamedTuple):
+    """An observable plus weighted overlaps with fixed states, as a function of a state.
+
+    Its value is ``<state| O |state> + sum w |<other|state>|^2``. Backends with their
+    own gradients recognise it in :meth:`Backend.objective`; the others call it.
+    """
+
+    observable: list
+    overlaps: list = []  # (weight, state)
+
+    def __call__(self, state):
+        n = round(np.log2(state.shape[-1]))
+        xp = _array_module(state)
+        total = expectation_of_state(state, self.observable, n)
+        for weight, other in self.overlaps:
+            total = total + weight * xp.abs(xp.vdot(other, state)) ** 2
+        return total
+
+
 def _check_weighted(circuit: Circuit, params, measured, weights, wanted) -> tuple:
     """The input of :meth:`Backend.weighted_gradient` as arrays and a set."""
     _refuse_trained_blocks(circuit)
@@ -494,11 +513,7 @@ class Backend(ABC):
         n = circuit.n_qubits
         _check_words(observable, n)
         if noise is None and shots is None and not circuit.is_dynamic:
-
-            def energy(state):
-                return expectation_of_state(state, observable, n)
-
-            return self.objective(circuit, energy)
+            return self.objective(circuit, WeightedForm(observable))
 
         def measure(bound: Circuit) -> float:
             return float(self.expectation(bound, observable, None, noise, shots, seed))
