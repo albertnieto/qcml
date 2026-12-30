@@ -245,7 +245,11 @@ def test_kitchen_sinks_draw_the_same_samples_as_with_pennylane():
 
 
 def test_models_on_another_pennylane_device():
-    pytest.importorskip("pennylane_lightning")
+    qml = pytest.importorskip("pennylane")
+    try:  # the package installs without its binaries where none are published (Intel Macs)
+        qml.device("lightning.qubit", wires=1)
+    except (ImportError, qml.exceptions.DeviceError) as error:
+        pytest.skip(f"lightning.qubit cannot be used here: {error}")
     X, y = _data(8, 2)
     settings = {"dev_type": "lightning.qubit"}
     kernels = [

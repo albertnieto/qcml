@@ -37,6 +37,9 @@ from qcml.models import QuantumKernelRidge, QuantumNeuralNetworkRegressor, SVCCu
 class Mixed(Encoding):
     """Uses the other rotations, with angles that are not linear in x."""
 
+    def __repr__(self):  # a test name with a memory address differs between processes
+        return "Mixed()"
+
     def gates(self, x):
         return [
             ("h", (0,)),
@@ -58,6 +61,8 @@ ENCODINGS = [
     HardwareEfficientEncoding(),
     Mixed(),
 ]
+jax.config.update("jax_enable_x64", True)  # the values are compared to 1e-12
+
 X = np.array([[0.3, -0.5], [0.7, 0.2], [-0.1, 0.9]])
 OBSERVABLE = [("Z", 1.0), ("X", 0.5)]
 
@@ -117,7 +122,7 @@ def test_apply_gives_the_same_state_in_pennylane(encoding):
         (AngleEncoding(), quantum_kernels.angle_embedding_kernel),
         (IQPEncoding(), quantum_kernels.iqp_embedding_kernel),
     ],
-    ids=repr,
+    ids=["angle", "iqp"],
 )
 def test_same_values_as_the_built_in_kernels(encoding, kernel):
     np.testing.assert_allclose(
