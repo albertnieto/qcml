@@ -31,6 +31,7 @@ from __future__ import annotations
 import operator
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 import numpy as np
@@ -394,7 +395,7 @@ class Circuit:
     def __hash__(self) -> int:
         return hash((self.n_qubits, tuple(gate[:2] for gate in self.gates)))
 
-    @property
+    @cached_property
     def is_dynamic(self) -> bool:
         """Whether the circuit measures, resets or depends on a result."""
         return any(gate[0] in DYNAMIC for gate in self.gates)
@@ -420,7 +421,7 @@ class Circuit:
                 "density_matrix, probabilities or expectation"
             )
 
-    @property
+    @cached_property
     def n_params(self) -> int:
         """How many values the circuit needs to run."""
         indices = [

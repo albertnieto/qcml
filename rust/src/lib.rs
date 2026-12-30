@@ -22,6 +22,7 @@ mod decoder;
 mod density;
 mod gates;
 mod perceptron;
+mod random;
 mod state;
 mod tableau;
 mod words;
@@ -34,6 +35,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(decoder::union_find, m)?)?;
     m.add_function(wrap_pyfunction!(perceptron::kernel_perceptron, m)?)?;
     m.add_function(wrap_pyfunction!(perceptron::perceptron, m)?)?;
+    m.add_function(wrap_pyfunction!(random::threefry, m)?)?;
     m.add_function(wrap_pyfunction!(state::states, m)?)?;
     m.add_function(wrap_pyfunction!(state::slopes, m)?)?;
     m.add_function(wrap_pyfunction!(words::add_words, m)?)?;

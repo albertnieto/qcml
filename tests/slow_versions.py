@@ -238,3 +238,22 @@ def kernel_perceptron(K, y, passes: int) -> np.ndarray:
             if y[i] * np.sum(K[:, i] * alpha * y) <= 0:
                 alpha[i] += 1
     return alpha
+
+
+def threefry(first, second, count):
+    """See ``rust/src/random.rs``."""
+    key = np.array([first, second], dtype=np.uint32)
+    counters = np.arange(count, dtype=np.uint64)
+    keys = (key[0], key[1], key[0] ^ key[1] ^ np.uint32(0x1BD11BDA))
+    a = (counters >> np.uint64(32)).astype(np.uint32) + keys[0]
+    b = (counters & np.uint64(0xFFFFFFFF)).astype(np.uint32) + keys[1]
+    rotations = (13, 15, 26, 6, 17, 29, 16, 24)
+    for step in range(20):
+        turn = np.uint32(rotations[step % 8])
+        a = a + b
+        b = ((b << turn) | (b >> (np.uint32(32) - turn))) ^ a
+        if step % 4 == 3:
+            count = step // 4 + 1
+            a = a + keys[count % 3]
+            b = b + keys[(count + 1) % 3] + np.uint32(count)
+    return np.stack([a, b], axis=1)

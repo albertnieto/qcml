@@ -413,8 +413,16 @@ spent inside Rust. The rest is Python and NumPy, which prepare the arrays.
 So on small circuits, which most models and kernels use, the preparation costs more than
 the simulation.
 
-- [ ] Measure the whole flow, not only one run: a kernel matrix, a VQE and a trained model,
-      with the share of Python, NumPy, SciPy, scikit-learn and Rust in each.
+- [x] Measure the whole flow (2026-12-30, one processor, with `cProfile`, which makes the
+      share of Python look larger than it is). Part of the time inside Rust: kernel matrix
+      of 200 points 9 % (4 qubits) to 97 % (projected, 12 qubits); VQE 8 % (4 qubits) to
+      81 % (12); `VanillaQNN` 38 % (4) to 72 % (8). NumPy: 2 to 20 %.
+- [x] The random bits for the batches (`utils/random.py`) in Rust, and the number of
+      parameters of a circuit counted once.
+- [ ] Still to do for that step: a test in `tests/test_native.py` that compares
+      `_native.threefry` with `tests/slow_versions.py`, all other tests (only
+      `tests/utils/test_random.py` and the timed tasks ran), a line in the changelog, and
+      times on a quiet machine: other programs were running during the measurement.
 - [ ] Prepare a circuit once and keep it: the list of gates becomes a Rust object, and a run
       only sends the new parameters.
 - [ ] Move whole loops to Rust where the measurement says so: the kernel matrix (states
