@@ -448,3 +448,5 @@ the simulation.
 - [x] `models/generative.py` (the restricted Boltzmann machine and `DeepEBM`) without JAX.
 - [x] `pip install qcml` without JAX, Flax, Optax and PennyLane, which are extras now, with
       a clear message where they are needed (`qcml/_extras.py`).
+- [ ] A compiled file for Macs with an Intel chip. JAX has none, which was the reason not
+      to make one; it no longer matters. Costs one more machine in every CI run.

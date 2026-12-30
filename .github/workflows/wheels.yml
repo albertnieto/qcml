@@ -1,6 +1,6 @@
 name: Wheels
 
-# Compiles qcml for every system that JAX supports, and tries each file.
+# Compiles qcml for Linux, macOS with an Apple chip and Windows, and tries each file.
 # Called by ci.yml and release.yml.
 
 on:
@@ -36,7 +36,7 @@ jobs:
           VIRTUAL_ENV=clean uv pip install dist/*.whl "pytest>=8.0"
           mkdir apart && cp -r tests apart/tests && cd apart
           VIRTUAL_ENV=../clean uv run --no-project --active python -c "import qcml, qcml.kernels, qcml.bench, qcml.models, qcml.circuits, qcml.backends; print(qcml.__version__, qcml.__file__)"
-          VIRTUAL_ENV=../clean uv run --no-project --active python -m pytest -q tests/test_native.py
+          VIRTUAL_ENV=../clean uv run --no-project --active python -m pytest -q tests/test_native.py tests/test_small_install.py
       - uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.runner }}
