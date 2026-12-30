@@ -15,14 +15,17 @@
 """Classical and quantum kernel functions.
 
 Classical kernels accept a ``backend`` argument (``"numpy"``, ``"jax"`` or
-``"torch"``). Quantum kernels are built with PennyLane and are imported lazily,
-so ``import qcml.kernels`` stays fast when only classical kernels are needed.
+``"torch"``). Quantum kernels are imported lazily, so ``import qcml.kernels`` stays fast
+when only classical kernels are needed. Kernels from your own PennyLane circuit need
+``pip install "qcml[pennylane]"``.
 """
 
 from __future__ import annotations
 
 import importlib
 from typing import Any
+
+from qcml._extras import needed_for
 
 from .analysis import (
     KernelConcentrationWarning,
@@ -145,7 +148,8 @@ def __getattr__(name: str) -> Any:
         module = importlib.import_module(".quantum_kernels", __name__)
         return getattr(module, name)
     if name in _CUSTOM_KERNELS:
-        module = importlib.import_module(".custom", __name__)
+        with needed_for(f"qcml.kernels.{name}", "pennylane"):
+            module = importlib.import_module(".custom", __name__)
         return getattr(module, name)
     if name in _QISKIT_KERNELS:
         module = importlib.import_module(".qiskit_kernels", __name__)

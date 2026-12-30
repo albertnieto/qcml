@@ -21,7 +21,7 @@ from qcml.kernels import (
     projected_quantum_kernel,
     separable_kernel,
 )
-from qcml.kernels.classical.jax import (
+from qcml.kernels.classical import (
     anova_kernel,
     chi_squared_kernel,
     gaussian_kernel,

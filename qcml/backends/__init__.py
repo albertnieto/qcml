@@ -134,8 +134,8 @@ def get_backend(name: str = "qcml") -> Backend:
     Args:
         name: ``"qcml"`` (default), the simulator that comes with qcml;
             ``"pennylane"``, which also works inside ``jax.jit`` and ``jax.grad``;
-            ``"qiskit"``, ``"cirq"``, ``"qutip"`` or ``"qulacs"`` (each needs
-            ``qcml[<name>]``); or one added with :func:`register_backend` or by an
+            ``"qiskit"``, ``"cirq"``, ``"qutip"`` or ``"qulacs"`` (each, also
+            ``"pennylane"``, needs ``qcml[<name>]``); or one added with :func:`register_backend` or by an
             installed package.
 
     Raises:
@@ -154,7 +154,7 @@ def get_backend(name: str = "qcml") -> Backend:
     try:
         module = import_module(f"{__name__}.{_FILES.get(name, name)}")
     except ImportError as error:
-        if name in ("qcml", "pennylane"):
+        if name == "qcml":
             raise
         raise ImportError(
             f"the {name} backend needs its library: "

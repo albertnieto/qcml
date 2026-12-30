@@ -60,6 +60,8 @@ systems that JAX supports). Optional features are installed with
 
 | Extra | Adds | Install |
 | --- | --- | --- |
+| `jax` | JAX arrays in kernels, and the neural networks in `qcml.models` (JAX, Flax) | `pip install "qcml[jax]"` |
+| `pennylane` | PennyLane backend, kernels from PennyLane circuits | `pip install "qcml[pennylane]"` |
 | `torch` | PyTorch backend for kernels and the simulator | `pip install "qcml[torch]"` |
 | `nn` | Hybrid and quantum image networks, `qcml.nn` (PyTorch, schedulefree) | `pip install "qcml[nn]"` |
 | `viz` | Plotting helpers (matplotlib, seaborn) | `pip install "qcml[viz]"` |

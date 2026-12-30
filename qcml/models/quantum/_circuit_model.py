@@ -28,6 +28,7 @@ import numpy as np
 from scipy.special import expit
 from sklearn.preprocessing import MinMaxScaler
 
+from qcml._extras import needed_for
 from qcml.backends import get_backend
 from qcml.backends.base import circuit_backend
 from qcml.backends.builtin import QcmlBackend, Trainable
@@ -392,11 +393,12 @@ class _Compiled:
     """The measured means of a circuit, from PennyLane and JAX."""
 
     def __init__(self, model: CircuitModel, circuit: Circuit, words: list[str]) -> None:
-        import jax
-        import jax.numpy as jnp
-        import pennylane as qml
+        with needed_for("this way to run a model", "pennylane"):
+            import jax
+            import jax.numpy as jnp
+            import pennylane as qml
 
-        from qcml.backends.pennylane import _apply
+            from qcml.backends.pennylane import _apply
 
         jax.config.update("jax_enable_x64", True)
         device = qml.device(model.dev_type, wires=circuit.n_qubits)

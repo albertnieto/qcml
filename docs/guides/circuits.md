@@ -67,11 +67,11 @@ assert many.shape == (3, 4)
 ```
 
 `"qcml"`, the default, is the simulator inside qcml. It is written in Rust and needs
-no other library. `"pennylane"` is installed with qcml too. The others are extra
-installs:
+no other library. The others are extra installs:
 
 | Name | Library | Install |
 | --- | --- | --- |
+| `"pennylane"` | PennyLane (also inside `jax.jit` and `jax.grad`) | `pip install "qcml[pennylane]"` |
 | `"qiskit"` | Qiskit (IBM) | `pip install "qcml[qiskit]"` |
 | `"cirq"` | Cirq (Google) | `pip install "qcml[cirq]"` |
 | `"qutip"` | QuTiP, a physics library | `pip install "qcml[qutip]"` |

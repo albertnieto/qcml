@@ -13,6 +13,8 @@ in square brackets:
 
 | Extra | Adds | Install |
 | --- | --- | --- |
+| `jax` | JAX arrays in kernels, and the neural networks in `qcml.models` (JAX, Flax) | `pip install "qcml[jax]"` |
+| `pennylane` | PennyLane backend, kernels from PennyLane circuits | `pip install "qcml[pennylane]"` |
 | `torch` | PyTorch backend for kernels and the simulator | `pip install "qcml[torch]"` |
 | `viz` | Plotting helpers (matplotlib, seaborn) | `pip install "qcml[viz]"` |
 | `datasets` | Image datasets (MNIST, EuroSAT, DeepSat) | `pip install "qcml[datasets]"` |

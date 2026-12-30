@@ -24,6 +24,7 @@ from sklearn.neural_network import MLPClassifier as MLP
 from sklearn.svm import SVC as SVC_base
 from sklearn.svm import LinearSVC as LinearSVC_base
 
+from qcml._extras import needed_for
 from qcml._validation import check_parameters
 from qcml.models.classical.kernel_perceptron import (
     KernelPerceptron as KernelPerceptron_base,
@@ -126,8 +127,8 @@ __all__ = [
 ]
 
 
-# The models that JAX trains are loaded when they are first used, because JAX, Flax and
-# PennyLane take seconds to load.
+# The neural networks are loaded when they are first used: they need JAX and Flax, which
+# take seconds to load and are an extra (`qcml[jax]`).
 _LATER = {
     "ConvolutionalNeuralNetwork": "quantum.convolutional_neural_network",
     "KernelMLPClassifier": "classical.kernel_mlp",
@@ -139,7 +140,10 @@ _LATER = {
 def __getattr__(name: str):
     if name not in _LATER:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    module = importlib.import_module(f"{__name__}.{_LATER[name]}")
+    # a quantum layer in front of the network also needs PennyLane
+    extra = "pennylane" if name == "QuanvolutionalNeuralNetwork" else "jax"
+    with needed_for(name, extra):
+        module = importlib.import_module(f"{__name__}.{_LATER[name]}")
     globals()[name] = getattr(module, name)
     return globals()[name]
 

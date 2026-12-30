@@ -17,10 +17,11 @@ Silence it with `warnings.filterwarnings("ignore", category=ConvergenceWarning)`
   while exploring.
 - Kernel functions: use `gram_matrix`, not a loop over pairs.
 
-## `ImportError` for torch, matplotlib, seaborn, ...
+## `ImportError` for jax, pennylane, torch, matplotlib, seaborn, ...
 
-They are optional. Install the extra: `pip install "qcml[torch]"`,
-`"qcml[viz]"`, `"qcml[datasets]"`.
+They are optional. Install the extra: `pip install "qcml[jax]"`,
+`"qcml[pennylane]"`, `"qcml[torch]"`, `"qcml[viz]"`, `"qcml[datasets]"`. Up to
+version 0.4 JAX and PennyLane were installed with qcml.
 
 ## Everything is predicted as one class
 
@@ -62,7 +63,7 @@ or use `projected_quantum_kernel.gram_matrix(X, X_train)`.
 ## `ModuleNotFoundError: jax.core.is_concrete`
 
 JAX 0.11 removed a function that PennyLane 0.45 and older still call. qcml
-pins `jax<0.11`; install it with `pip install "jax<0.11"`.
+asks for `jax<0.11` in its extras; install it with `pip install "jax<0.11"`.
 
 ## `GridSearch` skips my run
 

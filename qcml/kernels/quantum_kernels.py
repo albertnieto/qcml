@@ -80,6 +80,7 @@ from collections.abc import Callable
 
 import numpy as np
 
+from qcml._extras import needed_for
 from qcml._validation import check_finite, check_kernel_inputs
 from qcml.backends import get_backend
 from qcml.backends.base import circuit_backend
@@ -121,7 +122,8 @@ def _is_jax(array) -> bool:
 
 def _jax_circuits():
     """The circuits for JAX, which are loaded only when they are needed."""
-    from qcml.kernels import _quantum_jax
+    with needed_for("this way to calculate a quantum kernel", "pennylane"):
+        from qcml.kernels import _quantum_jax
 
     return _quantum_jax
 

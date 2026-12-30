@@ -136,14 +136,17 @@ def check_backend(backend: str | Backend, atol: float = 1e-6) -> None:
 
     if isinstance(backend, str):
         backend = get_backend(backend)
-    reference = get_backend("pennylane")
+    try:
+        reference = get_backend("pennylane")
+    except ImportError:  # not installed
+        reference = get_backend()
     problems = []
     try:
         circuit, noise = _noisy()
         want = reference.density_matrix(circuit, noise=noise)
         got = np.asarray(backend.density_matrix(circuit, noise=noise))
         if got.shape != want.shape or not np.allclose(got, want, rtol=0, atol=atol):
-            problems.append("noise: the density matrix differs from PennyLane")
+            problems.append("noise: the density matrix differs from qcml's")
     except Exception as error:
         problems.append(f"noise: failed with {error!r}")
     for name, circuit, params in _circuits():

@@ -44,6 +44,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from qcml._extras import needed_for
 from qcml.backends import get_backend
 from qcml.circuits import Circuit, Parameter
 
@@ -79,7 +80,8 @@ _TINY = 1e-30
 
 def _jax():
     """JAX with 64-bit numbers."""
-    import jax
+    with needed_for("the derivative of your own encoding"):
+        import jax
 
     jax.config.update("jax_enable_x64", True)
     return jax
@@ -200,7 +202,8 @@ class Encoding(ABC):
 
     def apply(self, x, wires: Sequence | None = None) -> None:
         """Apply the gates inside a PennyLane circuit; ``x`` may be a JAX value."""
-        import pennylane as qml
+        with needed_for("Encoding.apply"):
+            import pennylane as qml
 
         wires = list(range(self.n_qubits(len(x)))) if wires is None else list(wires)
         for name, qubits, *values in self._checked_gates(x):

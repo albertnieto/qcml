@@ -98,6 +98,22 @@ jobs:
       - name: Fast tests
         run: pytest -m "not slow"
 
+  small:
+    name: Without optional libraries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+          activate-environment: true
+      - name: Install without JAX and PennyLane
+        run: uv pip install -e . pytest
+      - name: Tests that need no other library
+        run: pytest tests/test_small_install.py tests/test_native.py tests/bench/test_benchmark.py -m "not slow"
+
   torch:
     name: PyTorch backend
     runs-on: ubuntu-latest

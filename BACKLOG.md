@@ -439,12 +439,12 @@ the simulation.
       `QuantumMetricLearner`, all data-reuploading and dressed models. Without a trained
       circuit: the Boltzmann machines, `WeiNet`, `AnsatzEmbeddingKernel` and
       `QuantumKitchenSinks`.
-- [ ] The other quantum models that train. The published benchmark scores must not change.
-      Left: the two convolutional networks (they use Flax, a library for neural networks).
+- [x] The published benchmark scores did not change (210 runs). The two convolutional
+      networks and `KernelMLP` stay with JAX: they are neural networks written with Flax.
 - [ ] `QuantumKitchenSinks` uses the same random number for every measurement, because JAX
       had compiled it into the circuit. Each measurement should have its own. That changes
       its scores in the reference results, so it needs a decision first.
 - [x] Models that only use kernels, and the perceptrons.
-- [ ] Classical models that train with JAX (`KernelMLP`), `models/generative.py`.
-- [ ] Then: `pip install qcml` without JAX, Flax, Optax and PennyLane, which become extras,
-      with a clear message where they are needed.
+- [ ] `models/generative.py` (the restricted Boltzmann machine and others) without JAX.
+- [x] `pip install qcml` without JAX, Flax, Optax and PennyLane, which are extras now, with
+      a clear message where they are needed (`qcml/_extras.py`).

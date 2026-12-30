@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING
 
 # The functions ``decompose``, ``simplify`` and ``resources`` have the names of
 # their modules. Importing them here makes the package attributes the functions.
+from qcml._extras import needed_for
 from qcml.circuits.decompose import decompose
 from qcml.circuits.ir import GATES, Circuit, Parameter
 from qcml.circuits.openqasm import from_openqasm3, to_openqasm3
@@ -78,7 +79,8 @@ __all__ = [
 
 def __getattr__(name: str):
     if name in _LAZY:
-        value = getattr(import_module(f"{__name__}.{_LAZY[name]}"), name)
+        with needed_for(f"qcml.circuits.{name}", "pennylane"):
+            value = getattr(import_module(f"{__name__}.{_LAZY[name]}"), name)
         globals()[name] = value
         return value
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

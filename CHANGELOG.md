@@ -18,6 +18,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Changed
 
+- **`pip install qcml` no longer installs JAX, Flax, Optax and PennyLane.** They are
+  extras: `pip install "qcml[pennylane]"` for the PennyLane backend and for kernels and
+  models from PennyLane circuits, `pip install "qcml[jax]"` for JAX arrays and the neural
+  networks (`KernelMLPClassifier`, `ConvolutionalNeuralNetwork`, `models.generative`).
+  Everything else works without them, and an error names the extra where one is missing.
 - The default backend is `"qcml"` instead of `"pennylane"`, in `get_backend` and in every
   algorithm. The numbers are the same up to rounding. Inside `jax.jit` or `jax.grad`, ask
   for `get_backend("pennylane")`; the new default takes only numbers.

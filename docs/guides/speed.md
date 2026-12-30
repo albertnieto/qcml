@@ -16,8 +16,8 @@ python tools/speed.py --qubits 4 10
 
 Every backend (also your own) works with quantum kernels, kernel models,
 trained models and the benchmark. Classical kernels work with all three math
-libraries. Quantum kernels and some trained models run on qcml's own simulator; the
-other trained models use JAX. They have no PyTorch version.
+libraries. Quantum kernels and quantum models run on qcml's own simulator (only the
+neural networks in `qcml.models` use JAX). They have no PyTorch version.
 
 ## Measured times
 
@@ -65,8 +65,7 @@ The gradients of PennyLane are measured after JAX has compiled them.
 ## Why some choices are slow
 
 **Training on Qiskit, Cirq, QuTiP or Qulacs.** Without a backend, qcml gets all
-gradients from one run of the circuit forwards and one backwards (its own simulator),
-or JAX compiles the circuit and does the same. These backends cannot do that, so each gradient needs two more circuit runs per trained
+gradients from one run of the circuit forwards and one backwards. These backends cannot do that, so each gradient needs two more circuit runs per trained
 angle (the *parameter-shift rule*). `"qcml"`, and an added backend that has its own
 gradients (`weighted_gradient`, see [Circuits](circuits.md)), do not need them.
 

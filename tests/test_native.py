@@ -87,6 +87,7 @@ def test_wrong_channels_are_an_error():
 
 
 def test_a_backend_can_replace_one_step_or_many():
+    pytest.importorskip("pennylane")
     calls = []
 
     class OneStep(Backend):

@@ -37,7 +37,7 @@ SUPPORTED_BACKENDS: tuple[str, ...] = ("numpy", "jax", "torch")
 
 _INSTALL_HINT = {
     "numpy": "pip install numpy",
-    "jax": "pip install jax",
+    "jax": 'pip install "qcml[jax]"',
     "torch": 'pip install "qcml[torch]"',
 }
 

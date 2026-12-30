@@ -28,18 +28,21 @@ from __future__ import annotations
 
 import itertools
 
-import flax.linen as nn
-import jax
-import jax.numpy as jnp
 import numpy as np
-import optax
 from scipy.special import logsumexp
 from sklearn.base import BaseEstimator
 from sklearn.neural_network import BernoulliRBM
 from sklearn.utils.validation import check_is_fitted
 
+from qcml._extras import needed_for
 from qcml.metrics import maximum_mean_discrepancy
 from qcml.utils.model import train
+
+with needed_for("qcml.models.generative"):
+    import flax.linen as nn
+    import jax
+    import jax.numpy as jnp
+    import optax
 
 __all__ = ["RestrictedBoltzmannMachine", "DeepEBM"]
 
