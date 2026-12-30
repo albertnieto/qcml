@@ -12,7 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""VQE: the variational quantum eigensolver (Peruzzo et al., 2014)."""
+"""VQE: the variational quantum eigensolver (Peruzzo et al., 2014).
+
+Source: Peruzzo et al., arXiv:1304.3061v1, "Algorithm 1" (the expectation value as the
+sum over the Pauli terms) and "Algorithm 2" (a classical optimizer moves the parameters),
+Fig. 1. Differs: the paper uses a photonic processor and the Nelder-Mead optimizer; here
+the ansatz and the optimizer are chosen by the caller.
+"""
 
 from __future__ import annotations
 

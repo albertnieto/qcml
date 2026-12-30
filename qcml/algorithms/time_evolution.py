@@ -12,7 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Circuits for ``exp(-i H t)``: product formulas and qDRIFT."""
+"""Circuits for ``exp(-i H t)``: product formulas and qDRIFT.
+
+Sources: the product formulas are Eqs. (13) and (14) of Childs et al., arXiv:1912.08854v3,
+followed exactly (Suzuki's recursion). qDRIFT is the pseudocode of Fig. 1 of Campbell,
+arXiv:1811.08017v2, followed exactly, except that the number of steps is given by the
+caller and not computed from a target error.
+"""
 
 from __future__ import annotations
 

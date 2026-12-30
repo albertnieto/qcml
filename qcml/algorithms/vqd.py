@@ -12,7 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""VQD: variational quantum deflation (Higgott, Wang and Brierley, 2019)."""
+"""VQD: variational quantum deflation (Higgott, Wang and Brierley, 2019).
+
+Source: Higgott, Wang and Brierley, arXiv:1805.08138v5, Eq. (2), followed exactly. Differs:
+the overlaps on a backend with shots are measured with the circuit followed by the inverse
+of the earlier one (the paper discusses this way and the SWAP test), and the default
+``beta`` (twice the sum of the coefficients, plus 1) is own design.
+"""
 
 from __future__ import annotations
 

@@ -12,7 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""ADAPT-VQE (Grimsley et al., 2019): build the circuit one operator at a time."""
+"""ADAPT-VQE (Grimsley et al., 2019): build the circuit one operator at a time.
+
+Source: Grimsley et al., arXiv:1812.11173v2, section II, the outline of the algorithm
+(Fig. 1). The idea of a pool of Pauli words with an odd number of ``Y`` is from Tang et
+al., arXiv:1911.10205v2 ("qubit-ADAPT"). Differs: the default pool here (``Y``, ``XY``,
+``ZY`` on any qubits) is own design and not one of the pools of either paper, which use
+fermionic excitations (Grimsley) or minimal qubit pools (Tang).
+"""
 
 from __future__ import annotations
 

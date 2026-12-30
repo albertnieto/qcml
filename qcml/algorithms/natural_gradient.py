@@ -24,6 +24,9 @@ metric :math:`g` (Eqs. 6 and 7):
     g_{ij} = \mathrm{Re}\left[\langle\partial_i\psi|\partial_j\psi\rangle
     - \langle\partial_i\psi|\psi\rangle\langle\psi|\partial_j\psi\rangle\right],
     \qquad \theta \leftarrow \theta - \eta\, g^{+} \nabla f(\theta).
+
+Version read: arXiv:1909.02108v3. The metric is followed exactly; its computation from
+finite differences of state vectors is own design.
 """
 
 from __future__ import annotations

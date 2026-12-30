@@ -12,7 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""QAOA: the quantum approximate optimization algorithm (Farhi et al., 2014)."""
+"""QAOA: the quantum approximate optimization algorithm (Farhi et al., 2014).
+
+Source: Farhi, Goldstone and Gutmann, arXiv:1411.4028v1, Eqs. (2), (4), (5) and (6), followed
+exactly. Differs: the paper maximizes the number of satisfied clauses; here a diagonal
+cost is minimized and its constant part is left out, which only changes the phase.
+"""
 
 from __future__ import annotations
 

@@ -22,6 +22,11 @@ the Schroedinger equation asks for. It solves ``A dtheta/dt = C`` with
 ``Im <d_i psi| (H - E) |psi>`` in real time.
 
 It needs the state vector, so it runs only in simulation.
+
+Sources: McArdle et al., arXiv:1804.03023v4, Eq. (3) (McLachlan's principle in imaginary
+time); Yuan et al., arXiv:1812.08767v4, Eq. (10) and section 4.2 (global phase). Differs:
+both sides are computed from state vectors with finite differences and solved by least
+squares with a cut-off; the papers measure them with circuits.
 """
 
 from __future__ import annotations

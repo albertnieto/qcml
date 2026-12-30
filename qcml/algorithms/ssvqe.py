@@ -12,7 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""SSVQE: subspace-search VQE (Nakanishi, Mitarai and Fujii, 2019)."""
+"""SSVQE: subspace-search VQE (Nakanishi, Mitarai and Fujii, 2019).
+
+Source: Nakanishi, Mitarai and Fujii, arXiv:1810.09434v2, section II.C, "Weighted SSVQE for
+finding up to the k-th excited states". Followed exactly; the default weights
+``k, k-1, ..., 1`` are own design.
+"""
 
 from __future__ import annotations
 
