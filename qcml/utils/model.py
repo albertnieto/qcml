@@ -88,7 +88,7 @@ def train(
     backend = getattr(model, "backend", None)
     if backend is not None:
         from qcml.backends import get_backend
-        from qcml.backends.pennylane_device import circuit_backend
+        from qcml.backends.base import circuit_backend
 
         added = circuit_backend(backend)
         if isinstance(added, str):

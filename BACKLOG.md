@@ -428,8 +428,9 @@ the simulation.
 ## JAX and PennyLane as optional installs
 
 - [x] Circuits, noise, algorithms and encodings load and run without them.
-- [ ] Quantum kernels (`kernels/quantum_kernels.py`): the built-in simulator as the normal
-      way. The values must stay the same up to rounding.
+- [x] Quantum kernels (`kernels/quantum_kernels.py`): the built-in simulator as the normal
+      way. The values are the same up to rounding.
+- [ ] Kernels from your own circuit (`kernels/custom.py`), which take a PennyLane function.
 - [ ] Quantum models (`models/quantum/`) and `utils/model.py`: training without JAX. The
       published benchmark scores must not change.
 - [ ] Classical models that train with JAX (perceptrons, `KernelMLP`), `models/generative.py`.

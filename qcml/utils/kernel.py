@@ -14,8 +14,6 @@
 
 import logging
 
-import jax
-import jax.numpy as jnp
 import numpy as np
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
@@ -93,6 +91,8 @@ def kernel_transform(
 
 def _blocked_vmap_gram(X1, X2, kernel_func, block_size=100, **kernel_params):
     """Evaluate a pairwise kernel on all pairs, ``block_size`` rows at a time."""
+    import jax
+    import jax.numpy as jnp
 
     def kernel(x1, x2):
         return kernel_func(x1, x2, **kernel_params)
@@ -132,6 +132,8 @@ def _blocked_broadcast_gram(X1, X2, kernel_func, block_size=100, **kernel_params
         import torch
 
         return torch.cat(rows, dim=0)
+    import jax.numpy as jnp
+
     return jnp.concatenate(rows, axis=0)
 
 
@@ -191,9 +193,14 @@ def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
             broadcast_error = error
             Gram_matrix = None
         if Gram_matrix is None:
+            import jax
+
             try:
                 Gram_matrix = _blocked_vmap_gram(
-                    jnp.asarray(X1), jnp.asarray(X2), kernel_func, **kernel_params
+                    jax.numpy.asarray(X1),
+                    jax.numpy.asarray(X2),
+                    kernel_func,
+                    **kernel_params,
                 )
             except jax.errors.JAXTypeError as error:
                 # The kernel is not written with JAX, so what it said the first

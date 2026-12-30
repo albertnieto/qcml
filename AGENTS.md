@@ -98,7 +98,8 @@ qcml/
     combine.py            sums and products of kernels; bandwidth.py: median heuristic
     approximation.py      Nystrom and random Fourier features for large data
     multiple.py           learned weighted sums of kernels
-    quantum_kernels.py    quantum kernels (PennyLane + JAX), each with a .gram_matrix fast path
+    quantum_kernels.py    quantum kernels on qcml's simulator, each with a .gram_matrix fast path
+    _quantum_jax.py       the same circuits for JAX, loaded only for JAX data
     feature_maps.py       their circuits as qcml Circuits, run with backend=
   models/
     quantum/              quantum classifiers (most adapted from XanaduAI/qml-benchmarks)

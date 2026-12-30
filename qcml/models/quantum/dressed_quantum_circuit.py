@@ -20,11 +20,8 @@ import optax
 import pennylane as qml
 from sklearn.preprocessing import StandardScaler
 
-from qcml.backends.pennylane_device import (
-    circuit_backend,
-    make_device,
-    qnode_settings,
-)
+from qcml.backends.base import circuit_backend
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.backends.recorded import model_qnode
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.circuits import broadcast

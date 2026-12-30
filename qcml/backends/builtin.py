@@ -379,7 +379,7 @@ class QcmlBackend(Backend):
         if noise is not None or shots is not None or circuit.is_dynamic:
             return super().expectation(circuit, observable, params, noise, shots, seed)
         states = self.state(circuit, params)
-        values = _averages(np.atleast_2d(states), list(observable), circuit.n_qubits)
+        values = averages(np.atleast_2d(states), list(observable), circuit.n_qubits)
         return values if states.ndim == 2 else values[0]
 
     def measured_values(self, circuit: Circuit, params, measured) -> np.ndarray:
@@ -393,7 +393,7 @@ class QcmlBackend(Backend):
         columns = []
         for kind, what in measured:
             if kind == "expectation":
-                columns.append(_averages(states, what, n)[:, None])
+                columns.append(averages(states, what, n)[:, None])
             else:
                 sums = np.zeros((len(states), 2 ** len(what)))
                 np.add.at(sums.T, _outcomes(n, what), chances.T)
@@ -428,7 +428,7 @@ class QcmlBackend(Backend):
         return gradient
 
 
-def _averages(states: np.ndarray, observable, n: int) -> np.ndarray:
+def averages(states: np.ndarray, observable, n: int) -> np.ndarray:
     """The expectation value of ``observable`` in each row of ``states``."""
     operator = _Operator(n, [("expectation", observable)], once=True)
     moved = operator(states, np.ones((len(states), 1)))

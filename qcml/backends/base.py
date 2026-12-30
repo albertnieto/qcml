@@ -79,6 +79,23 @@ def _array_module(array):
     return jnp
 
 
+def circuit_backend(backend):
+    """The ``backend`` a quantum model has to reach through
+    :class:`~qcml.backends.pennylane_device.BackendDevice`.
+
+    ``None`` for qcml's own PennyLane backend: that is the simulator a model uses
+    without a backend, where JAX compiles the circuits and their gradients. A
+    ``BackendDevice`` gets each gradient from extra runs, which is much slower.
+    """
+    if backend == "pennylane":
+        return None
+    if isinstance(backend, Backend) and type(backend).__module__ == (
+        "qcml.backends.pennylane"
+    ):
+        return None
+    return backend
+
+
 def _check_words(observable, n_qubits: int) -> None:
     for word, _ in observable:
         if len(word) != n_qubits or set(word) - set("IXYZ"):
@@ -182,6 +199,13 @@ def expectation_of_state(state, observable: Sequence[tuple[str, float]], n_qubit
 
     See :meth:`Backend.expectation` for the arguments.
     """
+    if isinstance(state, np.ndarray):
+        from qcml.backends.builtin import averages
+
+        states = np.ascontiguousarray(state, dtype=complex)
+        rows = states.reshape(-1, 2**n_qubits)
+        found = averages(rows, list(observable), n_qubits)
+        return found.reshape(state.shape[:-1]) if state.ndim > 1 else found[0]
     _check_words(observable, n_qubits)
     xp = _array_module(state)
     index = np.arange(2**n_qubits)

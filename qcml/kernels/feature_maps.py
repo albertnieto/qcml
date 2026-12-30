@@ -25,6 +25,8 @@ gives one state per data point.
 
 from __future__ import annotations
 
+import itertools
+
 import numpy as np
 
 from qcml.circuits import Circuit
@@ -33,10 +35,13 @@ __all__ = [
     "amplitude_circuit",
     "angle_circuit",
     "covariant_circuit",
+    "haar_random_rotation_angles",
     "hamiltonian_circuit",
     "hardware_efficient_circuit",
     "iqp_circuit",
     "pauli_circuit",
+    "pqk_observables",
+    "qubit_groups",
     "separable_circuit",
 ]
 
@@ -156,3 +161,63 @@ def hamiltonian_circuit(x, angles, step: float, trotter_steps: int) -> Circuit:
                 for name in ("rxx", "ryy", "rzz")
             ]
     return Circuit(len(x) + 1, gates)
+
+
+_ENTANGLEMENTS = ("full", "linear", "circular")
+
+
+def qubit_groups(n_qubits: int, size: int, entanglement: str) -> list[tuple]:
+    """The qubit groups one Pauli string acts on, in Qiskit's order."""
+    if entanglement not in _ENTANGLEMENTS:
+        raise ValueError(
+            f"Unknown entanglement {entanglement!r}. Expected one of {_ENTANGLEMENTS}."
+        )
+    if size > n_qubits:
+        raise ValueError(
+            f"A Pauli string on {size} qubits needs at least {size} features, "
+            f"got {n_qubits}."
+        )
+    if size == 1 or entanglement == "full":
+        return list(itertools.combinations(range(n_qubits), size))
+    linear = [tuple(range(i, i + size)) for i in range(n_qubits - size + 1)]
+    if entanglement == "linear" or size == n_qubits:
+        return linear
+    wrapped = [
+        tuple((start + i) % n_qubits for i in range(size))
+        for start in range(n_qubits - size + 1, n_qubits)
+    ]
+    return wrapped + linear
+
+
+def haar_random_rotation_angles(n_qubits: int, seed: int) -> np.ndarray:
+    """Angles ``(phi, theta, omega)`` such that ``qml.Rot(...)|0>`` is Haar random.
+
+    ``Rot(phi, theta, omega) = RZ(omega) RY(theta) RZ(phi)``. On ``|0>`` the
+    first ``RZ`` only adds a global phase, ``theta`` sets the polar angle and
+    ``omega`` the azimuth on the Bloch sphere. A uniformly random point on the
+    sphere (the Haar measure for single-qubit states) has a uniform azimuth
+    and ``cos(theta)`` uniform in ``[-1, 1]``.
+    """
+    rng = np.random.default_rng(seed)
+    u = rng.uniform(size=(n_qubits, 3))
+    return np.stack(
+        [2 * np.pi * u[:, 0], np.arccos(1 - 2 * u[:, 1]), 2 * np.pi * u[:, 2]],
+        axis=1,
+    )
+
+
+def pqk_observables(n_qubits: int, paulis: str, subsystem: int, groups: str) -> list:
+    """The measured Pauli strings, each as ``[(letter, qubit), ...]``."""
+    if not 1 <= subsystem <= n_qubits:
+        raise ValueError(f"subsystem must be between 1 and {n_qubits} qubits.")
+    # every Pauli string on a group, except the identity (it is always 1)
+    strings = [
+        word
+        for word in itertools.product("I" + paulis, repeat=subsystem)
+        if set(word) != {"I"}
+    ]
+    return [
+        [(letter, q) for letter, q in zip(word, group, strict=True) if letter != "I"]
+        for word in strings
+        for group in qubit_groups(n_qubits, subsystem, groups)
+    ]

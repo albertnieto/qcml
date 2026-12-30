@@ -59,6 +59,7 @@ import jax.numpy as jnp
 import numpy as np
 import pennylane as qml
 
+from qcml.kernels._quantum_jax import map_in_chunks
 from qcml.kernels._shapes import pairwise
 from qcml.kernels.analysis import classical_shadows, shadow_gram
 from qcml.kernels.quantum_kernels import (
@@ -66,7 +67,6 @@ from qcml.kernels.quantum_kernels import (
     _as_matrix,
     _fidelity_gram,
     _map_both,
-    _map_in_chunks,
     _squared_distances,
     default_projected_gamma,
 )
@@ -192,13 +192,13 @@ def fidelity_kernel(
 
     def gram(X1, X2, params=None):
         _check_params(needs_params, params)
-        X1, X2 = _as_matrix(X1), _as_matrix(X2)
+        X1, X2 = _as_matrix(X1, jnp), _as_matrix(X2, jnp)
         if X1.shape[1] != X2.shape[1]:
             raise ValueError("X1 and X2 must have the same number of features.")
         fn = states_fn(_n_qubits(n_qubits, X1.shape[1]))
         p = None if params is None else jnp.asarray(params, dtype=jnp.float64)
         return _fidelity_gram(
-            *_map_both(lambda X: _map_in_chunks(lambda chunk: fn(chunk, p), X), X1, X2)
+            *_map_both(lambda X: map_in_chunks(lambda chunk: fn(chunk, p), X), X1, X2)
         )
 
     def kernel(x1, x2, params=None):
@@ -309,7 +309,7 @@ def noisy_fidelity_kernel(
 
     def gram(X1, X2, params=None):
         _check_params(needs_params, params)
-        X1, X2 = _as_matrix(X1), _as_matrix(X2)
+        X1, X2 = _as_matrix(X1, jnp), _as_matrix(X2, jnp)
         if X1.shape[1] != X2.shape[1]:
             raise ValueError("X1 and X2 must have the same number of features.")
         d = X1.shape[1]
@@ -321,7 +321,7 @@ def noisy_fidelity_kernel(
         else:
             rows, cols = (i.ravel() for i in np.indices((len(X1), len(X2))))
         pairs = jnp.concatenate([X1[rows], X2[cols]], axis=1)
-        values = _map_in_chunks(lambda c: fn(c[:, :d], c[:, d:], p), pairs)
+        values = map_in_chunks(lambda c: fn(c[:, :d], c[:, d:], p), pairs)
         K = jnp.zeros((len(X1), len(X2))).at[rows, cols].set(values)
         if symmetric:
             K = K.at[cols, rows].set(values)
@@ -398,7 +398,7 @@ def shadow_kernel(
 
     def shadows(X, params):
         fn = states_fn(_n_qubits(n_qubits, X.shape[1]))
-        states = np.asarray(_map_in_chunks(lambda chunk: fn(chunk, params), X))
+        states = np.asarray(map_in_chunks(lambda chunk: fn(chunk, params), X))
         seeds = [
             [seed, *np.frombuffer(hashlib.sha256(row.tobytes()).digest(), "<u4")]
             for row in np.asarray(X)
@@ -407,7 +407,7 @@ def shadow_kernel(
 
     def gram(X1, X2, params=None):
         _check_params(needs_params, params)
-        X1, X2 = _as_matrix(X1), _as_matrix(X2)
+        X1, X2 = _as_matrix(X1, jnp), _as_matrix(X2, jnp)
         if X1.shape[1] != X2.shape[1]:
             raise ValueError("X1 and X2 must have the same number of features.")
         p = None if params is None else jnp.asarray(params, dtype=jnp.float64)
@@ -520,13 +520,13 @@ def projected_kernel(
 
     def features(X, params=None):
         _check_params(needs_params, params)
-        X = _as_matrix(X)
+        X = _as_matrix(X, jnp)
         fn = features_fn(_n_qubits(n_qubits, X.shape[1]))
         p = None if params is None else jnp.asarray(params, dtype=jnp.float64)
-        return _map_in_chunks(lambda chunk: fn(chunk, p), X)
+        return map_in_chunks(lambda chunk: fn(chunk, p), X)
 
     def gram(X1, X2, params=None):
-        X1, X2 = _as_matrix(X1), _as_matrix(X2)
+        X1, X2 = _as_matrix(X1, jnp), _as_matrix(X2, jnp)
         if X1.shape[1] != X2.shape[1]:
             raise ValueError("X1 and X2 must have the same number of features.")
         F1, F2 = _map_both(lambda X: features(X, params), X1, X2)
@@ -601,7 +601,7 @@ def train_kernel_alignment(
         )
     if steps < 0:
         raise ValueError("steps must be >= 0.")
-    X = _as_matrix(X)
+    X = _as_matrix(X, jnp)
     y = np.asarray(y).ravel()
     classes = np.unique(y)
     if len(classes) != 2 or len(y) != len(X):

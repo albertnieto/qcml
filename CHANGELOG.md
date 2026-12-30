@@ -25,6 +25,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
   the functions that take a JAX function from you (`CircuitODESolver`,
   `fisher_information`, `effective_dimension`) and `Encoding.apply`. Importing them no
   longer switches JAX to 64-bit numbers either.
+- Quantum kernels run on qcml's own simulator and no longer load JAX or PennyLane. For
+  NumPy data the result is a NumPy array instead of a JAX array, with the same numbers up
+  to rounding. JAX arrays still go through JAX, also inside `jax.jit` and `jax.grad`, and
+  `backend="pennylane"` or another `dev_type` still uses PennyLane.
 - The check that an added backend returns states of length 1 no longer copies them: 64
   states of 12 qubits take 6 ms instead of 14.
 - The slowest loops of qcml are now written in Rust and installed ready to use. The

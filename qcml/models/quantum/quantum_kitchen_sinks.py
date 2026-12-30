@@ -23,11 +23,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 from sklearn.utils.extmath import softmax
 
-from qcml.backends.pennylane_device import (
-    circuit_backend,
-    make_device,
-    qnode_settings,
-)
+from qcml.backends.base import circuit_backend
+from qcml.backends.pennylane_device import make_device, qnode_settings
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.circuits import broadcast
 from qcml.utils.model import chunk_vmapped_fn

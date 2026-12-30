@@ -17,6 +17,8 @@
 from __future__ import annotations
 
 import functools
+import subprocess
+import sys
 
 import jax.numpy as jnp
 import numpy as np
@@ -24,6 +26,7 @@ import pennylane as qml
 import pytest
 from scipy.linalg import expm
 
+from qcml.kernels import feature_maps
 from qcml.kernels import quantum_kernels as qk
 from qcml.utils.kernel import compute_gram_matrix
 
@@ -230,7 +233,7 @@ def _huang_hamiltonian_features(x, t, trotter_steps, seed):
     """Eq. (L4) of Huang et al. with dense matrices, independent of PennyLane."""
     n = len(x)
     n_qubits = n + 1
-    angles = qk._haar_random_rotation_angles(n_qubits, seed)
+    angles = feature_maps.haar_random_rotation_angles(n_qubits, seed)
     state = functools.reduce(
         np.kron,
         [qml.matrix(qml.Rot(*angles[q], wires=0))[:, 0] for q in range(n_qubits)],
@@ -261,7 +264,7 @@ def test_hamiltonian_embedding_matches_paper_formula():
 
 def test_initial_states_are_haar_random():
     """Haar-random qubits have <Z> uniform in [-1, 1]: mean 0, mean square 1/3."""
-    angles = qk._haar_random_rotation_angles(20_000, seed=0)
+    angles = feature_maps.haar_random_rotation_angles(20_000, seed=0)
     z = np.cos(angles[:, 1])
     assert abs(z.mean()) < 0.02
     assert (z**2).mean() == pytest.approx(1 / 3, abs=0.01)
@@ -564,14 +567,16 @@ def test_covariant_kernel_input_validation(rng):
 )
 def test_the_same_data_is_simulated_once(monkeypatch, kernel):
     simulated = []
-    original = qk._map_in_chunks
+    from qcml.kernels import _quantum_jax
+
+    original = _quantum_jax.map_in_chunks
 
     def counting(fn, X):
         simulated.append(len(X))
         return original(fn, X)
 
-    monkeypatch.setattr(qk, "_map_in_chunks", counting)
-    X = np.random.default_rng(0).uniform(0, 3, (5, 4))
+    monkeypatch.setattr(_quantum_jax, "map_in_chunks", counting)
+    X = jnp.asarray(np.random.default_rng(0).uniform(0, 3, (5, 4)))
     same = np.asarray(kernel.gram_matrix(X, X.copy()))
     assert simulated == [5]
     simulated.clear()
@@ -616,15 +621,68 @@ def test_diagonal_pauli_maps_match_the_gate_by_gate_simulation(paulis, entanglem
     terms = [
         (group, pauli)
         for pauli in paulis
-        for group in qk._qubit_groups(4, len(pauli), entanglement)
+        for group in feature_maps.qubit_groups(4, len(pauli), entanglement)
     ]
     from qcml.backends import get_backend
+    from qcml.kernels import _quantum_jax
     from qcml.kernels.feature_maps import pauli_circuit
 
-    states = qk._pauli_states_fn(4, paulis, 3, entanglement)(X)
+    states = _quantum_jax.pauli_states_fn(4, tuple(terms), 3)(X)
     for x, state in zip(X, states, strict=True):
         expected = np.asarray(
             get_backend("pennylane").state(pauli_circuit(x, terms, 3))
         )
         overlap = np.abs(np.vdot(expected, np.asarray(state)))
         np.testing.assert_allclose(overlap, 1.0, atol=1e-12)
+
+
+KERNELS = [
+    (qk.separable_kernel, {"encoding_layers": 3}),
+    (qk.angle_embedding_kernel, {"rotation": "X"}),
+    (qk.angle_embedding_kernel, {"rotation": "Y"}),
+    (qk.angle_embedding_kernel, {"rotation": "Z"}),
+    (qk.amplitude_embedding_kernel, {"pad_with": 0.3}),
+    (qk.iqp_embedding_kernel, {"repeats": 2}),
+    (qk.iqp_embedding_kernel, {"feature_map": "havlicek"}),
+    (qk.pauli_feature_map_kernel, {"paulis": ("X", "YZ"), "entanglement": "circular"}),
+    (qk.z_feature_map_kernel, {}),
+    (qk.zz_feature_map_kernel, {"scale": 0.7}),
+    (qk.hardware_efficient_kernel, {"rotations": ("X", "Z"), "entangler": "CZ"}),
+    (qk.covariant_kernel, {"edges": [(0, 1)], "fiducial_angle": 0.4}),
+    (qk.projected_quantum_kernel, {}),
+    (qk.projected_quantum_kernel, {"embedding": "IQP", "subsystem": 2}),
+]
+
+
+@pytest.mark.parametrize(("kernel", "settings"), KERNELS)
+def test_the_simulator_and_jax_give_the_same_values(kernel, settings):
+    """NumPy data run on qcml's simulator, JAX data on JAX."""
+    rng = np.random.default_rng(3)
+    X, Y = rng.uniform(-2, 2, (7, 4)), rng.uniform(-2, 2, (5, 4))
+    ours = kernel.gram_matrix(X, Y, **settings)
+    assert type(ours) is np.ndarray
+    for theirs in (
+        kernel.gram_matrix(jnp.asarray(X), Y, **settings),
+        kernel.gram_matrix(X, Y, backend="pennylane", **settings),
+    ):
+        assert not isinstance(theirs, np.ndarray)
+        np.testing.assert_allclose(ours, np.asarray(theirs), atol=1e-12)
+
+
+def test_numpy_data_need_no_jax_or_pennylane():
+    """In a new process, because the other tests have loaded both."""
+    code = """
+import sys
+import numpy as np
+from qcml.kernels import quantum_kernels as qk
+from qcml.utils.kernel import compute_gram_matrix
+X = np.random.default_rng(0).uniform(-1, 1, (3, 4))
+for name in qk.__all__:
+    if name.endswith("_kernel"):
+        assert compute_gram_matrix(X, X[:2], getattr(qk, name)).shape == (3, 2)
+print(sorted({"jax", "pennylane"} & set(sys.modules)))
+"""
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert done.stdout.strip() == "[]"

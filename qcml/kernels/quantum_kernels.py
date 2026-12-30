@@ -12,7 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-r"""Quantum kernels, simulated exactly with PennyLane and JAX.
+r"""Quantum kernels, simulated exactly.
+
+The circuits run on qcml's own simulator and the result is a NumPy array. If the data
+are JAX arrays (also inside ``jax.jit`` and ``jax.grad``), if ``backend="pennylane"``, or
+if ``dev_type`` names another PennyLane device, then JAX and PennyLane do it instead and
+the result is a JAX array. The values are the same up to rounding.
 
 Every kernel is available in two forms:
 
@@ -70,25 +75,19 @@ References:
 from __future__ import annotations
 
 import functools
-import itertools
 import logging
 from collections.abc import Callable
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-import pennylane as qml
 
 from qcml._validation import check_finite, check_kernel_inputs
 from qcml.backends import get_backend
-from qcml.backends.base import expectation_of_state
-from qcml.backends.pennylane_device import circuit_backend
+from qcml.backends.base import circuit_backend, expectation_of_state
 from qcml.circuits import Circuit, Parameter
 from qcml.kernels import feature_maps
 from qcml.kernels._shapes import pairwise
 
 logger = logging.getLogger(__name__)
-jax.config.update("jax_enable_x64", True)
 
 __all__ = [
     "DEFAULT_DEVICE",
@@ -109,22 +108,46 @@ __all__ = [
 DEFAULT_DEVICE = "default.qubit"
 """PennyLane device used when ``dev_type`` is not given."""
 
-_CHUNK_SIZE = 128
-"""Number of data points simulated together. Inputs are padded to a multiple of
-this size, so a compiled simulation is reused for data sets of any size."""
-
-
-_SMALL_GRAM = 1 << 16
-"""Up to this many entries, NumPy is quicker than sending the states to JAX."""
-
-
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
 
 
-def _as_matrix(X, module=jnp):
+def _is_jax(array) -> bool:
+    """Whether ``array`` belongs to JAX, also while JAX only traces it."""
+    return type(array).__module__.startswith("jax")
+
+
+def _jax_circuits():
+    """The circuits for JAX, which are loaded only when they are needed."""
+    from qcml.kernels import _quantum_jax
+
+    return _quantum_jax
+
+
+def _way(X1, X2, backend, dev_type: str = DEFAULT_DEVICE):
+    """What runs the circuits: ``None`` for JAX, or a backend."""
+    if backend is not None:
+        return circuit_backend(backend)
+    if _is_jax(X1) or _is_jax(X2) or dev_type != DEFAULT_DEVICE:
+        return None
+    return "qcml"
+
+
+def _module(way):
+    """The library for the arithmetic: only JAX's own way needs its arrays."""
+    if way is not None:
+        return np
+    _jax_circuits()  # switches JAX to 64-bit numbers
+    import jax.numpy as jnp
+
+    return jnp
+
+
+def _as_matrix(X, module=None):
     """Return ``X`` as a float64 array of shape ``(n_samples, n_features)``."""
+    if module is None:
+        module = _module(None if _is_jax(X) else "qcml")
     X = module.asarray(X, dtype=module.float64)
     if X.ndim != 2:
         raise ValueError(
@@ -133,41 +156,30 @@ def _as_matrix(X, module=jnp):
     return X
 
 
-def _scaled(X1, X2, scale: float, backend) -> tuple:
-    """Both inputs as matrices times ``scale``; the same object if they are the same.
-
-    Added backends read NumPy arrays, so for them nothing goes through JAX.
-    """
-    module = jnp if circuit_backend(backend) is None else np
+def _scaled(X1, X2, scale: float, way) -> tuple:
+    """Both inputs as matrices times ``scale``; the same object if they are the same."""
+    module = _module(way)
     first = scale * _as_matrix(X1, module)
     return first, first if X2 is X1 else scale * _as_matrix(X2, module)
 
 
-def _map_in_chunks(fn: Callable, X: jnp.ndarray) -> jnp.ndarray:
-    """Apply a vectorised ``fn`` to the rows of ``X`` in fixed-size chunks.
-
-    Padding the last chunk keeps the input shape constant, so ``fn`` is compiled
-    once and memory use stays bounded for large data sets.
-    """
-    n = X.shape[0]
-    if n <= _CHUNK_SIZE:
-        size = max(1, int(2 ** np.ceil(np.log2(max(n, 1)))))
-        padded = jnp.pad(X, ((0, size - n), (0, 0)))
-        return fn(padded)[:n]
-    n_pad = (-n) % _CHUNK_SIZE
-    padded = jnp.pad(X, ((0, n_pad), (0, 0)))
-    chunks = [fn(padded[i : i + _CHUNK_SIZE]) for i in range(0, n + n_pad, _CHUNK_SIZE)]
-    return jnp.concatenate(chunks)[:n]
+def _known(array) -> np.ndarray | None:
+    """The numbers of ``array``, or ``None`` while JAX only traces it."""
+    try:
+        return np.asarray(array)
+    except Exception as error:
+        if type(error).__name__ != "TracerArrayConversionError":
+            raise
+        return None
 
 
 def _same_data(X1, X2) -> bool:
     """Whether both inputs hold the same values, so that one simulation is enough."""
     if X1 is X2:
         return True
-    try:
-        return np.array_equal(X1, X2)
-    except jax.errors.TracerArrayConversionError:
-        return False  # values unknown while JAX traces; simulate both
+    X1, X2 = _known(X1), _known(X2)
+    # values unknown while JAX traces: simulate both
+    return X1 is not None and X2 is not None and np.array_equal(X1, X2)
 
 
 def _map_both(fn: Callable, X1, X2) -> tuple:
@@ -207,35 +219,46 @@ def _with_parameters(circuit: Circuit, n_rows: int) -> tuple[Circuit, np.ndarray
     return Circuit(circuit.n_qubits, gates), np.reshape(columns, (-1, n_rows)).T
 
 
-def _backend_gram(backend, circuit_of: Callable, X1, X2) -> jnp.ndarray:
+def _backend_gram(backend, circuit_of: Callable, X1, X2) -> np.ndarray:
     if isinstance(backend, str):
         backend = get_backend(backend)
     if getattr(backend, "counts_only", False):  # a real device: no states
         circuits1 = [circuit_of(x) for x in np.asarray(X1)]
         circuits2 = [circuit_of(x) for x in np.asarray(X2)]
-        return jnp.asarray(backend.overlaps(circuits1, circuits2))
+        return np.asarray(backend.overlaps(circuits1, circuits2))
     states1, states2 = _map_both(
         lambda X: _backend_states(backend, circuit_of, X), X1, X2
     )
-    if len(states1) * len(states2) > _SMALL_GRAM:
-        states1, states2 = jnp.asarray(states1), jnp.asarray(states2)
-    return jnp.asarray(_fidelity_gram(states1, states2))
+    return _fidelity_gram(states1, states2)
 
 
-def _fidelity_gram(states1: jnp.ndarray, states2: jnp.ndarray) -> jnp.ndarray:
+def _jax_gram(states_fn: Callable, X1, X2):
+    in_jax = _jax_circuits()
+    return _fidelity_gram(
+        *_map_both(lambda X: in_jax.map_in_chunks(states_fn, X), X1, X2)
+    )
+
+
+def _product_gram(states_of: Callable, X1, X2) -> np.ndarray:
+    """Fidelities of product states, qubit by qubit.
+
+    ``states_of(x)`` gives the two amplitudes of a qubit for its feature in every row.
+    The overlap of two product states is the product of the overlaps of each qubit, so
+    the full ``2**n_qubits`` state vector is never built.
+    """
+    K = np.ones((len(X1), len(X2)))
+    for x1, x2 in zip(X1.T, X2.T, strict=True):
+        (a1, b1), (a2, b2) = states_of(x1), states_of(x2)
+        overlap = np.multiply.outer(a1, np.conj(a2))
+        overlap = overlap + np.multiply.outer(b1, np.conj(b2))
+        K *= overlap.real**2 + overlap.imag**2
+    return K
+
+
+def _fidelity_gram(states1, states2):
     """``|<psi2_j|psi1_i>|^2`` for state vectors of shape ``(n, 2**n_qubits)``."""
     overlaps = states1 @ states2.conj().T
     return overlaps.real**2 + overlaps.imag**2
-
-
-def _product_fidelity_gram(states1: jnp.ndarray, states2: jnp.ndarray) -> jnp.ndarray:
-    """Fidelity of product states given per qubit, shape ``(n, n_qubits, 2)``.
-
-    The overlap of two product states is the product of the single-qubit
-    overlaps, so the full ``2**n_qubits`` state vector is never built.
-    """
-    overlaps = jnp.einsum("iqa,jqa->ijq", states1, states2.conj())
-    return jnp.prod(jnp.abs(overlaps) ** 2, axis=-1)
 
 
 def _with_gram_matrix(gram_fn: Callable) -> Callable:
@@ -260,50 +283,30 @@ def _with_gram_matrix(gram_fn: Callable) -> Callable:
 # --------------------------------------------------------------------------- #
 
 
-def _rx(theta):
-    c, s = jnp.cos(theta / 2), jnp.sin(theta / 2)
-    return jnp.array([[c, -1j * s], [-1j * s, c]])
-
-
-def _ry(theta):
-    c, s = jnp.cos(theta / 2), jnp.sin(theta / 2)
-    return jnp.array([[c, -s], [s, c]], dtype=jnp.complex128)
-
-
-def _rz(theta):
-    return jnp.array(
-        [[jnp.exp(-0.5j * theta), 0.0], [0.0, jnp.exp(0.5j * theta)]],
-        dtype=jnp.complex128,
-    )
-
-
-@functools.lru_cache(maxsize=32)
-def _separable_states_fn(encoding_layers: int) -> Callable:
-    ket0 = jnp.array([1.0, 0.0], dtype=jnp.complex128)
-    rx = _rx(jnp.pi / 4)
-
-    def qubit_state(x):
-        state = ket0
-        for _ in range(encoding_layers):
-            state = _ry(x) @ (rx @ state)
-        return state
-
-    # (n_samples, n_features) -> (n_samples, n_features, 2)
-    return jax.jit(jax.vmap(jax.vmap(qubit_state)))
-
-
 def _separable_gram(X1, X2, encoding_layers: int = 1, scale: float = 1.0, backend=None):
-    if circuit_backend(backend) is not None:
-        return _backend_gram(
-            backend,
-            lambda x: feature_maps.separable_circuit(x, int(encoding_layers)),
-            *_scaled(X1, X2, scale, backend),
+    way, layers = _way(X1, X2, backend), int(encoding_layers)
+    X1, X2 = _scaled(X1, X2, scale, way)
+    if way is None:
+        in_jax = _jax_circuits()
+        states_fn = in_jax.separable_states_fn(layers)
+        return in_jax.product_fidelity_gram(
+            *_map_both(lambda X: in_jax.map_in_chunks(states_fn, X), X1, X2)
         )
-    states_fn = _separable_states_fn(int(encoding_layers))
-    X1, X2 = _scaled(X1, X2, scale, backend)
-    return _product_fidelity_gram(
-        *_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2)
-    )
+    if backend is not None:
+        return _backend_gram(
+            way, lambda x: feature_maps.separable_circuit(x, layers), X1, X2
+        )
+
+    def states_of(x):
+        c, s = np.cos(np.pi / 8), np.sin(np.pi / 8)
+        cos, sin = np.cos(x / 2), np.sin(x / 2)
+        a, b = np.ones(len(x), dtype=complex), np.zeros(len(x), dtype=complex)
+        for _ in range(layers):
+            a, b = c * a - 1j * s * b, c * b - 1j * s * a  # RX(pi/4)
+            a, b = cos * a - sin * b, sin * a + cos * b  # RY(x)
+        return a, b
+
+    return _product_gram(states_of, X1, X2)
 
 
 @_with_gram_matrix(_separable_gram)
@@ -357,32 +360,32 @@ def separable_kernel(
 # Angle and amplitude embeddings
 # --------------------------------------------------------------------------- #
 
-_ROTATIONS = {"X": _rx, "Y": _ry, "Z": _rz}
-
-
-@functools.lru_cache(maxsize=8)
-def _angle_states_fn(rotation: str) -> Callable:
-    if rotation not in _ROTATIONS:
-        raise ValueError(
-            f"Unknown rotation {rotation!r}. Expected one of {sorted(_ROTATIONS)}."
-        )
-    gate = _ROTATIONS[rotation]
-    ket0 = jnp.array([1.0, 0.0], dtype=jnp.complex128)
-    return jax.jit(jax.vmap(jax.vmap(lambda x: gate(x) @ ket0)))
+# The state of one qubit after a rotation by x.
+_ROTATED = {
+    "X": lambda x: (np.cos(x / 2), -1j * np.sin(x / 2)),
+    "Y": lambda x: (np.cos(x / 2), np.sin(x / 2)),
+    "Z": lambda x: (np.exp(-0.5j * x), np.zeros(len(x))),
+}
 
 
 def _angle_gram(X1, X2, rotation: str = "Y", scale: float = 1.0, backend=None):
-    states_fn = _angle_states_fn(rotation)  # also checks the rotation
-    if circuit_backend(backend) is not None:
-        return _backend_gram(
-            backend,
-            lambda x: feature_maps.angle_circuit(x, rotation),
-            *_scaled(X1, X2, scale, backend),
+    if rotation not in _ROTATED:
+        raise ValueError(
+            f"Unknown rotation {rotation!r}. Expected one of {sorted(_ROTATED)}."
         )
-    X1, X2 = _scaled(X1, X2, scale, backend)
-    return _product_fidelity_gram(
-        *_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2)
-    )
+    way = _way(X1, X2, backend)
+    X1, X2 = _scaled(X1, X2, scale, way)
+    if way is None:
+        in_jax = _jax_circuits()
+        states_fn = in_jax.angle_states_fn(rotation)
+        return in_jax.product_fidelity_gram(
+            *_map_both(lambda X: in_jax.map_in_chunks(states_fn, X), X1, X2)
+        )
+    if backend is not None:
+        return _backend_gram(
+            way, lambda x: feature_maps.angle_circuit(x, rotation), X1, X2
+        )
+    return _product_gram(_ROTATED[rotation], X1, X2)
 
 
 @_with_gram_matrix(_angle_gram)
@@ -423,43 +426,37 @@ def angle_embedding_kernel(
     )
 
 
-def _amplitude_states(X, pad_with: float, normalize: bool):
-    X = _as_matrix(X)
+def _amplitude_states(X, pad_with: float, normalize: bool, module):
+    X = _as_matrix(X, module)
     n_features = X.shape[1]
     n_qubits = max(1, int(np.ceil(np.log2(n_features))))
-    states = jnp.pad(
+    states = module.pad(
         X, ((0, 0), (0, 2**n_qubits - n_features)), constant_values=pad_with
     )
-    norms = jnp.linalg.norm(states, axis=1, keepdims=True)
-    try:
-        has_zero = bool(np.any(np.asarray(norms) == 0))
-    except jax.errors.TracerArrayConversionError:
-        has_zero = False  # cannot check traced values
-    if has_zero:
+    norms = module.linalg.norm(states, axis=1, keepdims=True)
+    known = _known(norms)  # traced values cannot be checked: trust the caller
+    if known is not None and np.any(known == 0):
         raise ValueError(
             "Amplitude embedding needs a vector that is not all zeros: a quantum "
             "state has length 1."
         )
-    if not normalize:
-        try:
-            unit = np.allclose(np.asarray(norms), 1.0, atol=1e-7)
-        except jax.errors.TracerArrayConversionError:
-            unit = True  # cannot check traced values; trust the caller
-        if not unit:
-            raise ValueError(
-                "With normalize=False every (padded) input vector must have norm 1."
-            )
-        return states
-    return states / norms
+    if normalize:
+        return states / norms
+    if known is not None and not np.allclose(known, 1.0, atol=1e-7):
+        raise ValueError(
+            "With normalize=False every (padded) input vector must have norm 1."
+        )
+    return states
 
 
 def _amplitude_gram(
     X1, X2, pad_with: float = 0.0, normalize: bool = True, backend=None
 ):
-    states1 = _amplitude_states(X1, pad_with, normalize)
-    states2 = _amplitude_states(X2, pad_with, normalize)
-    if circuit_backend(backend) is not None:
-        return _backend_gram(backend, feature_maps.amplitude_circuit, states1, states2)
+    way = _way(X1, X2, backend)
+    states1 = _amplitude_states(X1, pad_with, normalize, _module(way))
+    states2 = _amplitude_states(X2, pad_with, normalize, _module(way))
+    if way is not None and backend is not None:
+        return _backend_gram(way, feature_maps.amplitude_circuit, states1, states2)
     return (states1 @ states2.T) ** 2
 
 
@@ -514,47 +511,6 @@ def amplitude_embedding_kernel(
 _IQP_FEATURE_MAPS = ("pennylane", "havlicek")
 
 
-def _havlicek_layer(x, wires):
-    r"""One layer :math:`U_\Phi(x) H^{\otimes n}` of Havlíček et al. (2019), Eq. 26.
-
-    :math:`U_\Phi(x) = \exp\big(i[\sum_i x_i Z_i
-    + \sum_{i<j} (\pi - x_i)(\pi - x_j) Z_i Z_j]\big)`. Since
-    ``RZ(a) = exp(-i a Z / 2)`` and ``IsingZZ(a) = exp(-i a ZZ / 2)``, the angles
-    are ``-2`` times the coefficients.
-    """
-    for w in wires:
-        qml.Hadamard(wires=w)
-    for i, w in enumerate(wires):
-        qml.RZ(-2.0 * x[i], wires=w)
-    for i in range(len(wires)):
-        for j in range(i + 1, len(wires)):
-            phi = (jnp.pi - x[i]) * (jnp.pi - x[j])
-            qml.IsingZZ(-2.0 * phi, wires=[wires[i], wires[j]])
-
-
-@functools.lru_cache(maxsize=32)
-def _iqp_states_fn(
-    n_qubits: int, repeats: int, feature_map: str, dev_type: str
-) -> Callable:
-    if feature_map not in _IQP_FEATURE_MAPS:
-        raise ValueError(
-            f"Unknown feature_map {feature_map!r}. Expected one of {_IQP_FEATURE_MAPS}."
-        )
-    wires = list(range(n_qubits))
-    dev = qml.device(dev_type, wires=n_qubits)
-
-    @qml.qnode(dev, interface="jax")
-    def state(x):
-        if feature_map == "pennylane":
-            qml.IQPEmbedding(x, wires=wires, n_repeats=repeats)
-        else:
-            for _ in range(repeats):
-                _havlicek_layer(x, wires)
-        return qml.state()
-
-    return jax.jit(jax.vmap(state))
-
-
 def _iqp_gram(
     X1,
     X2,
@@ -564,21 +520,20 @@ def _iqp_gram(
     scale: float = 1.0,
     backend=None,
 ):
-    X1, X2 = _scaled(X1, X2, scale, backend)
-    if circuit_backend(backend) is not None:
-        if feature_map not in _IQP_FEATURE_MAPS:
-            raise ValueError(
-                f"Unknown feature_map {feature_map!r}. "
-                f"Expected one of {_IQP_FEATURE_MAPS}."
-            )
-        return _backend_gram(
-            backend,
-            lambda x: feature_maps.iqp_circuit(x, int(repeats), feature_map),
-            X1,
-            X2,
+    if feature_map not in _IQP_FEATURE_MAPS:
+        raise ValueError(
+            f"Unknown feature_map {feature_map!r}. Expected one of {_IQP_FEATURE_MAPS}."
         )
-    states_fn = _iqp_states_fn(X1.shape[1], int(repeats), feature_map, dev_type)
-    return _fidelity_gram(*_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2))
+    way = _way(X1, X2, backend, dev_type)
+    X1, X2 = _scaled(X1, X2, scale, way)
+    if way is None:
+        states_fn = _jax_circuits().iqp_states_fn(
+            X1.shape[1], int(repeats), feature_map, dev_type
+        )
+        return _jax_gram(states_fn, X1, X2)
+    return _backend_gram(
+        way, lambda x: feature_maps.iqp_circuit(x, int(repeats), feature_map), X1, X2
+    )
 
 
 @_with_gram_matrix(_iqp_gram)
@@ -659,150 +614,6 @@ def iqp_embedding_kernel(
 # Pauli feature maps and the hardware-efficient embedding
 # --------------------------------------------------------------------------- #
 
-_ENTANGLEMENTS = ("full", "linear", "circular")
-
-
-def _qubit_groups(n_qubits: int, size: int, entanglement: str) -> list[tuple]:
-    """The qubit groups one Pauli string acts on, in Qiskit's order."""
-    if entanglement not in _ENTANGLEMENTS:
-        raise ValueError(
-            f"Unknown entanglement {entanglement!r}. Expected one of {_ENTANGLEMENTS}."
-        )
-    if size > n_qubits:
-        raise ValueError(
-            f"A Pauli string on {size} qubits needs at least {size} features, "
-            f"got {n_qubits}."
-        )
-    if size == 1 or entanglement == "full":
-        return list(itertools.combinations(range(n_qubits), size))
-    linear = [tuple(range(i, i + size)) for i in range(n_qubits - size + 1)]
-    if entanglement == "linear" or size == n_qubits:
-        return linear
-    wrapped = [
-        tuple((start + i) % n_qubits for i in range(size))
-        for start in range(n_qubits - size + 1, n_qubits)
-    ]
-    return wrapped + linear
-
-
-def _pauli_action(n_qubits: int, group: tuple, pauli: str):
-    """``(source, phase)`` with ``(P psi)[i] = phase[i] * psi[source[i]]``.
-
-    ``pauli`` is read from right to left, as in Qiskit: its last letter acts on
-    ``group[0]``. Qubit 0 is the most significant bit of the index.
-    """
-    index = np.arange(2**n_qubits)
-    flip = 0
-    phase = np.ones(2**n_qubits, dtype=np.complex128)
-    for qubit, letter in zip(group, reversed(pauli), strict=True):
-        shift = n_qubits - 1 - qubit
-        sign = 1 - 2 * ((index >> shift) & 1)  # +1 for bit 0, -1 for bit 1
-        if letter in "XY":
-            flip |= 1 << shift
-        if letter == "Z":
-            phase *= sign
-        elif letter == "Y":
-            phase *= -1j * sign  # <b|Y|1-b> is -i for b = 0 and +i for b = 1
-    return jnp.asarray(index ^ flip), jnp.asarray(phase)
-
-
-def _one_qubit(state, gate, qubit: int, n_qubits: int):
-    """Apply a 2x2 ``gate`` to one qubit of a state vector."""
-    state = state.reshape(2**qubit, 2, -1)
-    return jnp.einsum("ab,ibj->iaj", gate, state).reshape(2**n_qubits)
-
-
-def _hadamard_layer(state, n_qubits: int):
-    """A Hadamard gate on every qubit of a state vector."""
-    for qubit in range(n_qubits):
-        halves = state.reshape(2**qubit, 2, -1)
-        a, b = halves[:, 0], halves[:, 1]
-        state = jnp.stack([a + b, a - b], axis=1).reshape(2**n_qubits)
-    return state / 2 ** (n_qubits / 2)
-
-
-def _pauli_angle(x, group: tuple):
-    """The angle of one Pauli string: ``x_i``, or the product of ``pi - x_i``."""
-    if len(group) == 1:
-        return x[group[0]]
-    return jnp.prod(jnp.pi - x[np.array(group)])
-
-
-def _bit_signs(n_bits: int) -> np.ndarray:
-    """``(-1)^b`` of every bit ``b`` of every index, shape ``(2**n_bits, n_bits)``."""
-    index = np.arange(2**n_bits)[:, None]
-    return 1.0 - 2.0 * ((index >> np.arange(n_bits)[::-1]) & 1)
-
-
-def _diagonal_states_fn(n_qubits: int, groups: list[tuple], repeats: int) -> Callable:
-    r""":func:`_pauli_states_fn` for the strings Z and ZZ.
-
-    These gates are diagonal and commute, so a layer multiplies the amplitude of
-    each bit string by :math:`e^{-i\theta}` with
-    :math:`\theta = \sum_i h_i s_i + \sum_{ij} J_{ij} s_i s_j`, where
-    :math:`s_i = \pm 1` is the sign of bit ``i``. The bits are split into a left
-    and a right half, so that the pairs across the halves are one matrix product.
-    ``theta`` is the same in every layer and is computed once.
-    """
-    half = n_qubits // 2
-    left, right = _bit_signs(half), _bit_signs(n_qubits - half)
-    # how often each string occurs: Z on qubit i, ZZ on qubits i < j
-    n_fields, n_pairs = np.zeros(n_qubits), np.zeros((n_qubits, n_qubits))
-    for group in groups:
-        if len(group) == 1:
-            n_fields[group[0]] += 1
-        else:
-            n_pairs[min(group), max(group)] += 1
-
-    def inside(signs, h, J):
-        return signs @ h + jnp.sum((signs @ J) * signs, axis=1)
-
-    def state(x):
-        shifted = jnp.pi - x
-        h = x * n_fields
-        J = shifted[:, None] * shifted[None, :] * n_pairs
-        theta = (
-            inside(left, h[:half], J[:half, :half])[:, None]
-            + inside(right, h[half:], J[half:, half:])[None, :]
-            + left @ J[:half, half:] @ right.T
-        )
-        layer = jnp.exp(-1j * theta.reshape(-1))
-        psi = jnp.zeros(2**n_qubits, dtype=jnp.complex128).at[0].set(1.0)
-        for _ in range(repeats):
-            psi = layer * _hadamard_layer(psi, n_qubits)
-        return psi
-
-    return jax.jit(jax.vmap(state))
-
-
-@functools.lru_cache(maxsize=32)
-def _pauli_states_fn(
-    n_qubits: int, paulis: tuple, repeats: int, entanglement: str
-) -> Callable:
-    for pauli in paulis:
-        if not pauli or set(pauli) - set("XYZ"):
-            raise ValueError(f"A Pauli string uses only X, Y and Z, got {pauli!r}.")
-    strings = [
-        (group, pauli)
-        for pauli in paulis
-        for group in _qubit_groups(n_qubits, len(pauli), entanglement)
-    ]
-    if set(paulis) <= {"Z", "ZZ"}:
-        return _diagonal_states_fn(n_qubits, [group for group, _ in strings], repeats)
-    terms = [(group, _pauli_action(n_qubits, group, pauli)) for group, pauli in strings]
-
-    def state(x):
-        psi = jnp.zeros(2**n_qubits, dtype=jnp.complex128).at[0].set(1.0)
-        for _ in range(repeats):
-            psi = _hadamard_layer(psi, n_qubits)
-            for group, (source, phase) in terms:
-                angle = _pauli_angle(x, group)
-                # exp(-i angle P) = cos(angle) - i sin(angle) P, since P^2 = 1
-                psi = jnp.cos(angle) * psi - 1j * jnp.sin(angle) * phase * psi[source]
-        return psi
-
-    return jax.jit(jax.vmap(state))
-
 
 def _pauli_gram(
     X1,
@@ -813,25 +624,25 @@ def _pauli_gram(
     scale: float = 1.0,
     backend=None,
 ):
-    X1, X2 = _scaled(X1, X2, scale, backend)
+    way = _way(X1, X2, backend)
+    X1, X2 = _scaled(X1, X2, scale, way)
     paulis = (paulis,) if isinstance(paulis, str) else tuple(paulis)
-    if circuit_backend(backend) is not None:
-        for pauli in paulis:
-            if not pauli or set(pauli) - set("XYZ"):
-                raise ValueError(f"A Pauli string uses only X, Y and Z, got {pauli!r}.")
-        terms = [
-            (group, pauli)
-            for pauli in paulis
-            for group in _qubit_groups(X1.shape[1], len(pauli), entanglement)
-        ]
-        return _backend_gram(
-            backend,
-            lambda x: feature_maps.pauli_circuit(x, terms, int(repeats)),
-            X1,
-            X2,
+    for pauli in paulis:
+        if not pauli or set(pauli) - set("XYZ"):
+            raise ValueError(f"A Pauli string uses only X, Y and Z, got {pauli!r}.")
+    terms = [
+        (group, pauli)
+        for pauli in paulis
+        for group in feature_maps.qubit_groups(X1.shape[1], len(pauli), entanglement)
+    ]
+    if way is None:
+        states_fn = _jax_circuits().pauli_states_fn(
+            X1.shape[1], tuple(terms), int(repeats)
         )
-    states_fn = _pauli_states_fn(X1.shape[1], paulis, int(repeats), entanglement)
-    return _fidelity_gram(*_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2))
+        return _jax_gram(states_fn, X1, X2)
+    return _backend_gram(
+        way, lambda x: feature_maps.pauli_circuit(x, terms, int(repeats)), X1, X2
+    )
 
 
 @_with_gram_matrix(_pauli_gram)
@@ -985,40 +796,6 @@ def zz_feature_map_kernel(
     )
 
 
-@functools.lru_cache(maxsize=32)
-def _hardware_efficient_states_fn(
-    n_qubits: int, layers: int, rotations: tuple, entangler: str, entanglement: str
-) -> Callable:
-    unknown = set(rotations) - set(_ROTATIONS)
-    if not rotations or unknown:
-        raise ValueError(f"rotations must be a sequence of X, Y, Z, got {rotations}.")
-    if entangler not in ("CNOT", "CZ"):
-        raise ValueError(f"entangler must be 'CNOT' or 'CZ', got {entangler!r}.")
-    pairs = _qubit_groups(n_qubits, 2, entanglement) if n_qubits > 1 else []
-    index = np.arange(2**n_qubits)
-    gates = []
-    for control, target in pairs:
-        c = (index >> (n_qubits - 1 - control)) & 1
-        t = 1 << (n_qubits - 1 - target)
-        if entangler == "CNOT":
-            gates.append(jnp.asarray(index ^ (c * t)))
-        else:
-            gates.append(jnp.asarray(1 - 2 * (c & ((index & t) > 0))))
-
-    def state(x):
-        psi = jnp.zeros(2**n_qubits, dtype=jnp.complex128).at[0].set(1.0)
-        for _ in range(layers):
-            for qubit in range(n_qubits):
-                for axis in rotations:
-                    gate = _ROTATIONS[axis](x[qubit])
-                    psi = _one_qubit(psi, gate, qubit, n_qubits)
-            for gate in gates:
-                psi = psi[gate] if entangler == "CNOT" else gate * psi
-        return psi
-
-    return jax.jit(jax.vmap(state))
-
-
 def _hardware_efficient_gram(
     X1,
     X2,
@@ -1029,22 +806,28 @@ def _hardware_efficient_gram(
     scale: float = 1.0,
     backend=None,
 ):
-    X1, X2 = _scaled(X1, X2, scale, backend)
-    states_fn = _hardware_efficient_states_fn(
-        X1.shape[1], int(layers), tuple(rotations), entangler, entanglement
-    )
-    if circuit_backend(backend) is not None:
-        n = X1.shape[1]
-        pairs = _qubit_groups(n, 2, entanglement) if n > 1 else []
-        return _backend_gram(
-            backend,
-            lambda x: feature_maps.hardware_efficient_circuit(
-                x, pairs, int(layers), tuple(rotations), entangler
-            ),
-            X1,
-            X2,
+    rotations = tuple(rotations)
+    if not rotations or set(rotations) - set(_ROTATED):
+        raise ValueError(f"rotations must be a sequence of X, Y, Z, got {rotations}.")
+    if entangler not in ("CNOT", "CZ"):
+        raise ValueError(f"entangler must be 'CNOT' or 'CZ', got {entangler!r}.")
+    way = _way(X1, X2, backend)
+    X1, X2 = _scaled(X1, X2, scale, way)
+    n = X1.shape[1]
+    pairs = feature_maps.qubit_groups(n, 2, entanglement) if n > 1 else []
+    if way is None:
+        states_fn = _jax_circuits().hardware_efficient_states_fn(
+            n, int(layers), rotations, entangler, tuple(pairs)
         )
-    return _fidelity_gram(*_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2))
+        return _jax_gram(states_fn, X1, X2)
+    return _backend_gram(
+        way,
+        lambda x: feature_maps.hardware_efficient_circuit(
+            x, pairs, int(layers), rotations, entangler
+        ),
+        X1,
+        X2,
+    )
 
 
 @_with_gram_matrix(_hardware_efficient_gram)
@@ -1109,37 +892,11 @@ def hardware_efficient_kernel(
 # --------------------------------------------------------------------------- #
 
 
-@functools.lru_cache(maxsize=32)
-def _covariant_states_fn(n_qubits: int, edges: tuple, fiducial_angle: float):
-    index = np.arange(2**n_qubits)
-    bits = [(index >> (n_qubits - 1 - q)) & 1 for q in range(n_qubits)]
-    cz = np.ones(2**n_qubits)
-    for a, b in edges:
-        if a == b or not (0 <= a < n_qubits and 0 <= b < n_qubits):
-            raise ValueError(
-                f"Edge {(a, b)} needs two different qubits below {n_qubits}."
-            )
-        cz = cz * (1 - 2 * (bits[a] & bits[b]))
-    fiducial = jnp.zeros(2**n_qubits, dtype=jnp.complex128).at[0].set(1.0)
-    for q in range(n_qubits):
-        fiducial = _one_qubit(fiducial, _ry(fiducial_angle), q, n_qubits)
-    fiducial = jnp.asarray(cz) * fiducial
-
-    def state(x):
-        psi = fiducial
-        for q in range(n_qubits):
-            # D = RX(x_2q) RZ(x_2q+1): the RZ acts first
-            psi = _one_qubit(psi, _rz(x[2 * q + 1]), q, n_qubits)
-            psi = _one_qubit(psi, _rx(x[2 * q]), q, n_qubits)
-        return psi
-
-    return jax.jit(jax.vmap(state))
-
-
 def _covariant_gram(
     X1, X2, edges=None, fiducial_angle: float = np.pi / 2, backend=None
 ):
-    X1, X2 = _as_matrix(X1), _as_matrix(X2)
+    way = _way(X1, X2, backend)
+    X1, X2 = _scaled(X1, X2, 1.0, way)
     if X1.shape[1] % 2 or X1.shape[1] != X2.shape[1]:
         raise ValueError(
             "covariant_kernel needs two features (rotation angles) per qubit."
@@ -1147,17 +904,23 @@ def _covariant_gram(
     n_qubits = X1.shape[1] // 2
     if edges is None:
         edges = [(q, q + 1) for q in range(n_qubits - 1)]
-    states_fn = _covariant_states_fn(
-        n_qubits, tuple(map(tuple, edges)), float(fiducial_angle)
-    )  # also checks the edges
-    if circuit_backend(backend) is not None:
-        return _backend_gram(
-            backend,
-            lambda x: feature_maps.covariant_circuit(x, edges, float(fiducial_angle)),
-            X1,
-            X2,
+    edges = tuple(map(tuple, edges))
+    for a, b in edges:
+        if a == b or not (0 <= a < n_qubits and 0 <= b < n_qubits):
+            raise ValueError(
+                f"Edge {(a, b)} needs two different qubits below {n_qubits}."
+            )
+    if way is None:
+        states_fn = _jax_circuits().covariant_states_fn(
+            n_qubits, edges, float(fiducial_angle)
         )
-    return _fidelity_gram(*_map_both(lambda X: _map_in_chunks(states_fn, X), X1, X2))
+        return _jax_gram(states_fn, X1, X2)
+    return _backend_gram(
+        way,
+        lambda x: feature_maps.covariant_circuit(x, edges, float(fiducial_angle)),
+        X1,
+        X2,
+    )
 
 
 @_with_gram_matrix(_covariant_gram)
@@ -1227,40 +990,6 @@ def covariant_kernel(
 _PQK_EMBEDDINGS = ("Hamiltonian", "IQP")
 
 
-def _haar_random_rotation_angles(n_qubits: int, seed: int) -> np.ndarray:
-    """Angles ``(phi, theta, omega)`` such that ``qml.Rot(...)|0>`` is Haar random.
-
-    ``Rot(phi, theta, omega) = RZ(omega) RY(theta) RZ(phi)``. On ``|0>`` the
-    first ``RZ`` only adds a global phase, ``theta`` sets the polar angle and
-    ``omega`` the azimuth on the Bloch sphere. A uniformly random point on the
-    sphere (the Haar measure for single-qubit states) has a uniform azimuth
-    and ``cos(theta)`` uniform in ``[-1, 1]``.
-    """
-    rng = np.random.default_rng(seed)
-    u = rng.uniform(size=(n_qubits, 3))
-    return np.stack(
-        [2 * np.pi * u[:, 0], np.arccos(1 - 2 * u[:, 1]), 2 * np.pi * u[:, 2]],
-        axis=1,
-    )
-
-
-def _pqk_observables(n_qubits: int, paulis: str, subsystem: int, groups: str) -> list:
-    """The measured Pauli strings, each as ``[(letter, qubit), ...]``."""
-    if not 1 <= subsystem <= n_qubits:
-        raise ValueError(f"subsystem must be between 1 and {n_qubits} qubits.")
-    # every Pauli string on a group, except the identity (it is always 1)
-    strings = [
-        word
-        for word in itertools.product("I" + paulis, repeat=subsystem)
-        if set(word) != {"I"}
-    ]
-    return [
-        [(letter, q) for letter, q in zip(word, group, strict=True) if letter != "I"]
-        for word in strings
-        for group in _qubit_groups(n_qubits, subsystem, groups)
-    ]
-
-
 def _pqk_backend_features(
     backend,
     X,
@@ -1271,7 +1000,7 @@ def _pqk_backend_features(
     paulis: str,
     subsystem: int,
     groups: str,
-) -> jnp.ndarray:
+) -> np.ndarray:
     n_features = X.shape[1]
     if embedding == "IQP":
         n_qubits = n_features
@@ -1281,14 +1010,14 @@ def _pqk_backend_features(
 
     else:
         n_qubits = n_features + 1
-        angles = _haar_random_rotation_angles(n_qubits, seed)
+        angles = feature_maps.haar_random_rotation_angles(n_qubits, seed)
         step = 2.0 * t * n_features / trotter_steps
 
         def circuit_of(x):
             return feature_maps.hamiltonian_circuit(x, angles, step, trotter_steps)
 
     words = []
-    for factors in _pqk_observables(n_qubits, paulis, subsystem, groups):
+    for factors in feature_maps.pqk_observables(n_qubits, paulis, subsystem, groups):
         word = ["I"] * n_qubits
         for letter, q in factors:
             word[q] = letter
@@ -1297,67 +1026,10 @@ def _pqk_backend_features(
         backend = get_backend(backend)
     if getattr(backend, "counts_only", False):  # a real device: no states
         circuits = [circuit_of(x) for x in np.asarray(X)]
-        return jnp.asarray(backend.expectations(circuits, words))
-    states = jnp.asarray(_backend_states(backend, circuit_of, X))
+        return np.asarray(backend.expectations(circuits, words))
+    states = _backend_states(backend, circuit_of, X)
     values = [expectation_of_state(states, [(w, 1.0)], n_qubits) for w in words]
-    return jnp.stack(values, axis=1)
-
-
-@functools.lru_cache(maxsize=64)
-def _pqk_features_fn(
-    n_features: int,
-    embedding: str,
-    t: float,
-    trotter_steps: int,
-    seed: int,
-    dev_type: str,
-    paulis: str = "XYZ",
-    subsystem: int = 1,
-    groups: str = "linear",
-) -> Callable:
-    if not paulis or set(paulis) - set("XYZ") or len(set(paulis)) != len(paulis):
-        raise ValueError(f"paulis must be distinct letters from XYZ, got {paulis!r}.")
-    if embedding == "IQP":
-        n_qubits = n_features
-
-        def embed(x):
-            qml.IQPEmbedding(x, wires=range(n_qubits), n_repeats=2)
-
-    elif embedding == "Hamiltonian":
-        n_qubits = n_features + 1
-        angles = _haar_random_rotation_angles(n_qubits, seed)
-        # exp(-i tau/T x_j P P) == IsingPP(2 tau/T x_j), with total time
-        # tau = t * n_features (Huang et al. use t = 1/3, i.e. tau = n/3).
-        step = 2.0 * t * n_features / trotter_steps
-
-        def embed(x):
-            for q in range(n_qubits):
-                qml.Rot(*angles[q], wires=q)
-            for _ in range(trotter_steps):
-                for j in range(n_features):
-                    qml.IsingXX(step * x[j], wires=[j, j + 1])
-                    qml.IsingYY(step * x[j], wires=[j, j + 1])
-                    qml.IsingZZ(step * x[j], wires=[j, j + 1])
-
-    else:
-        raise ValueError(
-            f"Unknown embedding {embedding!r}. Expected one of {_PQK_EMBEDDINGS}."
-        )
-
-    observables = _pqk_observables(n_qubits, paulis, subsystem, groups)
-    gates = {"X": qml.PauliX, "Y": qml.PauliY, "Z": qml.PauliZ}
-    dev = qml.device(dev_type, wires=n_qubits)
-
-    def observable(factors):
-        operators = [gates[letter](q) for letter, q in factors]
-        return operators[0] if len(operators) == 1 else qml.prod(*operators)
-
-    @qml.qnode(dev, interface="jax")
-    def circuit(x):
-        embed(x)
-        return [qml.expval(observable(factors)) for factors in observables]
-
-    return jax.jit(jax.vmap(lambda x: jnp.stack(circuit(x))))
+    return np.stack(values, axis=1)
 
 
 def projected_quantum_features(
@@ -1433,32 +1105,21 @@ def projected_quantum_features(
     Raises:
         ValueError: If ``embedding`` or a measurement setting is unknown.
     """
-    X = scale * _as_matrix(X)
-    # also checks the settings
-    features_fn = _pqk_features_fn(
-        X.shape[1],
-        embedding,
-        float(t),
-        int(trotter_steps),
-        int(seed),
-        dev_type,
-        paulis,
-        int(subsystem),
-        groups,
-    )
-    if circuit_backend(backend) is not None:
-        return _pqk_backend_features(
-            backend,
-            X,
-            embedding,
-            float(t),
-            int(trotter_steps),
-            int(seed),
-            paulis,
-            int(subsystem),
-            groups,
+    if not paulis or set(paulis) - set("XYZ") or len(set(paulis)) != len(paulis):
+        raise ValueError(f"paulis must be distinct letters from XYZ, got {paulis!r}.")
+    if embedding not in _PQK_EMBEDDINGS:
+        raise ValueError(
+            f"Unknown embedding {embedding!r}. Expected one of {_PQK_EMBEDDINGS}."
         )
-    return _map_in_chunks(features_fn, X)
+    way = _way(X, X, backend, dev_type)
+    X = scale * _as_matrix(X, _module(way))
+    settings = (embedding, float(t), int(trotter_steps), int(seed))
+    measured = (paulis, int(subsystem), groups)
+    if way is not None:
+        return _pqk_backend_features(way, X, *settings, *measured)
+    in_jax = _jax_circuits()
+    features_fn = in_jax.pqk_features_fn(X.shape[1], *settings, dev_type, *measured)
+    return in_jax.map_in_chunks(features_fn, X)
 
 
 def default_projected_gamma(features, n_features: int) -> float:
@@ -1473,12 +1134,8 @@ def default_projected_gamma(features, n_features: int) -> float:
 
 
 def _squared_distances(F1, F2):
-    sq = (
-        jnp.sum(F1**2, axis=1)[:, None]
-        + jnp.sum(F2**2, axis=1)[None, :]
-        - 2.0 * F1 @ F2.T
-    )
-    return jnp.maximum(sq, 0.0)
+    sq = (F1**2).sum(axis=1)[:, None] + (F2**2).sum(axis=1)[None, :] - 2.0 * F1 @ F2.T
+    return sq.clip(0.0)
 
 
 def _projected_gram(
@@ -1497,7 +1154,8 @@ def _projected_gram(
     groups: str = "linear",
     backend=None,
 ):
-    X1, X2 = _as_matrix(X1), _as_matrix(X2)
+    module = _module(_way(X1, X2, backend, dev_type))
+    X1, X2 = _as_matrix(X1, module), _as_matrix(X2, module)
     kwargs = {
         "backend": backend,
         "scale": scale,
@@ -1516,7 +1174,7 @@ def _projected_gram(
     F2 = F1 if _same_data(X1, X2) else projected_quantum_features(X2, **kwargs)
     if gamma is None:
         gamma = default_projected_gamma(F2, X2.shape[1])
-    return jnp.exp(-gamma_factor * gamma * _squared_distances(F1, F2))
+    return module.exp(-gamma_factor * gamma * _squared_distances(F1, F2))
 
 
 @_with_gram_matrix(_projected_gram)
