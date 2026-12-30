@@ -34,6 +34,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
   `QuantumGaussianProcess`, `SVCCustom` and the perceptrons. `qcml.models` loads JAX only
   when you use a model that trains with it, so importing a kernel model takes 1.2 s
   instead of 3.8.
+- `VanillaQNN`, `SeparableVariationalClassifier` and `IQPVariationalClassifier` train on
+  qcml's own simulator, without JAX and PennyLane: 600 steps on 60 points with 4 features
+  take 0.8 s instead of 8 to 14. The start, the batches and the scores are the same as
+  before. `backend="pennylane"`, another `dev_type` or `qnode_kwargs` still train with JAX.
+  On a real device all predictions go out in one job, not one job per batch. The circuit
+  of such a model is now a qcml `Circuit`, and the attribute `chunked_forward` is gone.
 - `KernelPerceptron` trains about 9 times faster, with the same result. It and
   `PerceptronCustom` return NumPy arrays instead of JAX arrays.
 - Expectation values of many Pauli words come from one Rust call that copies nothing.

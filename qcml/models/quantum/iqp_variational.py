@@ -13,21 +13,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import jax
-import jax.numpy as jnp
+import itertools
+
 import numpy as np
-import optax
-import pennylane as qml
-from sklearn.preprocessing import MinMaxScaler
 
-from qcml.backends.base import circuit_backend
-from qcml.backends.pennylane_device import make_device, qnode_settings
-from qcml.backends.recorded import model_qnode
-from qcml.models.quantum._base import QuantumClassifier
-from qcml.utils.model import chunk_vmapped_fn, train
+from qcml.circuits import Circuit
+from qcml.models.quantum._circuit_model import (
+    CircuitClassifier,
+    entangling_layers,
+    weights_and_data,
+)
+from qcml.utils import random
 
 
-class IQPVariationalClassifier(QuantumClassifier):
+class IQPVariationalClassifier(CircuitClassifier):
     r"""
     Variational verison of the classifier from https://arxiv.org/pdf/1804.11326v2.pdf.
     The model is a standard variational quantum classifier
@@ -56,7 +55,7 @@ class IQPVariationalClassifier(QuantumClassifier):
         qnode_kwargs (str): the keyword arguments passed to the circuit qnode.
         random_state (int): Seed used for pseudorandom number generation.
         backend: qcml backend (a name or a ``Backend``) that runs the circuits
-            instead of ``dev_type``; gradients then use the parameter-shift rule.
+            instead of qcml's own simulator.
     """
 
     def _check_n_features(self, n_features):
@@ -65,9 +64,6 @@ class IQPVariationalClassifier(QuantumClassifier):
                 "IQPVariationalClassifier measures two qubits, one per feature, so "
                 f"it needs at least 2 features, got {n_features}."
             )
-
-    #: Used when ``qnode_kwargs`` is None.
-    _qnode_defaults = {"interface": "jax"}
 
     def __init__(
         self,
@@ -105,135 +101,33 @@ class IQPVariationalClassifier(QuantumClassifier):
         # which will be initialised by calling "fit"
         self.backend = backend
 
-    def generate_key(self):
-        return jax.random.PRNGKey(self.rng_.integers(1000000))
+    def _circuit(self):
+        """The variational circuit from the plots. Uses an IQP data embedding.
+        We use the same observable as in the plots."""
+        n = self.n_qubits_
+        pairs = list(itertools.combinations(range(n), 2))
+        weights, x = weights_and_data(3 * n * self.n_layers, n + len(pairs))
+        gates = []
+        for _ in range(self.repeats):
+            gates += [("h", (q,)) for q in range(n)]
+            gates += [("rz", (q,), x[q]) for q in range(n)]
+            gates += [("rzz", pair, x[n + k]) for k, pair in enumerate(pairs)]
+        gates += entangling_layers(weights, n)
+        return Circuit(n, gates), "ZZ" + "I" * (n - 2)
 
-    def construct_model(self):
-        dev = make_device(
-            self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
-        )
-
-        @model_qnode(
-            dev,
-            **qnode_settings(
-                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
-            ),
-        )
-        def circuit(params, x):
-            """
-            The variational circuit from the plots. Uses an IQP data embedding.
-            We use the same observable as in the plots.
-            """
-            qml.IQPEmbedding(x, wires=range(self.n_qubits_), n_repeats=self.repeats)
-            qml.StronglyEntanglingLayers(
-                params["weights"], wires=range(self.n_qubits_), imprimitive=qml.CZ
-            )
-            return qml.expval(qml.PauliZ(0) @ qml.PauliZ(1))
-
-        self.circuit = circuit
-
-        if self.jit and circuit_backend(self.backend) is None:
-            circuit = jax.jit(circuit)
-        self.forward = jax.vmap(circuit, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
-
-        return self.forward
-
-    def initialize(self, n_features, classes=None):
-        """Initialize attributes that depend on the number of features and the class labels.
-
-        Args:
-            n_features (int): Number of features that the classifier expects
-            classes (array-like): class labels that the classifier expects
-        """
-        if classes is None:
-            classes = [-1, 1]
-
-        self.classes_ = classes
-        self.n_classes_ = len(self.classes_)
-        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
-            raise ValueError(
-                f"{type(self).__name__} supports binary labels -1 and 1, "
-                f"got {list(self.classes_)}."
-            )
-
-        self.n_qubits_ = n_features
-        self.initialize_params()
-        self.construct_model()
+    def _columns(self, X):
+        """The features, then the product of each pair."""
+        left, right = np.triu_indices(X.shape[1], 1)
+        return np.concatenate([X, X[:, left] * X[:, right]], axis=1)
 
     def initialize_params(self):
         # initialise the trainable parameters
-        weights = (
-            2
-            * jnp.pi
-            * jax.random.uniform(
-                shape=(self.n_layers, self.n_qubits_, 3), key=self.generate_key()
-            )
-        )
-        self.params_ = {"weights": weights}
+        shape = (self.n_layers, self.n_qubits_, 3)
+        angles = random.uniform(self.generate_key(), shape)
+        self.params_ = {"weights": 2 * np.pi * angles}
 
-    def _fit(self, X, y):
-        """Fit the model to data X and labels y.
+    def _loss(self, values, y, xp):
+        return (1 - values * y) / 2  # the probability of a wrong classification
 
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-            y (np.ndarray): Labels of shape (n_samples,)
-        """
-        self.rng_ = np.random.default_rng(self.random_state)
-
-        self.initialize(n_features=X.shape[1], classes=np.unique(y))
-
-        self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
-        self.scaler.fit(X)
-        X = self.transform(X)
-
-        optimizer = optax.adam
-
-        def loss_fn(params, X, y):
-            expvals = self.forward(params, X)
-            probs = (1 - expvals * y) / 2  # the probs of incorrect classification
-            return jnp.mean(probs)
-
-        if self.jit and circuit_backend(self.backend) is None:
-            loss_fn = jax.jit(loss_fn)
-        self.params_ = train(
-            self,
-            loss_fn,
-            optimizer,
-            X,
-            y,
-            self.generate_key,
-            convergence_interval=self.convergence_interval,
-        )
-
-        return self
-
-    def _predict_proba(self, X):
-        """Predict label probabilities for data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-
-        Returns:
-            y_pred_proba (np.ndarray): Predicted label probabilities of shape
-            (n_samples, n_classes)
-        """
-        X = self.transform(X)
-        predictions = self.chunked_forward(self.params_, X)
-        predictions_2d = np.c_[(1 - predictions) / 2, (1 + predictions) / 2]
-        return predictions_2d
-
-    def transform(self, X, preprocess=True):
-        """
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-        """
-        if preprocess:
-            if self.scaler is None:
-                # if the model is unfitted, initialise the scaler here
-                self.scaler = MinMaxScaler(feature_range=(-np.pi / 2, np.pi / 2))
-                self.scaler.fit(X)
-            X = self.scaler.transform(X)
-        return X * self.scaling
+    def _slope(self, values, y):
+        return -y / 2

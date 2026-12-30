@@ -419,6 +419,37 @@ class QcmlBackend(Backend):
         return gradient
 
 
+class Trainable:
+    """Results of a circuit and their slopes, prepared once for many steps of training.
+
+    ``measured`` is as in :meth:`~qcml.backends.Backend.measured_values`, with
+    expectation values only.
+    """
+
+    def __init__(self, circuit: Circuit, measured) -> None:
+        self.n_params = circuit.n_params
+        self.prepared = _Trained(circuit)
+        self.operator = _Operator(circuit.n_qubits, measured)
+        self.observables = [what for _, what in measured]
+
+    def _values(self, states) -> np.ndarray:
+        n = self.prepared.n
+        return np.stack([averages(states, what, n) for what in self.observables], 1)
+
+    def values(self, params) -> np.ndarray:
+        """Shape ``(rows, n_measured)``, for one circuit run per row of ``params``."""
+        return self._values(self.prepared.run(params)[1])
+
+    def gradient(self, params, weigh: Callable, wanted=None) -> np.ndarray:
+        """Slopes of a loss for each row, from one run forwards and one backwards.
+
+        ``weigh`` gets the values and returns the slope of the loss for each.
+        """
+        angles, states = self.prepared.run(params)
+        cotangents = self.operator(states, weigh(self._values(states)))
+        return self.prepared.slopes(angles, states, cotangents, self.n_params, wanted)
+
+
 def averages(states: np.ndarray, observable, n: int) -> np.ndarray:
     """The expectation value of ``observable`` in each row of ``states``."""
     coefficients = np.array([c for _, c in observable], dtype=float)

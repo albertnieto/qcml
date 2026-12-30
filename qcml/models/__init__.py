@@ -31,6 +31,7 @@ from qcml.models.classical.kernel_perceptron import (
 from qcml.models.classical.perceptron import Perceptron as PerceptronCustom_base
 from qcml.models.classical.svc import SVCCustom as SVCCustom_Base
 from qcml.models.quantum.iqp_kernel import IQPKernelClassifier
+from qcml.models.quantum.iqp_variational import IQPVariationalClassifier
 from qcml.models.quantum.kernel_regression import (
     QuantumGaussianProcess as QuantumGaussianProcess,
 )
@@ -39,7 +40,9 @@ from qcml.models.quantum.kernel_regression import (
 )
 from qcml.models.quantum.kernel_regression import QuantumSVR as QuantumSVR
 from qcml.models.quantum.projected_quantum_kernel import ProjectedQuantumKernel
+from qcml.models.quantum.separable import SeparableVariationalClassifier
 from qcml.models.quantum.separable_kernel import SeparableKernelClassifier
+from qcml.models.quantum.vanilla_qnn import VanillaQNN
 
 if TYPE_CHECKING:
     from qcml.models.classical.kernel_mlp import (
@@ -81,9 +84,6 @@ if TYPE_CHECKING:
     from qcml.models.quantum.dressed_quantum_circuit import (
         DressedQuantumCircuitClassifierSeparable as DressedQuantumCircuitClassifierSeparable,
     )
-    from qcml.models.quantum.iqp_variational import (
-        IQPVariationalClassifier as IQPVariationalClassifier,
-    )
     from qcml.models.quantum.quantum_boltzmann_machine import (
         QuantumBoltzmannMachine as QuantumBoltzmannMachine,
     )
@@ -102,13 +102,9 @@ if TYPE_CHECKING:
     from qcml.models.quantum.regression import (
         QuantumNeuralNetworkRegressor as QuantumNeuralNetworkRegressor,
     )
-    from qcml.models.quantum.separable import (
-        SeparableVariationalClassifier as SeparableVariationalClassifier,
-    )
     from qcml.models.quantum.tree_tensor import (
         TreeTensorClassifier as TreeTensorClassifier,
     )
-    from qcml.models.quantum.vanilla_qnn import VanillaQNN as VanillaQNN
     from qcml.models.quantum.weinet import WeiNet as WeiNet
 
 __all__ = [
@@ -160,7 +156,6 @@ _LATER = {
     "DressedQuantumCircuitClassifier": "quantum.dressed_quantum_circuit",
     "DressedQuantumCircuitClassifierOnlyNN": "quantum.dressed_quantum_circuit",
     "DressedQuantumCircuitClassifierSeparable": "quantum.dressed_quantum_circuit",
-    "IQPVariationalClassifier": "quantum.iqp_variational",
     "KernelMLPClassifier": "classical.kernel_mlp",
     "MLPClassifierCustom": "classical.kernel_mlp",
     "QuantumBoltzmannMachine": "quantum.quantum_boltzmann_machine",
@@ -169,9 +164,7 @@ _LATER = {
     "QuantumMetricLearner": "quantum.quantum_metric_learning",
     "QuantumNeuralNetworkRegressor": "quantum.regression",
     "QuanvolutionalNeuralNetwork": "quantum.quanvolutional_neural_network",
-    "SeparableVariationalClassifier": "quantum.separable",
     "TreeTensorClassifier": "quantum.tree_tensor",
-    "VanillaQNN": "quantum.vanilla_qnn",
     "WeiNet": "quantum.weinet",
 }
 

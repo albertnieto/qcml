@@ -296,7 +296,7 @@ def test_the_noise_model_of_an_ibm_chip():
     assert measured == pytest.approx(chance, abs=0.08)
 
 
-def test_a_model_sends_one_job_per_batch():
+def test_a_model_sends_all_predictions_in_one_job():
     X = np.random.default_rng(1).uniform(-1, 1, (10, 2))
     y = np.array([-1, 1] * 5)
     device = SimulatedDevice()
@@ -308,7 +308,7 @@ def test_a_model_sends_one_job_per_batch():
         ).fit(X, y)
         jobs, shots = len(device._jobs), backend.shots_used
         model.predict_proba(X)
-    assert len(device._jobs) == jobs + 3  # 10 points in batches of 4
+    assert len(device._jobs) == jobs + 1
     assert backend.shots_used == shots + 100 * len(X)
     assert not any(backend._ready.values())  # every prefetched result was used
 

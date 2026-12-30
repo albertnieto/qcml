@@ -17,6 +17,7 @@ import ast
 import inspect
 import subprocess
 import sys
+import warnings
 
 import numpy as np
 import pytest
@@ -62,12 +63,13 @@ def test_kernel_perceptron_stops_after_a_pass_without_mistakes():
     assert until.score(X, y) == 1.0
 
 
-def test_kernel_models_need_no_jax_or_pennylane():
+def test_these_models_need_no_jax_or_pennylane():
     """In a new process, because the other tests have loaded both."""
     code = """
-import sys
+import sys, warnings
 import numpy as np
 import qcml.models as M
+warnings.simplefilter("ignore")
 rng = np.random.default_rng(0)
 X = rng.normal(size=(20, 2)); y = np.where(X[:, 0] > 0, 1, -1)
 for name in ("IQPKernelClassifier", "SeparableKernelClassifier", "ProjectedQuantumKernel",
@@ -76,6 +78,9 @@ for name in ("IQPKernelClassifier", "SeparableKernelClassifier", "ProjectedQuant
     assert model.predict(X).shape == y.shape
     if name != "SVCCustom":
         assert model.predict_proba(X[:3]).shape == (3, 2)
+for name in ("VanillaQNN", "SeparableVariationalClassifier", "IQPVariationalClassifier"):
+    model = getattr(M, name)(max_steps=2).fit(X, y)
+    assert model.predict_proba(X).shape == (len(X), 2)
 for name in ("QuantumSVR", "QuantumKernelRidge", "QuantumGaussianProcess"):
     assert getattr(M, name)().fit(X, X[:, 0]).predict(X).shape == y.shape
 print(sorted({"jax", "flax", "optax", "pennylane"} & set(sys.modules)))
@@ -104,3 +109,30 @@ def test_models_that_load_later_are_listed_once_for_all():
         assert name in dir(M)
     with pytest.raises(AttributeError, match="NoSuchModel"):
         M.NoSuchModel  # noqa: B018
+
+
+TRAINED = [
+    ("VanillaQNN", {}),
+    ("SeparableVariationalClassifier", {"encoding_layers": 2}),
+    ("IQPVariationalClassifier", {"n_layers": 2, "repeats": 2}),
+]
+
+
+@pytest.mark.parametrize(("name", "settings"), TRAINED)
+@pytest.mark.parametrize("n_features", [2, 3])
+def test_training_gives_the_same_as_with_jax(name, settings, n_features):
+    """The same start, batches, steps and results; also in several pieces at once."""
+    X, y = _data(30, n_features)
+    settings = {**settings, "max_steps": 12, "learning_rate": 0.1, "batch_size": 8}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        ours = getattr(M, name)(**settings, max_vmap=4).fit(X, y)
+        for other in ({"backend": "pennylane"}, {"qnode_kwargs": {"interface": "jax"}}):
+            theirs = getattr(M, name)(**settings, **other).fit(X, y)
+            assert hasattr(theirs.circuit, "device")
+            np.testing.assert_allclose(
+                ours.loss_history_, theirs.loss_history_, rtol=1e-9
+            )
+            np.testing.assert_allclose(
+                ours.predict_proba(X), theirs.predict_proba(X), atol=1e-9
+            )

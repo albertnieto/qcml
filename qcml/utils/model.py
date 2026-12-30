@@ -31,6 +31,8 @@ from sklearn.preprocessing import FunctionTransformer, MinMaxScaler
 from sklearn.svm import SVC
 from sklearn.utils import gen_batches
 
+from qcml.utils import random
+
 logger = logging.getLogger(__name__)
 
 
@@ -84,31 +86,9 @@ def train(
     import jax
     import optax
 
-    backend = getattr(model, "backend", None)
-    if backend is not None:
-        from qcml.backends import get_backend
-        from qcml.backends.base import circuit_backend
-
-        added = circuit_backend(backend)
-        if isinstance(added, str):
-            added = get_backend(added)
-        # a backend with its own gradients needs no extra runs
-        if added is not None and not added._own_gradients:
-            warnings.warn(
-                f"Training on backend={backend!r} is much slower than without it "
-                "(often 10 times or more): every gradient needs two more circuit "
-                "runs per parameter. Train without backend=, then "
-                "set it to predict, if you only need the result.",
-                UserWarning,
-                stacklevel=3,
-            )
-    batch_size = model.batch_size if batch_size is None else batch_size
+    warn_if_slow(model, stacklevel=4)
+    batch_size, max_vmap = _batch_size(model, batch_size)
     batch_fn = get_batch if batch_fn is None else batch_fn
-    max_vmap = model.max_vmap or batch_size  # None: the whole batch at once
-    if batch_size % max_vmap != 0:
-        raise ValueError(
-            f"Batch size ({batch_size}) must be a multiple of max_vmap ({max_vmap})."
-        )
 
     params = model.params_
     opt = optimizer(learning_rate=model.learning_rate)
@@ -134,13 +114,21 @@ def train(
         params = optax.apply_updates(params, updates)
         return params, opt_state, loss_val
 
+    def step(params, opt_state):
+        key = random_key_generator()
+        X_batch, y_batch = batch_fn(X, y, key, batch_size=batch_size)
+        return update(params, opt_state, X_batch, y_batch)
+
+    return _steps(model, step, params, opt_state, convergence_interval)
+
+
+def _steps(model, do_step, params, state, convergence_interval):
+    """Repeat ``do_step(params, state)`` until the loss is flat; see :func:`train`."""
     loss_history = []
     converged = False
     start = time.time()
     for step in range(model.max_steps):
-        key = random_key_generator()
-        X_batch, y_batch = batch_fn(X, y, key, batch_size=batch_size)
-        params, opt_state, loss_val = update(params, opt_state, X_batch, y_batch)
+        params, state, loss_val = do_step(params, state)
         loss_history.append(loss_val)
         logger.debug("%s - loss: %s", step, loss_val)
 
@@ -177,10 +165,108 @@ def train(
             f"Model {model.__class__.__name__} has not converged after "
             f"{len(loss_history)} of at most {model.max_steps} steps.",
             ConvergenceWarning,
-            stacklevel=2,
+            stacklevel=3,
         )
 
     return params
+
+
+def _batch_size(model, batch_size=None) -> tuple[int, int]:
+    """How many samples in a step, and how many of them at once."""
+    batch_size = model.batch_size if batch_size is None else batch_size
+    max_vmap = model.max_vmap or batch_size  # None: the whole batch at once
+    if batch_size % max_vmap != 0:
+        raise ValueError(
+            f"Batch size ({batch_size}) must be a multiple of max_vmap ({max_vmap})."
+        )
+    return batch_size, max_vmap
+
+
+def descend(
+    model, value_and_grad, data, new_key, convergence_interval=200, batch_size=None
+) -> dict:
+    """:func:`train` without JAX: the same batches and the same steps (Adam).
+
+    Args:
+        model: As for :func:`train`; ``model.params_`` is a dictionary of NumPy arrays.
+        value_and_grad (Callable): ``value_and_grad(params, *batch)`` returns the mean
+            loss of the batch and a dictionary with the slope for each parameter.
+        data: Arrays with one row per sample. A batch takes the same rows of each.
+        new_key (Callable): Returns a new key for :mod:`qcml.utils.random`.
+        convergence_interval (int, optional): As for :func:`train`.
+        batch_size (int, optional): As for :func:`train`.
+
+    Returns:
+        The trained parameters.
+    """
+    batch_size, at_once = _batch_size(model, batch_size)
+    adam = Adam(model.learning_rate)
+
+    def step(params, state):
+        rows = random.randint(new_key(), (batch_size,), 0, len(data[0]))
+        pieces = [
+            value_and_grad(params, *(part[rows[i : i + at_once]] for part in data))
+            for i in range(0, batch_size, at_once)
+        ]
+        loss = np.mean([loss for loss, _ in pieces])
+        slopes = {k: np.mean([s[k] for _, s in pieces], axis=0) for k in params}
+        params, state = adam.step(params, slopes, state)
+        return params, state, loss
+
+    params = {name: np.asarray(p, dtype=float) for name, p in model.params_.items()}
+    return _steps(model, step, params, adam.start(params), convergence_interval)
+
+
+class Adam:
+    """The update rule of Kingma and Ba (arXiv:1412.6980), as ``optax.adam``."""
+
+    def __init__(self, learning_rate, mean_decay=0.9, square_decay=0.999, eps=1e-8):
+        self.learning_rate = learning_rate
+        self.decays = (mean_decay, square_decay)
+        self.eps = eps
+
+    def start(self, params: dict) -> tuple:
+        """The state before the first step."""
+        zeros = {name: np.zeros_like(p) for name, p in params.items()}
+        return 0, zeros, zeros
+
+    def step(self, params: dict, slopes: dict, state: tuple) -> tuple[dict, tuple]:
+        """The new parameters and the new state. The old ones do not change."""
+        count, mean, square = state
+        count += 1
+        b, c = self.decays
+        mean = {k: b * m + (1 - b) * slopes[k] for k, m in mean.items()}
+        square = {k: c * v + (1 - c) * slopes[k] ** 2 for k, v in square.items()}
+        new = {
+            k: p
+            - self.learning_rate
+            * (mean[k] / (1 - b**count))
+            / (np.sqrt(square[k] / (1 - c**count)) + self.eps)
+            for k, p in params.items()
+        }
+        return new, (count, mean, square)
+
+
+def warn_if_slow(model, stacklevel: int) -> None:
+    """Warn if ``model.backend`` needs extra circuit runs for every gradient."""
+    backend = getattr(model, "backend", None)
+    if backend is not None:
+        from qcml.backends import get_backend
+        from qcml.backends.base import circuit_backend
+
+        added = circuit_backend(backend)
+        if isinstance(added, str):
+            added = get_backend(added)
+        # a backend with its own gradients needs no extra runs
+        if added is not None and not added._own_gradients:
+            warnings.warn(
+                f"Training on backend={backend!r} is much slower than without it "
+                "(often 10 times or more): every gradient needs two more circuit "
+                "runs per parameter. Train without backend=, then "
+                "set it to predict, if you only need the result.",
+                UserWarning,
+                stacklevel=stacklevel,
+            )
 
 
 def get_batch(X, y, rnd_key, batch_size=32):
