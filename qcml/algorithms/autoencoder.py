@@ -18,6 +18,8 @@ A circuit ``U`` is trained to move the information of a set of states into
 ``n_latent`` qubits, leaving the other ("trash") qubits in ``|0...0>``. ``U``
 reversed, applied to the kept qubits and fresh ``|0>`` qubits, rebuilds the
 state.
+
+Version read: arXiv:1612.02806v2. The cost follows Eq. (7), training on the trash state.
 """
 
 from __future__ import annotations

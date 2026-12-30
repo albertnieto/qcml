@@ -18,6 +18,9 @@ Brassard, Hoyer, Mosca and Tapp, "Quantum amplitude amplification and
 estimation" (2000). A circuit ``A`` gives a wanted answer with chance ``a``;
 ``a = sin^2(theta)``. The step ``Q = -A S_0 A^-1 S_wanted`` turns the state by
 ``2 theta`` towards the wanted answers.
+
+Source read: arXiv:quant-ph/0005055v1, Eq. (1) (``Q = -A S_0 A^-1 S_chi``, followed
+exactly) and Theorems 11 and 12 (amplitude estimation).
 """
 
 from __future__ import annotations

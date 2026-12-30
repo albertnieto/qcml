@@ -18,6 +18,8 @@ A generative model for bit strings: the probability of ``x`` is
 ``p(x) = |<x|psi(theta)>|^2``, so measuring the circuit makes new samples.
 Training makes the maximum mean discrepancy to the data small (Eq. 1), with the
 exact gradient of Eq. 2. The circuit and its CNOT tree are those of Sec. II A.
+
+Version read: arXiv:1804.04168v1.
 """
 
 from __future__ import annotations

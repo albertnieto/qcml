@@ -19,6 +19,10 @@ block-encoded matrix. ``P`` is described by *phases* ``phi_0 .. phi_d`` in the
 convention of quantum signal processing (Martyn et al., 2021):
 ``P(x) = <0| e^{i phi_0 Z} W(x) e^{i phi_1 Z} ... W(x) e^{i phi_d Z} |0>`` with
 ``W(x) = [[x, i sqrt(1 - x^2)], [i sqrt(1 - x^2), x]]``.
+
+Sources: Gilyen, Su, Low and Wiebe, arXiv:1806.01838v1, Corollary 8 (which polynomials
+phases can make) and Theorem 17 (singular value transformation by alternating phase
+modulation).
 """
 
 from __future__ import annotations

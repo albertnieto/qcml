@@ -22,6 +22,12 @@ averages of it could be measured.
   clock register and long time evolution.
 * VQLS: Bravo-Prieto et al. (2019, arXiv:1909.05820). A short circuit whose
   angles are trained.
+
+Versions read: arXiv:0811.3171v3, section "Detailed description of the algorithm"
+(appendix A), whose sine clock state (Eq. 2) is the default here, and arXiv:1909.05820v4
+for the cost functions, the ansatz (Fig. 3) and the Hadamard tests. Differs: the solution
+is read from the state vector; training computes the cost from state vectors, and
+:func:`vqls_hadamard_cost` is the form with Hadamard tests.
 """
 
 from __future__ import annotations

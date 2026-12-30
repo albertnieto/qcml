@@ -24,6 +24,8 @@ signals ``(<Z_i> + 1) / 2`` are read at ``V`` evenly spaced times of each step.
 
 The states here are density matrices computed with NumPy, not circuits run on a
 backend: the reservoir needs the average over all measurements at every step.
+
+Version read: arXiv:1602.08159v2, Eqs. (6), (7) and (16).
 """
 
 from __future__ import annotations

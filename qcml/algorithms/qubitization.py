@@ -12,7 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Qubitization: a walk whose phases are the eigenvalues (Low and Chuang, 2019)."""
+"""Qubitization: a walk whose phases are the eigenvalues (Low and Chuang, 2019).
+
+Source: Low and Chuang, arXiv:1610.06546v3, the "iterate" of Section 4 (the block
+encoding turned into a walk whose eigenphases are functions of the eigenvalues), used in
+Theorem 1. Differs: only the walk is built here, for an encoding that is its own inverse; the signal
+processing that the paper puts on top of it is in :mod:`qcml.algorithms.qsvt`.
+"""
 
 from __future__ import annotations
 
