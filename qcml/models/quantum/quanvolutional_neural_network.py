@@ -14,6 +14,15 @@
 # limitations under the License.
 
 
+"""QuanvolutionalNeuralNetwork: a quantum model for scikit-learn.
+
+Source: adapted from XanaduAI/qml-benchmarks, commit 95e5a07e8e9e75ba7e24e67fb32b030112a1309a,
+``src/qml_benchmarks/models/quanvolutional_neural_network.py``, class ``QuanvolutionalNeuralNetwork``.
+Differs: the circuit is a qcml :class:`~qcml.circuits.Circuit`, run on qcml's own simulator
+or another backend (``backend``); PennyLane and JAX are used only when asked for
+(``qnode_kwargs`` defaults to None).
+"""
+
 import flax.linen as nn
 import jax
 import jax.numpy as jnp

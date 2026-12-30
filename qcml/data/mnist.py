@@ -19,6 +19,10 @@ Since these are large they are not listed as dependencies of this repo.
 
 The return type differs from other data generators since we want to reproduce the original
 MNIST train/test split.
+
+Source: adapted from XanaduAI/qml-benchmarks, commit 95e5a07e8e9e75ba7e24e67fb32b030112a1309a,
+``src/qml_benchmarks/data/mnist.py``.
+Differs only in how the code is written.
 """
 
 from random import choices

@@ -13,7 +13,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The "hyperplanes and parity" dataset of Bowles et al. (2024), Sec. 5.1."""
+"""The "hyperplanes and parity" dataset of Bowles et al. (arXiv:2403.07059v2, appendix E).
+
+Source: adapted from XanaduAI/qml-benchmarks, commit 95e5a07e8e9e75ba7e24e67fb32b030112a1309a,
+``src/qml_benchmarks/data/hyperplanes.py``.
+Differs: a ``random_state``, and too few points in a class raise an error; the formulas
+are the same.
+"""
 
 from __future__ import annotations
 

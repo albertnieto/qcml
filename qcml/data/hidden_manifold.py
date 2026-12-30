@@ -13,10 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The "hidden manifold" dataset of Bowles et al. (2024), Sec. 5.1.
+"""The "hidden manifold" dataset of Bowles et al. (arXiv:2403.07059v2, appendix E).
 
 Adapted from Goldt et al., "Modelling the influence of data structure on
 learning in neural networks", Phys. Rev. X 10, 041044 (2020).
+
+Source: adapted from XanaduAI/qml-benchmarks, commit 95e5a07e8e9e75ba7e24e67fb32b030112a1309a,
+``src/qml_benchmarks/data/hidden_manifold.py``.
+Differs: a ``random_state``, and an odd ``n_samples`` is refused; the formulas are the same.
 """
 
 from __future__ import annotations
