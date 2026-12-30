@@ -54,7 +54,8 @@ supera a uno clásico en este conjunto de datos?** En un solo paquete ofrece:
 pip install qcml
 ```
 
-qcml necesita Python 3.11 o superior. Las funciones opcionales se instalan
+qcml necesita Python 3.11 o superior, en Linux, macOS con chip de Apple o Windows (los
+sistemas que admite JAX). Las funciones opcionales se instalan
 con "extras":
 
 | Extra | Añade | Instalación |

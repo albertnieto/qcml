@@ -39,6 +39,7 @@ from functools import cache
 
 import numpy as np
 
+from qcml import _native
 from qcml.circuits import Circuit
 
 __all__ = [
@@ -172,11 +173,10 @@ def syndrome(code: Code, error, errors: str = "x") -> np.ndarray:
 
 
 @cache
-def _graph(code: Code, errors: str, rounds: int) -> tuple[list, list, int]:
-    """The decoding graph: ``(edges, edges at each vertex, first boundary)``.
+def _graph(code: Code, errors: str, rounds: int) -> tuple[list, int]:
+    """The decoding graph: ``(edges, number of vertices)``.
 
-    A vertex is a check in one round; vertices from ``first boundary`` on are
-    open ends. An edge ``(u, v, qubit)`` is a data error, or with qubit ``-1`` a
+    A vertex is a check in one round; the vertices after the checks are open ends. An edge ``(u, v, qubit)`` is a data error, or with qubit ``-1`` a
     wrong measurement, which joins the same check in two rounds.
     """
     matrix = _matrix(code, errors)
@@ -196,106 +196,21 @@ def _graph(code: Code, errors: str, rounds: int) -> tuple[list, list, int]:
             edges += [
                 (t * n_checks + c, (t + 1) * n_checks + c, -1) for c in range(n_checks)
             ]
-    around: list = [[] for _ in range(vertices)]
-    for number, (u, v, _) in enumerate(edges):
-        around[u].append(number)
-        around[v].append(number)
-    return edges, around, first_boundary
+    return edges, vertices
 
 
-def _union_find(edges, around, first_boundary, defects, erased) -> list[int]:
-    """Algorithm 1 of Delfosse and Nickerson with weighted growth, then peeling."""
-    parent = list(range(len(around)))
-    members: dict[int, list[int]] = {}
-    odd: dict[int, int] = {}
-    open_end: dict[int, bool] = {}
-
-    known: set = set()
-
-    def add(v: int) -> int:
-        if v not in known:  # merged vertices are no longer keys of ``members``
-            known.add(v)
-            members[v] = [v]
-            odd[v] = int(v in defects)
-            open_end[v] = v >= first_boundary
-        return find(v)
-
-    def find(v: int) -> int:
-        while parent[v] != v:
-            parent[v] = parent[parent[v]]
-            v = parent[v]
-        return v
-
-    def union(u: int, v: int) -> None:
-        a, b = add(u), add(v)
-        if a == b:
-            return
-        if len(members[a]) < len(members[b]):
-            a, b = b, a
-        parent[b] = a
-        members[a] += members.pop(b)
-        odd[a] ^= odd.pop(b)
-        open_end[a] |= open_end.pop(b)
-
-    growth = [0] * len(edges)  # half-edges covered
-
-    def boundary_size(root: int) -> int:
-        """Vertices of the cluster that still have an edge to grow."""
-        return sum(any(growth[e] < 2 for e in around[v]) for v in members[root])
-
-    for number in erased:
-        growth[number] = 2
-        union(*edges[number][:2])
-    for v in defects:
-        add(v)
-    turns: dict[int, int] = {}
-    while True:
-        active = [r for r in members if odd[r] and not open_end[r]]
-        if not active:
-            break
-        # Weighted growth (section 5): only the cluster with the smallest
-        # boundary grows, which raises the threshold.
-        # Among equals the one that grew least goes first, so that all get
-        # their turn.
-        root = min(active, key=lambda r: (boundary_size(r), turns.get(r, 0), r))
-        turns[root] = turns.get(root, 0) + 1
-        fused = []
-        for v in members[root]:
-            for number in around[v]:
-                if growth[number] < 2:
-                    growth[number] += 1
-                    if growth[number] == 2:
-                        fused.append(number)
-        for number in fused:
-            union(*edges[number][:2])
-
-    # Peeling: a spanning forest of the covered edges, taken apart from its
-    # leaves. Trees start at an open end where there is one.
-    covered = [number for number, g in enumerate(growth) if g == 2]
-    ends = sorted({v for number in covered for v in edges[number][:2]})
-    seen: set = set()
-    order: list = []  # (vertex, its parent, edge)
-    for start in sorted(ends, key=lambda v: v < first_boundary):
-        if start in seen:
-            continue
-        seen.add(start)
-        queue = [start]
-        for v in queue:
-            for number in around[v]:
-                if growth[number] == 2:
-                    u, w = edges[number][:2]
-                    other = w if u == v else u
-                    if other not in seen:
-                        seen.add(other)
-                        queue.append(other)
-                        order.append((other, v, number))
-    marked = set(defects)
-    chosen = []
-    for v, above, number in reversed(order):
-        if v in marked:
-            chosen.append(number)
-            marked ^= {above}
-    return chosen
+def _corrections(code: Code, errors: str, defects, erased_qubits) -> np.ndarray:
+    """The qubits to flip for each row of ``defects``, one value per vertex."""
+    rounds = defects.shape[1] // len(_checks(code, errors))
+    edges, vertices = _graph(code, errors, rounds)
+    erased = [i for i, edge in enumerate(edges) if edge[2] in erased_qubits]
+    return _native.union_find(
+        np.array(edges, dtype=np.int64).reshape(-1, 3),
+        vertices,
+        code.n_qubits,
+        np.ascontiguousarray(defects, dtype=bool),
+        np.array(erased, dtype=np.int64),
+    )
 
 
 def decode(
@@ -335,18 +250,9 @@ def decode(
     erased_qubits = {int(q) for q in erasure}
     if any(not 0 <= q < code.n_qubits for q in erased_qubits):
         raise ValueError("erasure holds a qubit that is not in the code")
-    edges, around, first_boundary = _graph(code, errors, len(table))
     changes = table.copy()
     changes[1:] ^= table[:-1]  # a defect is a change between rounds
-    defects = {int(v) for v in np.flatnonzero(changes.ravel())}
-    correction = np.zeros(code.n_qubits, dtype=np.int64)
-    if defects or erased_qubits:
-        erased = [i for i, edge in enumerate(edges) if edge[2] in erased_qubits]
-        for number in _union_find(edges, around, first_boundary, defects, erased):
-            qubit = edges[number][2]
-            if qubit >= 0:
-                correction[qubit] ^= 1
-    return correction
+    return _corrections(code, errors, changes.reshape(1, -1) != 0, erased_qubits)[0]
 
 
 def logical_error_rate(
@@ -392,17 +298,27 @@ def logical_error_rate(
         raise ValueError(f"rounds must be a positive integer, got {rounds!r}")
     matrix = _matrix(code, errors)
     logical = list(code.logical_z if errors == "x" else code.logical_x)
+    rounds, shots, n = int(rounds), int(shots), code.n_qubits
+    checks = matrix.T.astype(float)  # products of floats are faster, and exact here
     rng = np.random.default_rng(seed)
     failures = 0
-    for _ in range(int(shots)):
-        new = (rng.random((rounds, code.n_qubits)) < p).astype(np.int64)
-        total = np.cumsum(new, axis=0) % 2
-        measured = (total @ matrix.T) % 2
-        measured ^= rng.random(measured.shape) < measurement_error
-        final = (matrix @ total[-1]) % 2
-        history = np.vstack([measured, final]) if measurement_error else measured
-        left = total[-1] ^ decode(code, history, errors)
-        failures += int(left[logical].sum()) % 2
+    draws = rounds * (n + len(matrix))
+    at_once = max(1, 2**22 // draws)
+    for first in range(0, shots, at_once):
+        # The order of one shot after another: its errors, then its readings.
+        drawn = rng.random((min(at_once, shots - first), draws))
+        new = drawn[:, : rounds * n].reshape(-1, rounds, n) < p
+        total = np.logical_xor.accumulate(new, axis=1)
+        measured = (total @ checks) % 2 != 0
+        wrong = drawn[:, rounds * n :].reshape(measured.shape) < measurement_error
+        history = measured ^ wrong
+        if measurement_error:
+            history = np.concatenate([history, measured[:, -1:]], axis=1)
+        defects = history.copy()
+        defects[:, 1:] ^= history[:, :-1]  # a defect is a change between rounds
+        flips = _corrections(code, errors, defects.reshape(len(drawn), -1), ())
+        left = total[:, -1] ^ (flips != 0)
+        failures += int(np.count_nonzero(left[:, logical].sum(axis=1) % 2))
     rate = failures / shots
     return rate, float(np.sqrt(max(rate * (1 - rate), 1 / shots) / shots))
 

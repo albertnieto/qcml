@@ -8,6 +8,21 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- `Backend.apply_channels`: all gates and errors between two measurements in one call.
+  A backend with its own code for noise can replace it, or `apply_kraus` as before.
+
+### Changed
+
+- The slowest loops of qcml are now written in Rust and installed ready to use. The
+  results are the same. Circuits with noise or measurement run 10 to 90 times faster (10
+  qubits: 0.11 s instead of 11 s), `error_correction.logical_error_rate` 12 to 27 times,
+  and `stabilizer` 5 to 90 times.
+- PyPI has one file for each system instead of one for all: Linux (x86-64, ARM), macOS
+  (Apple chips) and Windows, the systems that JAX supports. Installing from the repository
+  now needs [Rust](https://rustup.rs).
+
 ## [0.4.1] - 2026-12-30
 
 ### Added

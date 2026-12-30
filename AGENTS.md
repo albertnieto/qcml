@@ -6,7 +6,7 @@ the project is built, tested or organised.
 
 ## Project in one paragraph
 
-`qcml` is the **Quantum Computational Methods Library**, in Python. Its main use
+`qcml` is the **Quantum Computational Methods Library**, in Python with its slowest loops in Rust. Its main use
 is **benchmarking quantum vs. classical machine learning**, focused on kernel
 methods. It provides backend-free circuits (run on PennyLane, Qiskit, Cirq, QuTiP or Qulacs, read and
 written as OpenQASM 3), quantum algorithms (variational ones, time evolution,
@@ -28,7 +28,8 @@ This file is the only one with instructions for agents. Do not add a second one
 
 ## Setup
 
-Use [uv](https://docs.astral.sh/uv/). Python 3.11+ is required.
+Use [uv](https://docs.astral.sh/uv/). Python 3.11+ is required, and Rust
+([rustup.rs](https://rustup.rs)) to install from the repository.
 
 ```bash
 uv venv --python 3.12
@@ -36,6 +37,9 @@ source .venv/bin/activate
 uv pip install -e . --group dev          # core + test + lint tools
 uv pip install -e ".[torch]" --group dev # also the optional PyTorch backend
 ```
+
+After a change in `rust/`, run `make native`: Python uses the compiled file
+`qcml/_native*`, which does not change by itself.
 
 Plain pip works too: `pip install -e . && pip install --group dev` (pip ≥ 25.1).
 
@@ -48,9 +52,10 @@ Plain pip works too: `pip install -e . && pip install --group dev` (pip ≥ 25.1
 | One file / one test | `pytest tests/kernels/test_classical_kernels.py -k rbf` |
 | Coverage | `pytest --cov=qcml --cov-report=term-missing` |
 | Lint | `ruff check .` |
+| Lint and format Rust | `cd rust && cargo clippy --release && cargo fmt` |
 | Format | `ruff format .` (check only: `ruff format --check .`) |
 | Doctests (examples in docstrings) | `pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/utils/circuits.py qcml/utils/kernel.py qcml/bench/grid_search.py qcml/bench/benchmark.py qcml/bench/experiment.py qcml/bench/conditions.py qcml/bench/cost.py qcml/bench/shards.py qcml/bench/report.py qcml/bench/statistics.py qcml/metrics.py qcml/kernels/custom.py qcml/kernels/analysis.py qcml/kernels/combine.py qcml/kernels/bandwidth.py qcml/kernels/approximation.py qcml/kernels/multiple.py qcml/kernels/qiskit_kernels.py qcml/models/classical/kernel_models.py qcml/data/two_curves.py qcml/data/hidden_manifold.py qcml/data/linearly_separable.py qcml/data/bars_and_stripes.py qcml/data/classical.py qcml/data/spins.py qcml/data/registry.py qcml/data/real.py qcml/data/regression.py qcml/data/quantum.py qcml/data/quantum_states.py qcml/data/timeseries.py qcml/models/classical/svc.py qcml/models/generative.py qcml/models/quantum/regression.py qcml/circuits/ir.py qcml/circuits/recording.py qcml/circuits/openqasm.py qcml/backends/__init__.py qcml/backends/conformance.py qcml/backends/pennylane_device.py qcml/backends/recorded.py qcml/operators.py qcml/encoding.py qcml/problems.py qcml/optim.py qcml/algorithms/ansatz.py qcml/algorithms/vqe.py qcml/algorithms/qaoa.py qcml/algorithms/vqd.py qcml/algorithms/adapt.py qcml/algorithms/ssvqe.py qcml/algorithms/variational_time.py qcml/noise.py qcml/measurement.py qcml/shadows.py qcml/mitigation.py qcml/hardware/device.py qcml/tomography.py qcml/circuits/decompose.py qcml/circuits/simplify.py qcml/circuits/synthesis.py qcml/cutting.py qcml/trajectories.py qcml/leakage.py qcml/lindblad.py qcml/calibration.py qcml/noise_learning.py qcml/device_tests.py qcml/error_correction.py qcml/stabilizer.py qcml/mps.py qcml/pulse/schedule.py qcml/algorithms/time_evolution.py qcml/algorithms/phase_estimation.py qcml/algorithms/amplitude.py qcml/algorithms/block_encoding.py qcml/algorithms/qsvt.py qcml/algorithms/walks.py qcml/algorithms/born_machine.py qcml/algorithms/autoencoder.py qcml/algorithms/diagnostics.py qcml/algorithms/surrogate.py qcml/algorithms/reservoir.py qcml/algorithms/state_preparation.py qcml/algorithms/chemistry.py qcml/algorithms/integrals.py qcml/algorithms/spectrum.py qcml/algorithms/tapering.py qcml/algorithms/linear_systems.py qcml/algorithms/subspace.py qcml/algorithms/sqd.py qcml/algorithms/arithmetic.py qcml/algorithms/differential.py qcml/algorithms/shor.py qcml/algorithms/natural_gradient.py qcml/visualization/circuit_drawing.py` |
-| Build wheel + sdist | `python -m build && twine check dist/*` |
+| Build wheel + sdist | `uv build && uvx twine check dist/*` |
 | Build the docs (fails on broken links) | `uv pip install -e . --group docs && mkdocs build --strict` |
 | Run the examples | `pytest tests/test_examples.py` (they are marked slow) |
 | All pre-commit hooks | `pre-commit run --all-files` |
@@ -104,6 +109,8 @@ qcml/
                           circuits.py (broadcast helper), logging, plotting, GPU helpers
   scripts/                command-line scripts (not imported by the library)
 benchmarks/               the reference experiment and its saved scores
+rust/                     the compiled part, module qcml._native: apply.rs (a small matrix on a long
+                          vector), density.rs (noise), decoder.rs (union-find), tableau.rs (stabilizers)
 docs/                     MkDocs site: guides, tutorial, API reference (mkdocs.yml)
 examples/                 runnable scripts, run by tests/test_examples.py and shown in the docs
 tests/                    mirrors qcml/; conftest.py has shared fixtures
@@ -158,6 +165,10 @@ tools/                    developer scripts, not shipped in the wheel
    Never call `logging.basicConfig` or `print` in library code (scripts and
    explicit display helpers are the exception).
 10. **No star imports** (`from x import *`). They hid missing imports here before.
+11. **Rust is for loops that a measurement shows to be slow**, not for rules or
+   input checks. The same loop in plain Python goes to `tests/slow_versions.py`,
+   and `tests/test_native.py` compares both. Results that use random numbers must
+   not change: draw them in Python.
 
 ## Dependency facts and traps
 

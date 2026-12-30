@@ -1,6 +1,6 @@
 [build-system]
-requires = ["hatchling>=1.25"]
-build-backend = "hatchling.build"
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
 
 [project]
 name = "qcml"
@@ -24,12 +24,15 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Education",
-    "Operating System :: OS Independent",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Rust",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Scientific/Engineering :: Physics",
 ]
@@ -89,8 +92,6 @@ docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 dev = [
     { include-group = "test" },
     { include-group = "lint" },
-    "build>=1.2",
-    "twine>=5.1",
 ]
 
 [project.scripts]
@@ -106,11 +107,18 @@ DOI = "https://doi.org/10.5281/zenodo.13632281"
 # --------------------------------------------------------------------------- #
 # Build
 # --------------------------------------------------------------------------- #
-[tool.hatch.build.targets.wheel]
-packages = ["qcml"]
-
-[tool.hatch.build.targets.sdist]
-include = ["qcml", "tests", "examples", "README.md", "LICENSE", "CHANGELOG.md", "CITATION.cff"]
+# maturin compiles the Rust part (rust/) into the module qcml._native.
+[tool.maturin]
+manifest-path = "rust/Cargo.toml"
+module-name = "qcml._native"
+python-source = "."
+strip = true
+include = [
+    { path = "tests/**/*.py", format = "sdist" },
+    { path = "examples/**/*.py", format = "sdist" },
+    { path = "CHANGELOG.md", format = "sdist" },
+    { path = "CITATION.cff", format = "sdist" },
+]
 
 # --------------------------------------------------------------------------- #
 # Ruff (linter + formatter)

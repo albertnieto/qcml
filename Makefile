@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 PY ?= python
 
-.PHONY: help install test test-all coverage lint format doctest build clean
+.PHONY: help install test test-all coverage lint format doctest build clean native
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -10,6 +10,9 @@ help: ## Show this help
 install: ## Install qcml in editable mode with development tools
 	uv pip install -e . --group dev
 	pre-commit install
+
+native: ## Compile the Rust part again after a change in rust/
+	uv pip install -e . --no-deps
 
 test: ## Run the fast test suite
 	$(PY) -m pytest -m "not slow"
@@ -32,8 +35,8 @@ format: ## Fix code style
 	ruff format .
 
 build: clean ## Build wheel and sdist into dist/
-	$(PY) -m build
-	twine check --strict dist/*
+	uv build
+	uvx twine check --strict dist/*
 
 clean: ## Remove build artefacts and caches
 	rm -rf build dist *.egg-info .pytest_cache .ruff_cache .coverage htmlcov

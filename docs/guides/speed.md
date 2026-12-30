@@ -31,6 +31,24 @@ rough: on the same computer they changed by up to 1.5 times between runs.
 | fit a kernel model | 0.014 | 0.026 | 0.104 | 0.154 | 0.264 |
 | fit a trained model (2 steps) | 3.5 to 4.1 | 2.1 | 4.5 | 12 | 15 |
 
+## What is compiled
+
+The slowest loops of qcml are written in Rust, a compiled language. `pip` installs
+them ready to use; there is nothing to switch on. One run on the same computer,
+in milliseconds:
+
+| task | qcml 0.4.1 (Python) | now |
+|---|---|---|
+| circuit with two kinds of noise, 4 qubits | 13 | 1.2 |
+| the same, 8 qubits | 530 | 15 |
+| the same, 10 qubits | 10900 | 110 |
+| error rate of a surface code, distance 7, 500 trials | 62 | 2.4 |
+| 1000 samples of a 100-qubit entangled state (`qcml.stabilizer`) | 118 | 1.3 |
+
+The noisy circuit has four layers of `ry`, `rz` and a ring of `cx`, with
+depolarizing noise and amplitude damping after every gate. The results are the
+same as before, up to rounding.
+
 ## Why some choices are slow
 
 **Training on any backend other than PennyLane.** Without a backend, JAX

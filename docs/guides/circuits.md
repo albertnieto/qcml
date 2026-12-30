@@ -160,19 +160,24 @@ built-in one.
 
 Runs with noise or measurement use a *density matrix* (a table that also holds
 uncertainty about the state). qcml decides which errors happen and when; the
-heavy step, applying the matrices, is the method `apply_kraus`. A backend with
-faster code for it replaces that one method, and `check_backend` compares the
+heavy step, applying the matrices, is the method `apply_kraus`. By default
+qcml's own compiled code does it, on every backend. A backend with another way,
+for example on a GPU, replaces that one method, and `check_backend` compares the
 results with PennyLane's.
 
 ```python
 class FastNoise(MyBackend):
     def apply_kraus(self, rho, kraus, qubits):
-        # Your fast code goes here; this example calls qcml's NumPy version.
+        # Your fast code goes here; this example calls qcml's own.
         return super().apply_kraus(rho, kraus, qubits)
 
 
 check_backend(FastNoise())
 ```
+
+qcml collects the gates and errors between two measurements. To get them all in
+one call, replace `apply_channels(rho, channels)` instead; `channels` is a list of
+pairs `(kraus, qubits)`.
 
 ## Training with gradients
 

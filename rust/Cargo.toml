@@ -1,0 +1,27 @@
+[package]
+name = "qcml-native"
+version = "0.0.0" # the version of qcml is in pyproject.toml
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+num-complex = "0.4"
+numpy = "0.26"
+pyo3 = { version = "0.26", features = ["abi3-py311", "extension-module"] }
+rayon = "1.10"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[lints.clippy]
+all = "warn"
+
+[build-dependencies]
+pyo3-build-config = "0.26"

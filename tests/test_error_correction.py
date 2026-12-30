@@ -21,9 +21,9 @@ from math import comb
 import numpy as np
 import pytest
 
+from qcml import _native
 from qcml.circuits import Circuit
 from qcml.error_correction import (
-    _union_find,
     decode,
     logical_error_rate,
     repetition_code,
@@ -145,10 +145,6 @@ def toric_failure_rate(size, p, shots, seed=1):
         for c in range(size):
             edges.append((vertex(r, c), vertex(r, c + 1), len(edges)))
             edges.append((vertex(r, c), vertex(r + 1, c), len(edges)))
-    around = [[] for _ in range(size * size)]
-    for i, (a, b, _) in enumerate(edges):
-        around[a].append(i)
-        around[b].append(i)
     # an error changes a logical qubit if it crosses one of these lines oddly
     cuts = (
         [2 * vertex(r, size - 1) for r in range(size)],
@@ -158,15 +154,16 @@ def toric_failure_rate(size, p, shots, seed=1):
     for i, (a, b, _) in enumerate(edges):
         matrix[a, i] = matrix[b, i] = 1
     rng = np.random.default_rng(seed)
-    failures = 0
-    for _ in range(shots):
-        error = (rng.random(len(edges)) < p).astype(int)
-        defects = {int(v) for v in np.flatnonzero(matrix @ error % 2)}
-        for i in _union_find(edges, around, size * size, defects, []):
-            error[i] ^= 1
-        assert not (matrix @ error % 2).any()
-        failures += any(error[cut].sum() % 2 for cut in cuts)
-    return failures / shots
+    error = rng.random((shots, len(edges))) < p
+    defects = (error @ matrix.T) % 2 != 0
+    nothing = np.array([], dtype=np.int64)
+    flips = _native.union_find(
+        np.array(edges), size * size, len(edges), defects, nothing
+    )
+    left = error ^ (flips != 0)
+    assert not ((left @ matrix.T) % 2).any()
+    crossed = [left[:, cut].sum(axis=1) % 2 for cut in cuts]
+    return float(np.any(crossed, axis=0).mean())
 
 
 def test_toric_code_below_the_papers_threshold():

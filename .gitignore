@@ -169,3 +169,7 @@ datasets/
 .ruff_cache/
 checkpoints/
 logs/
+
+# Rust
+/rust/target/
+/qcml/_native*

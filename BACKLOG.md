@@ -384,3 +384,16 @@ Existing results must not change.
 - [x] Remove `qcml.simulator` (use `qcml.circuits` and `qcml.backends`).
 - [ ] Evaluate what is missing, and decide about 1.0.
 - [ ] Then polish, extend and improve the paper, including its comparison table.
+
+## Speed: Rust for slow loops
+
+Measured on 2026-12-30: which functions of qcml take the most time in its tests, without
+the time inside other libraries.
+
+- [x] Noise and mid-circuit measurement (`backends/density.py`).
+- [x] The union-find decoder (`error_correction.py`).
+- [x] The stabilizer simulator (`stabilizer.py`).
+- [ ] State vectors: a built-in simulator that does not need PennyLane for each run, with
+      gradients. The largest part: most kernels, algorithms and trained models use it.
+- [ ] Random runs with noise (`trajectories.py`) and matrix product states (`mps.py`).
+- [ ] Noise with a third level (`leakage.py`).

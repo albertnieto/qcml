@@ -31,9 +31,15 @@ uv venv --python 3.12
 source .venv/bin/activate        # on Windows: .venv\Scripts\activate
 uv pip install -e . --group dev   # add ".[torch]" instead of "." for PyTorch
 
+# After a change in rust/, compile it again
+make native
+
 # 3. Install the git hooks that format and lint your code on each commit
 pre-commit install
 ```
+
+The slowest loops are written in Rust, so installing from the repository needs
+[Rust](https://rustup.rs) (`pip install qcml` does not).
 
 Without uv: `python -m venv .venv`, activate it, then
 `pip install -e . && pip install --group dev` (needs pip 25.1 or newer).

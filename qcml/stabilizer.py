@@ -27,8 +27,11 @@ a sign bit ``r``. Row ``2n`` is working space.
 
 from __future__ import annotations
 
+import itertools
+
 import numpy as np
 
+from qcml import _native
 from qcml.backends.base import _check_words
 from qcml.backends.density import MAX_LOOP
 from qcml.circuits import Circuit
@@ -46,6 +49,9 @@ __all__ = [
 ]
 
 MAX_QUBITS = 5000
+
+
+_KINDS = {"h": 0, "s": 1, "cx": 2}
 
 
 class StabilizerState:
@@ -78,64 +84,29 @@ class StabilizerState:
         other.r[:, 0] = self.r[:, 0]
         return other
 
+    def _gates(self, table: np.ndarray) -> None:
+        """Rows ``(kind, a, b)`` with the kinds of ``_KINDS``."""
+        _native.gates(self.x, self.z, self.r, table)
+
     def h(self, a: int) -> None:
         """Hadamard gate on qubit ``a``."""
-        x, z = self.x[:, a].copy(), self.z[:, a].copy()
-        self.r[:, 0] ^= x & z
-        self.x[:, a], self.z[:, a] = z, x
+        self._gates(np.array([(_KINDS["h"], a, a)], dtype=np.int64))
 
     def s(self, a: int) -> None:
         """Phase gate ``diag(1, i)`` on qubit ``a``."""
-        self.r[:, 0] ^= self.x[:, a] & self.z[:, a]
-        self.z[:, a] ^= self.x[:, a]
+        self._gates(np.array([(_KINDS["s"], a, a)], dtype=np.int64))
 
     def cx(self, a: int, b: int) -> None:
         """CNOT with control ``a`` and target ``b``."""
-        xa, za, xb, zb = self.x[:, a], self.z[:, a], self.x[:, b], self.z[:, b]
-        self.r[:, 0] ^= xa & zb & ~(xb ^ za)
-        xb ^= xa
-        za ^= zb
-
-    def _rowsum(self, rows: np.ndarray, i: int) -> None:
-        """Multiply each row in ``rows`` by row ``i`` (the paper's ``rowsum``)."""
-        x1, z1 = self.x[i].astype(np.int8), self.z[i].astype(np.int8)
-        x2, z2 = self.x[rows].astype(np.int8), self.z[rows].astype(np.int8)
-        # g: the power of i that appears when the two Pauli matrices multiply.
-        g = np.where(
-            x1 & z1,
-            z2 - x2,
-            np.where(x1, z2 * (2 * x2 - 1), np.where(z1, x2 * (1 - 2 * z2), 0)),
-        )
-        self.r[rows] ^= self.r[i]
-        self.r[rows, 0] ^= g.sum(axis=1) % 4 >= 2
-        self.x[rows] ^= self.x[i]
-        self.z[rows] ^= self.z[i]
-
-    def _product(self, destabilizers: np.ndarray) -> None:
-        """In the working row, the product of the matching stabilizers."""
-        n = self.n_qubits
-        self.x[2 * n] = self.z[2 * n] = False
-        self.r[2 * n] = False
-        working = np.array([2 * n])
-        for i in destabilizers:
-            self._rowsum(working, i + n)
+        self._gates(np.array([(_KINDS["cx"], a, b)], dtype=np.int64))
 
     def _measure(self, a: int, new_sign) -> np.ndarray:
         """Measure qubit ``a``; ``new_sign()`` gives the sign of a random result."""
-        n = self.n_qubits
-        candidates = np.flatnonzero(self.x[n : 2 * n, a])
-        if len(candidates) == 0:  # the result is certain
-            self._product(np.flatnonzero(self.x[:n, a]))
-            return self.r[2 * n].copy()
-        p = n + candidates[0]
-        rows = np.flatnonzero(self.x[: 2 * n, a])
-        self._rowsum(rows[rows != p], p)
-        for table in (self.x, self.z, self.r):
-            table[p - n] = table[p]
-            table[p] = False
-        self.z[p, a] = True
-        self.r[p] = new_sign()
-        return self.r[p].copy()
+        row = _native.measure(self.x, self.z, self.r, a)
+        if row is None:  # the result is certain
+            return self.r[2 * self.n_qubits].copy()
+        self.r[row] = new_sign()
+        return self.r[row].copy()
 
     def measure(self, a: int, rng: np.random.Generator) -> int:
         """Measure qubit ``a`` and update the state; returns 0 or 1."""
@@ -161,7 +132,8 @@ class StabilizerState:
         if np.any(anticommutes[n:] % 2):
             return 0.0
         # The word is +- a product of stabilizers: find its sign.
-        self._product(np.flatnonzero(anticommutes[:n] % 2))
+        chosen = np.flatnonzero(anticommutes[:n] % 2)
+        _native.product(self.x, self.z, self.r, chosen)
         return -1.0 if self.r[2 * n, 0] else 1.0
 
     def stabilizers(self) -> list[str]:
@@ -172,6 +144,18 @@ class StabilizerState:
             + "".join("IZXY"[2 * x + z] for x, z in zip(self.x[i], self.z[i]))
             for i in range(n, 2 * n)
         ]
+
+
+def _joined(program: list) -> list:
+    """The program with neighbouring gates as one table."""
+    out: list = []
+    for kind, found in itertools.groupby(program, key=lambda step: step[0] in _KINDS):
+        if kind:
+            rows = [(_KINDS[name], a, *(b or (a,))) for name, a, *b in found]
+            out.append(("gates", np.array(rows, dtype=np.int64)))
+        else:
+            out += found
+    return out
 
 
 def _quarter_turns(angle) -> int:
@@ -240,7 +224,7 @@ def _compile(gates) -> list:
             out.append(("set", *values))
         elif name not in ("delay", "barrier"):
             out += _primitives(name, qubits, values)
-    return out
+    return _joined(out)
 
 
 def _program(circuit: Circuit, params) -> list:
@@ -252,12 +236,8 @@ def _program(circuit: Circuit, params) -> list:
 
 def _run(program: list, state: StabilizerState, bits: list, rng) -> None:
     for operation, *rest in program:
-        if operation == "h":
-            state.h(*rest)
-        elif operation == "s":
-            state.s(*rest)
-        elif operation == "cx":
-            state.cx(*rest)
+        if operation == "gates":
+            state._gates(*rest)
         elif operation == "measure":
             a, index = rest
             bits[index] = state.measure(a, rng)

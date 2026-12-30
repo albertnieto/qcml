@@ -54,7 +54,8 @@ classical one on this dataset?** It gives you, in one package:
 pip install qcml
 ```
 
-qcml needs Python 3.11 or newer. Optional features are installed with
+qcml needs Python 3.11 or newer, on Linux, macOS with an Apple chip, or Windows (the
+systems that JAX supports). Optional features are installed with
 "extras":
 
 | Extra | Adds | Install |

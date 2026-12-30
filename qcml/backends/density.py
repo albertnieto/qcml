@@ -15,14 +15,16 @@
 """Exact simulation of circuits with measurement or noise.
 
 The state is a *density matrix* for every set of values the classical bits can
-have; its trace is the probability of those values. It is kept as an array with
-one axis of size 2 per qubit for the rows and one per qubit for the columns.
+have; its trace is the probability of those values.
 """
 
 from __future__ import annotations
 
+import functools
+
 import numpy as np
 
+from qcml import _native
 from qcml.circuits.classical import evaluate
 from qcml.circuits.matrices import gate_matrix
 from qcml.noise import NoiseModel
@@ -46,20 +48,36 @@ def _apply(rho, matrix, qubits, n: int):
     return np.moveaxis(rho, range(k), columns)
 
 
-def apply_kraus(rho: np.ndarray, kraus, qubits) -> np.ndarray:
-    """``sum K rho K^dagger`` for a ``2**n`` by ``2**n`` matrix, with NumPy."""
-    n = len(rho).bit_length() - 1
-    tensor = rho.reshape((2,) * (2 * n))
-    return sum(_apply(tensor, k, qubits, n) for k in kraus).reshape(rho.shape)
+def apply_channels(rho: np.ndarray, channels) -> np.ndarray:
+    """``sum K rho K^dagger`` for each ``(kraus, qubits)``, one after another."""
+    steps = [
+        (np.array(kraus, dtype=complex, order="C", copy=None, ndmin=3), tuple(qubits))
+        for kraus, qubits in channels
+    ]
+    return _native.apply_channels(np.ascontiguousarray(rho, dtype=complex), steps)
 
 
-def _trace(rho, n: int) -> float:
-    size = rho.shape[0] ** n
+class _Waiting:
+    """A density matrix and channels that nobody applied yet."""
+
+    __slots__ = ("before", "step", "value")
+
+    def __init__(self, before, step) -> None:
+        self.before = before  # a matrix, or another one that waits
+        self.step = step
+        self.value = None
+
+
+def _trace(rho) -> float:
+    size = round(np.sqrt(rho.size))
     return float(np.trace(rho.reshape(size, size)).real)
 
 
 class _DensityMatrix:
     """What the loop below does to a state; here, to a density matrix.
+
+    Gates and errors are collected and applied in one call, when somebody needs the
+    result (:meth:`settle`).
 
     :mod:`qcml.trajectories` has the same methods for state vectors and matrix
     product states, so that the rules of the noise are written only once.
@@ -67,17 +85,35 @@ class _DensityMatrix:
 
     def __init__(self, n: int, apply=None) -> None:
         self.n = n
-        self.apply = apply  # Backend.apply_kraus, if it does the work
+        self.apply = apply or apply_channels
 
     def gate(self, rho, name: str, qubits: tuple, values):
         return self.channel(rho, [gate_matrix(name, len(qubits), values)], qubits)
 
     def channel(self, rho, kraus, qubits: tuple):
-        if self.apply is None or not qubits:
-            return sum(_apply(rho, matrix, qubits, self.n) for matrix in kraus)
-        size = 2**self.n
-        out = self.apply(rho.reshape(size, size), kraus, tuple(qubits))
-        return np.asarray(out, dtype=complex).reshape(rho.shape)
+        if not qubits:  # a global phase
+            return self.settle(rho) * sum(abs(k[0, 0]) ** 2 for k in kraus)
+        return _Waiting(rho, (np.array(kraus, dtype=complex, order="C"), qubits))
+
+    def settle(self, rho) -> np.ndarray:
+        """The matrix after everything that was collected."""
+        steps = []
+        state = rho
+        while isinstance(state, _Waiting):
+            if state.value is not None:
+                state = state.value
+                break
+            steps.append(state.step)
+            state = state.before
+        if steps:
+            shape = state.shape
+            state = np.asarray(self.apply(state, steps[::-1]), dtype=complex)
+            if state.shape != shape:
+                raise ValueError(
+                    f"a density matrix of shape {shape} became one of shape {state.shape}"
+                )
+            rho.value, rho.before = state, None
+        return state
 
     def reset(self, rho, qubit: int):
         kraus = [np.array([[1, 0], [0, 0]]), np.array([[0, 1], [0, 0]])]
@@ -93,17 +129,19 @@ class _DensityMatrix:
 
     def weight(self, rho) -> float:
         """The probability of this branch."""
-        return _trace(rho, self.n)
+        return _trace(self.settle(rho))
 
     def add(self, branches: dict, key: tuple, rho) -> None:
+        rho = self.settle(rho)
         if self.weight(rho) > _EMPTY:
             branches[key] = branches[key] + rho if key in branches else rho
 
     def measure(self, out: dict, key, rho, qubit: int, bit: int, noise) -> None:
         """Both results of measuring, each also possibly reported wrongly."""
+        rho = self.settle(rho)
         for outcome in (0, 1):
             projector = np.diag([1.0 - outcome, float(outcome)])
-            projected = self.channel(rho, [projector], (qubit,))
+            projected = self.settle(self.channel(rho, [projector], (qubit,)))
             wrong = noise.readout_of(qubit)[outcome]
             self.add(out, _with_bit(key, bit, outcome), (1 - wrong) * projected)
             if wrong:
@@ -135,6 +173,8 @@ class _Clock:
         self.ops = ops
         self.free = [0.0] * ops.n
         self.noise = noise
+        # Most gates of a circuit have the same errors.
+        self.channels = functools.cache(noise.gate_channels)
         self.timed = noise.durations is not None
 
     def wait(self, branches: dict, qubits, until: float | None = None) -> dict:
@@ -203,7 +243,7 @@ def _run(gates, branches: dict, noise: NoiseModel, ops) -> dict:
             out = _loop(values[0], values[1], branches, noise, ops)
         else:
             noise.check_gate(name, qubits)
-            channels = noise.gate_channels(name, qubits)
+            channels = clock.channels(name, tuple(qubits))
             for key, state in branches.items():
                 state = ops.gate(state, name, qubits, values)
                 for kraus, where in channels:
@@ -266,8 +306,8 @@ def simulate(
         gates: Resolved gates without batches and without ``amplitudes``.
         start: Start state vector of length ``2**n_qubits``.
         noise: Errors to add, or ``None``.
-        apply: Replaces NumPy for ``sum K rho K^dagger``, see
-            :meth:`qcml.backends.base.Backend.apply_kraus`.
+        apply: Replaces :func:`apply_channels`, see
+            :meth:`qcml.backends.base.Backend.apply_channels`.
 
     Returns:
         ``{bit values: matrix of shape (2**n, 2**n)}``.
@@ -285,9 +325,10 @@ def simulate(
     if noise.leakage or noise.seepage:
         raise ValueError("leakage needs three levels: use qcml.leakage")
     _refuse_slow(noise)
-    rho = np.outer(start, np.conj(start)).astype(complex).reshape((2,) * (2 * n))
-    branches = _run(gates, {(0,) * n_bits: rho}, noise, _DensityMatrix(n, apply))
-    return {key: rho.reshape(2**n, 2**n) for key, rho in branches.items()}
+    rho = np.outer(start, np.conj(start)).astype(complex)
+    ops = _DensityMatrix(n, apply)
+    branches = _run(gates, {(0,) * n_bits: rho}, noise, ops)
+    return {key: ops.settle(rho) for key, rho in branches.items()}
 
 
 def flip_probabilities(probs: np.ndarray, errors: list) -> np.ndarray:

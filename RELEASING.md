@@ -1,7 +1,8 @@
 # Releasing qcml
 
 Releases are made by pushing a version tag. The workflow
-`.github/workflows/release.yml` then builds the package and publishes it to PyPI.
+`.github/workflows/release.yml` then compiles the package for Linux, macOS and
+Windows and publishes the files to PyPI.
 Only a maintainer does these steps.
 
 ## Before the tag
@@ -20,7 +21,7 @@ Only a maintainer does these steps.
    pytest                       # about 5 minutes
    make doctest
    mkdocs build --strict
-   python -m build && twine check --strict dist/*
+   uv build && uvx twine check --strict dist/*
    ```
 
 5. Try the wheel in a new environment, away from the repository:

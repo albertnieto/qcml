@@ -166,6 +166,9 @@ class CountingBackend(Backend):
     def apply_kraus(self, circuit, *args, **kwargs):
         return self._count("apply_kraus", circuit, *args, **kwargs)
 
+    def apply_channels(self, circuit, *args, **kwargs):
+        return self._count("apply_channels", circuit, *args, **kwargs)
+
     def density_matrix(self, circuit, *args, **kwargs):
         return self._count("density_matrix", circuit, *args, **kwargs)
 

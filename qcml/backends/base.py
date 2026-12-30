@@ -253,8 +253,9 @@ class Backend(ABC):
         r""":math:`\sum_k K_k \rho K_k^\dagger`: the heavy step of noisy runs.
 
         Every gate, error and measurement of a circuit with noise or measurement
-        goes through this method, so a fast backend can replace it. The rules of
-        the noise (timing, order, measurement results) stay in qcml.
+        goes through this method, so a fast backend can replace it (or
+        :meth:`apply_channels`, for many at once). The rules of the noise (timing,
+        order, measurement results) stay in qcml.
 
         Args:
             rho: Complex matrix of shape ``(2**n, 2**n)``, qubit 0 the most
@@ -266,7 +267,27 @@ class Backend(ABC):
         Returns:
             A new matrix of the shape of ``rho``.
         """
-        return density.apply_kraus(rho, kraus, qubits)
+        return density.apply_channels(rho, [(kraus, qubits)])
+
+    def apply_channels(self, rho: np.ndarray, channels: Sequence[tuple]) -> np.ndarray:
+        """:meth:`apply_kraus` for several channels, one after another.
+
+        qcml collects everything between two measurements and calls this once, which
+        costs less than a call for each gate and error.
+
+        Args:
+            rho: As for :meth:`apply_kraus`. It must not be changed.
+            channels: Pairs ``(kraus, qubits)``, with the Kraus matrices as one
+                complex array of shape ``(number, 2**k, 2**k)``.
+
+        Returns:
+            A new matrix of the shape of ``rho``.
+        """
+        if type(self).apply_kraus is Backend.apply_kraus:
+            return density.apply_channels(rho, channels)
+        for kraus, qubits in channels:
+            rho = self.apply_kraus(rho, kraus, qubits)
+        return rho
 
     def _branches(
         self, circuit: Circuit, params, noise: NoiseModel | None
@@ -290,7 +311,7 @@ class Backend(ABC):
                     gates,
                     np.asarray(start),
                     noise,
-                    self.apply_kraus,
+                    self.apply_channels,
                 )
             )
         return out, batched
