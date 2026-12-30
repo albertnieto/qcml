@@ -20,7 +20,13 @@ import pytest
 from sklearn.base import clone
 
 from qcml.metrics import maximum_mean_discrepancy
-from qcml.models.generative import DeepEBM, RestrictedBoltzmannMachine
+from qcml.models.generative import (
+    DeepEBM,
+    RestrictedBoltzmannMachine,
+    _layers,
+    _slopes,
+    _start_weights,
+)
 
 PATTERNS = np.array([[1, 1, 0, 0], [0, 0, 1, 1]])
 
@@ -84,23 +90,35 @@ def test_learns_two_patterns(make):
     clone(model).get_params()
 
 
-@pytest.mark.parametrize(
-    "model",
-    [
-        RestrictedBoltzmannMachine(4, learning_rate=0.1, n_iter=10),
-        DeepEBM(max_steps=100, learning_rate=0.02),
-    ],
-    ids=["rbm", "ebm"],
-)
-def test_samples_follow_the_exact_probabilities(model):
-    # a briefly trained model: its chains can still move between all states
-    samples = model.fit(_data()).sample(4000, num_steps=300)
+def _check_samples(model, num_steps, expected):
+    samples = model.sample(4000, num_steps=num_steps)
     assert samples.shape == (4000, 4)
     assert set(np.unique(samples)) <= {0, 1}
     frequency = np.bincount(samples @ [8, 4, 2, 1], minlength=16) / 4000
+    assert 0.5 * np.abs(frequency - expected).sum() < 0.05
+    np.testing.assert_array_equal(samples, model.sample(4000, num_steps=num_steps))
+
+
+def test_rbm_samples_follow_the_exact_probabilities():
+    # a briefly trained model: its chains can still move between all states
+    model = RestrictedBoltzmannMachine(4, learning_rate=0.1, n_iter=10).fit(_data())
     assert model.probabilities().std() > 0.02  # far from uniform
-    assert 0.5 * np.abs(frequency - model.probabilities()).sum() < 0.05
-    np.testing.assert_array_equal(samples, model.sample(4000, num_steps=300))
+    _check_samples(model, 300, model.probabilities())
+
+
+@pytest.mark.parametrize("num_steps", [1, 10, 300])
+def test_ebm_samples_follow_the_exact_metropolis_chain(num_steps):
+    model = DeepEBM(max_steps=100, learning_rate=0.02).fit(_data())
+    p = model.probabilities()
+    # the probability to go from one bit string to another in one move
+    move = np.zeros((16, 16))
+    for old in range(16):
+        for new in (old ^ 1, old ^ 2, old ^ 4, old ^ 8):
+            move[old, new] = min(1, p[new] / p[old]) / 4
+        move[old, old] = 1 - move[old].sum()
+    np.testing.assert_allclose(p @ move, p)  # where the chains end after many moves
+    start = np.full(16, 1 / 16)
+    _check_samples(model, num_steps, start @ np.linalg.matrix_power(move, num_steps))
 
 
 def test_scores_prefer_the_training_patterns():
@@ -121,6 +139,22 @@ def test_deep_ebm_training_is_reproducible_and_chunking_changes_nothing():
     np.testing.assert_array_equal(a.probabilities(), b.probabilities())
     np.testing.assert_allclose(a.probabilities(), c.probabilities(), atol=1e-5)
     assert len(a.loss_history_) == 20
+
+
+def test_deep_ebm_slopes_match_finite_differences(rng):
+    params = _start_weights(rng, (4, 5, 3, 1))
+    X, weigh = rng.integers(0, 2, size=(6, 4)), rng.normal(size=6)
+    slopes = _slopes(params, _layers(params, X), weigh)
+    assert slopes.keys() == params.keys()
+    for name, values in params.items():
+        for place in np.ndindex(values.shape):
+            step = np.zeros_like(values)
+            step[place] = 1e-6
+            high, low = (
+                weigh @ _layers({**params, name: values + sign * step}, X)[-1]
+                for sign in (1, -1)
+            )
+            assert slopes[name][place] == pytest.approx((high - low) / 2e-6, abs=1e-7)
 
 
 def test_generative_input_validation():

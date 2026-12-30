@@ -67,6 +67,14 @@ def test_every_model_except_the_neural_networks():
     assert int(out) >= 22
 
 
+def test_generative_models():
+    _run("""
+        from qcml.models.generative import DeepEBM, RestrictedBoltzmannMachine
+        for model in (DeepEBM(max_steps=3), RestrictedBoltzmannMachine(2, n_iter=2)):
+            assert model.fit((X > 0).astype(int)).sample(5, 3).shape == (5, 4)
+    """)
+
+
 def test_kernels_circuits_and_algorithms():
     _run("""
         import qcml.kernels as K
@@ -102,7 +110,6 @@ def test_kernels_circuits_and_algorithms():
         ("from qcml.models import QuanvolutionalNeuralNetwork", "pennylane"),
         ("from qcml.models import ConvolutionalNeuralNetwork", "jax"),
         ("from qcml.models import KernelMLPClassifier", "jax"),
-        ("import qcml.models.generative", "jax"),
         ("from qcml.kernels import fidelity_kernel", "pennylane"),
         ("from qcml.kernels import rbf_kernel; rbf_kernel(1., 2., backend='jax')", "jax"),
         ("from qcml.circuits import get_ansatz", "pennylane"),

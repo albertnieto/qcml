@@ -445,6 +445,6 @@ the simulation.
       had compiled it into the circuit. Each measurement should have its own. That changes
       its scores in the reference results, so it needs a decision first.
 - [x] Models that only use kernels, and the perceptrons.
-- [ ] `models/generative.py` (the restricted Boltzmann machine and others) without JAX.
+- [x] `models/generative.py` (the restricted Boltzmann machine and `DeepEBM`) without JAX.
 - [x] `pip install qcml` without JAX, Flax, Optax and PennyLane, which are extras now, with
       a clear message where they are needed (`qcml/_extras.py`).

@@ -21,7 +21,7 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - **`pip install qcml` no longer installs JAX, Flax, Optax and PennyLane.** They are
   extras: `pip install "qcml[pennylane]"` for the PennyLane backend and for kernels and
   models from PennyLane circuits, `pip install "qcml[jax]"` for JAX arrays and the neural
-  networks (`KernelMLPClassifier`, `ConvolutionalNeuralNetwork`, `models.generative`).
+  networks (`KernelMLPClassifier`, `ConvolutionalNeuralNetwork`).
   Everything else works without them, and an error names the extra where one is missing.
 - The default backend is `"qcml"` instead of `"pennylane"`, in `get_backend` and in every
   algorithm. The numbers are the same up to rounding. Inside `jax.jit` or `jax.grad`, ask
@@ -39,7 +39,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
   `QuantumGaussianProcess`, `SVCCustom` and the perceptrons. `qcml.models` loads JAX only
   when you use a model that trains with it, so importing a kernel model takes 1.2 s
   instead of 3.8.
-- All quantum models except the two convolutional networks run without JAX and PennyLane:
+- All quantum models except the two convolutional networks, and `DeepEBM`, run without JAX
+  and PennyLane:
   - `VanillaQNN`, `SeparableVariationalClassifier`, `IQPVariationalClassifier`,
     `CircuitCentricClassifier`, `TreeTensorClassifier`, `QuantumMetricLearner`,
     `QuantumNeuralNetworkRegressor` and all `DataReuploadingClassifier...` and
@@ -49,10 +50,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
     times faster.
   - `WeiNet` runs its circuits once for each image, not in every step, and
     `AnsatzEmbeddingKernel` once for each point, not for each pair: 40 to 400 times faster.
+  - `DeepEBM` in `qcml.models.generative` uses NumPy: training is about 50 times faster
+    and samples 7 to 20 times. A seed gives other random numbers than before.
   - `QuantumKitchenSinks` is 20 to 80 times faster and draws the same samples.
 
-  The start, the batches and the scores are the same as before (except for
-  `TreeTensorClassifier`, see "Fixed"). `backend="pennylane"`, another `dev_type` or
+  The start, the batches and the scores of the quantum models are the same as before
+  (except for `TreeTensorClassifier`, see "Fixed"). `backend="pennylane"`, another `dev_type` or
   `qnode_kwargs` still train with JAX. On a real device all predictions go out in one job,
   not one job per batch. The attribute `circuit` of such a model is now a qcml `Circuit`,
   and `chunked_forward` is gone.

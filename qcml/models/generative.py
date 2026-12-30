@@ -29,20 +29,13 @@ from __future__ import annotations
 import itertools
 
 import numpy as np
-from scipy.special import logsumexp
+from scipy.special import expit, logsumexp
 from sklearn.base import BaseEstimator
 from sklearn.neural_network import BernoulliRBM
 from sklearn.utils.validation import check_is_fitted
 
-from qcml._extras import needed_for
 from qcml.metrics import maximum_mean_discrepancy
-from qcml.utils.model import train
-
-with needed_for("qcml.models.generative"):
-    import flax.linen as nn
-    import jax
-    import jax.numpy as jnp
-    import optax
+from qcml.utils.model import descend
 
 __all__ = ["RestrictedBoltzmannMachine", "DeepEBM"]
 
@@ -139,10 +132,10 @@ class RestrictedBoltzmannMachine(BernoulliRBM):
         W, b, c = self.components_, self.intercept_visible_, self.intercept_hidden_
         v = _initial_bits(rng, num_samples, W.shape[1])
         for _ in range(num_steps):
-            p_h = jax.scipy.special.expit(v @ W.T + c)
-            h = rng.random(p_h.shape) < np.asarray(p_h)
-            p_v = jax.scipy.special.expit(h @ W + b)
-            v = (rng.random(p_v.shape) < np.asarray(p_v)).astype(int)
+            p_h = expit(v @ W.T + c)
+            h = rng.random(p_h.shape) < p_h
+            p_v = expit(h @ W + b)
+            v = (rng.random(p_v.shape) < p_v).astype(int)
         return v
 
     def probabilities(self) -> np.ndarray:
@@ -173,16 +166,36 @@ class RestrictedBoltzmannMachine(BernoulliRBM):
         )
 
 
-class _EnergyNetwork(nn.Module):
-    """A tanh multilayer perceptron with one output, the energy."""
+def _start_weights(rng, widths: tuple[int, ...]) -> dict:
+    """Random weights with variance 1/inputs, and offsets of zero."""
+    params = {}
+    for layer, (inputs, outputs) in enumerate(itertools.pairwise(widths)):
+        params[f"weights_{layer}"] = rng.normal(size=(inputs, outputs)) / inputs**0.5
+        params[f"offsets_{layer}"] = np.zeros(outputs)
+    return params
 
-    hidden_layers: tuple[int, ...]
 
-    @nn.compact
-    def __call__(self, x):
-        for width in self.hidden_layers:
-            x = nn.tanh(nn.Dense(width)(x))
-        return nn.Dense(1)(x)[..., 0]
+def _layers(params: dict, X) -> list[np.ndarray]:
+    """What goes into each layer of the network, and last the energies."""
+    values = [np.asarray(X, dtype=float)]
+    last = len(params) // 2 - 1
+    for layer in range(last + 1):
+        out = values[-1] @ params[f"weights_{layer}"] + params[f"offsets_{layer}"]
+        values.append(out[:, 0] if layer == last else np.tanh(out))
+    return values
+
+
+def _slopes(params: dict, values: list[np.ndarray], weigh: np.ndarray) -> dict:
+    """The slopes of ``weigh @ energies`` for each parameter, last layer first."""
+    slopes = {}
+    back = weigh[:, None]
+    for layer in reversed(range(len(params) // 2)):
+        into = values[layer]
+        slopes[f"weights_{layer}"] = into.T @ back
+        slopes[f"offsets_{layer}"] = back.sum(axis=0)
+        if layer:  # the slope of tanh is 1 - tanh**2
+            back = (back @ params[f"weights_{layer}"].T) * (1 - into**2)
+    return slopes
 
 
 class DeepEBM(BaseEstimator):
@@ -202,14 +215,14 @@ class DeepEBM(BaseEstimator):
         convergence_interval: ``None`` runs exactly ``max_steps``. A number
             stops early when the loss is flat over that many steps.
         max_vmap: Chunk size to save memory; divides ``batch_size``.
-        jit: Compile with JAX.
+        jit: Has no effect; it stays so that older code works.
         random_state: Seed.
         mmd_sigma: Kernel width of :meth:`score` (a number or a list).
         mmd_samples: Samples drawn for :meth:`score`.
         mmd_steps: Metropolis moves of those samples.
 
     Attributes:
-        params_: Network weights.
+        params_: The weights and offsets of each layer of the network.
         loss_history_: Contrastive-divergence loss per step, scaled to [-1, 1].
             It is not a likelihood and need not go down.
     """
@@ -242,32 +255,29 @@ class DeepEBM(BaseEstimator):
         self.mmd_samples = mmd_samples
         self.mmd_steps = mmd_steps
 
-    def _generate_key(self):
-        return jax.random.PRNGKey(self.rng_.integers(1000000))
-
-    def energy(self, X, params=None):
+    def energy(self, X, params=None) -> np.ndarray:
         """The energy of each row of ``X`` (lower means more likely)."""
         if params is None:
             check_is_fitted(self, "params_")
             params = self.params_
-        network = _EnergyNetwork(tuple(self.hidden_layers))
-        return network.apply(params, jnp.asarray(X, dtype=jnp.float32))
+        return _layers(params, X)[-1]
 
-    def _chains(self, params, x, keys, num_steps):
-        """Run one Metropolis chain per row of ``x`` and return where they end."""
+    def _chains(self, params, x, moves) -> np.ndarray:
+        """Run one Metropolis chain per row of ``x`` and return where they end.
 
-        def chain(x0, key):
-            def step(x, key):
-                flip_key, accept_key = jax.random.split(key)
-                i = jax.random.randint(flip_key, (), 0, x.shape[0])
-                flipped = x.at[i].set(1 - x[i])
-                old, new = self.energy(jnp.stack([x, flipped]), params)
-                accept = jnp.log(jax.random.uniform(accept_key)) < old - new
-                return jnp.where(accept, flipped, x), None
-
-            return jax.lax.scan(step, x0, jax.random.split(key, num_steps))[0]
-
-        return jax.vmap(chain)(x, keys)
+        Each move is, for every chain, the bit to flip and a random number in [0, 1).
+        """
+        x = np.array(x)
+        rows = np.arange(len(x))
+        energy = self.energy(x, params)
+        for flip, chance in moves:
+            flipped = x.copy()
+            flipped[rows, flip] ^= 1
+            new = self.energy(flipped, params)
+            accept = chance < np.exp(np.minimum(energy - new, 0))
+            x[accept] = flipped[accept]
+            energy = np.where(accept, new, energy)
+        return x
 
     def fit(self, X, y=None):
         """Train on bit strings ``X`` of shape ``(n_samples, n_bits)``.
@@ -278,31 +288,28 @@ class DeepEBM(BaseEstimator):
         X = np.asarray(X)
         if X.ndim != 2 or not np.isin(X, [0, 1]).all():
             raise ValueError("X must be a 2D array of zeros and ones.")
-        X = jnp.asarray(X, dtype=jnp.int32)
+        X = X.astype(int)
         self.rng_ = np.random.default_rng(self.random_state)
-        self.n_features_in_ = X.shape[1]
-        network = _EnergyNetwork(tuple(self.hidden_layers))
-        self.params_ = network.init(self._generate_key(), X[:1].astype(jnp.float32))
+        n_bits = self.n_features_in_ = X.shape[1]
+        self.params_ = _start_weights(self.rng_, (n_bits, *self.hidden_layers, 1))
 
-        def loss(params, x, keys):
-            negatives = self._chains(
-                jax.lax.stop_gradient(params), x, keys, self.cdiv_steps
-            )
-            negatives = jax.lax.stop_gradient(negatives)
-            return jnp.mean(self.energy(x, params) - self.energy(negatives, params))
+        def batch(X, y, rng, batch_size):
+            size = (batch_size, self.cdiv_steps)
+            rows = rng.integers(len(X), size=batch_size)
+            return X[rows], rng.integers(n_bits, size=size), rng.random(size)
 
-        def batch(X, y, key, batch_size):
-            rows = jax.random.choice(key, X.shape[0], (batch_size,))
-            chain_keys = jax.random.split(jax.random.fold_in(key, 1), batch_size)
-            return X[rows], chain_keys
+        def value_and_grad(params, x, flips, chances):
+            ends = self._chains(params, x, zip(flips.T, chances.T, strict=True))
+            weigh = np.repeat([1 / len(x), -1 / len(x)], len(x))
+            values = _layers(params, np.concatenate([x, ends]))
+            return weigh @ values[-1], _slopes(params, values, weigh)
 
-        self.params_ = train(
-            _Trainee(self),
-            jax.jit(loss) if self.jit else loss,
-            optax.adam,
+        self.params_ = descend(
+            self,
+            value_and_grad,
             X,
             None,
-            self._generate_key,
+            lambda: self.rng_,
             convergence_interval=self.convergence_interval,
             batch_fn=batch,
         )
@@ -322,12 +329,14 @@ class DeepEBM(BaseEstimator):
         check_is_fitted(self, "params_")
         seed = self.random_state if random_state is None else random_state
         rng = np.random.default_rng(seed)
-        x = jnp.asarray(
-            _initial_bits(rng, num_samples, self.n_features_in_), dtype=jnp.int32
+        n_bits = self.n_features_in_
+        moves = (
+            (rng.integers(n_bits, size=num_samples), rng.random(num_samples))
+            for _ in range(num_steps)
         )
-        key = jax.random.PRNGKey(rng.integers(1000000))
-        keys = jax.random.split(key, num_samples)
-        return np.asarray(self._chains(self.params_, x, keys, num_steps))
+        return self._chains(
+            self.params_, _initial_bits(rng, num_samples, n_bits), moves
+        )
 
     def probabilities(self) -> np.ndarray:
         """The exact probability of every bit string (at most 20 bits).
@@ -336,30 +345,10 @@ class DeepEBM(BaseEstimator):
             ndarray: Length ``2**n_bits``; the first bit is the highest.
         """
         check_is_fitted(self, "params_")
-        energies = np.asarray(
-            self.energy(_all_bitstrings(self.n_features_in_)), dtype=float
-        )
+        energies = self.energy(_all_bitstrings(self.n_features_in_))
         return np.exp(-energies - logsumexp(-energies))
 
     def score(self, X, y=None) -> float:
         """Minus the maximum mean discrepancy to samples of the model."""
         samples = self.sample(self.mmd_samples, self.mmd_steps)
         return -maximum_mean_discrepancy(X, samples, self.mmd_sigma)
-
-
-class _Trainee:
-    """What :func:`qcml.utils.model.train` reads and writes, for one ``fit``."""
-
-    def __init__(self, model: DeepEBM):
-        self.params_ = model.params_
-        self.learning_rate = model.learning_rate
-        self.batch_size = model.batch_size
-        self.max_vmap = model.batch_size if model.max_vmap is None else model.max_vmap
-        self.max_steps = model.max_steps
-        self.jit = model.jit
-        self._model = model
-
-    def __setattr__(self, name, value):
-        super().__setattr__(name, value)
-        if name in ("loss_history_", "training_time_"):
-            setattr(self._model, name, value)
