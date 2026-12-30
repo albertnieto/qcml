@@ -28,6 +28,7 @@ from qcml.backends.pennylane_device import BackendDevice
 from qcml.backends.recorded import model_qnode
 from qcml.models import VanillaQNN
 from qcml.models.quantum._base import QuantumClassifier
+from qcml.utils.model import _PrecomputedProbabilitySVC
 
 jax.config.update("jax_enable_x64", True)
 
@@ -166,11 +167,19 @@ def test_training_on_a_backend_gives_the_same_model(monkeypatch):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("name", M.__all__)
-def test_every_quantum_model_gives_the_same_results_on_a_backend(name):
+def test_every_quantum_model_gives_the_same_results_on_a_backend(name, monkeypatch):
     if not issubclass(getattr(M, name), QuantumClassifier):
         pytest.skip("not a quantum model")
     if name == "QuantumKitchenSinks":
         pytest.skip("it samples, and each simulator draws its own samples")
+    # The SVC of the kernel models stops early by default, and where it stops depends
+    # on the last digit of the kernel. Here it calculates to the end.
+    rough = _PrecomputedProbabilitySVC._svc
+    monkeypatch.setattr(
+        _PrecomputedProbabilitySVC,
+        "_svc",
+        lambda self: rough(self).set_params(tol=1e-9),
+    )
     images = name in ("ConvolutionalNeuralNetwork", "WeiNet",
                       "QuanvolutionalNeuralNetwork")  # fmt: skip
     rng = np.random.default_rng(0)
