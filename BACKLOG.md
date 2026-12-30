@@ -426,8 +426,11 @@ the simulation.
 - [ ] Still to do for that step: the tests that compare with JAX (they cannot run on an
       Intel Mac, where JAX has no wheel), and times on a quiet machine: other programs were
       running during the measurement.
-- [ ] Prepare a circuit once and keep it: the list of gates becomes a Rust object, and a run
-      only sends the new parameters.
+- [x] Prepare a circuit once and keep it (2026-12-30). It is kept in Python, with the
+      `Circuit`: the cost was reading the gate list on every call, not building the Rust
+      side. A state of 4 and 8 qubits takes 9 and 15 microseconds instead of 45 and 87.
+      Circuits with an array in a gate (a start state, a matrix, a batch of values) are
+      read each time, as before; most kernels are such circuits.
 - [ ] Move whole loops to Rust where the measurement says so: the kernel matrix (states
       and overlaps together), the training step (run, slopes, update of the parameters).
 - [ ] Compare NumPy with other libraries for what stays in Python (candidates: a Rust

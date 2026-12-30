@@ -29,6 +29,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
   are 2 to 2.6 times faster. The same seed gives the same samples.
 - Noise with leakage (`simulate_leakage`) runs in Rust: about 12 times faster on 6 qubits and
   15 times on 7. The numbers are the same up to rounding.
+- qcml's simulator prepares a circuit once and keeps it, so that a later call only sends the
+  new parameters. On small circuits `state` and `expectation` are 3 to 6 times faster.
 - The default backend is `"qcml"` instead of `"pennylane"`, in `get_backend` and in every
   algorithm. The numbers are the same up to rounding. Inside `jax.jit` or `jax.grad`, ask
   for `get_backend("pennylane")`; the new default takes only numbers.

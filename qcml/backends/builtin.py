@@ -227,10 +227,23 @@ class _Trained:
         ``start``: a start state for each row, instead of the circuit's own.
         """
         start = self.start if start is None else np.ascontiguousarray(start, complex)
-        angles = np.tile(self.fixed, (len(params), 1))
+        angles = np.empty((len(params), len(self.fixed)))
+        angles[:] = self.fixed
         angles[:, self.trained] = params[:, self.index] * self.scale + self.offset
         kinds, qubits, matrices, *_ = self.program
         return angles, _native.states(self.n, kinds, qubits, matrices, angles, start)
+
+    def full_states(self, params: np.ndarray) -> np.ndarray:
+        """Final states for rows of parameters, with the global phase."""
+        states = self.run(params)[1]
+        if self.program.phases:
+            phase = np.zeros(len(params))
+            for factor, value in self.program.phases:
+                if isinstance(value, Parameter):
+                    value = params[:, value.index] * value.scale + value.offset
+                phase += factor * value
+            states *= np.exp(1j * phase)[:, None]
+        return states
 
     def slopes(self, angles, states, cotangents, n_params: int, wanted=None):
         """The gradient for each row. Overwrites ``states`` and ``cotangents``."""
@@ -248,6 +261,28 @@ class _Trained:
         gradient = np.zeros((len(states), n_params))
         np.add.at(gradient.T, self.index, (by_gate * self.scale).T)
         return gradient
+
+
+def _cannot_change(value) -> bool:
+    """Whether a gate value stays the same, so that what was made from it can be kept."""
+    if isinstance(value, tuple):
+        return all(map(_cannot_change, value))
+    return value is None or isinstance(value, (int, float, complex, str, Parameter))
+
+
+def _prepared(circuit: Circuit) -> _Trained | None:
+    """``circuit`` prepared for the Rust code, made once and kept with the circuit.
+
+    ``None`` if a gate holds an array: the caller may change it, or it has one value
+    for each row of a batch.
+    """
+    try:
+        return circuit.__dict__["_prepared"]
+    except KeyError:
+        fixed = all(_cannot_change(v) for gate in circuit.gates for v in gate[2:])
+        prepared = _Trained(circuit) if fixed else None
+        object.__setattr__(circuit, "_prepared", prepared)
+        return prepared
 
 
 def _outcomes(n: int, qubits) -> np.ndarray:
@@ -318,6 +353,10 @@ class QcmlBackend(Backend):
                 'get_backend("pennylane"); for gradients there is also '
                 "Backend.gradient, which needs no JAX"
             ) from error
+        prepared = _prepared(circuit)
+        if prepared is not None:
+            states = prepared.full_states(np.atleast_2d(params))
+            return states if params.ndim == 2 else states[0]
         gates = circuit.resolved(params)
         n = circuit.n_qubits
         sizes = {batch_size(gate[0], tuple(gate[2:])) for gate in gates} - {None}
@@ -342,7 +381,7 @@ class QcmlBackend(Backend):
         if not isinstance(of_state, WeightedForm):
             return super().objective(circuit, of_state)
         circuit.require_static()
-        prepared = _Trained(circuit)
+        prepared = _prepared(circuit) or _Trained(circuit)
         operator = _Operator(circuit.n_qubits, [("expectation", of_state.observable)])
         one = np.ones((1, 1))
 
@@ -407,7 +446,7 @@ class QcmlBackend(Backend):
         params, weights, wanted = _check_weighted(
             circuit, params, measured, weights, wanted
         )
-        prepared = _Trained(circuit)
+        prepared = _prepared(circuit) or _Trained(circuit)
         operator = _Operator(circuit.n_qubits, measured)
         gradient = np.zeros_like(params)
         step = max(1, _AT_ONCE >> circuit.n_qubits)
@@ -430,7 +469,7 @@ class Trainable:
 
     def __init__(self, circuit: Circuit, measured) -> None:
         self.n_params = circuit.n_params
-        self.prepared = _Trained(circuit)
+        self.prepared = _prepared(circuit) or _Trained(circuit)
         self.operator = _Operator(circuit.n_qubits, measured)
         self.observables = [what for _, what in measured]
 

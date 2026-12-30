@@ -290,3 +290,47 @@ def test_means_of_many_words_at_once(n, rows):
         expected = np.sum(states.conj() * moved, axis=1).real
         np.testing.assert_allclose(column, expected, rtol=1e-10, atol=1e-8)
     assert builtin.word_means(states, [], n).shape == (rows, 0)
+
+
+def _every_kind_of_gate():
+    p = [Parameter(i) for i in range(4)]
+    return Circuit(
+        3,
+        [
+            ("h", (0,)),
+            ("u", (1,), p[0], p[1], 0.3),
+            ("cu", (0, 2), 0.4, p[2], p[3]),
+            ("rxx", (0, 1), p[0]),
+            ("pauli_rot", (0, 1, 2), p[1], "XYZ"),
+            ("s", (2,)),
+            ("ccx", (0, 1, 2)),
+            ("crz", (1, 2), Parameter(2, 0.5, 0.1)),
+            ("gphase", (), p[3]),
+            ("delay", (1,), 2.0),
+        ],
+    )
+
+
+def test_a_prepared_circuit_gives_the_states_of_the_bound_circuit():
+    backend = get_backend("qcml")
+    circuit = _every_kind_of_gate()
+    params = np.random.default_rng(5).uniform(-3, 3, (3, 4))
+    # a bound circuit has no parameters, so it goes through other code than this one
+    expected = [Plain().state(circuit.bind(row)) for row in params]
+    for _ in range(2):  # the second time from what was kept
+        np.testing.assert_allclose(backend.state(circuit, params), expected, atol=1e-12)
+        np.testing.assert_allclose(
+            backend.state(circuit, params[1]), expected[1], atol=1e-12
+        )
+
+
+def test_a_circuit_with_a_matrix_is_not_kept():
+    matrix = np.array([[0, 1], [1, 0]], dtype=complex)
+    circuit = Circuit(1, [("unitary", (0,), matrix)])
+    backend = get_backend("qcml")
+    first = backend.state(circuit)
+    stored = circuit.gates[0][2]
+    if stored.flags.writeable:  # a changed matrix must be seen
+        stored[:] = np.eye(2)
+        np.testing.assert_allclose(backend.state(circuit), [1, 0])
+    np.testing.assert_allclose(first, [0, 1])
