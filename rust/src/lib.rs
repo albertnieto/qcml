@@ -36,6 +36,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(perceptron::kernel_perceptron, m)?)?;
     m.add_function(wrap_pyfunction!(perceptron::perceptron, m)?)?;
     m.add_function(wrap_pyfunction!(random::threefry, m)?)?;
+    m.add_function(wrap_pyfunction!(state::apply_matrix, m)?)?;
     m.add_function(wrap_pyfunction!(state::states, m)?)?;
     m.add_function(wrap_pyfunction!(state::slopes, m)?)?;
     m.add_function(wrap_pyfunction!(words::add_words, m)?)?;

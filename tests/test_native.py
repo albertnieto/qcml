@@ -213,3 +213,20 @@ def test_a_wrong_qubit_is_an_error():
             action()
     with pytest.raises((ValueError, OverflowError)):
         state.measure(2, np.random.default_rng(0))
+
+
+@pytest.mark.parametrize("qubits", [(0,), (3,), (4, 1), (2, 0, 4), (11, 0)])
+def test_apply_matrix_matches_the_python_loop(qubits):
+    n = 13 if 11 in qubits else 5  # 13 qubits: more than one piece of the Rust loop
+    rng = np.random.default_rng(7)
+
+    def random(*shape):
+        return rng.standard_normal(shape) + 1j * rng.standard_normal(shape)
+
+    state, matrix = random(2**n), random(2 ** len(qubits), 2 ** len(qubits))
+    np.testing.assert_allclose(
+        _native.apply_matrix(state, matrix, list(qubits)),
+        slow.apply_matrix(state, matrix, qubits, n),
+        rtol=0,
+        atol=1e-10,
+    )

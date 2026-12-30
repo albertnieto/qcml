@@ -343,6 +343,40 @@ impl<'a> Circuit<'a> {
 ///
 /// `start` has one start state for all rows or one for each; without it all start in
 /// `|0...0>`. Returns shape `(rows, 2**n)`.
+/// `M` on the qubits of one state vector; qubit 0 and the first qubit of `M` are the most
+/// significant bits.
+#[pyfunction]
+pub fn apply_matrix<'py>(
+    py: Python<'py>,
+    state: PyReadonlyArray1<'py, C>,
+    matrix: PyReadonlyArray2<'py, C>,
+    qubits: Vec<usize>,
+) -> PyResult<Bound<'py, PyArray1<C>>> {
+    let x = state.as_slice()?;
+    if !x.len().is_power_of_two() {
+        return Err(PyValueError::new_err("a state has 2**n numbers"));
+    }
+    let n = x.len().trailing_zeros() as usize;
+    let different = (1..qubits.len()).all(|k| !qubits[..k].contains(&qubits[k]));
+    if qubits.is_empty() || !different || qubits.iter().any(|&q| q >= n) {
+        return Err(PyValueError::new_err(
+            "qubits must be different and below n",
+        ));
+    }
+    let size = 1usize << qubits.len();
+    if matrix.shape() != [size, size] {
+        return Err(PyValueError::new_err("the matrix has shape (2**k, 2**k)"));
+    }
+    let entries = matrix.as_slice()?;
+    let places: Vec<usize> = qubits.iter().map(|q| n - 1 - q).collect();
+    let out = py.detach(|| {
+        let mut out = vec![ZERO; x.len()];
+        apply(x, &mut out, n, &places, entries);
+        out
+    });
+    Ok(PyArray1::from_vec(py, out))
+}
+
 #[pyfunction]
 pub fn states<'py>(
     py: Python<'py>,

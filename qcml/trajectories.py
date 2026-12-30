@@ -27,6 +27,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from qcml import _native
 from qcml import mps as _mps
 from qcml.backends import density
 from qcml.backends.base import _check_words, expectation_of_state
@@ -203,9 +204,12 @@ class _StateVector(_Trajectory):
         k = len(qubits)
         if not k:
             return state * matrix[0, 0]
-        tensor = matrix.reshape((2,) * (2 * k))
-        state = np.tensordot(tensor, state, axes=(range(k, 2 * k), qubits))
-        return np.moveaxis(state, range(k), qubits)
+        out = _native.apply_matrix(
+            np.ascontiguousarray(state, dtype=complex).reshape(-1),
+            np.ascontiguousarray(matrix, dtype=complex),
+            list(qubits),
+        )
+        return out.reshape(state.shape)
 
     def gate(self, state, name: str, qubits: tuple, values):
         return self.apply(state, gate_matrix(name, len(qubits), values), qubits)

@@ -395,7 +395,10 @@ the time inside other libraries.
 - [x] The stabilizer simulator (`stabilizer.py`).
 - [x] State vectors: a built-in simulator with gradients (`backends/builtin.py`), the
       default of every algorithm.
-- [ ] Random runs with noise (`trajectories.py`) and matrix product states (`mps.py`).
+- [x] Random runs with noise (`trajectories.py`): the gates on a state vector run in Rust,
+      2 to 2.6 times faster from 6 to 18 qubits, with the same samples for the same seed.
+- [x] Matrix product states (`mps.py`): stay in Python. With a large bond most of the time
+      (72 %) is the singular value decomposition, which is compiled already.
 - [ ] Noise with a third level (`leakage.py`).
 
 ### NumPy: needed everywhere, or can the whole flow be faster?
