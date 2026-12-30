@@ -433,6 +433,7 @@ the simulation.
 - [ ] Kernels from your own circuit (`kernels/custom.py`), which take a PennyLane function.
 - [ ] Quantum models (`models/quantum/`) and `utils/model.py`: training without JAX. The
       published benchmark scores must not change.
-- [ ] Classical models that train with JAX (perceptrons, `KernelMLP`), `models/generative.py`.
+- [x] Models that only use kernels, and the perceptrons.
+- [ ] Classical models that train with JAX (`KernelMLP`), `models/generative.py`.
 - [ ] Then: `pip install qcml` without JAX, Flax, Optax and PennyLane, which become extras,
       with a clear message where they are needed.

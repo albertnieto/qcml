@@ -218,3 +218,23 @@ class SlowState(StabilizerState):
         self.z[p, a] = True
         self.r[p] = new_sign()
         return self.r[p].copy()
+
+
+def perceptron(X, y, passes: int) -> tuple:
+    """Rosenblatt's rule, one sample after the other."""
+    weights, bias = np.zeros(X.shape[1]), 0.0
+    for _ in range(passes):
+        for x, label in zip(X, y, strict=True):
+            if label * (x @ weights + bias) <= 0:
+                weights, bias = weights + label * x, bias + label
+    return weights, bias
+
+
+def kernel_perceptron(K, y, passes: int) -> np.ndarray:
+    """The same rule with a kernel matrix: how often each sample was wrong."""
+    alpha = np.zeros(len(K))
+    for _ in range(passes):
+        for i in range(len(K)):
+            if y[i] * np.sum(K[:, i] * alpha * y) <= 0:
+                alpha[i] += 1
+    return alpha

@@ -409,3 +409,69 @@ class KernelMLPClassifier(ClassifierMixin, BaseEstimator):
                 jnp.ones((self.batch_size, self.n_features_in_)),
             )
             self.state_ = self.state_.replace(params=params)
+
+
+class MLPClassifierCustom(KernelMLPClassifier):
+    """Flax MLP with an optional kernel layer, using scikit-learn style arguments.
+
+    Args:
+        hidden_layer_sizes: Number of units of each dense hidden layer.
+        kernel_layer: If not ``None``, a kernel layer with random centres
+            (``"ck"`` in :class:`KernelMLPClassifier` notation) is placed before
+            the dense layers.
+        kernel_func: Kernel function used by the kernel layer.
+        kernel_params: Keyword arguments for ``kernel_func``.
+        learning_rate: Adam learning rate.
+        num_classes: Number of output classes.
+        max_iter: Maximum number of training epochs.
+        batch_size: Mini-batch size.
+        one_hot_encode: Whether to one-hot encode the labels.
+    """
+
+    def __init__(
+        self,
+        hidden_layer_sizes=(100, 100),
+        kernel_layer=None,
+        kernel_func=None,
+        kernel_params=None,
+        learning_rate=0.001,
+        num_classes=10,
+        max_iter=3000,
+        batch_size=32,
+        one_hot_encode=True,
+    ):
+        layer_spec = (["ck"] if kernel_layer is not None else []) + list(
+            hidden_layer_sizes
+        )
+        super().__init__(
+            hidden_layer_sizes=layer_spec,
+            learning_rate_init=learning_rate,
+            num_classes=num_classes,
+            kernel_func=kernel_func,
+            kernel_params=kernel_params,
+            max_iter=max_iter,
+            batch_size=batch_size,
+            one_hot_encode=one_hot_encode,
+        )
+        # Keep the user-facing values so get_params() round-trips.
+        self._user_hidden_layer_sizes = hidden_layer_sizes
+        self.kernel_layer = kernel_layer
+        self.learning_rate = learning_rate
+
+    def get_params(self, deep=True):
+        return {
+            "hidden_layer_sizes": self._user_hidden_layer_sizes,
+            "kernel_layer": self.kernel_layer,
+            "kernel_func": self.kernel_func,
+            "kernel_params": self.kernel_params,
+            "learning_rate": self.learning_rate,
+            "num_classes": self.num_classes,
+            "max_iter": self.max_iter,
+            "batch_size": self.batch_size,
+            "one_hot_encode": self.one_hot_encode,
+        }
+
+    def set_params(self, **params):
+        for key, value in params.items():
+            setattr(self, key, value)
+        return self

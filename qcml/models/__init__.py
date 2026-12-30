@@ -15,7 +15,9 @@
 
 """Module containing models to be used in benchmarks."""
 
+import importlib
 import inspect
+from typing import TYPE_CHECKING
 
 from sklearn.linear_model import Perceptron as Perceptron_base
 from sklearn.neural_network import MLPClassifier as MLP
@@ -23,58 +25,91 @@ from sklearn.svm import SVC as SVC_base
 from sklearn.svm import LinearSVC as LinearSVC_base
 
 from qcml._validation import check_parameters
-from qcml.models.classical.kernel_mlp import KernelMLPClassifier
 from qcml.models.classical.kernel_perceptron import (
     KernelPerceptron as KernelPerceptron_base,
 )
 from qcml.models.classical.perceptron import Perceptron as PerceptronCustom_base
 from qcml.models.classical.svc import SVCCustom as SVCCustom_Base
-from qcml.models.quantum.ansatz_embedding_kernel import AnsatzEmbeddingKernel
-from qcml.models.quantum.circuit_centric import CircuitCentricClassifier
-from qcml.models.quantum.convolutional_neural_network import (
-    ConvolutionalNeuralNetwork,
-)
-from qcml.models.quantum.data_reuploading import (
-    DataReuploadingClassifier,
-    DataReuploadingClassifierNoCost,
-    DataReuploadingClassifierNoScaling,
-    DataReuploadingClassifierNoTrainableEmbedding,
-    DataReuploadingClassifierSeparable,
-)
-from qcml.models.quantum.dressed_quantum_circuit import (
-    DressedQuantumCircuitClassifier,
-    DressedQuantumCircuitClassifierOnlyNN,
-    DressedQuantumCircuitClassifierSeparable,
-)
 from qcml.models.quantum.iqp_kernel import IQPKernelClassifier
-from qcml.models.quantum.iqp_variational import IQPVariationalClassifier
-from qcml.models.quantum.projected_quantum_kernel import ProjectedQuantumKernel
-from qcml.models.quantum.quantum_boltzmann_machine import (
-    QuantumBoltzmannMachine,
-    QuantumBoltzmannMachineSeparable,
-)
-from qcml.models.quantum.quantum_kitchen_sinks import QuantumKitchenSinks
-from qcml.models.quantum.quantum_metric_learning import QuantumMetricLearner
-from qcml.models.quantum.quanvolutional_neural_network import (
-    QuanvolutionalNeuralNetwork,
-)
-
-# __all__ lists the classifiers; the regressors are exported by name.
-from qcml.models.quantum.regression import (
+from qcml.models.quantum.kernel_regression import (
     QuantumGaussianProcess as QuantumGaussianProcess,
 )
-from qcml.models.quantum.regression import QuantumKernelRidge as QuantumKernelRidge
-from qcml.models.quantum.regression import (
-    QuantumNeuralNetworkRegressor as QuantumNeuralNetworkRegressor,
+from qcml.models.quantum.kernel_regression import (
+    QuantumKernelRidge as QuantumKernelRidge,
 )
-from qcml.models.quantum.regression import QuantumSVR as QuantumSVR
-from qcml.models.quantum.separable import (
-    SeparableKernelClassifier,
-    SeparableVariationalClassifier,
-)
-from qcml.models.quantum.tree_tensor import TreeTensorClassifier
-from qcml.models.quantum.vanilla_qnn import VanillaQNN
-from qcml.models.quantum.weinet import WeiNet
+from qcml.models.quantum.kernel_regression import QuantumSVR as QuantumSVR
+from qcml.models.quantum.projected_quantum_kernel import ProjectedQuantumKernel
+from qcml.models.quantum.separable_kernel import SeparableKernelClassifier
+
+if TYPE_CHECKING:
+    from qcml.models.classical.kernel_mlp import (
+        KernelMLPClassifier as KernelMLPClassifier,
+    )
+    from qcml.models.classical.kernel_mlp import (
+        MLPClassifierCustom as MLPClassifierCustom,
+    )
+    from qcml.models.quantum.ansatz_embedding_kernel import (
+        AnsatzEmbeddingKernel as AnsatzEmbeddingKernel,
+    )
+    from qcml.models.quantum.circuit_centric import (
+        CircuitCentricClassifier as CircuitCentricClassifier,
+    )
+    from qcml.models.quantum.convolutional_neural_network import (
+        ConvolutionalNeuralNetwork as ConvolutionalNeuralNetwork,
+    )
+    from qcml.models.quantum.data_reuploading import (
+        DataReuploadingClassifier as DataReuploadingClassifier,
+    )
+    from qcml.models.quantum.data_reuploading import (
+        DataReuploadingClassifierNoCost as DataReuploadingClassifierNoCost,
+    )
+    from qcml.models.quantum.data_reuploading import (
+        DataReuploadingClassifierNoScaling as DataReuploadingClassifierNoScaling,
+    )
+    from qcml.models.quantum.data_reuploading import (
+        DataReuploadingClassifierNoTrainableEmbedding as DataReuploadingClassifierNoTrainableEmbedding,
+    )
+    from qcml.models.quantum.data_reuploading import (
+        DataReuploadingClassifierSeparable as DataReuploadingClassifierSeparable,
+    )
+    from qcml.models.quantum.dressed_quantum_circuit import (
+        DressedQuantumCircuitClassifier as DressedQuantumCircuitClassifier,
+    )
+    from qcml.models.quantum.dressed_quantum_circuit import (
+        DressedQuantumCircuitClassifierOnlyNN as DressedQuantumCircuitClassifierOnlyNN,
+    )
+    from qcml.models.quantum.dressed_quantum_circuit import (
+        DressedQuantumCircuitClassifierSeparable as DressedQuantumCircuitClassifierSeparable,
+    )
+    from qcml.models.quantum.iqp_variational import (
+        IQPVariationalClassifier as IQPVariationalClassifier,
+    )
+    from qcml.models.quantum.quantum_boltzmann_machine import (
+        QuantumBoltzmannMachine as QuantumBoltzmannMachine,
+    )
+    from qcml.models.quantum.quantum_boltzmann_machine import (
+        QuantumBoltzmannMachineSeparable as QuantumBoltzmannMachineSeparable,
+    )
+    from qcml.models.quantum.quantum_kitchen_sinks import (
+        QuantumKitchenSinks as QuantumKitchenSinks,
+    )
+    from qcml.models.quantum.quantum_metric_learning import (
+        QuantumMetricLearner as QuantumMetricLearner,
+    )
+    from qcml.models.quantum.quanvolutional_neural_network import (
+        QuanvolutionalNeuralNetwork as QuanvolutionalNeuralNetwork,
+    )
+    from qcml.models.quantum.regression import (
+        QuantumNeuralNetworkRegressor as QuantumNeuralNetworkRegressor,
+    )
+    from qcml.models.quantum.separable import (
+        SeparableVariationalClassifier as SeparableVariationalClassifier,
+    )
+    from qcml.models.quantum.tree_tensor import (
+        TreeTensorClassifier as TreeTensorClassifier,
+    )
+    from qcml.models.quantum.vanilla_qnn import VanillaQNN as VanillaQNN
+    from qcml.models.quantum.weinet import WeiNet as WeiNet
 
 __all__ = [
     "CircuitCentricClassifier",
@@ -109,6 +144,48 @@ __all__ = [
     "KernelMLPClassifier",
     "AnsatzEmbeddingKernel",
 ]
+
+
+# The models that JAX trains are loaded when they are first used, because JAX, Flax and
+# PennyLane take seconds to load.
+_LATER = {
+    "AnsatzEmbeddingKernel": "quantum.ansatz_embedding_kernel",
+    "CircuitCentricClassifier": "quantum.circuit_centric",
+    "ConvolutionalNeuralNetwork": "quantum.convolutional_neural_network",
+    "DataReuploadingClassifier": "quantum.data_reuploading",
+    "DataReuploadingClassifierNoCost": "quantum.data_reuploading",
+    "DataReuploadingClassifierNoScaling": "quantum.data_reuploading",
+    "DataReuploadingClassifierNoTrainableEmbedding": "quantum.data_reuploading",
+    "DataReuploadingClassifierSeparable": "quantum.data_reuploading",
+    "DressedQuantumCircuitClassifier": "quantum.dressed_quantum_circuit",
+    "DressedQuantumCircuitClassifierOnlyNN": "quantum.dressed_quantum_circuit",
+    "DressedQuantumCircuitClassifierSeparable": "quantum.dressed_quantum_circuit",
+    "IQPVariationalClassifier": "quantum.iqp_variational",
+    "KernelMLPClassifier": "classical.kernel_mlp",
+    "MLPClassifierCustom": "classical.kernel_mlp",
+    "QuantumBoltzmannMachine": "quantum.quantum_boltzmann_machine",
+    "QuantumBoltzmannMachineSeparable": "quantum.quantum_boltzmann_machine",
+    "QuantumKitchenSinks": "quantum.quantum_kitchen_sinks",
+    "QuantumMetricLearner": "quantum.quantum_metric_learning",
+    "QuantumNeuralNetworkRegressor": "quantum.regression",
+    "QuanvolutionalNeuralNetwork": "quantum.quanvolutional_neural_network",
+    "SeparableVariationalClassifier": "quantum.separable",
+    "TreeTensorClassifier": "quantum.tree_tensor",
+    "VanillaQNN": "quantum.vanilla_qnn",
+    "WeiNet": "quantum.weinet",
+}
+
+
+def __getattr__(name: str):
+    if name not in _LATER:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(f"{__name__}.{_LATER[name]}")
+    globals()[name] = getattr(module, name)
+    return globals()[name]
+
+
+def __dir__() -> list[str]:
+    return sorted({*globals(), *_LATER})
 
 
 # scikit-learn's own default for SVC(probability=...): False on older releases,
@@ -177,72 +254,6 @@ class MLPClassifier(MLP):
             n_iter_no_change=n_iter_no_change,
             max_fun=max_fun,
         )
-
-
-class MLPClassifierCustom(KernelMLPClassifier):
-    """Flax MLP with an optional kernel layer, using scikit-learn style arguments.
-
-    Args:
-        hidden_layer_sizes: Number of units of each dense hidden layer.
-        kernel_layer: If not ``None``, a kernel layer with random centres
-            (``"ck"`` in :class:`KernelMLPClassifier` notation) is placed before
-            the dense layers.
-        kernel_func: Kernel function used by the kernel layer.
-        kernel_params: Keyword arguments for ``kernel_func``.
-        learning_rate: Adam learning rate.
-        num_classes: Number of output classes.
-        max_iter: Maximum number of training epochs.
-        batch_size: Mini-batch size.
-        one_hot_encode: Whether to one-hot encode the labels.
-    """
-
-    def __init__(
-        self,
-        hidden_layer_sizes=(100, 100),
-        kernel_layer=None,
-        kernel_func=None,
-        kernel_params=None,
-        learning_rate=0.001,
-        num_classes=10,
-        max_iter=3000,
-        batch_size=32,
-        one_hot_encode=True,
-    ):
-        layer_spec = (["ck"] if kernel_layer is not None else []) + list(
-            hidden_layer_sizes
-        )
-        super().__init__(
-            hidden_layer_sizes=layer_spec,
-            learning_rate_init=learning_rate,
-            num_classes=num_classes,
-            kernel_func=kernel_func,
-            kernel_params=kernel_params,
-            max_iter=max_iter,
-            batch_size=batch_size,
-            one_hot_encode=one_hot_encode,
-        )
-        # Keep the user-facing values so get_params() round-trips.
-        self._user_hidden_layer_sizes = hidden_layer_sizes
-        self.kernel_layer = kernel_layer
-        self.learning_rate = learning_rate
-
-    def get_params(self, deep=True):
-        return {
-            "hidden_layer_sizes": self._user_hidden_layer_sizes,
-            "kernel_layer": self.kernel_layer,
-            "kernel_func": self.kernel_func,
-            "kernel_params": self.kernel_params,
-            "learning_rate": self.learning_rate,
-            "num_classes": self.num_classes,
-            "max_iter": self.max_iter,
-            "batch_size": self.batch_size,
-            "one_hot_encode": self.one_hot_encode,
-        }
-
-    def set_params(self, **params):
-        for key, value in params.items():
-            setattr(self, key, value)
-        return self
 
 
 class LinearSVC(LinearSVC_base):

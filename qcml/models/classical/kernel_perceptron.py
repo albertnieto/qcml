@@ -15,15 +15,14 @@
 import functools
 import warnings
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-from jax import jit
+from scipy.special import expit
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.utils import check_array, check_X_y
 from sklearn.utils.multiclass import check_classification_targets
 from sklearn.utils.validation import check_is_fitted
 
+from qcml import _native
 from qcml.kernels.classical import rbf_kernel
 from qcml.utils.kernel import compute_gram_matrix
 
@@ -89,36 +88,15 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
             function = function.func
         module = getattr(function, "__module__", None) or type(function).__module__
         if module.startswith("qcml."):
-            return jnp.asarray(compute_gram_matrix(X1, X2, kernel, **params))
+            return np.asarray(compute_gram_matrix(X1, X2, kernel, **params))
+
+        import jax
 
         def kernel_func(x_, y_):
             return kernel(x_, y_, **params)
 
-        return jax.vmap(lambda x: jax.vmap(lambda y: kernel_func(x, y))(X2))(X1)
-
-    @staticmethod
-    @jit
-    def _fit_iteration(K, y, alpha):
-        """
-        Perform a single iteration of the perceptron training.
-
-        Parameters:
-        K (array): Kernel matrix.
-        y (array): Labels.
-        alpha (array): Alpha values.
-
-        Returns:
-        array: Updated alpha values.
-        """
-
-        def body_fun(i, alpha):
-            condition = jnp.sign(jnp.sum(K[:, i] * alpha * y)) != y[i]
-            return jax.lax.cond(
-                condition, lambda a: a.at[i].add(1.0), lambda a: a, alpha
-            )
-
-        alpha = jax.lax.fori_loop(0, K.shape[0], body_fun, alpha)
-        return alpha
+        row = jax.vmap(kernel_func, in_axes=(None, 0))
+        return np.asarray(jax.vmap(row, in_axes=(0, None))(X1, X2))
 
     def fit(self, X, y):
         """
@@ -149,7 +127,7 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
 
         if self.kernel == "precomputed":
             _check_kernel_matrix(X)
-            K = jnp.asarray(X)
+            K = X
         else:
             if self.kernel == "rbf" and _looks_like_kernel_matrix(X):
                 warnings.warn(
@@ -160,29 +138,22 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
                 )
             K = self._kernel_matrix(X, X)
 
-        y_transformed = jnp.where(jnp.asarray(y == classes[1]), 1, -1)
-        alpha = jnp.zeros(K.shape[0])
-        converged = False
-        iter_idx = 0
+        y_transformed = np.where(y == classes[1], 1, -1)
+        alpha = np.zeros(len(K))
+        passes = _native.kernel_perceptron(
+            np.ascontiguousarray(K, dtype=float),
+            y_transformed.astype(float),
+            max(self.max_iter if self.n_iter == -1 else self.n_iter, 0),
+            alpha,
+        )
 
-        if self.n_iter != -1:
-            for _ in range(self.n_iter):
-                alpha = self._fit_iteration(K, y_transformed, alpha)
-            iter_idx = self.n_iter
-        else:
-            while not converged and iter_idx < self.max_iter:
-                alpha_new = self._fit_iteration(K, y_transformed, alpha)
-                converged = jnp.allclose(alpha_new, alpha, atol=1e-5)
-                alpha = alpha_new
-                iter_idx += 1
-
-        sv = np.asarray(alpha > 1e-5)
+        sv = alpha > 0
         self.alpha_ = alpha[sv]
         self.sv_ = X[sv] if self.kernel != "precomputed" else np.arange(K.shape[0])[sv]
         self.sv_y_ = y_transformed[sv]
         self.classes_ = classes
         self.n_features_in_ = X.shape[1]
-        self.n_iter_ = iter_idx
+        self.n_iter_ = passes if self.n_iter == -1 else self.n_iter
         return self
 
     def project(self, X):
@@ -203,7 +174,7 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
                 f"{self.n_features_in_} features as input."
             )
         if self.kernel == "precomputed":
-            K = jnp.asarray(X)[:, self.sv]
+            K = X[:, self.sv]
         else:
             K = self._kernel_matrix(X, self.sv)
         return K @ (self.alpha * self.sv_y)
@@ -234,11 +205,8 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         Returns:
         array: Predicted class probabilities.
         """
-        decision_function = self.project(X)
-        proba_class_1 = 1 / (1 + jnp.exp(-decision_function))
-        proba_class_0 = 1 - proba_class_1
-        y_pred_proba = jnp.vstack((proba_class_0, proba_class_1)).T
-        return y_pred_proba
+        p = expit(self.project(X))
+        return np.vstack((1 - p, p)).T
 
     def score(self, X, y):
         """

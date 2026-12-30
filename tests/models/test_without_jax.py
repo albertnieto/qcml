@@ -1,0 +1,106 @@
+# Copyright 2026 Albert Nieto
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http:#www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+"""Models that need no JAX, and the perceptrons' loops in Rust."""
+
+import ast
+import inspect
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+
+import qcml.models as M
+from qcml.models.classical.kernel_perceptron import KernelPerceptron
+from qcml.models.classical.perceptron import Perceptron
+from tests import slow_versions as slow
+
+
+def _data(n=80, d=3, seed=0):
+    rng = np.random.default_rng(seed)
+    X = rng.normal(size=(n, d))
+    return X, np.where(X @ rng.normal(size=d) + 0.3 * rng.normal(size=n) > 0, 1, -1)
+
+
+@pytest.mark.parametrize("passes", [0, 1, 7])
+def test_perceptron_matches_the_plain_loop(passes):
+    X, y = _data()
+    model = Perceptron(n_iter=passes).fit(X, y)
+    weights, bias = slow.perceptron(X, y, passes)
+    np.testing.assert_allclose(model.weights, weights, atol=1e-12)
+    assert model.bias == bias
+
+
+@pytest.mark.parametrize("passes", [1, 6])
+def test_kernel_perceptron_matches_the_plain_loop(passes):
+    X, y = _data()
+    K = np.exp(-0.1 * np.sum((X[:, None] - X) ** 2, axis=-1))
+    model = M.KernelPerceptron(kernel="precomputed", n_iter=passes).fit(K, y)
+    alpha = slow.kernel_perceptron(K, y, passes)
+    np.testing.assert_array_equal(model.sv, np.flatnonzero(alpha))
+    np.testing.assert_array_equal(model.alpha, alpha[alpha > 0])
+    assert model.n_iter_ == passes
+
+
+def test_kernel_perceptron_stops_after_a_pass_without_mistakes():
+    X, y = _data(20)
+    until = KernelPerceptron(n_iter=-1, params={"gamma": 5.0}).fit(X, y)
+    assert 1 < until.n_iter_ < 1000
+    again = KernelPerceptron(n_iter=500, params={"gamma": 5.0}).fit(X, y)
+    np.testing.assert_array_equal(until.alpha, again.alpha)
+    assert until.score(X, y) == 1.0
+
+
+def test_kernel_models_need_no_jax_or_pennylane():
+    """In a new process, because the other tests have loaded both."""
+    code = """
+import sys
+import numpy as np
+import qcml.models as M
+rng = np.random.default_rng(0)
+X = rng.normal(size=(20, 2)); y = np.where(X[:, 0] > 0, 1, -1)
+for name in ("IQPKernelClassifier", "SeparableKernelClassifier", "ProjectedQuantumKernel",
+             "SVCCustom", "KernelPerceptron", "PerceptronCustom"):
+    model = getattr(M, name)().fit(X, y)
+    assert model.predict(X).shape == y.shape
+    if name != "SVCCustom":
+        assert model.predict_proba(X[:3]).shape == (3, 2)
+for name in ("QuantumSVR", "QuantumKernelRidge", "QuantumGaussianProcess"):
+    assert getattr(M, name)().fit(X, X[:, 0]).predict(X).shape == y.shape
+print(sorted({"jax", "flax", "optax", "pennylane"} & set(sys.modules)))
+"""
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert done.stdout.strip() == "[]"
+
+
+def test_models_that_load_later_are_listed_once_for_all():
+    """Editors and the documentation read the imports, Python uses the table."""
+    block = next(
+        node
+        for node in ast.parse(inspect.getsource(M)).body
+        if isinstance(node, ast.If) and ast.unparse(node.test) == "TYPE_CHECKING"
+    )
+    imports = {
+        name.name: line.module.removeprefix("qcml.models.")
+        for line in block.body
+        for name in line.names
+    }
+    assert imports == M._LATER
+    for name in {*M.__all__, *M._LATER}:
+        assert inspect.isclass(getattr(M, name))
+        assert name in dir(M)
+    with pytest.raises(AttributeError, match="NoSuchModel"):
+        M.NoSuchModel  # noqa: B018

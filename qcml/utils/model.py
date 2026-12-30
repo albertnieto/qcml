@@ -21,10 +21,7 @@ import time
 import warnings
 from functools import reduce
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-import optax
 from scipy.optimize import minimize_scalar
 from scipy.special import log_softmax, softmax
 from sklearn.base import BaseEstimator, ClassifierMixin
@@ -84,6 +81,8 @@ def train(
             steps, or became NaN. The latest parameters are still returned, the same
             behaviour as scikit-learn estimators.
     """
+    import jax
+    import optax
 
     backend = getattr(model, "backend", None)
     if backend is not None:
@@ -198,6 +197,9 @@ def get_batch(X, y, rnd_key, batch_size=32):
         array[float]: A batch of input data shape (batch_size, n_features)
         array[float]: A batch of target labels shaped (batch_size,)
     """
+    import jax
+    import jax.numpy as jnp
+
     all_indices = jnp.array(range(len(X)))
     rnd_indices = jax.random.choice(
         key=rnd_key, a=all_indices, shape=(batch_size,), replace=True
@@ -273,6 +275,7 @@ def chunk_vmapped_fn(vmapped_fn, start, max_vmap):
     Returns:
         chunked version of the function
     """
+    import jax.numpy as jnp
 
     def chunked_fn(*args):
         batch_len = len(args[start])
@@ -312,6 +315,7 @@ def chunk_grad(grad_fn, max_vmap):
     Returns:
         chunked version of the function
     """
+    import jax.numpy as jnp
 
     def chunked_grad(params, X, y):
         batch_slices = list(gen_batches(len(X), max_vmap))
@@ -343,6 +347,7 @@ def chunk_loss(loss_fn, max_vmap):
     Returns:
         chunked version of the function
     """
+    import jax.numpy as jnp
 
     def chunked_loss(params, X, y):
         batch_slices = list(gen_batches(len(X), max_vmap))

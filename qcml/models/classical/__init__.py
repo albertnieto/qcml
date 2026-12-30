@@ -13,7 +13,8 @@
 # limitations under the License.
 
 
-from qcml.models.classical.kernel_mlp import KernelMLPClassifier
+from typing import TYPE_CHECKING
+
 from qcml.models.classical.kernel_models import (
     GaussianProcessCustom,
     KernelRidgeCustom,
@@ -23,6 +24,9 @@ from qcml.models.classical.kernel_models import (
 from qcml.models.classical.kernel_perceptron import KernelPerceptron
 from qcml.models.classical.perceptron import Perceptron as PerceptronCustom
 from qcml.models.classical.svc import SVCCustom
+
+if TYPE_CHECKING:
+    from qcml.models.classical.kernel_mlp import KernelMLPClassifier
 
 __all__ = [
     "GaussianProcessCustom",
@@ -34,3 +38,11 @@ __all__ = [
     "SVCCustom",
     "KernelMLPClassifier",
 ]
+
+
+def __getattr__(name: str):
+    if name != "KernelMLPClassifier":  # loads JAX and Flax, so only when it is used
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from qcml.models.classical.kernel_mlp import KernelMLPClassifier
+
+    return KernelMLPClassifier

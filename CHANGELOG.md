@@ -29,6 +29,13 @@ While the version is below 1.0, minor versions may contain breaking changes.
   NumPy data the result is a NumPy array instead of a JAX array, with the same numbers up
   to rounding. JAX arrays still go through JAX, also inside `jax.jit` and `jax.grad`, and
   `backend="pennylane"` or another `dev_type` still uses PennyLane.
+- Models that only use kernels run without JAX and PennyLane: `IQPKernelClassifier`,
+  `SeparableKernelClassifier`, `ProjectedQuantumKernel`, `QuantumSVR`, `QuantumKernelRidge`,
+  `QuantumGaussianProcess`, `SVCCustom` and the perceptrons. `qcml.models` loads JAX only
+  when you use a model that trains with it, so importing a kernel model takes 1.2 s
+  instead of 3.8.
+- `KernelPerceptron` trains about 9 times faster, with the same result. It and
+  `PerceptronCustom` return NumPy arrays instead of JAX arrays.
 - Expectation values of many Pauli words come from one Rust call that copies nothing.
 - The check that an added backend returns states of length 1 no longer copies them: 64
   states of 12 qubits take 6 ms instead of 14.

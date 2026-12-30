@@ -15,15 +15,12 @@
 
 import time
 
-import jax
 import numpy as np
 
 from qcml.kernels.analysis import _warn_if_concentrated
 from qcml.kernels.quantum_kernels import iqp_embedding_kernel
 from qcml.models.quantum._base import QuantumClassifier
 from qcml.utils.model import input_scaler, make_kernel_classifier
-
-jax.config.update("jax_enable_x64", True)
 
 
 class IQPKernelClassifier(QuantumClassifier):
@@ -105,9 +102,6 @@ class IQPKernelClassifier(QuantumClassifier):
         # data-dependant attributes
         # which will be initialised by calling "fit"
         self.backend = backend
-
-    def generate_key(self):
-        return jax.random.PRNGKey(self.rng_.integers(1000000))
 
     def precompute_kernel(self, X1, X2):
         """Compute the kernel matrix ``K[i, j] = k(X1[i], X2[j])``.
