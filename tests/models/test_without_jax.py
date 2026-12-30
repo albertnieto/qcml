@@ -78,7 +78,7 @@ for name in ("IQPKernelClassifier", "SeparableKernelClassifier", "ProjectedQuant
     assert model.predict(X).shape == y.shape
     if name != "SVCCustom":
         assert model.predict_proba(X[:3]).shape == (3, 2)
-for name in ("VanillaQNN", "SeparableVariationalClassifier", "IQPVariationalClassifier"):
+for name in ("VanillaQNN", "SeparableVariationalClassifier", "IQPVariationalClassifier", "CircuitCentricClassifier"):
     model = getattr(M, name)(max_steps=2).fit(X, y)
     assert model.predict_proba(X).shape == (len(X), 2)
 for name in ("QuantumSVR", "QuantumKernelRidge", "QuantumGaussianProcess"):
@@ -115,11 +115,13 @@ TRAINED = [
     ("VanillaQNN", {}),
     ("SeparableVariationalClassifier", {"encoding_layers": 2}),
     ("IQPVariationalClassifier", {"n_layers": 2, "repeats": 2}),
+    ("CircuitCentricClassifier", {"n_input_copies": 2, "n_layers": 2}),
+    ("TreeTensorClassifier", {}),
 ]
 
 
 @pytest.mark.parametrize(("name", "settings"), TRAINED)
-@pytest.mark.parametrize("n_features", [2, 3])
+@pytest.mark.parametrize("n_features", [3, 5])
 def test_training_gives_the_same_as_with_jax(name, settings, n_features):
     """The same start, batches, steps and results; also in several pieces at once."""
     X, y = _data(30, n_features)
@@ -136,3 +138,23 @@ def test_training_gives_the_same_as_with_jax(name, settings, n_features):
             np.testing.assert_allclose(
                 ours.predict_proba(X), theirs.predict_proba(X), atol=1e-9
             )
+
+
+def test_each_prediction_is_compared_with_its_own_label():
+    """Not with all labels of the batch, which only trains the offset."""
+    X, y = _data(12, 5)
+    model = M.TreeTensorClassifier(max_steps=1, batch_size=4)
+    model.rng_ = np.random.default_rng(0)
+    model.initialize(5)
+    columns = model.transform(X)
+    loss, slopes = model._value_and_grad(model.params_, columns, y)
+    values = model.forward(model.params_, columns)
+    assert values.shape == (12,)
+    assert loss == pytest.approx(np.mean((values - y) ** 2))
+    for name, k in (("weights", 0), ("weights", 3), ("bias", 0)):
+        moved = []
+        for step in (1e-5, -1e-5):
+            params = {key: value.copy() for key, value in model.params_.items()}
+            params[name][k] += step
+            moved.append(np.mean((model.forward(params, columns) - y) ** 2))
+        assert slopes[name][k] == pytest.approx((moved[0] - moved[1]) / 2e-5, abs=1e-7)

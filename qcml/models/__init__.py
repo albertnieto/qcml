@@ -30,6 +30,7 @@ from qcml.models.classical.kernel_perceptron import (
 )
 from qcml.models.classical.perceptron import Perceptron as PerceptronCustom_base
 from qcml.models.classical.svc import SVCCustom as SVCCustom_Base
+from qcml.models.quantum.circuit_centric import CircuitCentricClassifier
 from qcml.models.quantum.iqp_kernel import IQPKernelClassifier
 from qcml.models.quantum.iqp_variational import IQPVariationalClassifier
 from qcml.models.quantum.kernel_regression import (
@@ -42,6 +43,7 @@ from qcml.models.quantum.kernel_regression import QuantumSVR as QuantumSVR
 from qcml.models.quantum.projected_quantum_kernel import ProjectedQuantumKernel
 from qcml.models.quantum.separable import SeparableVariationalClassifier
 from qcml.models.quantum.separable_kernel import SeparableKernelClassifier
+from qcml.models.quantum.tree_tensor import TreeTensorClassifier
 from qcml.models.quantum.vanilla_qnn import VanillaQNN
 
 if TYPE_CHECKING:
@@ -53,9 +55,6 @@ if TYPE_CHECKING:
     )
     from qcml.models.quantum.ansatz_embedding_kernel import (
         AnsatzEmbeddingKernel as AnsatzEmbeddingKernel,
-    )
-    from qcml.models.quantum.circuit_centric import (
-        CircuitCentricClassifier as CircuitCentricClassifier,
     )
     from qcml.models.quantum.convolutional_neural_network import (
         ConvolutionalNeuralNetwork as ConvolutionalNeuralNetwork,
@@ -102,9 +101,6 @@ if TYPE_CHECKING:
     from qcml.models.quantum.regression import (
         QuantumNeuralNetworkRegressor as QuantumNeuralNetworkRegressor,
     )
-    from qcml.models.quantum.tree_tensor import (
-        TreeTensorClassifier as TreeTensorClassifier,
-    )
     from qcml.models.quantum.weinet import WeiNet as WeiNet
 
 __all__ = [
@@ -146,7 +142,6 @@ __all__ = [
 # PennyLane take seconds to load.
 _LATER = {
     "AnsatzEmbeddingKernel": "quantum.ansatz_embedding_kernel",
-    "CircuitCentricClassifier": "quantum.circuit_centric",
     "ConvolutionalNeuralNetwork": "quantum.convolutional_neural_network",
     "DataReuploadingClassifier": "quantum.data_reuploading",
     "DataReuploadingClassifierNoCost": "quantum.data_reuploading",
@@ -164,7 +159,6 @@ _LATER = {
     "QuantumMetricLearner": "quantum.quantum_metric_learning",
     "QuantumNeuralNetworkRegressor": "quantum.regression",
     "QuanvolutionalNeuralNetwork": "quantum.quanvolutional_neural_network",
-    "TreeTensorClassifier": "quantum.tree_tensor",
     "WeiNet": "quantum.weinet",
 }
 

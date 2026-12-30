@@ -13,23 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-import optax
-import pennylane as qml
 
-from qcml.backends.base import circuit_backend
-from qcml.backends.pennylane_device import make_device, qnode_settings
-from qcml.backends.recorded import model_qnode
-from qcml.models.quantum._base import QuantumClassifier
-from qcml.utils.circuits import broadcast
-from qcml.utils.model import chunk_vmapped_fn, train
-
-jax.config.update("jax_enable_x64", True)
+from qcml.circuits import Circuit
+from qcml.models.quantum._circuit_model import CircuitClassifier, weights_and_data
+from qcml.utils import random
 
 
-class TreeTensorClassifier(QuantumClassifier):
+class TreeTensorClassifier(CircuitClassifier):
     r"""
     Tree tensor network classifier from https://arxiv.org/abs/2011.06258v2 (see figure 1)
 
@@ -57,7 +48,7 @@ class TreeTensorClassifier(QuantumClassifier):
         dev_type (str): string specifying the pennylane device type; e.g. 'default.qubit'
         qnode_kwargs (str): the key word arguments passed to the circuit qnode
         backend: qcml backend (a name or a ``Backend``) that runs the circuits
-            instead of ``dev_type``; gradients then use the parameter-shift rule.
+            instead of qcml's own simulator.
     """
 
     def _check_n_features(self, n_features):
@@ -66,8 +57,8 @@ class TreeTensorClassifier(QuantumClassifier):
                 f"TreeTensorClassifier needs at least 2 features, got n_features={n_features}."
             )
 
-    #: Used when ``qnode_kwargs`` is None.
-    _qnode_defaults = {"interface": "jax-jit"}
+    _loads_states = True
+    _offset = "bias"
 
     def __init__(
         self,
@@ -100,151 +91,38 @@ class TreeTensorClassifier(QuantumClassifier):
         # which will be initialised by calling "fit"
         self.backend = backend
 
-    def generate_key(self):
-        return jax.random.PRNGKey(self.rng_.integers(1000000))
+    def _qubits_for(self, n_features):
+        # enough qubits for the amplitudes, and a power of 2
+        for_amplitudes = int(np.ceil(np.log2(n_features)))
+        self.n_qubits = 2 ** int(np.ceil(np.log2(for_amplitudes)))
+        return self.n_qubits
 
-    def construct_model(self):
-        dev = make_device(
-            self.dev_type, wires=self.n_qubits, backend=circuit_backend(self.backend)
-        )
-        n_layers = int(jnp.log2(self.n_qubits))
-
-        @model_qnode(
-            dev,
-            **qnode_settings(
-                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
-            ),
-        )
-        def circuit(params, x):
-            """
-            The tree tensor QNN from the plots
-            """
-            qml.AmplitudeEmbedding(x, normalize=True, wires=range(self.n_qubits))
-            count = 0
-            for layer in range(n_layers):
-                for q in range(0, self.n_qubits, 2**layer):
-                    qml.RY(params["weights"][count], wires=q)
-                    count = count + 1
-                broadcast(
-                    qml.CNOT,
-                    wires=range(self.n_qubits),
-                    pattern=[
-                        ((i + 2**layer), i)
-                        for i in range(0, self.n_qubits, 2 ** (layer + 1))
-                    ],
-                )
-            qml.RY(params["weights"][count], wires=0)
-            return qml.expval(qml.PauliZ(wires=0))
-
-        self.circuit = circuit
-
-        if self.jit and circuit_backend(self.backend) is None:
-            circuit = jax.jit(circuit)
-
-        def circuit_plus_bias(params, x):
-            return circuit(params, x) + params["bias"]
-
-        self.forward = jax.vmap(circuit_plus_bias, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
-
-        return self.forward
-
-    def initialize(self, n_features, classes=None):
-        """Initialize attributes that depend on the number of features and the class labels.
-
-        Args:
-            n_features (int): Number of features that the classifier expects
-            classes (array-like): class labels that the classifier expects
-        """
-        if classes is None:
-            classes = [-1, 1]
-
-        self.classes_ = classes
-        self.n_classes_ = len(self.classes_)
-        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
-            raise ValueError(
-                f"{type(self).__name__} supports binary labels -1 and 1, "
-                f"got {list(self.classes_)}."
-            )
-
-        if n_features == 1:
-            self.n_qubits = 1
-        else:
-            n_qubits_ae = int(
-                np.ceil(np.log2(n_features))
-            )  # the num qubits needed to amplitude encode
-            n_qubits = 2 ** int(
-                np.ceil(np.log2(n_qubits_ae))
-            )  # the model needs 2**m qubits, for some m
-            self.n_qubits = n_qubits
-
-        self.initialize_params()
-        self.construct_model()
+    def _circuit(self):
+        """The tree tensor QNN from the plots."""
+        n = self.n_qubits
+        weights, _ = weights_and_data(2 * n - 1, 0)
+        left = iter(weights)
+        gates = []
+        step = 1
+        while step < n:
+            gates += [("ry", (q,), next(left)) for q in range(0, n, step)]
+            gates += [("cx", (q + step, q)) for q in range(0, n, 2 * step)]
+            step *= 2
+        gates.append(("ry", (0,), next(left)))
+        return Circuit(n, gates), "Z" + "I" * (n - 1)
 
     def initialize_params(self):
         # initialise the trainable parameters
-        weights = (
-            2
-            * jnp.pi
-            * jax.random.uniform(
-                shape=(2 * self.n_qubits - 1,), key=self.generate_key()
-            )
-        )
-
-        bias = 0.1 * jax.random.normal(shape=(1,), key=self.generate_key())
+        shape = (2 * self.n_qubits - 1,)
+        weights = 2 * np.pi * random.uniform(self.generate_key(), shape)
+        bias = 0.1 * random.normal(self.generate_key(), (1,))
         self.params_ = {"weights": weights, "bias": bias}
 
-    def _fit(self, X, y):
-        """Fit the model to data X and labels y.
+    def _loss(self, values, y, xp):
+        return (values - y) ** 2
 
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-            y (np.ndarray): Labels of shape (n_samples,)
-        """
-        self.rng_ = np.random.default_rng(self.random_state)
-        self.initialize(X.shape[1], classes=np.unique(y))
-
-        X = self.transform(X)
-
-        def loss_fn(params, X, y):
-            # square loss
-            predictions = self.forward(params, X)
-            return jnp.mean((predictions - y) ** 2)
-
-        if self.jit and circuit_backend(self.backend) is None:
-            loss_fn = jax.jit(loss_fn)
-        optimizer = optax.adam
-        self.params_ = train(
-            self,
-            loss_fn,
-            optimizer,
-            X,
-            y,
-            self.generate_key,
-            convergence_interval=self.convergence_interval,
-        )
-
-        return self
-
-    def _predict_proba(self, X):
-        """Predict label probabilities for data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-
-        Returns:
-            y_pred_proba (np.ndarray): Predicted label probabilities of shape
-            (n_samples, n_classes)
-        """
-        X = self.transform(X)
-        predictions = self.chunked_forward(self.params_, X)
-        # The circuit value plus the trainable bias can leave [-1, 1]; clip it so the
-        # returned values are probabilities. This does not change the predicted label.
-        predictions = np.clip(np.asarray(predictions), -1.0, 1.0)
-        predictions_2d = np.c_[(1 - predictions) / 2, (1 + predictions) / 2]
-        return predictions_2d
+    def _slope(self, values, y):
+        return 2 * (values - y)
 
     def transform(self, X, preprocess=True):
         """

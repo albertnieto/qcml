@@ -13,22 +13,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-import optax
-import pennylane as qml
 
-from qcml.backends.base import circuit_backend
-from qcml.backends.pennylane_device import make_device, qnode_settings
-from qcml.backends.recorded import model_qnode
-from qcml.models.quantum._base import QuantumClassifier
-from qcml.utils.model import chunk_vmapped_fn, train
-
-jax.config.update("jax_enable_x64", True)
+from qcml.circuits import Circuit
+from qcml.models.quantum._circuit_model import (
+    CircuitClassifier,
+    entangling_layers,
+    weights_and_data,
+)
+from qcml.utils import random
 
 
-class CircuitCentricClassifier(QuantumClassifier):
+class CircuitCentricClassifier(CircuitClassifier):
     r"""
     A variational quantum model based on https://arxiv.org/pdf/1804.03680v2.pdf.
 
@@ -72,11 +68,11 @@ class CircuitCentricClassifier(QuantumClassifier):
         scaling (float): Factor by which to scale the input data.
         random_state (int): Seed used for pseudorandom number generation.
         backend: qcml backend (a name or a ``Backend``) that runs the circuits
-            instead of ``dev_type``; gradients then use the parameter-shift rule.
+            instead of qcml's own simulator.
     """
 
-    #: Used when ``qnode_kwargs`` is None.
-    _qnode_defaults = {"interface": "jax-jit"}
+    _loads_states = True
+    _offset = "b"
 
     def __init__(
         self,
@@ -113,142 +109,33 @@ class CircuitCentricClassifier(QuantumClassifier):
         # which will be initialised by calling "fit"
         self.backend = backend
 
-    def generate_key(self) -> jax.Array:
-        """
-        Generates a random key used in sampling batches.
+    def _qubits_for(self, n_features):
+        return self.n_input_copies * int(np.ceil(np.log2(n_features)))
 
-        Returns:
-            jax.Array: _description_
-        """
-        return jax.random.PRNGKey(self.rng_.integers(1000000))
+    def _circuit(self):
+        n = self.n_qubits_
+        weights, _ = weights_and_data(3 * n * self.n_layers, 0)
+        return Circuit(n, entangling_layers(weights, n, "cx")), "Z" + "I" * (n - 1)
 
-    def construct_model(self):
-
-        dev = make_device(
-            self.dev_type, wires=self.n_qubits_, backend=circuit_backend(self.backend)
-        )
-
-        @model_qnode(
-            dev,
-            **qnode_settings(
-                self.qnode_kwargs or self._qnode_defaults, circuit_backend(self.backend)
-            ),
-        )
-        def circuit(params, x):
-            # classically compute the copies of inputs
-            # since AmplitudeEmbedding cannot be called
-            # multiple times on jax device
-            tensor_x = x
-            for _ in range(self.n_input_copies - 1):
-                tensor_x = jnp.kron(tensor_x, x)
-
-            qml.AmplitudeEmbedding(tensor_x, wires=range(self.n_qubits_))
-            qml.StronglyEntanglingLayers(params["weights"], wires=range(self.n_qubits_))
-            return qml.expval(qml.PauliZ(0))
-
-        self.circuit = circuit
-
-        if self.jit and circuit_backend(self.backend) is None:
-            circuit = jax.jit(circuit)
-
-        def circuit_plus_bias(params, x):
-            return circuit(params, x) + params["b"]
-
-        if self.jit and circuit_backend(self.backend) is None:
-            circuit_plus_bias = jax.jit(circuit_plus_bias)
-        self.forward = jax.vmap(circuit_plus_bias, in_axes=(None, 0))
-        self.chunked_forward = chunk_vmapped_fn(
-            self.forward, 1, self.max_vmap or self.batch_size
-        )
-
-        return self.forward
-
-    def initialize(self, n_features, classes=None):
-        """Initialize attributes that depend on the number of features and the class labels.
-        Args:
-            n_features (int): Number of features that the classifier expects
-            classes (array-like): class labels
-        """
-        if classes is None:
-            classes = [-1, 1]
-
-        self.classes_ = classes
-        self.n_classes_ = len(self.classes_)
-        if self.n_classes_ != 2 or 1 not in self.classes_ or -1 not in self.classes_:
-            raise ValueError(
-                f"{type(self).__name__} supports binary labels -1 and 1, "
-                f"got {list(self.classes_)}."
-            )
-
-        n_qubits_per_copy = int(np.ceil(np.log2(n_features)))
-        self.n_qubits_ = self.n_input_copies * n_qubits_per_copy
-
-        self.construct_model()
-        self.initialize_params()
+    def _columns(self, X):
+        """The start states: ``n_input_copies`` copies of each sample side by side."""
+        X = np.asarray(X, dtype=float)
+        copies = X
+        for _ in range(self.n_input_copies - 1):
+            copies = np.einsum("ri,rj->rij", copies, X).reshape(len(X), -1)
+        return copies
 
     def initialize_params(self):
         # initialise the trainable parameters
-        shape = qml.StronglyEntanglingLayers.shape(
-            n_layers=self.n_layers, n_wires=self.n_qubits_
-        )
-        weights = jax.random.uniform(
-            self.generate_key(), minval=0, maxval=2 * np.pi, shape=shape
-        )
-        b = jnp.array(0.01)
-        self.params_ = {"weights": weights, "b": b}
+        shape = (self.n_layers, self.n_qubits_, 3)
+        weights = random.uniform(self.generate_key(), shape, 0.0, 2 * np.pi)
+        self.params_ = {"weights": weights, "b": np.array(0.01)}
 
-    def _fit(self, X, y):
-        """Fit the model to data X and labels y.
+    def _loss(self, values, y, xp):
+        return 0.5 * (values - y) ** 2
 
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-            y (np.ndarray): Labels of shape (n_samples,)
-        """
-        self.rng_ = np.random.default_rng(self.random_state)
-
-        self.initialize(n_features=X.shape[1], classes=np.unique(y))
-
-        X = self.transform(X)
-
-        optimizer = optax.adam
-
-        def loss_fn(params, X, y):
-            pred = self.forward(
-                params, X
-            )  # jnp.stack([self.forward(params, x) for x in X])
-            return jnp.mean(optax.l2_loss(pred, y))
-
-        if self.jit and circuit_backend(self.backend) is None:
-            loss_fn = jax.jit(loss_fn)
-        self.params_ = train(
-            self,
-            loss_fn,
-            optimizer,
-            X,
-            y,
-            self.generate_key,
-            convergence_interval=self.convergence_interval,
-        )
-
-        return self
-
-    def _predict_proba(self, X):
-        """Predict label probabilities for data X.
-
-        Args:
-            X (np.ndarray): Data of shape (n_samples, n_features)
-
-        Returns:
-            y_pred_proba (np.ndarray): Predicted label probabilities of shape
-            (n_samples, n_classes)
-        """
-        X = self.transform(X)
-        predictions = self.chunked_forward(self.params_, X)
-        # The circuit value plus the trainable bias can leave [-1, 1]; clip it so the
-        # returned values are probabilities. This does not change the predicted label.
-        predictions = np.clip(np.asarray(predictions), -1.0, 1.0)
-        predictions_2d = np.c_[(1 - predictions) / 2, (1 + predictions) / 2]
-        return predictions_2d
+    def _slope(self, values, y):
+        return values - y
 
     def transform(self, X, preprocess=False):
         """

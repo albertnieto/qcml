@@ -16,8 +16,8 @@ python tools/speed.py --qubits 4 10
 
 Every backend (also your own) works with quantum kernels, kernel models,
 trained models and the benchmark. Classical kernels work with all three math
-libraries. Quantum kernels and models always use JAX; they have no PyTorch
-version.
+libraries. Quantum kernels and some trained models run on qcml's own simulator; the
+other trained models use JAX. They have no PyTorch version.
 
 ## Measured times
 
@@ -64,9 +64,9 @@ The gradients of PennyLane are measured after JAX has compiled them.
 
 ## Why some choices are slow
 
-**Training on Qiskit, Cirq, QuTiP or Qulacs.** Without a backend, JAX
-compiles the whole circuit and gets all gradients in one pass. A backend cannot
-be compiled that way, so each gradient needs two more circuit runs per trained
+**Training on Qiskit, Cirq, QuTiP or Qulacs.** Without a backend, qcml gets all
+gradients from one run of the circuit forwards and one backwards (its own simulator),
+or JAX compiles the circuit and does the same. These backends cannot do that, so each gradient needs two more circuit runs per trained
 angle (the *parameter-shift rule*). `"qcml"`, and an added backend that has its own
 gradients (`weighted_gradient`, see [Circuits](circuits.md)), do not need them.
 
@@ -76,10 +76,11 @@ the time goes into running circuits, not into building them. Measured with
 
 | training | without a backend | `"qulacs"` | `"qiskit"` |
 |---|---|---|---|
-| 20 steps | 4 to 5 s | 9 to 12 s | 37 to 42 s |
-| 120 steps | 3 to 4 s | 44 to 48 s | about 210 s |
+| 20 steps | 0.04 s | 7 s | 31 s |
+| 120 steps | 0.13 s | 39 s | – |
 
-(Short runs without a backend are mostly the time to compile.) The simulators
+(Measured while other programs were running, so the last two are rather high.) With
+`backend="pennylane"` both take about 10 seconds, mostly to compile. The simulators
 differ: Qulacs is fast, Cirq and QuTiP take most of their time inside the
 simulator. qcml warns when you train this way. A backend that only predicts, or
 that runs a quantum kernel model, does not have this cost.

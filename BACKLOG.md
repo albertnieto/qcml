@@ -434,11 +434,10 @@ the simulation.
 - [x] The random numbers of `jax.random` without JAX (`utils/random.py`), so that a model
       starts from the same values and draws the same batches.
 - [x] The base for models that train a circuit (`models/quantum/_circuit_model.py`), used by
-      `VanillaQNN`, `SeparableVariationalClassifier` and `IQPVariationalClassifier`.
+      `VanillaQNN`, `SeparableVariationalClassifier`, `IQPVariationalClassifier`,
+      `CircuitCentricClassifier` and `TreeTensorClassifier`.
 - [ ] The other quantum models that train. The published benchmark scores must not change.
-      Next: `CircuitCentricClassifier` and `TreeTensorClassifier` (each sample is a start
-      state of its own, which the Rust code does not take yet, and there is a trained
-      offset), then `QuantumNeuralNetworkRegressor` and the data-reuploading models.
+      Next: `QuantumNeuralNetworkRegressor` and the data-reuploading models.
 - [x] Models that only use kernels, and the perceptrons.
 - [ ] Classical models that train with JAX (`KernelMLP`), `models/generative.py`.
 - [ ] Then: `pip install qcml` without JAX, Flax, Optax and PennyLane, which become extras,
