@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `run_benchmark` and experiment files refuse an `ordered` or `cost` that is not `True` or
+  `False`; the string `"false"` turned them on (#57).
 - `TreeTensorClassifier` compared each prediction with the labels of the whole batch
   instead of its own label, so it learned almost nothing. Scores of this model get
   better: from 0.57 to 0.80 in one test. No published score used it.

@@ -146,3 +146,9 @@ def test_merging_a_missing_file_is_a_message_not_a_traceback(tmp_path, capsys):
         main(["--merge", str(tmp_path / "nothing.csv")])
     assert error.value.code == 2
     assert "nothing.csv" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("name", ["ordered", "cost"])
+def test_a_yes_or_no_setting_must_be_a_boolean(name):
+    with pytest.raises(ValueError, match=name):
+        run_benchmark(["SVC"], ["circles"], seeds=1, n_samples=20, **{name: "false"})
