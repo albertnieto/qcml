@@ -150,6 +150,10 @@ Before 1.0, minor versions could contain breaking changes.
 - `pip install "qcml[nn]"` now installs PennyLane (and JAX), which `qcml.nn` imports; before,
   `import qcml.nn` failed after the documented install. A missing library now says which extra
   to install (#51).
+- The scripts `qcml/data/generate_*.py` no longer write files when they are imported, and write to
+  `--output` (default `datasets/`) and not to the current folder. The files are the same.
+- Six folders of generated data (about 50 MB) are gone from the root of the repository.
+  `tools/check_layout.py` refuses stray files in pre-commit and CI.
 - `TreeTensorClassifier` compared each prediction with the labels of the whole batch
   instead of its own label, so it learned almost nothing. Scores of this model get
   better: from 0.57 to 0.80 in one test. No published score used it.
