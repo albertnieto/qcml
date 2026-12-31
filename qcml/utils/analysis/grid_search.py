@@ -131,10 +131,12 @@ class GridSearchAnalysis:
                 if group_names and i < len(group_names)
                 else f"Group {i + 1}"
             )
+            # positions on the axis, after the groups and gaps before this one
+            positions = np.arange(len(accuracy_range)) + len(xticks)
+
             sns.scatterplot(
-                data=accuracy_range,
-                x="kernel_func",
-                y="mean",
+                x=positions,
+                y=accuracy_range["mean"],
                 color=palette_colors[i],
                 marker="o",
                 s=100,
@@ -142,7 +144,7 @@ class GridSearchAnalysis:
             )
 
             plt.errorbar(
-                x=accuracy_range["kernel_func"],
+                x=positions,
                 y=accuracy_range["mean"],
                 yerr=accuracy_range["error"],
                 fmt="none",
