@@ -16,6 +16,22 @@ Before 1.0, minor versions could contain breaking changes.
   figure of their paper (they are its transpose); the numbers are unchanged.
 - Method modules name the source they implement, with the paper's version or the
   repository's commit, and say where they differ or that the paper was not read.
+- `python -m qcml.bench.crossarch`: a benchmark that runs the same fixed workloads
+  (linear algebra, classical and quantum kernels, qcml's Rust simulator, GPU matrix
+  products) on any machine and merges the results of several: speed factors against a
+  baseline and a check that all machines compute the same numbers (exit status 1 if
+  not). Every case runs in its own process with the thread limits in its environment, a
+  time limit and a checkpoint (`--resume`); a result file records the machine (chip,
+  Rosetta, cores, memory, power source, library versions, JAX and PyTorch devices) but no
+  host name, user name or path. See the guide "Cross-architecture benchmark" and
+  `design/cross-arch-harness.md`. The workflow `crossarch.yml` runs it on Linux (x86-64
+  and ARM), macOS and Windows.
+- `qcml.bench.machine.describe_machine`, `thread_environment`: the machine description
+  and thread limits that the benchmark uses. The cross-architecture benchmark also
+  records the load of the computer (`load_per_core`), warns when it was busy and can wait for an idle machine (`--wait-idle`); its
+  `result.json` files are kept in `benchmarks/crossarch/<machine>/`, with the first run
+  on an Apple M3 Pro.
+
 - `get_backend("qcml")`: qcml's own simulator, written in Rust. It needs no other
   library and finds the gradients of all parameters in one pass backwards through the
   circuit.
