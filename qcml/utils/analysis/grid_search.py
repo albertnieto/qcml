@@ -206,7 +206,8 @@ class GridSearchAnalysis:
                 classifier_df.groupby("experiment_name")["accuracy"]
                 .agg(["min", "max"])
                 # the caller's order, not the sorted names
-                .reindex(datasets)
+                .reindex(list(datasets))
+                .rename_axis("experiment_name")
                 .dropna()
                 .reset_index()
             )

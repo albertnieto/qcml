@@ -24,8 +24,11 @@ pytest.importorskip("seaborn")
 from qcml.utils.analysis.grid_search import GridSearchAnalysis  # noqa: E402
 
 
+@pytest.mark.parametrize("container", [list, pd.Series, pd.Index])
 @pytest.mark.parametrize("x_labels", [["5", "10", "20"], None])
-def test_datasets_are_drawn_in_the_given_order(tmp_path, monkeypatch, x_labels):
+def test_datasets_are_drawn_in_the_given_order(
+    tmp_path, monkeypatch, x_labels, container
+):
     datasets = ["blobs_5", "blobs_10", "blobs_20"]
     pd.DataFrame(
         [
@@ -36,7 +39,7 @@ def test_datasets_are_drawn_in_the_given_order(tmp_path, monkeypatch, x_labels):
     monkeypatch.setattr(plt, "show", lambda: None)
     plt.close("all")
     analysis = GridSearchAnalysis(str(tmp_path / "e.csv"))
-    analysis.plot_dataset_evolution(datasets, ["SVC"], x_labels=x_labels)
+    analysis.plot_dataset_evolution(container(datasets), ["SVC"], x_labels=x_labels)
     axes = plt.gca()
     names = [t.get_text() for t in axes.get_xticklabels()]
     x, y = axes.lines[0].get_data()
