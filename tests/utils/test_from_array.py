@@ -22,7 +22,25 @@ pytest.importorskip("matplotlib")
 pytest.importorskip("IPython")
 pytest.importorskip("qiskit")
 
-from qcml.utils.visualization.from_array import complex_matrix_to_string
+from qcml.utils.visualization.from_array import (
+    cartesian_to_spherical,
+    complex_matrix_to_string,
+)
+
+
+@pytest.mark.parametrize(
+    ("point", "expected"),
+    [
+        ([1.0, 0.0, 0.0], [1.0, np.pi / 2, 0.0]),
+        ([0.0, 2.0, 0.0], [2.0, np.pi / 2, np.pi / 2]),
+        ([0.0, 0.0, -3.0], [3.0, np.pi, 0.0]),
+        ([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
+    ],
+)
+def test_cartesian_to_spherical(point, expected):
+    given = np.array(point)
+    np.testing.assert_allclose(cartesian_to_spherical(given), expected, atol=1e-12)
+    np.testing.assert_array_equal(given, point)  # the input is not changed
 
 
 def test_every_imaginary_part_is_written_with_i():
