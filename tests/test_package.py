@@ -19,6 +19,8 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import tomllib
+from pathlib import Path
 
 import qcml
 
@@ -36,3 +38,10 @@ def test_importing_qcml_has_no_side_effects_on_logging():
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert out.stdout.split() == ["0", str(30)]  # no handlers, default WARNING
+
+
+def test_analysis_extra_sets_a_numba_floor():
+    path = Path(__file__).parents[1] / "pyproject.toml"
+    project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
+    # without it uv picks a numba of 2021 that does not build (#53)
+    assert "numba>=0.61" in project["optional-dependencies"]["analysis"]
