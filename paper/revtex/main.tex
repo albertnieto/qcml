@@ -1,0 +1,101 @@
+\documentclass[aps,prx,reprint,superscriptaddress,nofootinbib,showkeys]{revtex4-2}
+\usepackage{amsmath,amssymb,mathtools,bm}
+\usepackage{graphicx,booktabs,xcolor,microtype,float}
+\usepackage[colorlinks=true,allcolors=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+\crefname{figure}{Figure}{Figures}
+\Crefname{figure}{Figure}{Figures}
+
+\hypersetup{
+pdftitle={Title Stating the Measured Contribution},
+pdfauthor={Author One, Author Two},
+pdfkeywords={Keyword one, Keyword two, Keyword three},
+}
+
+% REVTeX joins all notes of one author into a single footnote, so a note shared by
+% two authors would print twice. Give each note its own mark; identical notes merge.
+\makeatletter
+\def\doauthor#1#2#3{%
+  \ignorespaces#1\unskip\@listcomma
+  \begingroup
+   #3%
+  \@if@empty{#2}{\endgroup{}{}}{\endgroup{\comma@space}{}\split@author@notes{#2}}%
+  \space \@listand
+}%
+\def\split@author@notes#1{%
+ \begingroup
+  \def\@join##1##2##3{##2\@if@empty{##2}{}{\comma@space}\frontmatter@footnote{##3}}%
+  #1%
+ \endgroup
+}%
+\makeatother
+
+\input{generated_numbers}
+
+\begin{document}
+
+\title{Title Stating the Measured Contribution}
+\author{Author One}
+\email[Corresponding author: ]{author.one@example.com}
+\affiliation{Department or Laboratory, Institution, Country}
+\author{Author Two}
+\affiliation{Department or Laboratory, Institution, Country}
+\date{\today}
+
+\begin{abstract}
+One paragraph of 150--200 words, no citations: problem, method, main measured result with its evaluation protocol (for example, \ExampleAccuracy\% accuracy on $n=\ExampleN$ items, 95\% Wilson interval \ExampleCI), and the main limitation. No product voice and no unbenchmarked ``first'' or ``state-of-the-art''.
+\end{abstract}
+
+\keywords{Keyword one, Keyword two, Keyword three}
+
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+
+Context and gap, with every claim about prior work cited~\cite{Arora2026Agentic}. End with an explicit list of contributions and point to the Supplemental Material (SM) where details live, for example SM \cref{sm:sec-details}.
+
+\begin{itemize}
+  \item First measured contribution.
+  \item Second measured contribution.
+  \item Third measured contribution.
+\end{itemize}
+
+\section{Methods}
+\label{sec:methods}
+
+Setup as it was actually run: models and versions, data splits, seeds, hardware, and the statistical method (named) used for every interval and test.
+
+\begin{table}[tb]
+\caption{Tables use APS \texttt{ruledtabular}; caption above, label after the caption, abbreviations defined here.}
+\label{tab:example}
+\begin{ruledtabular}
+\begin{tabular}{lcc}
+Configuration & Accuracy (\%) & 95\% CI \\
+\hline
+Baseline & \ExampleAccuracy & \ExampleCI \\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+\section{Results}
+\label{sec:results}
+
+Results written from the measured data. Numbers that repeat across the paper come from macros (\cref{tab:example}); do not name scripts, files or run IDs in the paper text. Use \texttt{figure*}/\texttt{table*} for floats that need both columns.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+What the evidence shows, its limits, and future work.
+
+\section*{acknowledgments}
+Large language model (LLM) based tools were used to assist in drafting and editing the text of this manuscript[, and in writing analysis code]. The authors designed the study, ran all experiments, checked every result and reference, and take full responsibility for the content of this paper. The authors declare no competing interests.
+
+\section*{Data and code availability}
+State where the data and code are available (public URL preferred).
+
+\bibliography{references}
+
+\input{supplemental_material_input}
+
+\end{document}

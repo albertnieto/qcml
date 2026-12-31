@@ -15,32 +15,45 @@
 
 """Generate datasets for the HYPERPLANES DIFF benchmark."""
 
-import os
+from pathlib import Path
 
 import numpy as np
 from sklearn.model_selection import train_test_split
 
 from qcml.data import generate_hyperplanes_parity
+from qcml.data._output import output_folder
 
-np.random.seed(1)
 
-os.makedirs("hyperplanes_diff", exist_ok=True)
+def main(output: Path) -> None:
+    np.random.seed(1)
 
-n_features = 10
-dim_hyperplanes = 3
-n_samples = 300
+    (output / "hyperplanes_diff").mkdir(parents=True, exist_ok=True)
 
-for n_hyperplanes in range(2, 21):
-    X, y = generate_hyperplanes_parity(
-        n_samples, n_features, n_hyperplanes, dim_hyperplanes
-    )
+    n_features = 10
+    dim_hyperplanes = 3
+    n_samples = 300
 
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+    for n_hyperplanes in range(2, 21):
+        X, y = generate_hyperplanes_parity(
+            n_samples, n_features, n_hyperplanes, dim_hyperplanes
+        )
 
-    name_train = f"hyperplanes_diff/hyperplanes-10d-from{dim_hyperplanes}d-{n_hyperplanes}n_train.csv"
-    data_train = np.c_[X_train, y_train]
-    np.savetxt(name_train, data_train, delimiter=",")
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
 
-    name_test = f"hyperplanes_diff/hyperplanes-10d-from{dim_hyperplanes}d-{n_hyperplanes}n_test.csv"
-    data_test = np.c_[X_test, y_test]
-    np.savetxt(name_test, data_test, delimiter=",")
+        name_train = (
+            output
+            / f"hyperplanes_diff/hyperplanes-10d-from{dim_hyperplanes}d-{n_hyperplanes}n_train.csv"
+        )
+        data_train = np.c_[X_train, y_train]
+        np.savetxt(name_train, data_train, delimiter=",")
+
+        name_test = (
+            output
+            / f"hyperplanes_diff/hyperplanes-10d-from{dim_hyperplanes}d-{n_hyperplanes}n_test.csv"
+        )
+        data_test = np.c_[X_test, y_test]
+        np.savetxt(name_test, data_test, delimiter=",")
+
+
+if __name__ == "__main__":
+    main(output_folder(__doc__))

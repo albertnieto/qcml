@@ -29,6 +29,7 @@ doctest: ## Run the examples in docstrings
 lint: ## Check code style
 	ruff check .
 	ruff format --check .
+	$(PY) tools/check_layout.py
 
 format: ## Fix code style
 	ruff check --fix .

@@ -12,6 +12,10 @@ Measure your own machine with the script in the repository:
 python tools/speed.py --qubits 4 10
 ```
 
+To compare several computers (Apple chip, Intel, Linux, a GPU) with the same workloads
+and check that they compute the same numbers, see the
+[cross-architecture benchmark](cross-architecture.md).
+
 ## What works
 
 Every backend (also your own) works with quantum kernels, kernel models,
@@ -48,6 +52,19 @@ in milliseconds:
 The noisy circuit has four layers of `ry`, `rz` and a ring of `cx`, with
 depolarizing noise and amplitude damping after every gate. The results are the
 same as before, up to rounding.
+
+Quantum kernels gain most from many qubits. Gates that only change phases (`rz`, `rzz`,
+`cz`, ...) can be combined, so the simulator goes through the state once per layer and not
+once per gate. The kernel matrix of 50 points with `zz_feature_map_kernel`, on one core, in
+milliseconds, measured on a busy computer (the best of 75 runs, or of 21 from 14 qubits):
+
+| qubits | one pass per gate | one pass per layer |
+|---|---|---|
+| 4 | 0.50 | 0.28 |
+| 8 | 2.5 | 0.89 |
+| 12 | 27 | 4.3 |
+| 14 | 169 | 14 |
+| 16 | 952 | 68 |
 
 The default backend, `"qcml"`, is part of this. A circuit with layers of `ry`, `rz` and
 a ring of `cx` (4 layers, 2 for 20 qubits), one run, in milliseconds:

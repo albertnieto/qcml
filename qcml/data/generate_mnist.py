@@ -15,74 +15,94 @@
 
 """Generate datasets for the MNIST benchmarks. Note that these can be large."""
 
-import os
+from pathlib import Path
 
 import numpy as np
 import torch
+
+from qcml.data._output import output_folder
 
 # we import explicitly from data.mnist here because some dependencies of
 # mnist generation are large and should not be imported by default
 from qcml.data.mnist import generate_mnist
 
-# generate the MNIST PCA benchmark
-np.random.seed(42)
 
-os.makedirs("mnist_pca", exist_ok=True)
+def main(output: Path) -> None:
+    # generate the MNIST PCA benchmark
+    np.random.seed(42)
 
-digitA = 3
-digitB = 5
+    (output / "mnist_pca").mkdir(parents=True, exist_ok=True)
 
-for n_features in range(2, 21):
-    X_train, X_test, y_train, y_test = generate_mnist(
-        digitA, digitB, preprocessing="pca", n_features=n_features
-    )
+    digitA = 3
+    digitB = 5
 
-    name_train = f"mnist_pca/mnist_{digitA}-{digitB}_{n_features}d_train.csv"
-    data_train = np.c_[X_train, y_train]
-    np.savetxt(name_train, data_train, delimiter=",")
+    for n_features in range(2, 21):
+        X_train, X_test, y_train, y_test = generate_mnist(
+            digitA, digitB, preprocessing="pca", n_features=n_features
+        )
 
-    name_test = f"mnist_pca/mnist_{digitA}-{digitB}_{n_features}d_test.csv"
-    data_test = np.c_[X_test, y_test]
-    np.savetxt(name_test, data_test, delimiter=",")
+        name_train = (
+            output / f"mnist_pca/mnist_{digitA}-{digitB}_{n_features}d_train.csv"
+        )
+        data_train = np.c_[X_train, y_train]
+        np.savetxt(name_train, data_train, delimiter=",")
 
-# generate the MNIST PCA- benchmark
-np.random.seed(42)
+        name_test = output / f"mnist_pca/mnist_{digitA}-{digitB}_{n_features}d_test.csv"
+        data_test = np.c_[X_test, y_test]
+        np.savetxt(name_test, data_test, delimiter=",")
 
-os.makedirs("mnist_pca-", exist_ok=True)
+    # generate the MNIST PCA- benchmark
+    np.random.seed(42)
 
-digitA = 3
-digitB = 5
+    (output / "mnist_pca-").mkdir(parents=True, exist_ok=True)
 
-for n_features in range(2, 21):
-    X_train, X_test, y_train, y_test = generate_mnist(
-        digitA, digitB, preprocessing="pca-", n_features=n_features, n_samples=250
-    )
+    digitA = 3
+    digitB = 5
 
-    name_train = f"mnist_pca-/mnist_{digitA}-{digitB}_{n_features}d-250_train.csv"
-    data_train = np.c_[X_train, y_train]
-    np.savetxt(name_train, data_train, delimiter=",")
+    for n_features in range(2, 21):
+        X_train, X_test, y_train, y_test = generate_mnist(
+            digitA, digitB, preprocessing="pca-", n_features=n_features, n_samples=250
+        )
 
-    name_test = f"mnist_pca-/mnist_{digitA}-{digitB}_{n_features}d-250_test.csv"
-    data_test = np.c_[X_test, y_test]
-    np.savetxt(name_test, data_test, delimiter=",")
+        name_train = (
+            output / f"mnist_pca-/mnist_{digitA}-{digitB}_{n_features}d-250_train.csv"
+        )
+        data_train = np.c_[X_train, y_train]
+        np.savetxt(name_train, data_train, delimiter=",")
 
-# generate the MNIST CG benchmark
-torch.manual_seed(42)
+        name_test = (
+            output / f"mnist_pca-/mnist_{digitA}-{digitB}_{n_features}d-250_test.csv"
+        )
+        data_test = np.c_[X_test, y_test]
+        np.savetxt(name_test, data_test, delimiter=",")
 
-os.makedirs("mnist_cg", exist_ok=True)
+    # generate the MNIST CG benchmark
+    torch.manual_seed(42)
 
-digitA = 3
-digitB = 5
+    (output / "mnist_cg").mkdir(parents=True, exist_ok=True)
 
-for height in [4, 8, 16, 32]:
-    X_train, X_test, y_train, y_test = generate_mnist(
-        digitA, digitB, preprocessing="cg", height=height
-    )
+    digitA = 3
+    digitB = 5
 
-    name_train = f"mnist_cg/mnist_pixels_{digitA}-{digitB}_{height}x{height}_train.csv"
-    data_train = np.c_[X_train, y_train]
-    np.savetxt(name_train, data_train, delimiter=",")
+    for height in [4, 8, 16, 32]:
+        X_train, X_test, y_train, y_test = generate_mnist(
+            digitA, digitB, preprocessing="cg", height=height
+        )
 
-    name_test = f"mnist_cg/mnist_pixels_{digitA}-{digitB}_{height}x{height}_test.csv"
-    data_test = np.c_[X_test, y_test]
-    np.savetxt(name_test, data_test, delimiter=",")
+        name_train = (
+            output
+            / f"mnist_cg/mnist_pixels_{digitA}-{digitB}_{height}x{height}_train.csv"
+        )
+        data_train = np.c_[X_train, y_train]
+        np.savetxt(name_train, data_train, delimiter=",")
+
+        name_test = (
+            output
+            / f"mnist_cg/mnist_pixels_{digitA}-{digitB}_{height}x{height}_test.csv"
+        )
+        data_test = np.c_[X_test, y_test]
+        np.savetxt(name_test, data_test, delimiter=",")
+
+
+if __name__ == "__main__":
+    main(output_folder(__doc__))

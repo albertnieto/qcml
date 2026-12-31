@@ -1,0 +1,7 @@
+model,mean_rank
+SVM (RBF),2.0
+Separable kernel,2.3461538461538463
+IQP kernel,3.269230769230769
+Logistic regression,3.4615384615384617
+ZZ kernel,4.8076923076923075
+Projected kernel,5.115384615384615

@@ -196,7 +196,7 @@ pub fn train_steps<'py>(
                             Some(s) => psi.copy_from_slice(&s[row * dim..][..dim]),
                             None => psi[0] = C::new(1.0, 0.0),
                         }
-                        circuit.run(&mut psi, &theta);
+                        circuit.run(&mut psi, &theta, starts.is_none());
                         let numbers = psi.iter().zip(observable);
                         let seen: f64 = numbers.map(|(a, d)| a.norm_sqr() * d).sum();
                         measured += seen / copies as f64;

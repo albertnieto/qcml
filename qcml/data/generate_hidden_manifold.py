@@ -15,45 +15,63 @@
 
 """Generate datasets for the HIDDEN MANIFOLD and HIDDEN MANIFOLD DIFF benchmarks."""
 
-import os
+from pathlib import Path
 
 import numpy as np
 from sklearn.model_selection import train_test_split
 
 from qcml.data import generate_hidden_manifold_model
-
-np.random.seed(3)
-os.makedirs("hidden_manifold", exist_ok=True)
-
-manifold_dimension = 6
-n_samples = 300
-
-for n_features in range(2, 21):
-    X, y = generate_hidden_manifold_model(n_samples, n_features, manifold_dimension)
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
-
-    name_train = f"hidden_manifold/hidden_manifold-{manifold_dimension}manifold-{n_features}d_train.csv"
-    data_train = np.c_[X_train, y_train]
-    np.savetxt(name_train, data_train, delimiter=",")
-
-    name_test = f"hidden_manifold/hidden_manifold-{manifold_dimension}manifold-{n_features}d_test.csv"
-    data_test = np.c_[X_test, y_test]
-    np.savetxt(name_test, data_test, delimiter=",")
+from qcml.data._output import output_folder
 
 
-os.makedirs("hidden_manifold_diff", exist_ok=True)
+def main(output: Path) -> None:
+    np.random.seed(3)
+    (output / "hidden_manifold").mkdir(parents=True, exist_ok=True)
 
-n_features = 10
-n_samples = 300
+    manifold_dimension = 6
+    n_samples = 300
 
-for manifold_dimension in range(2, 21):
-    X, y = generate_hidden_manifold_model(n_samples, n_features, manifold_dimension)
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+    for n_features in range(2, 21):
+        X, y = generate_hidden_manifold_model(n_samples, n_features, manifold_dimension)
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
 
-    name_train = f"hidden_manifold_diff/hidden_manifold-10d-{manifold_dimension}manifold_train.csv"
-    data_train = np.c_[X_train, y_train]
-    np.savetxt(name_train, data_train, delimiter=",")
+        name_train = (
+            output
+            / f"hidden_manifold/hidden_manifold-{manifold_dimension}manifold-{n_features}d_train.csv"
+        )
+        data_train = np.c_[X_train, y_train]
+        np.savetxt(name_train, data_train, delimiter=",")
 
-    name_test = f"hidden_manifold_diff/hidden_manifold-10d-{manifold_dimension}manifold_test.csv"
-    data_test = np.c_[X_test, y_test]
-    np.savetxt(name_test, data_test, delimiter=",")
+        name_test = (
+            output
+            / f"hidden_manifold/hidden_manifold-{manifold_dimension}manifold-{n_features}d_test.csv"
+        )
+        data_test = np.c_[X_test, y_test]
+        np.savetxt(name_test, data_test, delimiter=",")
+
+    (output / "hidden_manifold_diff").mkdir(parents=True, exist_ok=True)
+
+    n_features = 10
+    n_samples = 300
+
+    for manifold_dimension in range(2, 21):
+        X, y = generate_hidden_manifold_model(n_samples, n_features, manifold_dimension)
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+
+        name_train = (
+            output
+            / f"hidden_manifold_diff/hidden_manifold-10d-{manifold_dimension}manifold_train.csv"
+        )
+        data_train = np.c_[X_train, y_train]
+        np.savetxt(name_train, data_train, delimiter=",")
+
+        name_test = (
+            output
+            / f"hidden_manifold_diff/hidden_manifold-10d-{manifold_dimension}manifold_test.csv"
+        )
+        data_test = np.c_[X_test, y_test]
+        np.savetxt(name_test, data_test, delimiter=",")
+
+
+if __name__ == "__main__":
+    main(output_folder(__doc__))
