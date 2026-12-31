@@ -378,23 +378,27 @@ are run as tests too.
 \label{sec:timing}
 
 Users of quantum kernels spend most of their time on the kernel matrix. We measure this
-step for the ZZ feature map (two layers, all pairs of qubits), which all packages can
-compute exactly from state vectors. The compared programs are \qcml, sQUlearn
-\VersionSqulearn{} with its three frameworks, Qiskit Machine Learning \VersionQiskitML{} with
-its state-vector kernel, and a short PennyLane \VersionPennyLane{} program written by hand
-that simulates all points in one batch.
+step for two feature maps with two layers and all pairs of qubits: the ZZ
+map~\cite{havlicek} and the IQP map in the form that PennyLane gives it. All packages can
+compute them exactly from state vectors. The compared programs are \qcml{} with its own
+simulator, sQUlearn \VersionSqulearn{} with its three frameworks, Qiskit Machine Learning
+\VersionQiskitML{} with its state-vector kernel, and three short programs written by hand:
+PennyLane \VersionPennyLane{} with its standard simulator, which takes all points in one
+batch, PennyLane with its compiled simulator Lightning, and Qulacs \VersionQulacs, both without
+a kernel library around them.
 
-Everything runs on one core of an \TimingProcessor{} processor, with \TimingPoints{} data
-points. We report the first call, which can include compiling, and the median of
-\TimingRepeats{} later calls with new data each time. A time is accepted only if the matrix
-equals the one from \qcml; the largest difference was \TimingWorst.
+The processor is an \TimingProcessor, and there are \TimingPoints{} data points. We measure on
+one core, and again on \TimingCores{} cores; the process is tied to these cores and every
+library may use all of them. We report the first call and the median of \TimingRepeats{} later
+calls with new data each time. A time is accepted only if the matrix equals the one from
+\qcml; the largest difference was \TimingWorst.
 
 \begin{table}[!tb]
 \centering
 \small
 \input{generated/timing}
-\caption{Time for one kernel matrix of \TimingPoints{} data points on one CPU core. A case
-that takes more than \TimingLimit{} seconds is not repeated.}
+\caption{Time for one kernel matrix of \TimingPoints{} data points with the ZZ map on one CPU
+core.}
 \label{tab:timing}
 \end{table}
 
@@ -406,21 +410,27 @@ fastest to the slowest call.}
 \label{fig:timing}
 \end{figure}
 
-Table~\ref{tab:timing} and Figure~\ref{fig:timing} show the result. For later calls \qcml{}
-is the fastest at every size: the other programs take \SmallRatioMin{} to \SmallRatioMax{}
-times as long at \SmallQubits{} qubits and \LargeRatioMin{} to \LargeRatioMax{} times as long
-at \LargeQubits{} qubits. There are three reasons. \qcml{} simulates all points in one
-compiled batch, while the state-vector kernel of Qiskit Machine Learning, which sQUlearn also
-uses with Qiskit, simulates them one after the other. The gates of this feature map between
-two layers of Hadamard gates only change phases, and \qcml{} computes all these phases
-together; this holds for maps made of $Z$ and $ZZ$ terms and not for a general circuit. And
-if both sets of points are the same, each point is simulated once.
+Table~\ref{tab:timing} and Figure~\ref{fig:timing} show the result for the ZZ map on one core;
+the other cases are in Appendix~\ref{app:timing}. Up to \TimingMiddleQubits{} qubits \qcml{} is
+the fastest: the other programs take \SmallRatioMin{} to \SmallRatioMax{} times as long at
+\SmallQubits{} qubits, and the next one, \MiddleNext, takes \MiddleNextSeconds{} against
+\MiddleSeconds{} at \TimingMiddleQubits{} qubits. At \LargeQubits{} qubits on one core it is not
+the fastest: \LargeNext{} needs \LargeNextSeconds{} and \qcml{} \LargeSeconds. On \TimingCores{}
+cores \qcml{} is the fastest in every case we measured, and takes \CoresSeconds{} for the ZZ map
+at \LargeQubits{} qubits, where the next program takes \CoresRatioMin{} times as long. The IQP map
+gives the same picture.
 
-Compiling has a cost. The first call of \qcml{} for a new size took \FirstCallSmall{} at
-\SmallQubits{} qubits and \FirstCallLarge{} at \LargeQubits{} qubits. For a single small
-matrix most other programs are therefore faster. These numbers hold for one feature map and
-one machine without a graphics processor, and a kernel from a circuit that is not of this
-form gains less.
+At few qubits the simulation itself is short, so we expect the differences there to come
+mostly from the work around it, which we did not measure separately. \qcml{} describes the circuit once, with a table of angles that has one row
+for each point, and passes both to the compiled code in one call. A program that builds a circuit
+or calls the simulator for each point pays for this every time. If both sets of points are the
+same, \qcml{} also simulates each point only once. At many qubits these costs disappear next to
+the simulation, and the compiled simulators come close to each other. \qcml{} compiles nothing when it
+runs, so the first call has almost no extra cost (\FirstCallSmall{} at \SmallQubits{} qubits
+and \FirstCallLarge{} at \LargeQubits).
+
+These numbers hold for two feature maps of the same kind and one machine without a graphics
+processor. A program written by hand could be tuned further.
 
 \section{Three studies}
 \label{sec:study}
@@ -656,6 +666,36 @@ significantly better or worse than the RBF kernel; $^{=}$: equal within \StudyMa
 percentage points (each $p<0.05$ after Holm's correction); no mark: not decided. The last
 block is built to favour a quantum kernel and does not count for the mean rank (1 is best).}
 \label{tab:study}
+\end{table}
+
+\section{Further times}
+\label{app:timing}
+
+Tables~\ref{tab:timingcores} to \ref{tab:timingiqpcores} give the times that are not in
+Section~\ref{sec:timing}, measured in the same way.
+
+\begin{table}[!h]
+\centering
+\small
+\input{generated/timing_cores}
+\caption{ZZ map on \TimingCores{} cores.}
+\label{tab:timingcores}
+\end{table}
+
+\begin{table}[!h]
+\centering
+\small
+\input{generated/timing_iqp}
+\caption{IQP map on one core.}
+\label{tab:timingiqp}
+\end{table}
+
+\begin{table}[!h]
+\centering
+\small
+\input{generated/timing_iqp_cores}
+\caption{IQP map on \TimingCores{} cores.}
+\label{tab:timingiqpcores}
 \end{table}
 
 \bibliographystyle{plainnat}

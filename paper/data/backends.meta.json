@@ -1,11 +1,11 @@
 {
-  "date": "2026-12-27",
-  "commit": "7a3ddce56161",
+  "date": "2026-12-31",
+  "commit": "c3af73958d3d",
   "python": "3.12.3",
   "machine": "x86_64",
-  "processor": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
   "libraries": {
-    "qcml": "0.3.1",
+    "qcml": "1.0.0",
     "numpy": "2.5.5",
     "scipy": "1.18.1",
     "scikit-learn": "1.10.0",

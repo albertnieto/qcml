@@ -172,6 +172,24 @@ def timing(numbers: dict) -> None:
         for end, value in (("Min", ratio.loc[q].min()), ("Max", ratio.loc[q].max())):
             numbers[f"{size}Ratio{end}"] = f"{value:.{0 if value > 10 else 1}f}"
         numbers[f"FirstCall{size}"] = seconds(first.loc[q, "qcml"])
+    # Where another library is faster, the text says so.
+    numbers["TimingMiddleQubits"] = qubits[-2]
+    for name, qubit in (("Middle", qubits[-2]), ("Large", qubits[-1])):
+        numbers[f"{name}Next"] = ratio.loc[qubit].idxmin()
+        numbers[f"{name}Seconds"] = seconds(median.loc[qubit, "qcml"])
+        numbers[f"{name}NextSeconds"] = seconds(
+            ratio.loc[qubit].min() * median.loc[qubit, "qcml"]
+        )
+    fastest = median.idxmin(axis=1)
+    numbers["TimingFastestSizes"] = int((fastest == "qcml").sum())
+    everywhere = every[every["cores"] == most].pivot(
+        index=["map", "qubits"], columns="library", values="median_seconds"
+    )
+    if (everywhere.idxmin(axis=1) != "qcml").any():
+        raise SystemExit("the text says that qcml is the fastest on all cores")
+    ratio = everywhere.drop(columns="qcml").div(everywhere["qcml"], axis=0)
+    numbers["CoresRatioMin"] = f"{ratio.loc[('zz', qubits[-1])].min():.1f}"
+    numbers["CoresSeconds"] = seconds(everywhere.loc[("zz", qubits[-1]), "qcml"])
 
 
 SHORT = {
