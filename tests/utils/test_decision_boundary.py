@@ -34,12 +34,18 @@ def test_every_class_region_has_its_own_colour(labels):
     y = np.array(labels)[np.searchsorted(cuts, X[:, 0])]
     palette = [(1, 0, 0), (0, 0, 1), (0, 1, 0)][: len(labels)]
     fig, ax = plt.subplots()
-    plot_decision_boundary(X, y, SVC().fit(X, y), ax, palette)
+    model = SVC().fit(X, y)
+    plot_decision_boundary(X, y, model, ax, palette)
     filled = ax.collections[0]
+    # the middle of each class's strip must be filled, each with its own colour
+    edges = np.linspace(-1, 1, len(labels) + 1)
+    points = np.column_stack([(edges[:-1] + edges[1:]) / 2, np.zeros(len(labels))])
+    assert list(model.predict(points)) == list(labels)
     colours = [
-        tuple(c)
-        for c, path in zip(filled.get_facecolor(), filled.get_paths(), strict=True)
-        if len(path.vertices)
+        tuple(colour)
+        for point in points
+        for colour, path in zip(filled.get_facecolor(), filled.get_paths(), strict=True)
+        if len(path.vertices) and path.contains_point(point)
     ]
-    assert len(set(colours)) == len(labels)
+    assert len(colours) == len(set(colours)) == len(labels)
     plt.close(fig)
