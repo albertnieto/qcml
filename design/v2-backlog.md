@@ -1,17 +1,16 @@
-# Backlog for version 2
+# Backlog for version 2 of the paper
 
-Written on 31 December 2026, the day of qcml 1.0.0 and of version 1 of the paper.
+Written on 31 December 2026, the day of version 1 of the paper.
 
-"Version 2" is **version 2 of the paper**: the same paper with results from a real quantum
-computer. The library work that it needs, and the work that can follow it, is listed too.
-That work goes into releases 1.1, 1.2 and so on. Only part K would need a qcml 2.0.
+Version 2 is the same paper with results from a real quantum computer. The plan for the
+library, up to qcml 2.0, is in [qcml-2.0-roadmap.md](qcml-2.0-roadmap.md); numbers such as
+"2.1.2" below are items of that file.
 
 ## How to read this list
 
 - **P0**: version 2 of the paper cannot be published without it.
 - **P1**: makes version 2 clearly better; do it if P0 is safe.
-- **P2**: good for the library, not needed for the paper.
-- **P3**: an idea. Decide first whether we want it.
+- **P2**: useful, not needed for version 2.
 - **Needs you**: a decision, an account or money that only the maintainer has.
 - Each item says when it is done. Tick it only when that is true, with tests, docs and a
   line in `CHANGELOG.md` where the library changed. The rules in `AGENTS.md` apply.
@@ -22,8 +21,10 @@ That work goes into releases 1.1, 1.2 and so on. Only part K would need a qcml 2
    are finished.
 2. Part C (the runs) needs A and B. Part D (analysis) is written before the runs.
 3. Part E (paper text) needs C and D.
-4. Parts F to J can be done at any time. Items there that change a number in the paper must
-   be done before C, or wait until after the paper.
+4. Part F can be done at any time. A study there that changes a number in the paper must be
+   done before C, or wait until after version 2.
+5. The library items 2.1.2 to 2.1.5 and the first part of 2.5 (Azure) of the roadmap come before
+   part C.
 
 ### Rules for every hardware result
 
@@ -42,14 +43,15 @@ That work goes into releases 1.1, 1.2 and so on. Only part K would need a qcml 2
 
 ## A. Decisions before anything is sent
 
-- [ ] **A1. Choose the provider and the account.** P0. Needs you.
-      IBM and Amazon Braket are both supported by `qcml.hardware`. IBM is the simplest
-      first choice, because its fake chips are already used in the tests.
-      Check on the provider's own page which plan the account has, how much machine time
-      it gives, and which chips it may use; plans change, so do not rely on memory.
-      *Done when:* the provider, plan, chips and available machine time are written here.
-- [ ] **A2. Set the limit.** P0. Needs you.
-      The largest cost or machine time for all runs together, and who confirms each job.
+- [x] **A1. Choose the providers.** Decided by the maintainer on 31 December 2026: **IBM and Azure
+      Quantum**. Amazon Braket is out, because there is no access.
+- [ ] **A1.1 Accounts and machines.** P0. Needs you.
+      For each of the two: plan, machine time or credits, price, and the chips that the account may
+      use, read on the provider's own page and not from memory. Azure offers machines of
+      several makers: choose one, with a price for the whole experiment.
+      *Done when:* both are written here, without keys or account numbers.
+- [ ] **A2. Set the limits.** P0. Needs you.
+      The largest cost or machine time for IBM and for Azure, and who confirms each job.
       It is given to `HardwareBackend(max_total_shots=..., confirm=...)`.
       *Done when:* the number is written here and the script refuses to go beyond it.
 - [ ] **A3. Choose the main question.** P0. Needs you.
@@ -58,9 +60,10 @@ That work goes into releases 1.1, 1.2 and so on. Only part K would need a qcml 2
       time and does not depend on a model being good.
       Second question: *does the accuracy of the classifier change?* With few test
       points this can only be described, not tested.
-- [ ] **A4. One chip or two.** P1. Needs you.
-      A second chip, or a second provider, shows whether the result is about one machine.
-      It doubles the cost.
+- [x] **A4. One chip or two.** Two, one on each provider (follows from A1).
+- [ ] **A4.1 What the two are compared for.** P0.
+      The question is whether the result of A3 holds on both machines. It is **not** which provider
+      is better: one chip of each on one day cannot show that, and the text says so.
 - [ ] **A5. Decide what happens when a run fails.** P0.
       Rules for: a job that is cancelled, a chip that goes offline, a calibration that
       changes between two jobs, the limit reached half way.
@@ -92,7 +95,7 @@ That work goes into releases 1.1, 1.2 and so on. Only part K would need a qcml 2
       The script saves kernel values today. Add: raw counts, job numbers, chip name and
       version, the qubits used, the compiled circuit (gates, depth, two-qubit gates),
       calibration data with their time, start and end of each job, and the machine time
-      that was billed.
+      that was billed. The library part is item 2.1.2.
       *Done when:* every number and figure can be made again from the files alone.
 - [ ] **B6. Fix the size of the experiment.** P0.
       Today: 24 points, 16 for training, 276 pairs for each of 2 kernels, 1000 shots,
@@ -124,7 +127,24 @@ That work goes into releases 1.1, 1.2 and so on. Only part K would need a qcml 2
       them for the whole experiment.
       *Done when:* the choice is made by a script and not by hand.
 
+- [ ] **B12. Write the Azure device.** P0.
+      qcml cannot send jobs to Azure yet. Roadmap items 2.5.1 to 2.5.10, 2.5.12 to 2.5.18 and 2.5.20.
+      `paper/experiments/hardware.py` gets a choice of provider.
+      *Done when:* B2 to B5 also pass on a free Azure simulator.
+- [ ] **B13. A size that both can pay.** P0. Before B6 is decided.
+      Azure's Qiskit way takes one circuit for each job, so 276 pairs are 276 jobs for each kernel.
+      If the cost is too high, use the same smaller set of pairs on **both** machines. The larger
+      matrix can then run on IBM as an addition.
+- [ ] **B14. The same circuits on both.** P0.
+      The same data, kernels, pairs and shots, fixed in the plan. The compiled circuits differ, because
+      the gates and the connections of the chips differ: report both.
+- [ ] **B15. The IBM run does not wait.** P1.
+      If Azure is late, IBM can run first with the same fixed plan. Its results do not change the plan
+      for Azure.
+
 ## C. The hardware runs
+
+Every item is done on IBM and on Azure, unless it says otherwise.
 
 - [ ] **C1. Smoke run.** P0. Needs you to confirm the job.
       A Bell pair and one pair of points. It checks the account, qubit order, the counts,
@@ -155,8 +175,9 @@ That work goes into releases 1.1, 1.2 and so on. Only part K would need a qcml 2
 - [ ] **C10. One trained circuit, prediction only.** P2.
       Train in simulation, then predict on the chip. Training on the chip needs two
       circuits for each angle, each point and each step, which is too expensive now.
-- [ ] **C11. A second chip or provider.** P1. Depends on A4.
-      The same plan, without changes.
+- [ ] **C11. The second machine.** P0.
+      C1 to C5 on the other provider, without changes to the plan. Randomized benchmarking (C2) only
+      if the cost allows it; readout errors always.
 
 ## D. Analysis
 
@@ -182,6 +203,9 @@ That work goes into releases 1.1, 1.2 and so on. Only part K would need a qcml 2
 - [ ] **D7. Was the noise model right?** P1.
       Version 1 uses a simple noise model. Compare its prediction with the machine and
       say in the paper how far it was wrong.
+- [ ] **D9. Both machines side by side.** P0.
+      The same measures for the same pairs, each with its interval, and the simulation next to it.
+      Machine time, waiting time and price for each. No ranking of the providers.
 - [ ] **D8. Figures.** P0.
       Measured against exact values for every pair; error against number of qubits;
       with and without mitigation.
@@ -189,7 +213,7 @@ That work goes into releases 1.1, 1.2 and so on. Only part K would need a qcml 2
 ## E. The paper, version 2
 
 - [ ] **E1. New section: a kernel on a real quantum computer.** P0.
-      Question, set-up, result, limits. Name the chip, the date and the qubits.
+      Question, set-up, result, limits. Name both chips, the dates and the qubits.
 - [ ] **E2. Correct every sentence that says "not yet".** P0.
       The abstract, the note under the comparison table, the limitations, and in the
       docs `real-hardware.md` ("What has been tested").
@@ -249,124 +273,7 @@ These answer weak points of version 1. Each gets its plan before its run.
       and with crosstalk.
 - [ ] **F10. 16 qubits.** P2.
       Left out of the scaling study because one run of the projected kernel took 9
-      minutes. Find out where the time goes; see G2.
-
-## G. Speed
-
-Measure first; keep only what a measurement shows to help. No result may change by more
-than rounding.
-
-- [ ] **G1. 16 qubits and more on one core.** P1.
-      PennyLane Lightning was faster than qcml in the timing of version 1 (0.93 s against
-      1.11 s for the ZZ map, 0.83 s against 1.00 s for the IQP map). Find out why. Things to
-      measure: the use of wide processor instructions, joining neighbouring gates, and
-      doing all diagonal gates of a layer in one pass.
-- [ ] **G2. Projected kernel with many qubits.** P1.
-      Measure state preparation, the three measurements for each qubit and the Gaussian
-      part separately at 12 to 16 qubits.
-- [ ] **G3. IQP circuit classifier with 8 features.** P2.
-      It is the slowest model of the trained study. The same work on diagonal gates helps
-      here.
-- [ ] **G4. Single precision as an option.** P2.
-      Half the memory. Double precision stays the default. Say how large the error is.
-- [ ] **G5. Graphics processors.** P3. Needs a decision and a machine with one.
-      `qcml[gpu]` only shows information about the card today; no simulation runs on it.
-- [ ] **G6. Very large kernel matrices.** P2.
-      Calculate in blocks and write to disk when the states do not fit in memory.
-- [ ] **G7. A speed test in CI (issue 28).** P2.
-      It must not fail because the CI machine is busy: compare with a reference loop on the
-      same machine.
-- [ ] **G8. Finish issue 28.** P1.
-      Compare its list with what 1.0 does, note what is left, and close it.
-
-## H. Library: hardware
-
-- [ ] **H1. Plan the cost of a whole experiment.** P1.
-      `plan` works for one job. Add up a kernel matrix or a model before anything is sent.
-- [ ] **H2. One limit across programs.** P1.
-      The limit holds in one Python program today. Two programs together can go beyond it.
-      Keep the used shots in the job file, safely when two programs write.
-- [ ] **H3. Mitigation as a setting of the backend.** P1.
-      Today the user calls the methods by hand. A setting would make them usable in
-      kernels and benchmarks, and must report the extra shots.
-- [ ] **H4. Fixed qubits.** P1.
-      Let the user give the chip's qubits, and return the ones that were used.
-- [ ] **H5. Return the record of a job.** P0 for B5.
-      Job number, times, compiled circuits and calibration through a public function.
-- [ ] **H6. More circuits in one job.** P2.
-      Split by the provider's own limit, and test the split with a simulated device.
-- [ ] **H7. More providers.** P3.
-      A guide for writing a `Device` for another provider, checked with an example.
-
-## I. Library: noise, annealing and simulation
-
-- [ ] **I1. Noise on more than 12 qubits.** P2.
-      Random runs exist (`simulate_trajectories`). Let models and kernels choose them, and
-      report the uncertainty from the number of runs.
-- [ ] **I2. Compare the noise methods with each other.** P1.
-      Density matrix, random runs and matrix product states on the same circuits, with a
-      statistical test for the random ones.
-- [ ] **I3. An angle that depends on a measurement.** P3.
-      Not possible today; it is listed under "Limits" in the measurement guide.
-- [ ] **I4. Annealing.** P3. Needs a decision.
-      The annealing samplers and their noise belong to the package `real-sv-` and not to
-      qcml, and are followed in its `docs/architecture/anneal_backlog.md`. Decide whether
-      qcml should offer them through a plug-in. Open there on 31 December 2026:
-  - [ ] errors that change during the anneal;
-  - [ ] flux noise that is correlated between problems solved one after the other;
-  - [ ] rounding of the fields and couplings to the steps of the device;
-  - [ ] effects of the input and output lines;
-  - [ ] a scale that differs from qubit to qubit;
-  - [ ] a source for slow drift and for contact with the surroundings, chosen before code is
-        written. Simulated quantum annealing samples an equilibrium, so it cannot show how
-        a quantum state decays in time;
-  - [ ] whether the `large_girth` optimisers need noise at all.
-- [ ] **I5. Compare annealing noise with a real annealer.** P3. Needs an account.
-      Without this the noise model has only been compared with the manufacturer's text.
-
-## J. Library: quality
-
-- [ ] **J1. Line-by-line review of the maths.** P1.
-      The audit before 1.0 did not include it. One module at a time, against the source
-      that the module names, with a note of what was checked. Begin with what the paper uses.
-- [ ] **J2. More independent checks.** P1.
-      `agreement.py` covers a part of the methods. List the methods without an independent
-      reference, and add the ones where a reference exists.
-- [ ] **J3. Tests with random inputs.** P2.
-      Rules that must always hold: kernels are symmetric and valid, probabilities add up to
-      1, a circuit followed by its inverse changes nothing.
-- [ ] **J4. JAX 0.11 and later.** P1.
-      The version is limited because of PennyLane. Test each new PennyLane release and lift
-      the limit when it works.
-- [ ] **J5. New versions of Python and of the libraries.** P1.
-      A weekly CI run with the newest versions, which warns but does not block.
-- [ ] **J6. Macs with an Intel chip.** P2.
-      No ready file exists, so the installation needs Rust there. It costs one more machine
-      in each CI run.
-- [ ] **J7. Type checks.** P2.
-      Check the public functions with a type checker in CI, one package at a time.
-- [ ] **J8. Fold the seed rules into one place.** P2.
-      Check that every random function takes a seed and gives the same result twice.
-- [ ] **J9. Tutorials.** P1.
-      A first kernel; a fair comparison; a first run on a chip with a cost limit; how to
-      read the statistical tests. Each one runs in CI.
-- [ ] **J10. Documentation in Spanish.** P3. Needs a decision.
-      Only the README exists in Spanish. Each translated page must be kept up to date.
-- [ ] **J11. Help from others.** P2.
-      A few small, well described issues for new contributors.
-
-## K. Changes that would break existing code
-
-They need a qcml 2.0 and are collected here, so that they come together. None is urgent.
-
-- [ ] **K1. Remove `n_iter` of the perceptrons.** P3. Deprecated in 1.0 in favour of
-      `max_iter`.
-- [ ] **K2. Remove settings that do nothing on the built-in simulator.** P3.
-      Find out for each of `jit`, `max_vmap`, `dev_type` and `qnode_kwargs` who still needs
-      it, warn in a 1.x release first, and remove it only later.
-- [ ] **K3. One name for one thing.** P3.
-      List arguments with the same meaning and different names (`random_state` and `seed`,
-      `scale` and `scaling`), choose, and warn first.
+      minutes. Item 4.2.1 comes first.
 
 ## Finished when
 
