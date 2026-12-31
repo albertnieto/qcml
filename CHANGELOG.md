@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `GridSearch` runs two classifiers with the same name, such as two `functools.partial`: the
+  second one gets `_2` in its name. Before, it was skipped as already done (#55).
 - `HardwareBackend` says that it does not run circuits with `measure`, `reset`, `set`, `if`
   or `while`; the error told you to use the method you had just called (#54).
 - `qcml.data.mnist` no longer needs keras, which `qcml[datasets]` does not install; it reads
