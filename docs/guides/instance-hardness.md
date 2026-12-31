@@ -233,10 +233,26 @@ Read these with care:
 
 ## Public instance collections
 
-qcml does not download or read these yet.
+[QOBLIB](https://github.com/ZIB-AOPT/QOBLIB) holds ten problem classes chosen to
+be difficult for classical solvers, with best known results [24]. `qcml.qoblib`
+reads the instances small enough to simulate: twelve market split instances with
+20 variables and three graphs for independent sets with 17 to 28 nodes. The data
+are licensed under CC BY 4.0, so cite QOBLIB when you use them.
 
-- [QOBLIB](https://github.com/ZIB-AOPT/QOBLIB): ten problem classes chosen to be
-  difficult for classical solvers, with best known results [24].
+```python
+from qcml import qoblib
+
+instance = qoblib.load("ms_03_050_002", download=True)  # one file from GitHub
+instance.optimum  # 0.0: the equations have a solution
+```
+
+`qoblib.read_market_split`, `read_graph` and `read_qubo` read files you already
+have, of any size. QOBLIB's low autocorrelation sequences are
+`qcml.instances.labs`. The other classes (portfolio, routing and so on) need more
+variables than can be simulated.
+
+Not read by qcml:
+
 - MQLib: MaxCut and QUBO instances collected for a systematic comparison of
   heuristics (Dunning, Gupta and Silberholz [41]).
 

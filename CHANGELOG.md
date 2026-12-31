@@ -17,6 +17,7 @@ While the version is below 1.0, minor versions may contain breaking changes.
 - `qcml.hardness`: exact measures of one instance (optimal answers, local minima,
   time to solution of greedy search, annealing gap) and `hardest` to filter draws.
 - The guide "How hard is an instance?", a review of the literature behind both.
+- `qcml.qoblib`: readers for QOBLIB instances, and `load` for the small ones.
 - The docstring of `qcml.circuits.amplitude_order` says how two orderings differ from the
   figure of their paper (they are its transpose); the numbers are unchanged.
 - Method modules name the source they implement, with the paper's version or the

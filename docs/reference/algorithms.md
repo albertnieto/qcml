@@ -135,3 +135,5 @@
 ::: qcml.instances
 
 ::: qcml.hardness
+
+::: qcml.qoblib

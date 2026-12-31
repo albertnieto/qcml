@@ -1,0 +1,116 @@
+# Copyright 2026 Albert Nieto
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""QAOA on every instance family, over sizes and depths.
+
+The numbers in the guide "How hard is an instance?" come from::
+
+    OMP_NUM_THREADS=1 python tools/qaoa_hardness.py run qaoa.csv
+    python tools/qaoa_hardness.py table qaoa.csv
+
+Depth ``p + 1`` starts from the parameters of depth ``p``, stretched by the
+INTERP rule of Zhou et al., arXiv:1812.01041v2, Eq. (B1), and is then optimized
+with L-BFGS-B (they use BFGS). Depth 1 starts from three points (own choice).
+Each instance uses its normalized cost.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+from concurrent.futures import ProcessPoolExecutor, as_completed
+
+import numpy as np
+import pandas as pd
+
+from qcml.algorithms import qaoa
+from qcml.instances import FAMILIES, generate
+
+SIZES = (8, 10, 12, 14, 16)
+SEEDS = {8: 10, 10: 10, 12: 10, 14: 10, 16: 3}
+DEPTHS = 5
+FIELDS = ["family", "n", "seed", "p", "p_optimal", "ratio", "random"]
+
+
+def interp(values: np.ndarray) -> np.ndarray:
+    """``p`` angles to ``p + 1`` angles, Eq. (B1) of Zhou et al."""
+    p = len(values)
+    padded = np.concatenate([[0.0], values, [0.0]])
+    i = np.arange(1, p + 2)
+    return (i - 1) / p * padded[i - 1] + (p - i + 1) / p * padded[i]
+
+
+def study(family: str, n: int, seed: int) -> list[dict]:
+    cost = generate(family, n, seed=seed).normalized()
+    values = cost.diagonal()
+    low, high = values.min(), values.max()
+    optimal = np.isclose(values, low, rtol=0, atol=1e-12)
+    rows, start = [], None
+    for p in range(1, DEPTHS + 1):
+        result = qaoa(cost, layers=p, initial_params=start, seed=0, shots=1)
+        rows.append(
+            {
+                "family": family,
+                "n": n,
+                "seed": seed,
+                "p": p,
+                "p_optimal": float(result.probabilities[optimal].sum()),
+                # 1 at the optimum, 0 at the worst answer
+                "ratio": float((high - result.energy) / (high - low)),
+                "random": float(optimal.mean()),
+            }
+        )
+        start = np.concatenate([interp(result.params[:p]), interp(result.params[p:])])
+    return rows
+
+
+def run(path: str, workers: int) -> None:
+    jobs = [
+        (family, n, seed)
+        for n in SIZES
+        for family in FAMILIES
+        if family != "market_split" or n == 10
+        for seed in range(1 if family == "labs" else SEEDS[n])
+    ]
+    with open(path, "w", newline="") as file, ProcessPoolExecutor(workers) as pool:
+        writer = csv.DictWriter(file, FIELDS)
+        writer.writeheader()
+        futures = [pool.submit(study, *job) for job in jobs]
+        for done, future in enumerate(as_completed(futures), 1):
+            writer.writerows(future.result())
+            file.flush()
+            print(f"{done}/{len(jobs)}", flush=True)
+
+
+def table(path: str) -> None:
+    data = pd.read_csv(path)
+    median = data.groupby(["family", "p", "n"])[["p_optimal", "ratio"]].median()
+    print("Chance of an optimal answer, 5 layers, by number of qubits")
+    print(median.xs(5, level="p").p_optimal.unstack().round(4).to_string())
+    print("\n12 qubits: chance of an optimal answer, by number of layers")
+    print(median.xs(12, level="n").p_optimal.unstack().round(4).to_string())
+    print("\n12 qubits: approximation ratio (1 best, 0 worst answer)")
+    print(median.xs(12, level="n").ratio.unstack().round(3).to_string())
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("command", choices=["run", "table"])
+    parser.add_argument("path", help="the CSV file of the results")
+    parser.add_argument("--workers", type=int, default=4)
+    args = parser.parse_args()
+    if args.command == "run":
+        run(args.path, args.workers)
+    else:
+        table(args.path)

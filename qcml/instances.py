@@ -352,6 +352,19 @@ def number_partitioning(
     return Instance("number_partitioning", _from_factors(n, terms), seed, data)
 
 
+def _market_split_cost(a: np.ndarray, b: np.ndarray) -> PauliSum:
+    """``sum (b - A x)**2`` with ``x = (1 - Z) / 2``."""
+    n = a.shape[1]
+    offset = a.sum(axis=1) / 2 - b
+    terms = [((), float(np.sum(offset**2) + np.sum(a.astype(float) ** 2) / 4))]
+    terms += [((j,), float(-np.sum(offset * a[:, j]))) for j in range(n)]
+    terms += [
+        ((i, j), float(np.sum(a[:, i] * a[:, j]) / 2))
+        for i, j in combinations(range(n), 2)
+    ]
+    return _from_factors(n, terms)
+
+
 def market_split(
     n_qubits: int = 10,
     *,
@@ -393,15 +406,7 @@ def market_split(
             sums = np.concatenate([sums, sums + column])
         if not (sums == b).all(axis=1).any():
             continue
-        # (b - A x)^2 with x = (1 - Z) / 2
-        offset = a.sum(axis=1) / 2 - b
-        terms = [((), float(np.sum(offset**2) + np.sum(a.astype(float) ** 2) / 4))]
-        terms += [((j,), float(-np.sum(offset * a[:, j]))) for j in range(n_qubits)]
-        terms += [
-            ((i, j), float(np.sum(a[:, i] * a[:, j]) / 2))
-            for i, j in combinations(range(n_qubits), 2)
-        ]
-        cost = _from_factors(n_qubits, terms)
+        cost = _market_split_cost(a, b)
         return Instance("market_split", cost, seed, {"A": a, "b": b})
     raise ValueError(f"no solvable instance in {_TRIES} draws; use fewer constraints")
 
