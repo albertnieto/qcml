@@ -119,6 +119,13 @@ def _blocked_broadcast_gram(X1, X2, kernel_func, block_size=100, **kernel_params
     qcml kernels reduce over the last axis, so ``k(X1[:, None, :], X2[None])``
     returns the whole ``(n1, n2)`` block in one call, on any backend.
     """
+    # A kernel for single vectors that indexes features (``x[0]``) picks rows of
+    # these blocks, and the shape is still right if there are as many rows in X2 as
+    # features. One more row, dropped again below, makes that shape wrong.
+    n2 = X2.shape[0]
+    pad = n2 == X2.shape[-1]
+    if pad:
+        X2 = X2[np.append(np.arange(n2), n2 - 1)]
     with allow_batches():
         rows = [
             kernel_func(
@@ -126,6 +133,17 @@ def _blocked_broadcast_gram(X1, X2, kernel_func, block_size=100, **kernel_params
             )
             for i in range(0, X1.shape[0], block_size)
         ]
+    if pad:
+        sizes = [
+            min(block_size, X1.shape[0] - i) for i in range(0, len(X1), block_size)
+        ]
+        for row, size in zip(rows, sizes, strict=True):
+            if tuple(row.shape) != (size, n2 + 1):
+                raise ValueError(
+                    "the kernel does not broadcast over the last axis; write it "
+                    "with jax.numpy, so that it can be applied to single vectors"
+                )
+        rows = [row[:, :n2] for row in rows]
     if all(isinstance(r, np.ndarray) for r in rows):
         return np.concatenate(rows, axis=0)
     if type(rows[0]).__module__.startswith("torch"):
@@ -135,26 +153,6 @@ def _blocked_broadcast_gram(X1, X2, kernel_func, block_size=100, **kernel_params
     import jax.numpy as jnp
 
     return jnp.concatenate(rows, axis=0)
-
-
-def _agrees_with_single_pairs(matrix, X1, X2, kernel_func, **kernel_params) -> bool:
-    """Whether a few entries of ``matrix`` equal the kernel of the single pair.
-
-    A kernel for single vectors that indexes features (``x[0]``) picks rows when
-    it gets blocks, and the result can still have the right shape.
-    """
-    n1, n2 = matrix.shape
-    if not n1 or not n2:
-        return True
-    for i, j in {(0, 0), (0, n2 - 1), (n1 - 1, 0), (n1 - 1, n2 - 1)}:
-        try:
-            single = kernel_func(X1[i], X2[j], **kernel_params)
-            single, entry = float(single), float(matrix[i, j])
-        except Exception:  # takes blocks only, or is traced by JAX
-            return True
-        if not np.isclose(single, entry, rtol=1e-4, atol=1e-6, equal_nan=True):
-            return False
-    return True
 
 
 def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
@@ -169,9 +167,8 @@ def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
        (``k(X1[:, None, :], X2[None, :, :])``). This works for every classical
        kernel in :mod:`qcml.kernels`, on the NumPy, JAX and PyTorch backends,
        and keeps the input's array type.
-    3. If broadcasting fails, gives the wrong shape, or a few entries differ
-       from the kernel of the single pair (a custom kernel written for single
-       vectors), the kernel is vectorised with :func:`jax.vmap` in
+    3. If broadcasting fails or gives the wrong shape (a custom kernel written
+       for single vectors), the kernel is vectorised with :func:`jax.vmap` in
        blocks of 100 x 100. The kernel must then be written with JAX.
 
     Args:
@@ -208,12 +205,7 @@ def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
         broadcast_error = None
         try:
             Gram_matrix = _blocked_broadcast_gram(A, B, kernel_func, **kernel_params)
-            if tuple(Gram_matrix.shape) != (
-                A.shape[0],
-                B.shape[0],
-            ) or not _agrees_with_single_pairs(
-                Gram_matrix, A, B, kernel_func, **kernel_params
-            ):
+            if tuple(Gram_matrix.shape) != (A.shape[0], B.shape[0]):
                 Gram_matrix = None
         except Exception as error:  # not a broadcasting kernel: fall back to vmap
             broadcast_error = error

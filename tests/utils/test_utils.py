@@ -236,3 +236,32 @@ def test_gram_matrix_of_a_single_vector_kernel_for_any_shape(shape):
     expected = np.exp(-((X[:, None, 0] - X[None, :, 0]) ** 2))
     K = np.asarray(compute_gram_matrix(X, X, first_feature_rbf))
     np.testing.assert_allclose(K, expected, atol=1e-6)
+
+
+def _first_feature_rbf(x, y):  # written for two single vectors
+    return jnp.exp(-((x[0] - y[0]) ** 2))
+
+
+def _first_feature_reference(X):
+    X = np.asarray(X)
+    return np.exp(-((X[:, None, 0] - X[None, :, 0]) ** 2))
+
+
+def test_gram_matrix_of_a_single_vector_kernel_on_sparse_data():
+    from qcml.utils.kernel import compute_gram_matrix
+
+    X = (np.random.default_rng(0).random((6, 6)) < 0.3).astype(float)
+    X[0] = X[-1] = 0
+    X[:, -1] = 0  # the corner entries of the wrong matrix are right
+    K = np.asarray(compute_gram_matrix(X, X, _first_feature_rbf))
+    np.testing.assert_allclose(K, _first_feature_reference(X), atol=1e-6)
+
+
+def test_gram_matrix_of_a_single_vector_kernel_inside_jit():
+    import jax
+
+    from qcml.utils.kernel import compute_gram_matrix
+
+    X = jnp.asarray(np.random.default_rng(1).uniform(-2, 2, (4, 4)))
+    K = jax.jit(lambda A: compute_gram_matrix(A, A, _first_feature_rbf))(X)
+    np.testing.assert_allclose(np.asarray(K), _first_feature_reference(X), atol=1e-6)
