@@ -75,6 +75,12 @@ def get_dataset(
             data = pd.read_csv(file_path, header=None)
         except Exception as error:
             raise ValueError(f"Cannot read {file_path}: {error}") from error
+        features = data.iloc[:, :-1]
+        if not all(pd.api.types.is_numeric_dtype(t) for t in features.dtypes):
+            raise ValueError(
+                f"Cannot read {file_path}: the features must be numbers, and the "
+                "file must have no header row."
+            )
         return data.iloc[:, :-1].values, data.iloc[:, -1].values
 
     def missing():
