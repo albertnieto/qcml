@@ -328,7 +328,14 @@ class GridSearch:
             for (cls, label), dataset in itertools.product(named, datasets):
                 all_results.append(
                     self._process_dataset(
-                        cls, label, dataset, X_train, y_train, X_val, y_val, return_best
+                        cls,
+                        dataset,
+                        X_train,
+                        y_train,
+                        X_val,
+                        y_val,
+                        return_best,
+                        label=label,
                     )
                 )
         else:
@@ -349,7 +356,6 @@ class GridSearch:
     def _process_dataset(
         self,
         cls,
-        classifier_name: str,
         dataset: dict[str, Any] | None,
         X_train,
         y_train,
@@ -358,7 +364,9 @@ class GridSearch:
         return_best: bool,
         X=None,
         y=None,
+        label: str | None = None,
     ):
+        classifier_name = label or _name(cls)
         if dataset:
             dataset_name = dataset["name"]
             dataset_params = dataset.get("parameters") or {}
