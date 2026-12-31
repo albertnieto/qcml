@@ -25,7 +25,9 @@ gives one state per data point.
 
 from __future__ import annotations
 
+import functools
 import itertools
+import operator
 
 import numpy as np
 
@@ -77,17 +79,13 @@ def iqp_circuit(x, repeats: int = 1, feature_map: str = "pennylane") -> Circuit:
     x = [_number(v) for v in x]
     n = len(x)
     havlicek = feature_map == "havlicek"
-    gates = []
-    for _ in range(repeats):
-        gates += [("h", (q,)) for q in range(n)]
-        gates += [("rz", (q,), -2 * x[q] if havlicek else x[q]) for q in range(n)]
-        for i in range(n):
-            for j in range(i + 1, n):
-                angle = (
-                    -2 * (np.pi - x[i]) * (np.pi - x[j]) if havlicek else x[i] * x[j]
-                )
-                gates.append(("rzz", (i, j), angle))
-    return Circuit(n, gates)
+    layer = [("h", (q,)) for q in range(n)]
+    layer += [("rz", (q,), -2 * x[q] if havlicek else x[q]) for q in range(n)]
+    for i in range(n):
+        for j in range(i + 1, n):
+            angle = -2 * (np.pi - x[i]) * (np.pi - x[j]) if havlicek else x[i] * x[j]
+            layer.append(("rzz", (i, j), angle))
+    return Circuit(n, layer * repeats)
 
 
 def pauli_circuit(x, terms: list, repeats: int = 2) -> Circuit:
@@ -100,18 +98,17 @@ def pauli_circuit(x, terms: list, repeats: int = 2) -> Circuit:
         repeats: How often the layer is applied.
     """
     x = np.asarray(x, dtype=float)
-    gates = []
-    for _ in range(repeats):
-        gates += [("h", (q,)) for q in range(len(x))]
-        for group, word in terms:
-            group = tuple(int(q) for q in group)
-            if len(group) == 1:
-                angle = x[group[0]]
-            else:
-                angle = np.prod(np.pi - x[list(group)], axis=0)
-            # pauli_rot is exp(-i angle P / 2), its first letter for group[0]
-            gates.append(("pauli_rot", group, 2 * _number(angle), word[::-1]))
-    return Circuit(len(x), gates)
+    layer = [("h", (q,)) for q in range(len(x))]
+    rest = np.pi - x
+    for group, word in terms:
+        group = tuple(int(q) for q in group)
+        if len(group) == 1:
+            angle = x[group[0]]
+        else:
+            angle = functools.reduce(operator.mul, (rest[q] for q in group))
+        # pauli_rot is exp(-i angle P / 2), its first letter for group[0]
+        layer.append(("pauli_rot", group, 2 * _number(angle), word[::-1]))
+    return Circuit(len(x), layer * repeats)
 
 
 def hardware_efficient_circuit(

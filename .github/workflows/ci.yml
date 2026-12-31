@@ -30,6 +30,8 @@ jobs:
         run: uvx ruff check --output-format=github .
       - name: Ruff (format)
         run: uvx ruff format --check .
+      - name: No stray files in the repository
+        run: python3 tools/check_layout.py
 
   rust:
     name: Rust (format and lint)

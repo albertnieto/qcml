@@ -27,3 +27,22 @@
 ::: qcml.bench.cost.CountingBackend
 ::: qcml.bench.grids.transformation_grid.get_kernel_transform
 ::: qcml.bench.select_kernels
+
+## Cross-architecture benchmark
+
+How to use it: [Cross-architecture benchmark](../guides/cross-architecture.md).
+
+::: qcml.bench.crossarch.run_suite
+::: qcml.bench.crossarch.compare_results
+::: qcml.bench.crossarch.load_results
+::: qcml.bench.crossarch.Comparison
+    options:
+      members: [ok, to_markdown, to_dict]
+::: qcml.bench.crossarch.Settings
+::: qcml.bench.crossarch.measure
+::: qcml.bench.crossarch.time_statistics
+::: qcml.bench.crossarch.select_cases
+::: qcml.bench.crossarch.Case
+::: qcml.bench.crossarch.Workload
+::: qcml.bench.machine.describe_machine
+::: qcml.bench.machine.thread_environment

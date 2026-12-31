@@ -1,0 +1,58 @@
+% Body-only Supplemental Material include.
+% In main.tex, place \input{supplemental_material_input} immediately after
+% the shared \bibliography{references} command.
+
+\ifdefined\SMStandaloneBuild
+\else
+  \clearpage
+  \onecolumngrid
+  \begin{center}
+    {\large\bfseries Supplemental Material}
+  \end{center}
+  \vspace{0.5em}
+\fi
+
+\setcounter{section}{0}
+\setcounter{subsection}{0}
+\setcounter{equation}{0}
+\setcounter{figure}{0}
+\setcounter{table}{0}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\makeatletter\renewcommand{\p@subsection}{}\makeatother
+\raggedbottom
+\renewcommand{\theequation}{S\arabic{equation}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+
+\renewcommand{\theHequation}{SM.\arabic{equation}}
+\renewcommand{\theHtable}{SM.\arabic{table}}
+
+One paragraph saying what this Supplemental Material contains and which main-text
+statements each section supports.
+
+\section*{Supplemental contents}
+\begingroup
+\setlength{\parindent}{0pt}
+\newcommand{\SMcontentsline}[2]{\noindent\hyperref[#1]{#2}\dotfill\pageref{#1}\par}
+\SMcontentsline{sm:sec-details}{S1\quad Detailed results}
+\endgroup
+
+\section{Detailed results}
+\label{sm:sec-details}
+
+Each section opens with what it shows and how it relates to the main text; tables
+and figures are introduced in the text, not stacked without explanation. Floats here
+use \texttt{[H]} (package \texttt{float}) so they stay where they are discussed.
+
+\begin{table}[H]
+\caption{Per-configuration values behind \cref{tab:example}.}
+\label{tab:sm-example}
+\begin{ruledtabular}
+\begin{tabular}{lcc}
+Configuration & Correct & $n$ \\
+\hline
+Baseline & \ExampleCorrect & \ExampleN \\
+\end{tabular}
+\end{ruledtabular}
+\end{table}

@@ -1,901 +1,1603 @@
 model,dataset,condition,noise,shots,seed,test_score
-IQP kernel,linearly_separable,exact,0.0,0,0,1.0
-Separable kernel,linearly_separable,exact,0.0,0,0,1.0
-Projected kernel,linearly_separable,exact,0.0,0,0,1.0
-IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,0,1.0
-Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,0,1.0
-Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,0,1.0
-IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,0,1.0
-Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,0,1.0
-Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,0,1.0
-IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,0,0.8666666666666667
-Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,0,1.0
-Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,0,1.0
-IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,0,1.0
-Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,0,1.0
-Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,0,1.0
-IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,0,1.0
+IQP kernel,linearly_separable,exact,0.0,0,0,0.98
+Separable kernel,linearly_separable,exact,0.0,0,0,0.98
+Projected kernel,linearly_separable,exact,0.0,0,0,0.98
+IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,0,0.94
+Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,0,0.98
+Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,0,0.98
+IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,0,0.96
+Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,0,0.98
+Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,0,0.98
+IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,0,0.96
+Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,0,0.98
+Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,0,0.98
+IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,0,0.96
+Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,0,0.98
+Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,0,0.98
+IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,0,0.96
 Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,0,1.0
-Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,0,1.0
-IQP kernel,linearly_separable,exact,0.0,0,1,0.8666666666666667
-Separable kernel,linearly_separable,exact,0.0,0,1,0.9333333333333333
-Projected kernel,linearly_separable,exact,0.0,0,1,0.8
-IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,1,0.8
-Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,1,0.8666666666666667
-Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,1,0.8666666666666667
-IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,1,0.8
-Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,1,0.8
-Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,1,0.9333333333333333
-IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,1,0.8
-Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,1,0.8
-Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,1,0.8666666666666667
-IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,1,0.8
-Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,1,0.8666666666666667
-Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,1,0.8666666666666667
-IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,1,0.8
-Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,1,0.8
-Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,1,0.8666666666666667
-IQP kernel,linearly_separable,exact,0.0,0,2,0.9333333333333333
-Separable kernel,linearly_separable,exact,0.0,0,2,0.9333333333333333
-Projected kernel,linearly_separable,exact,0.0,0,2,0.9333333333333333
-IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,2,0.8
-Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,2,0.9333333333333333
-Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,2,0.8
-IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,2,0.9333333333333333
-Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,2,0.9333333333333333
-Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,2,0.9333333333333333
-IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,2,0.9333333333333333
-Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,2,0.9333333333333333
-Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,2,1.0
-IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,2,0.9333333333333333
-Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,2,0.9333333333333333
-Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,2,0.9333333333333333
-IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,2,0.9333333333333333
-Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,2,1.0
-Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,2,0.9333333333333333
-IQP kernel,linearly_separable,exact,0.0,0,3,1.0
+Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,0,0.96
+IQP kernel,linearly_separable,exact,0.0,0,1,1.0
+Separable kernel,linearly_separable,exact,0.0,0,1,1.0
+Projected kernel,linearly_separable,exact,0.0,0,1,1.0
+IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,1,0.9
+Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,1,0.98
+Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,1,1.0
+IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,1,0.98
+Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,1,1.0
+Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,1,1.0
+IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,1,1.0
+Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,1,1.0
+Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,1,1.0
+IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,1,0.98
+Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,1,1.0
+Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,1,1.0
+IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,1,0.98
+Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,1,1.0
+Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,1,0.98
+IQP kernel,linearly_separable,exact,0.0,0,2,0.98
+Separable kernel,linearly_separable,exact,0.0,0,2,0.98
+Projected kernel,linearly_separable,exact,0.0,0,2,0.98
+IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,2,0.94
+Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,2,0.96
+Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,2,0.94
+IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,2,0.96
+Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,2,0.98
+Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,2,0.98
+IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,2,0.98
+Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,2,0.98
+Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,2,0.98
+IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,2,0.98
+Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,2,0.98
+Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,2,0.98
+IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,2,0.98
+Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,2,0.98
+Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,2,0.98
+IQP kernel,linearly_separable,exact,0.0,0,3,0.98
 Separable kernel,linearly_separable,exact,0.0,0,3,1.0
 Projected kernel,linearly_separable,exact,0.0,0,3,1.0
-IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,3,0.8666666666666667
-Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,3,1.0
-Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,3,1.0
-IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,3,1.0
-Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,3,1.0
+IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,3,0.92
+Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,3,0.98
+Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,3,0.94
+IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,3,0.96
+Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,3,0.98
 Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,3,1.0
-IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,3,1.0
+IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,3,0.96
 Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,3,1.0
 Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,3,1.0
-IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,3,1.0
-Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,3,1.0
-Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,3,1.0
-IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,3,1.0
-Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,3,1.0
+IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,3,0.98
+Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,3,0.98
+Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,3,0.98
+IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,3,0.96
+Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,3,0.96
 Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,3,1.0
-IQP kernel,linearly_separable,exact,0.0,0,4,0.8
-Separable kernel,linearly_separable,exact,0.0,0,4,0.9333333333333333
-Projected kernel,linearly_separable,exact,0.0,0,4,0.9333333333333333
-IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,4,0.6666666666666666
-Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,4,0.9333333333333333
-Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,4,0.9333333333333333
-IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,4,0.7333333333333333
+IQP kernel,linearly_separable,exact,0.0,0,4,1.0
+Separable kernel,linearly_separable,exact,0.0,0,4,1.0
+Projected kernel,linearly_separable,exact,0.0,0,4,0.96
+IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,4,0.96
+Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,4,1.0
+Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,4,0.96
+IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,4,0.96
 Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,4,1.0
-Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,4,0.9333333333333333
-IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,4,0.8
-Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,4,1.0
-Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,4,0.9333333333333333
-IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,4,0.8
+Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,4,0.98
+IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,4,0.96
+Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,4,0.98
+Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,4,0.98
+IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,4,1.0
 Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,4,1.0
-Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,4,0.9333333333333333
-IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,4,0.8
+Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,4,0.98
+IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,4,0.98
 Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,4,1.0
-Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,4,0.9333333333333333
-IQP kernel,linearly_separable,exact,0.0,0,5,0.9333333333333333
-Separable kernel,linearly_separable,exact,0.0,0,5,0.9333333333333333
-Projected kernel,linearly_separable,exact,0.0,0,5,1.0
-IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,5,0.9333333333333333
-Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,5,0.8666666666666667
-Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,5,0.9333333333333333
-IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,5,0.8666666666666667
-Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,5,0.9333333333333333
-Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,5,1.0
-IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,5,0.8666666666666667
-Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,5,0.9333333333333333
-Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,5,1.0
-IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,5,0.8666666666666667
-Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,5,0.9333333333333333
+Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,4,0.94
+IQP kernel,linearly_separable,exact,0.0,0,5,0.98
+Separable kernel,linearly_separable,exact,0.0,0,5,0.98
+Projected kernel,linearly_separable,exact,0.0,0,5,0.98
+IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,5,0.88
+Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,5,0.9
+Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,5,0.98
+IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,5,0.94
+Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,5,0.98
+Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,5,0.98
+IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,5,0.96
+Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,5,1.0
+Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,5,0.98
+IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,5,0.94
+Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,5,1.0
 Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,5,1.0
-IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,5,0.9333333333333333
-Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,5,1.0
-Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,5,1.0
-IQP kernel,linearly_separable,exact,0.0,0,6,1.0
+IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,5,0.92
+Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,5,0.98
+Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,5,0.96
+IQP kernel,linearly_separable,exact,0.0,0,6,0.96
 Separable kernel,linearly_separable,exact,0.0,0,6,1.0
-Projected kernel,linearly_separable,exact,0.0,0,6,0.9333333333333333
-IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,6,0.9333333333333333
-Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,6,0.9333333333333333
-Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,6,0.8666666666666667
-IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,6,1.0
-Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,6,1.0
-Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,6,0.9333333333333333
-IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,6,1.0
-Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,6,1.0
-Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,6,0.9333333333333333
-IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,6,0.9333333333333333
-Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,6,1.0
-Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,6,0.9333333333333333
-IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,6,0.9333333333333333
-Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,6,1.0
-Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,6,0.8666666666666667
+Projected kernel,linearly_separable,exact,0.0,0,6,0.96
+IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,6,0.92
+Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,6,0.96
+Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,6,0.94
+IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,6,0.96
+Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,6,0.94
+Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,6,0.96
+IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,6,0.96
+Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,6,0.94
+Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,6,1.0
+IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,6,0.94
+Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,6,0.94
+Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,6,1.0
+IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,6,0.96
+Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,6,0.96
+Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,6,0.98
 IQP kernel,linearly_separable,exact,0.0,0,7,1.0
 Separable kernel,linearly_separable,exact,0.0,0,7,1.0
 Projected kernel,linearly_separable,exact,0.0,0,7,1.0
-IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,7,0.8666666666666667
-Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,7,0.9333333333333333
-Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,7,0.8666666666666667
-IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,7,0.9333333333333333
-Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,7,0.9333333333333333
+IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,7,0.88
+Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,7,0.92
+Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,7,1.0
+IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,7,0.96
+Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,7,1.0
 Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,7,1.0
-IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,7,0.9333333333333333
-Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,7,0.9333333333333333
+IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,7,0.96
+Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,7,1.0
 Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,7,1.0
-IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,7,1.0
+IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,7,0.9
 Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,7,1.0
 Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,7,1.0
-IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,7,0.9333333333333333
-Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,7,0.9333333333333333
-Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,7,1.0
-IQP kernel,linearly_separable,exact,0.0,0,8,0.9333333333333333
-Separable kernel,linearly_separable,exact,0.0,0,8,0.9333333333333333
-Projected kernel,linearly_separable,exact,0.0,0,8,0.8666666666666667
-IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,8,0.8666666666666667
-Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,8,0.8
-Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,8,0.8
-IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,8,0.9333333333333333
-Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,8,0.9333333333333333
-Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,8,0.8666666666666667
-IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,8,0.9333333333333333
-Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,8,0.9333333333333333
-Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,8,0.8666666666666667
-IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,8,0.9333333333333333
-Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,8,0.9333333333333333
+IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,7,0.96
+Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,7,0.96
+Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,7,0.98
+IQP kernel,linearly_separable,exact,0.0,0,8,1.0
+Separable kernel,linearly_separable,exact,0.0,0,8,1.0
+Projected kernel,linearly_separable,exact,0.0,0,8,1.0
+IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,8,0.94
+Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,8,0.94
+Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,8,0.96
+IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,8,1.0
+Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,8,1.0
+Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,8,1.0
+IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,8,0.98
+Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,8,1.0
+Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,8,1.0
+IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,8,1.0
+Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,8,1.0
 Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,8,1.0
 IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,8,1.0
-Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,8,0.9333333333333333
-Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,8,0.9333333333333333
+Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,8,1.0
+Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,8,1.0
 IQP kernel,linearly_separable,exact,0.0,0,9,1.0
 Separable kernel,linearly_separable,exact,0.0,0,9,1.0
 Projected kernel,linearly_separable,exact,0.0,0,9,1.0
-IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,9,0.8666666666666667
-Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,9,1.0
-Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,9,1.0
-IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,9,1.0
-Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,9,0.9333333333333333
+IQP kernel,linearly_separable,"p=0, 100 shots",0.0,100,9,0.92
+Separable kernel,linearly_separable,"p=0, 100 shots",0.0,100,9,0.98
+Projected kernel,linearly_separable,"p=0, 100 shots",0.0,100,9,0.98
+IQP kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,9,0.9
+Separable kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,9,0.96
 Projected kernel,linearly_separable,"p=0, 1000 shots",0.0,1000,9,1.0
-IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,9,1.0
-Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,9,0.9333333333333333
+IQP kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,9,0.96
+Separable kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,9,0.96
 Projected kernel,linearly_separable,"p=0.001, 1000 shots",0.001,1000,9,1.0
-IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,9,1.0
-Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,9,0.9333333333333333
+IQP kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,9,0.94
+Separable kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,9,0.98
 Projected kernel,linearly_separable,"p=0.005, 1000 shots",0.005,1000,9,1.0
-IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,9,1.0
-Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,9,1.0
+IQP kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,9,0.96
+Separable kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,9,0.98
 Projected kernel,linearly_separable,"p=0.02, 1000 shots",0.02,1000,9,1.0
-IQP kernel,moons,exact,0.0,0,0,0.9333333333333333
-Separable kernel,moons,exact,0.0,0,0,0.8
+IQP kernel,moons,exact,0.0,0,0,0.98
+Separable kernel,moons,exact,0.0,0,0,0.84
 Projected kernel,moons,exact,0.0,0,0,1.0
-IQP kernel,moons,"p=0, 100 shots",0.0,100,0,0.8
-Separable kernel,moons,"p=0, 100 shots",0.0,100,0,0.8
-Projected kernel,moons,"p=0, 100 shots",0.0,100,0,0.9333333333333333
-IQP kernel,moons,"p=0, 1000 shots",0.0,1000,0,0.9333333333333333
-Separable kernel,moons,"p=0, 1000 shots",0.0,1000,0,0.7333333333333333
+IQP kernel,moons,"p=0, 100 shots",0.0,100,0,0.9
+Separable kernel,moons,"p=0, 100 shots",0.0,100,0,0.88
+Projected kernel,moons,"p=0, 100 shots",0.0,100,0,1.0
+IQP kernel,moons,"p=0, 1000 shots",0.0,1000,0,0.96
+Separable kernel,moons,"p=0, 1000 shots",0.0,1000,0,0.86
 Projected kernel,moons,"p=0, 1000 shots",0.0,1000,0,1.0
-IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,0,0.9333333333333333
-Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,0,0.8
+IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,0,0.96
+Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,0,0.84
 Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,0,1.0
-IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,0,0.9333333333333333
-Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,0,0.7333333333333333
+IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,0,0.98
+Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,0,0.86
 Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,0,1.0
-IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,0,0.8666666666666667
-Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,0,0.7333333333333333
+IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,0,0.96
+Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,0,0.86
 Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,0,1.0
 IQP kernel,moons,exact,0.0,0,1,1.0
-Separable kernel,moons,exact,0.0,0,1,1.0
+Separable kernel,moons,exact,0.0,0,1,0.9
 Projected kernel,moons,exact,0.0,0,1,1.0
-IQP kernel,moons,"p=0, 100 shots",0.0,100,1,0.9333333333333333
-Separable kernel,moons,"p=0, 100 shots",0.0,100,1,0.8666666666666667
-Projected kernel,moons,"p=0, 100 shots",0.0,100,1,1.0
-IQP kernel,moons,"p=0, 1000 shots",0.0,1000,1,1.0
-Separable kernel,moons,"p=0, 1000 shots",0.0,1000,1,0.9333333333333333
+IQP kernel,moons,"p=0, 100 shots",0.0,100,1,0.94
+Separable kernel,moons,"p=0, 100 shots",0.0,100,1,0.84
+Projected kernel,moons,"p=0, 100 shots",0.0,100,1,0.96
+IQP kernel,moons,"p=0, 1000 shots",0.0,1000,1,0.98
+Separable kernel,moons,"p=0, 1000 shots",0.0,1000,1,0.86
 Projected kernel,moons,"p=0, 1000 shots",0.0,1000,1,1.0
 IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,1,1.0
-Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,1,0.9333333333333333
+Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,1,0.86
 Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,1,1.0
-IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,1,1.0
-Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,1,0.9333333333333333
+IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,1,0.98
+Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,1,0.88
 Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,1,1.0
-IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,1,0.9333333333333333
-Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,1,0.9333333333333333
-Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,1,1.0
-IQP kernel,moons,exact,0.0,0,2,1.0
-Separable kernel,moons,exact,0.0,0,2,0.8666666666666667
-Projected kernel,moons,exact,0.0,0,2,1.0
-IQP kernel,moons,"p=0, 100 shots",0.0,100,2,0.8666666666666667
-Separable kernel,moons,"p=0, 100 shots",0.0,100,2,0.8
-Projected kernel,moons,"p=0, 100 shots",0.0,100,2,0.9333333333333333
-IQP kernel,moons,"p=0, 1000 shots",0.0,1000,2,1.0
-Separable kernel,moons,"p=0, 1000 shots",0.0,1000,2,0.8
-Projected kernel,moons,"p=0, 1000 shots",0.0,1000,2,1.0
+IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,1,0.98
+Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,1,0.94
+Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,1,0.98
+IQP kernel,moons,exact,0.0,0,2,0.98
+Separable kernel,moons,exact,0.0,0,2,0.9
+Projected kernel,moons,exact,0.0,0,2,0.98
+IQP kernel,moons,"p=0, 100 shots",0.0,100,2,0.94
+Separable kernel,moons,"p=0, 100 shots",0.0,100,2,0.78
+Projected kernel,moons,"p=0, 100 shots",0.0,100,2,1.0
+IQP kernel,moons,"p=0, 1000 shots",0.0,1000,2,0.94
+Separable kernel,moons,"p=0, 1000 shots",0.0,1000,2,0.84
+Projected kernel,moons,"p=0, 1000 shots",0.0,1000,2,0.98
 IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,2,1.0
-Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,2,0.8
-Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,2,1.0
-IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,2,1.0
-Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,2,0.8666666666666667
-Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,2,1.0
-IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,2,1.0
-Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,2,0.6666666666666666
-Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,2,1.0
-IQP kernel,moons,exact,0.0,0,3,0.9333333333333333
-Separable kernel,moons,exact,0.0,0,3,0.9333333333333333
-Projected kernel,moons,exact,0.0,0,3,1.0
-IQP kernel,moons,"p=0, 100 shots",0.0,100,3,0.8
-Separable kernel,moons,"p=0, 100 shots",0.0,100,3,0.8
-Projected kernel,moons,"p=0, 100 shots",0.0,100,3,1.0
-IQP kernel,moons,"p=0, 1000 shots",0.0,1000,3,0.9333333333333333
-Separable kernel,moons,"p=0, 1000 shots",0.0,1000,3,0.9333333333333333
-Projected kernel,moons,"p=0, 1000 shots",0.0,1000,3,1.0
-IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,3,0.9333333333333333
-Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,3,0.9333333333333333
-Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,3,1.0
-IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,3,0.9333333333333333
-Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,3,1.0
-Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,3,1.0
-IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,3,0.9333333333333333
-Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,3,0.8666666666666667
-Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,3,1.0
-IQP kernel,moons,exact,0.0,0,4,0.9333333333333333
-Separable kernel,moons,exact,0.0,0,4,0.7333333333333333
-Projected kernel,moons,exact,0.0,0,4,0.9333333333333333
-IQP kernel,moons,"p=0, 100 shots",0.0,100,4,0.9333333333333333
-Separable kernel,moons,"p=0, 100 shots",0.0,100,4,0.8
-Projected kernel,moons,"p=0, 100 shots",0.0,100,4,0.9333333333333333
-IQP kernel,moons,"p=0, 1000 shots",0.0,1000,4,0.9333333333333333
-Separable kernel,moons,"p=0, 1000 shots",0.0,1000,4,0.7333333333333333
-Projected kernel,moons,"p=0, 1000 shots",0.0,1000,4,0.9333333333333333
-IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,4,1.0
-Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,4,0.7333333333333333
-Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,4,0.9333333333333333
-IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,4,0.8666666666666667
-Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,4,0.7333333333333333
+Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,2,0.84
+Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,2,0.98
+IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,2,0.96
+Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,2,0.86
+Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,2,0.98
+IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,2,0.96
+Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,2,0.82
+Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,2,0.98
+IQP kernel,moons,exact,0.0,0,3,1.0
+Separable kernel,moons,exact,0.0,0,3,0.9
+Projected kernel,moons,exact,0.0,0,3,0.98
+IQP kernel,moons,"p=0, 100 shots",0.0,100,3,0.9
+Separable kernel,moons,"p=0, 100 shots",0.0,100,3,0.84
+Projected kernel,moons,"p=0, 100 shots",0.0,100,3,0.96
+IQP kernel,moons,"p=0, 1000 shots",0.0,1000,3,0.98
+Separable kernel,moons,"p=0, 1000 shots",0.0,1000,3,0.86
+Projected kernel,moons,"p=0, 1000 shots",0.0,1000,3,0.98
+IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,3,0.96
+Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,3,0.86
+Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,3,0.98
+IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,3,0.98
+Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,3,0.84
+Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,3,0.98
+IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,3,0.96
+Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,3,0.86
+Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,3,0.94
+IQP kernel,moons,exact,0.0,0,4,1.0
+Separable kernel,moons,exact,0.0,0,4,0.92
+Projected kernel,moons,exact,0.0,0,4,1.0
+IQP kernel,moons,"p=0, 100 shots",0.0,100,4,0.98
+Separable kernel,moons,"p=0, 100 shots",0.0,100,4,0.82
+Projected kernel,moons,"p=0, 100 shots",0.0,100,4,0.98
+IQP kernel,moons,"p=0, 1000 shots",0.0,1000,4,1.0
+Separable kernel,moons,"p=0, 1000 shots",0.0,1000,4,0.92
+Projected kernel,moons,"p=0, 1000 shots",0.0,1000,4,1.0
+IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,4,0.98
+Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,4,0.94
+Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,4,1.0
+IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,4,0.96
+Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,4,0.92
 Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,4,1.0
-IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,4,0.9333333333333333
-Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,4,0.7333333333333333
+IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,4,0.98
+Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,4,0.9
 Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,4,1.0
-IQP kernel,moons,exact,0.0,0,5,0.9333333333333333
-Separable kernel,moons,exact,0.0,0,5,0.8666666666666667
-Projected kernel,moons,exact,0.0,0,5,1.0
-IQP kernel,moons,"p=0, 100 shots",0.0,100,5,0.9333333333333333
-Separable kernel,moons,"p=0, 100 shots",0.0,100,5,0.8666666666666667
-Projected kernel,moons,"p=0, 100 shots",0.0,100,5,1.0
-IQP kernel,moons,"p=0, 1000 shots",0.0,1000,5,0.9333333333333333
-Separable kernel,moons,"p=0, 1000 shots",0.0,1000,5,0.8666666666666667
-Projected kernel,moons,"p=0, 1000 shots",0.0,1000,5,1.0
-IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,5,0.9333333333333333
-Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,5,0.8666666666666667
-Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,5,1.0
-IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,5,0.9333333333333333
-Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,5,0.8666666666666667
-Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,5,1.0
-IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,5,1.0
-Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,5,0.8666666666666667
-Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,5,1.0
+IQP kernel,moons,exact,0.0,0,5,0.94
+Separable kernel,moons,exact,0.0,0,5,0.82
+Projected kernel,moons,exact,0.0,0,5,0.96
+IQP kernel,moons,"p=0, 100 shots",0.0,100,5,0.9
+Separable kernel,moons,"p=0, 100 shots",0.0,100,5,0.88
+Projected kernel,moons,"p=0, 100 shots",0.0,100,5,0.94
+IQP kernel,moons,"p=0, 1000 shots",0.0,1000,5,0.92
+Separable kernel,moons,"p=0, 1000 shots",0.0,1000,5,0.84
+Projected kernel,moons,"p=0, 1000 shots",0.0,1000,5,0.98
+IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,5,0.92
+Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,5,0.82
+Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,5,0.98
+IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,5,0.88
+Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,5,0.86
+Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,5,0.98
+IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,5,0.88
+Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,5,0.82
+Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,5,0.96
 IQP kernel,moons,exact,0.0,0,6,1.0
-Separable kernel,moons,exact,0.0,0,6,0.6666666666666666
+Separable kernel,moons,exact,0.0,0,6,0.88
 Projected kernel,moons,exact,0.0,0,6,1.0
-IQP kernel,moons,"p=0, 100 shots",0.0,100,6,0.7333333333333333
-Separable kernel,moons,"p=0, 100 shots",0.0,100,6,0.7333333333333333
-Projected kernel,moons,"p=0, 100 shots",0.0,100,6,1.0
-IQP kernel,moons,"p=0, 1000 shots",0.0,1000,6,0.8666666666666667
-Separable kernel,moons,"p=0, 1000 shots",0.0,1000,6,0.6666666666666666
+IQP kernel,moons,"p=0, 100 shots",0.0,100,6,0.84
+Separable kernel,moons,"p=0, 100 shots",0.0,100,6,0.78
+Projected kernel,moons,"p=0, 100 shots",0.0,100,6,0.98
+IQP kernel,moons,"p=0, 1000 shots",0.0,1000,6,0.98
+Separable kernel,moons,"p=0, 1000 shots",0.0,1000,6,0.92
 Projected kernel,moons,"p=0, 1000 shots",0.0,1000,6,1.0
-IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,6,0.8666666666666667
-Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,6,0.7333333333333333
-Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,6,1.0
-IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,6,1.0
-Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,6,0.6666666666666666
-Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,6,1.0
-IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,6,0.9333333333333333
-Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,6,0.8
+IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,6,0.98
+Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,6,0.88
+Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,6,0.98
+IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,6,0.98
+Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,6,0.88
+Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,6,0.98
+IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,6,0.98
+Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,6,0.9
 Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,6,1.0
-IQP kernel,moons,exact,0.0,0,7,0.8
-Separable kernel,moons,exact,0.0,0,7,0.8
-Projected kernel,moons,exact,0.0,0,7,0.9333333333333333
-IQP kernel,moons,"p=0, 100 shots",0.0,100,7,0.8666666666666667
-Separable kernel,moons,"p=0, 100 shots",0.0,100,7,0.8666666666666667
-Projected kernel,moons,"p=0, 100 shots",0.0,100,7,1.0
-IQP kernel,moons,"p=0, 1000 shots",0.0,1000,7,0.9333333333333333
-Separable kernel,moons,"p=0, 1000 shots",0.0,1000,7,0.8
-Projected kernel,moons,"p=0, 1000 shots",0.0,1000,7,0.9333333333333333
-IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,7,0.9333333333333333
-Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,7,0.8
-Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,7,0.9333333333333333
-IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,7,0.8666666666666667
-Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,7,0.8
-Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,7,0.9333333333333333
-IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,7,0.8
-Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,7,0.8
-Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,7,0.9333333333333333
-IQP kernel,moons,exact,0.0,0,8,0.9333333333333333
-Separable kernel,moons,exact,0.0,0,8,0.7333333333333333
-Projected kernel,moons,exact,0.0,0,8,0.9333333333333333
-IQP kernel,moons,"p=0, 100 shots",0.0,100,8,0.8
-Separable kernel,moons,"p=0, 100 shots",0.0,100,8,0.6666666666666666
-Projected kernel,moons,"p=0, 100 shots",0.0,100,8,0.8666666666666667
-IQP kernel,moons,"p=0, 1000 shots",0.0,1000,8,1.0
-Separable kernel,moons,"p=0, 1000 shots",0.0,1000,8,0.8
-Projected kernel,moons,"p=0, 1000 shots",0.0,1000,8,0.9333333333333333
-IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,8,1.0
-Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,8,0.8
-Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,8,0.9333333333333333
-IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,8,1.0
-Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,8,0.8
-Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,8,0.9333333333333333
-IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,8,0.8666666666666667
-Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,8,0.7333333333333333
-Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,8,0.9333333333333333
-IQP kernel,moons,exact,0.0,0,9,0.8666666666666667
-Separable kernel,moons,exact,0.0,0,9,0.8666666666666667
-Projected kernel,moons,exact,0.0,0,9,0.9333333333333333
-IQP kernel,moons,"p=0, 100 shots",0.0,100,9,0.8666666666666667
-Separable kernel,moons,"p=0, 100 shots",0.0,100,9,0.8
-Projected kernel,moons,"p=0, 100 shots",0.0,100,9,0.9333333333333333
-IQP kernel,moons,"p=0, 1000 shots",0.0,1000,9,0.8666666666666667
-Separable kernel,moons,"p=0, 1000 shots",0.0,1000,9,0.8
-Projected kernel,moons,"p=0, 1000 shots",0.0,1000,9,0.9333333333333333
-IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,9,0.8666666666666667
-Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,9,0.8
-Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,9,0.9333333333333333
-IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,9,0.8666666666666667
-Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,9,0.8
-Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,9,0.9333333333333333
-IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,9,0.8666666666666667
-Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,9,0.8666666666666667
-Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,9,0.9333333333333333
-IQP kernel,xor,exact,0.0,0,0,0.8
-Separable kernel,xor,exact,0.0,0,0,0.8
-Projected kernel,xor,exact,0.0,0,0,0.7333333333333333
-IQP kernel,xor,"p=0, 100 shots",0.0,100,0,0.7333333333333333
-Separable kernel,xor,"p=0, 100 shots",0.0,100,0,0.8
-Projected kernel,xor,"p=0, 100 shots",0.0,100,0,0.7333333333333333
-IQP kernel,xor,"p=0, 1000 shots",0.0,1000,0,0.8
-Separable kernel,xor,"p=0, 1000 shots",0.0,1000,0,0.6666666666666666
-Projected kernel,xor,"p=0, 1000 shots",0.0,1000,0,0.7333333333333333
-IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,0,0.7333333333333333
-Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,0,0.7333333333333333
-Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,0,0.7333333333333333
-IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,0,0.8
-Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,0,0.6666666666666666
-Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,0,0.8
-IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,0,0.5333333333333333
-Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,0,0.7333333333333333
-Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,0,0.8
-IQP kernel,xor,exact,0.0,0,1,0.9333333333333333
-Separable kernel,xor,exact,0.0,0,1,0.8666666666666667
-Projected kernel,xor,exact,0.0,0,1,0.9333333333333333
-IQP kernel,xor,"p=0, 100 shots",0.0,100,1,0.7333333333333333
-Separable kernel,xor,"p=0, 100 shots",0.0,100,1,0.8
-Projected kernel,xor,"p=0, 100 shots",0.0,100,1,1.0
-IQP kernel,xor,"p=0, 1000 shots",0.0,1000,1,0.7333333333333333
-Separable kernel,xor,"p=0, 1000 shots",0.0,1000,1,0.8
-Projected kernel,xor,"p=0, 1000 shots",0.0,1000,1,0.8666666666666667
-IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,1,0.8
-Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,1,1.0
-Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,1,0.8666666666666667
-IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,1,0.9333333333333333
-Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,1,1.0
-Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,1,0.9333333333333333
-IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,1,0.8666666666666667
-Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,1,0.9333333333333333
-Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,1,0.9333333333333333
-IQP kernel,xor,exact,0.0,0,2,0.9333333333333333
-Separable kernel,xor,exact,0.0,0,2,0.9333333333333333
-Projected kernel,xor,exact,0.0,0,2,0.8
-IQP kernel,xor,"p=0, 100 shots",0.0,100,2,0.5333333333333333
-Separable kernel,xor,"p=0, 100 shots",0.0,100,2,0.7333333333333333
-Projected kernel,xor,"p=0, 100 shots",0.0,100,2,0.6
-IQP kernel,xor,"p=0, 1000 shots",0.0,1000,2,0.8
-Separable kernel,xor,"p=0, 1000 shots",0.0,1000,2,0.7333333333333333
-Projected kernel,xor,"p=0, 1000 shots",0.0,1000,2,0.8666666666666667
-IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,2,0.9333333333333333
-Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,2,0.8
-Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,2,0.8666666666666667
-IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,2,0.6
-Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,2,0.7333333333333333
-Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,2,0.8666666666666667
-IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,2,1.0
-Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,2,0.9333333333333333
-Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,2,0.9333333333333333
-IQP kernel,xor,exact,0.0,0,3,0.8
-Separable kernel,xor,exact,0.0,0,3,0.7333333333333333
-Projected kernel,xor,exact,0.0,0,3,0.6666666666666666
-IQP kernel,xor,"p=0, 100 shots",0.0,100,3,0.7333333333333333
-Separable kernel,xor,"p=0, 100 shots",0.0,100,3,0.6666666666666666
-Projected kernel,xor,"p=0, 100 shots",0.0,100,3,0.6666666666666666
-IQP kernel,xor,"p=0, 1000 shots",0.0,1000,3,0.7333333333333333
-Separable kernel,xor,"p=0, 1000 shots",0.0,1000,3,0.8666666666666667
-Projected kernel,xor,"p=0, 1000 shots",0.0,1000,3,0.5333333333333333
-IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,3,0.8666666666666667
-Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,3,0.8666666666666667
-Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,3,0.6
-IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,3,0.8
+IQP kernel,moons,exact,0.0,0,7,1.0
+Separable kernel,moons,exact,0.0,0,7,0.92
+Projected kernel,moons,exact,0.0,0,7,1.0
+IQP kernel,moons,"p=0, 100 shots",0.0,100,7,0.94
+Separable kernel,moons,"p=0, 100 shots",0.0,100,7,0.82
+Projected kernel,moons,"p=0, 100 shots",0.0,100,7,0.94
+IQP kernel,moons,"p=0, 1000 shots",0.0,1000,7,0.98
+Separable kernel,moons,"p=0, 1000 shots",0.0,1000,7,0.88
+Projected kernel,moons,"p=0, 1000 shots",0.0,1000,7,1.0
+IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,7,1.0
+Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,7,0.9
+Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,7,1.0
+IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,7,0.98
+Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,7,0.9
+Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,7,1.0
+IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,7,0.98
+Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,7,0.88
+Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,7,0.98
+IQP kernel,moons,exact,0.0,0,8,1.0
+Separable kernel,moons,exact,0.0,0,8,0.84
+Projected kernel,moons,exact,0.0,0,8,1.0
+IQP kernel,moons,"p=0, 100 shots",0.0,100,8,0.92
+Separable kernel,moons,"p=0, 100 shots",0.0,100,8,0.78
+Projected kernel,moons,"p=0, 100 shots",0.0,100,8,0.98
+IQP kernel,moons,"p=0, 1000 shots",0.0,1000,8,0.98
+Separable kernel,moons,"p=0, 1000 shots",0.0,1000,8,0.88
+Projected kernel,moons,"p=0, 1000 shots",0.0,1000,8,1.0
+IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,8,0.98
+Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,8,0.84
+Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,8,1.0
+IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,8,0.98
+Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,8,0.84
+Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,8,1.0
+IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,8,0.92
+Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,8,0.82
+Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,8,0.98
+IQP kernel,moons,exact,0.0,0,9,1.0
+Separable kernel,moons,exact,0.0,0,9,0.94
+Projected kernel,moons,exact,0.0,0,9,1.0
+IQP kernel,moons,"p=0, 100 shots",0.0,100,9,0.92
+Separable kernel,moons,"p=0, 100 shots",0.0,100,9,0.94
+Projected kernel,moons,"p=0, 100 shots",0.0,100,9,1.0
+IQP kernel,moons,"p=0, 1000 shots",0.0,1000,9,0.96
+Separable kernel,moons,"p=0, 1000 shots",0.0,1000,9,0.96
+Projected kernel,moons,"p=0, 1000 shots",0.0,1000,9,0.98
+IQP kernel,moons,"p=0.001, 1000 shots",0.001,1000,9,0.94
+Separable kernel,moons,"p=0.001, 1000 shots",0.001,1000,9,0.88
+Projected kernel,moons,"p=0.001, 1000 shots",0.001,1000,9,0.98
+IQP kernel,moons,"p=0.005, 1000 shots",0.005,1000,9,0.96
+Separable kernel,moons,"p=0.005, 1000 shots",0.005,1000,9,0.9
+Projected kernel,moons,"p=0.005, 1000 shots",0.005,1000,9,1.0
+IQP kernel,moons,"p=0.02, 1000 shots",0.02,1000,9,0.96
+Separable kernel,moons,"p=0.02, 1000 shots",0.02,1000,9,0.9
+Projected kernel,moons,"p=0.02, 1000 shots",0.02,1000,9,1.0
+IQP kernel,circles,exact,0.0,0,0,1.0
+Separable kernel,circles,exact,0.0,0,0,1.0
+Projected kernel,circles,exact,0.0,0,0,1.0
+IQP kernel,circles,"p=0, 100 shots",0.0,100,0,0.98
+Separable kernel,circles,"p=0, 100 shots",0.0,100,0,0.98
+Projected kernel,circles,"p=0, 100 shots",0.0,100,0,1.0
+IQP kernel,circles,"p=0, 1000 shots",0.0,1000,0,1.0
+Separable kernel,circles,"p=0, 1000 shots",0.0,1000,0,1.0
+Projected kernel,circles,"p=0, 1000 shots",0.0,1000,0,1.0
+IQP kernel,circles,"p=0.001, 1000 shots",0.001,1000,0,1.0
+Separable kernel,circles,"p=0.001, 1000 shots",0.001,1000,0,1.0
+Projected kernel,circles,"p=0.001, 1000 shots",0.001,1000,0,1.0
+IQP kernel,circles,"p=0.005, 1000 shots",0.005,1000,0,1.0
+Separable kernel,circles,"p=0.005, 1000 shots",0.005,1000,0,1.0
+Projected kernel,circles,"p=0.005, 1000 shots",0.005,1000,0,1.0
+IQP kernel,circles,"p=0.02, 1000 shots",0.02,1000,0,1.0
+Separable kernel,circles,"p=0.02, 1000 shots",0.02,1000,0,1.0
+Projected kernel,circles,"p=0.02, 1000 shots",0.02,1000,0,1.0
+IQP kernel,circles,exact,0.0,0,1,1.0
+Separable kernel,circles,exact,0.0,0,1,1.0
+Projected kernel,circles,exact,0.0,0,1,1.0
+IQP kernel,circles,"p=0, 100 shots",0.0,100,1,1.0
+Separable kernel,circles,"p=0, 100 shots",0.0,100,1,0.94
+Projected kernel,circles,"p=0, 100 shots",0.0,100,1,1.0
+IQP kernel,circles,"p=0, 1000 shots",0.0,1000,1,1.0
+Separable kernel,circles,"p=0, 1000 shots",0.0,1000,1,1.0
+Projected kernel,circles,"p=0, 1000 shots",0.0,1000,1,1.0
+IQP kernel,circles,"p=0.001, 1000 shots",0.001,1000,1,1.0
+Separable kernel,circles,"p=0.001, 1000 shots",0.001,1000,1,1.0
+Projected kernel,circles,"p=0.001, 1000 shots",0.001,1000,1,1.0
+IQP kernel,circles,"p=0.005, 1000 shots",0.005,1000,1,1.0
+Separable kernel,circles,"p=0.005, 1000 shots",0.005,1000,1,1.0
+Projected kernel,circles,"p=0.005, 1000 shots",0.005,1000,1,1.0
+IQP kernel,circles,"p=0.02, 1000 shots",0.02,1000,1,1.0
+Separable kernel,circles,"p=0.02, 1000 shots",0.02,1000,1,1.0
+Projected kernel,circles,"p=0.02, 1000 shots",0.02,1000,1,1.0
+IQP kernel,circles,exact,0.0,0,2,1.0
+Separable kernel,circles,exact,0.0,0,2,1.0
+Projected kernel,circles,exact,0.0,0,2,1.0
+IQP kernel,circles,"p=0, 100 shots",0.0,100,2,0.92
+Separable kernel,circles,"p=0, 100 shots",0.0,100,2,1.0
+Projected kernel,circles,"p=0, 100 shots",0.0,100,2,1.0
+IQP kernel,circles,"p=0, 1000 shots",0.0,1000,2,1.0
+Separable kernel,circles,"p=0, 1000 shots",0.0,1000,2,1.0
+Projected kernel,circles,"p=0, 1000 shots",0.0,1000,2,1.0
+IQP kernel,circles,"p=0.001, 1000 shots",0.001,1000,2,1.0
+Separable kernel,circles,"p=0.001, 1000 shots",0.001,1000,2,1.0
+Projected kernel,circles,"p=0.001, 1000 shots",0.001,1000,2,1.0
+IQP kernel,circles,"p=0.005, 1000 shots",0.005,1000,2,1.0
+Separable kernel,circles,"p=0.005, 1000 shots",0.005,1000,2,1.0
+Projected kernel,circles,"p=0.005, 1000 shots",0.005,1000,2,1.0
+IQP kernel,circles,"p=0.02, 1000 shots",0.02,1000,2,1.0
+Separable kernel,circles,"p=0.02, 1000 shots",0.02,1000,2,0.98
+Projected kernel,circles,"p=0.02, 1000 shots",0.02,1000,2,1.0
+IQP kernel,circles,exact,0.0,0,3,1.0
+Separable kernel,circles,exact,0.0,0,3,1.0
+Projected kernel,circles,exact,0.0,0,3,1.0
+IQP kernel,circles,"p=0, 100 shots",0.0,100,3,0.96
+Separable kernel,circles,"p=0, 100 shots",0.0,100,3,0.94
+Projected kernel,circles,"p=0, 100 shots",0.0,100,3,1.0
+IQP kernel,circles,"p=0, 1000 shots",0.0,1000,3,1.0
+Separable kernel,circles,"p=0, 1000 shots",0.0,1000,3,1.0
+Projected kernel,circles,"p=0, 1000 shots",0.0,1000,3,1.0
+IQP kernel,circles,"p=0.001, 1000 shots",0.001,1000,3,1.0
+Separable kernel,circles,"p=0.001, 1000 shots",0.001,1000,3,1.0
+Projected kernel,circles,"p=0.001, 1000 shots",0.001,1000,3,1.0
+IQP kernel,circles,"p=0.005, 1000 shots",0.005,1000,3,1.0
+Separable kernel,circles,"p=0.005, 1000 shots",0.005,1000,3,1.0
+Projected kernel,circles,"p=0.005, 1000 shots",0.005,1000,3,1.0
+IQP kernel,circles,"p=0.02, 1000 shots",0.02,1000,3,1.0
+Separable kernel,circles,"p=0.02, 1000 shots",0.02,1000,3,1.0
+Projected kernel,circles,"p=0.02, 1000 shots",0.02,1000,3,1.0
+IQP kernel,circles,exact,0.0,0,4,1.0
+Separable kernel,circles,exact,0.0,0,4,1.0
+Projected kernel,circles,exact,0.0,0,4,1.0
+IQP kernel,circles,"p=0, 100 shots",0.0,100,4,0.98
+Separable kernel,circles,"p=0, 100 shots",0.0,100,4,0.94
+Projected kernel,circles,"p=0, 100 shots",0.0,100,4,1.0
+IQP kernel,circles,"p=0, 1000 shots",0.0,1000,4,1.0
+Separable kernel,circles,"p=0, 1000 shots",0.0,1000,4,1.0
+Projected kernel,circles,"p=0, 1000 shots",0.0,1000,4,1.0
+IQP kernel,circles,"p=0.001, 1000 shots",0.001,1000,4,1.0
+Separable kernel,circles,"p=0.001, 1000 shots",0.001,1000,4,1.0
+Projected kernel,circles,"p=0.001, 1000 shots",0.001,1000,4,1.0
+IQP kernel,circles,"p=0.005, 1000 shots",0.005,1000,4,1.0
+Separable kernel,circles,"p=0.005, 1000 shots",0.005,1000,4,1.0
+Projected kernel,circles,"p=0.005, 1000 shots",0.005,1000,4,1.0
+IQP kernel,circles,"p=0.02, 1000 shots",0.02,1000,4,1.0
+Separable kernel,circles,"p=0.02, 1000 shots",0.02,1000,4,1.0
+Projected kernel,circles,"p=0.02, 1000 shots",0.02,1000,4,1.0
+IQP kernel,circles,exact,0.0,0,5,1.0
+Separable kernel,circles,exact,0.0,0,5,1.0
+Projected kernel,circles,exact,0.0,0,5,1.0
+IQP kernel,circles,"p=0, 100 shots",0.0,100,5,0.98
+Separable kernel,circles,"p=0, 100 shots",0.0,100,5,0.98
+Projected kernel,circles,"p=0, 100 shots",0.0,100,5,0.98
+IQP kernel,circles,"p=0, 1000 shots",0.0,1000,5,1.0
+Separable kernel,circles,"p=0, 1000 shots",0.0,1000,5,1.0
+Projected kernel,circles,"p=0, 1000 shots",0.0,1000,5,1.0
+IQP kernel,circles,"p=0.001, 1000 shots",0.001,1000,5,1.0
+Separable kernel,circles,"p=0.001, 1000 shots",0.001,1000,5,1.0
+Projected kernel,circles,"p=0.001, 1000 shots",0.001,1000,5,1.0
+IQP kernel,circles,"p=0.005, 1000 shots",0.005,1000,5,1.0
+Separable kernel,circles,"p=0.005, 1000 shots",0.005,1000,5,0.96
+Projected kernel,circles,"p=0.005, 1000 shots",0.005,1000,5,1.0
+IQP kernel,circles,"p=0.02, 1000 shots",0.02,1000,5,1.0
+Separable kernel,circles,"p=0.02, 1000 shots",0.02,1000,5,0.96
+Projected kernel,circles,"p=0.02, 1000 shots",0.02,1000,5,1.0
+IQP kernel,circles,exact,0.0,0,6,1.0
+Separable kernel,circles,exact,0.0,0,6,1.0
+Projected kernel,circles,exact,0.0,0,6,1.0
+IQP kernel,circles,"p=0, 100 shots",0.0,100,6,1.0
+Separable kernel,circles,"p=0, 100 shots",0.0,100,6,1.0
+Projected kernel,circles,"p=0, 100 shots",0.0,100,6,1.0
+IQP kernel,circles,"p=0, 1000 shots",0.0,1000,6,1.0
+Separable kernel,circles,"p=0, 1000 shots",0.0,1000,6,1.0
+Projected kernel,circles,"p=0, 1000 shots",0.0,1000,6,1.0
+IQP kernel,circles,"p=0.001, 1000 shots",0.001,1000,6,1.0
+Separable kernel,circles,"p=0.001, 1000 shots",0.001,1000,6,1.0
+Projected kernel,circles,"p=0.001, 1000 shots",0.001,1000,6,1.0
+IQP kernel,circles,"p=0.005, 1000 shots",0.005,1000,6,1.0
+Separable kernel,circles,"p=0.005, 1000 shots",0.005,1000,6,1.0
+Projected kernel,circles,"p=0.005, 1000 shots",0.005,1000,6,1.0
+IQP kernel,circles,"p=0.02, 1000 shots",0.02,1000,6,1.0
+Separable kernel,circles,"p=0.02, 1000 shots",0.02,1000,6,1.0
+Projected kernel,circles,"p=0.02, 1000 shots",0.02,1000,6,1.0
+IQP kernel,circles,exact,0.0,0,7,1.0
+Separable kernel,circles,exact,0.0,0,7,1.0
+Projected kernel,circles,exact,0.0,0,7,1.0
+IQP kernel,circles,"p=0, 100 shots",0.0,100,7,1.0
+Separable kernel,circles,"p=0, 100 shots",0.0,100,7,1.0
+Projected kernel,circles,"p=0, 100 shots",0.0,100,7,1.0
+IQP kernel,circles,"p=0, 1000 shots",0.0,1000,7,1.0
+Separable kernel,circles,"p=0, 1000 shots",0.0,1000,7,1.0
+Projected kernel,circles,"p=0, 1000 shots",0.0,1000,7,1.0
+IQP kernel,circles,"p=0.001, 1000 shots",0.001,1000,7,1.0
+Separable kernel,circles,"p=0.001, 1000 shots",0.001,1000,7,1.0
+Projected kernel,circles,"p=0.001, 1000 shots",0.001,1000,7,1.0
+IQP kernel,circles,"p=0.005, 1000 shots",0.005,1000,7,1.0
+Separable kernel,circles,"p=0.005, 1000 shots",0.005,1000,7,1.0
+Projected kernel,circles,"p=0.005, 1000 shots",0.005,1000,7,1.0
+IQP kernel,circles,"p=0.02, 1000 shots",0.02,1000,7,1.0
+Separable kernel,circles,"p=0.02, 1000 shots",0.02,1000,7,1.0
+Projected kernel,circles,"p=0.02, 1000 shots",0.02,1000,7,1.0
+IQP kernel,circles,exact,0.0,0,8,1.0
+Separable kernel,circles,exact,0.0,0,8,1.0
+Projected kernel,circles,exact,0.0,0,8,1.0
+IQP kernel,circles,"p=0, 100 shots",0.0,100,8,1.0
+Separable kernel,circles,"p=0, 100 shots",0.0,100,8,0.98
+Projected kernel,circles,"p=0, 100 shots",0.0,100,8,0.98
+IQP kernel,circles,"p=0, 1000 shots",0.0,1000,8,1.0
+Separable kernel,circles,"p=0, 1000 shots",0.0,1000,8,1.0
+Projected kernel,circles,"p=0, 1000 shots",0.0,1000,8,1.0
+IQP kernel,circles,"p=0.001, 1000 shots",0.001,1000,8,1.0
+Separable kernel,circles,"p=0.001, 1000 shots",0.001,1000,8,1.0
+Projected kernel,circles,"p=0.001, 1000 shots",0.001,1000,8,1.0
+IQP kernel,circles,"p=0.005, 1000 shots",0.005,1000,8,1.0
+Separable kernel,circles,"p=0.005, 1000 shots",0.005,1000,8,1.0
+Projected kernel,circles,"p=0.005, 1000 shots",0.005,1000,8,1.0
+IQP kernel,circles,"p=0.02, 1000 shots",0.02,1000,8,1.0
+Separable kernel,circles,"p=0.02, 1000 shots",0.02,1000,8,1.0
+Projected kernel,circles,"p=0.02, 1000 shots",0.02,1000,8,1.0
+IQP kernel,circles,exact,0.0,0,9,1.0
+Separable kernel,circles,exact,0.0,0,9,1.0
+Projected kernel,circles,exact,0.0,0,9,1.0
+IQP kernel,circles,"p=0, 100 shots",0.0,100,9,0.96
+Separable kernel,circles,"p=0, 100 shots",0.0,100,9,0.96
+Projected kernel,circles,"p=0, 100 shots",0.0,100,9,1.0
+IQP kernel,circles,"p=0, 1000 shots",0.0,1000,9,1.0
+Separable kernel,circles,"p=0, 1000 shots",0.0,1000,9,1.0
+Projected kernel,circles,"p=0, 1000 shots",0.0,1000,9,1.0
+IQP kernel,circles,"p=0.001, 1000 shots",0.001,1000,9,1.0
+Separable kernel,circles,"p=0.001, 1000 shots",0.001,1000,9,1.0
+Projected kernel,circles,"p=0.001, 1000 shots",0.001,1000,9,1.0
+IQP kernel,circles,"p=0.005, 1000 shots",0.005,1000,9,1.0
+Separable kernel,circles,"p=0.005, 1000 shots",0.005,1000,9,1.0
+Projected kernel,circles,"p=0.005, 1000 shots",0.005,1000,9,1.0
+IQP kernel,circles,"p=0.02, 1000 shots",0.02,1000,9,1.0
+Separable kernel,circles,"p=0.02, 1000 shots",0.02,1000,9,1.0
+Projected kernel,circles,"p=0.02, 1000 shots",0.02,1000,9,1.0
+IQP kernel,xor,exact,0.0,0,0,0.88
+Separable kernel,xor,exact,0.0,0,0,0.86
+Projected kernel,xor,exact,0.0,0,0,0.94
+IQP kernel,xor,"p=0, 100 shots",0.0,100,0,0.58
+Separable kernel,xor,"p=0, 100 shots",0.0,100,0,0.78
+Projected kernel,xor,"p=0, 100 shots",0.0,100,0,0.9
+IQP kernel,xor,"p=0, 1000 shots",0.0,1000,0,0.84
+Separable kernel,xor,"p=0, 1000 shots",0.0,1000,0,0.86
+Projected kernel,xor,"p=0, 1000 shots",0.0,1000,0,0.92
+IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,0,0.8
+Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,0,0.82
+Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,0,0.94
+IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,0,0.84
+Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,0,0.88
+Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,0,0.92
+IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,0,0.86
+Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,0,0.84
+Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,0,0.92
+IQP kernel,xor,exact,0.0,0,1,0.9
+Separable kernel,xor,exact,0.0,0,1,0.88
+Projected kernel,xor,exact,0.0,0,1,0.86
+IQP kernel,xor,"p=0, 100 shots",0.0,100,1,0.78
+Separable kernel,xor,"p=0, 100 shots",0.0,100,1,0.7
+Projected kernel,xor,"p=0, 100 shots",0.0,100,1,0.9
+IQP kernel,xor,"p=0, 1000 shots",0.0,1000,1,0.92
+Separable kernel,xor,"p=0, 1000 shots",0.0,1000,1,0.82
+Projected kernel,xor,"p=0, 1000 shots",0.0,1000,1,0.88
+IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,1,0.9
+Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,1,0.82
+Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,1,0.9
+IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,1,0.88
+Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,1,0.82
+Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,1,0.92
+IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,1,0.88
+Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,1,0.86
+Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,1,0.86
+IQP kernel,xor,exact,0.0,0,2,0.94
+Separable kernel,xor,exact,0.0,0,2,0.92
+Projected kernel,xor,exact,0.0,0,2,0.96
+IQP kernel,xor,"p=0, 100 shots",0.0,100,2,0.86
+Separable kernel,xor,"p=0, 100 shots",0.0,100,2,0.76
+Projected kernel,xor,"p=0, 100 shots",0.0,100,2,0.88
+IQP kernel,xor,"p=0, 1000 shots",0.0,1000,2,0.9
+Separable kernel,xor,"p=0, 1000 shots",0.0,1000,2,0.88
+Projected kernel,xor,"p=0, 1000 shots",0.0,1000,2,0.98
+IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,2,0.92
+Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,2,0.88
+Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,2,0.96
+IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,2,0.88
+Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,2,0.94
+Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,2,0.96
+IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,2,0.86
+Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,2,0.96
+Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,2,0.86
+IQP kernel,xor,exact,0.0,0,3,0.94
+Separable kernel,xor,exact,0.0,0,3,0.9
+Projected kernel,xor,exact,0.0,0,3,0.88
+IQP kernel,xor,"p=0, 100 shots",0.0,100,3,0.76
+Separable kernel,xor,"p=0, 100 shots",0.0,100,3,0.78
+Projected kernel,xor,"p=0, 100 shots",0.0,100,3,0.86
+IQP kernel,xor,"p=0, 1000 shots",0.0,1000,3,0.9
+Separable kernel,xor,"p=0, 1000 shots",0.0,1000,3,0.8
+Projected kernel,xor,"p=0, 1000 shots",0.0,1000,3,0.92
+IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,3,0.92
+Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,3,0.88
+Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,3,0.94
+IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,3,0.88
 Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,3,0.8
-Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,3,0.7333333333333333
-IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,3,0.7333333333333333
-Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,3,0.7333333333333333
-Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,3,0.6
-IQP kernel,xor,exact,0.0,0,4,0.6666666666666666
-Separable kernel,xor,exact,0.0,0,4,0.6
-Projected kernel,xor,exact,0.0,0,4,0.6
-IQP kernel,xor,"p=0, 100 shots",0.0,100,4,0.5333333333333333
-Separable kernel,xor,"p=0, 100 shots",0.0,100,4,0.6
-Projected kernel,xor,"p=0, 100 shots",0.0,100,4,0.5333333333333333
-IQP kernel,xor,"p=0, 1000 shots",0.0,1000,4,0.7333333333333333
-Separable kernel,xor,"p=0, 1000 shots",0.0,1000,4,0.6666666666666666
-Projected kernel,xor,"p=0, 1000 shots",0.0,1000,4,0.4666666666666667
-IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,4,0.6
-Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,4,0.6
-Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,4,0.4666666666666667
-IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,4,0.6
-Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,4,0.6
-Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,4,0.4666666666666667
-IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,4,0.5333333333333333
-Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,4,0.6
-Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,4,0.4
-IQP kernel,xor,exact,0.0,0,5,0.8666666666666667
-Separable kernel,xor,exact,0.0,0,5,0.9333333333333333
-Projected kernel,xor,exact,0.0,0,5,1.0
-IQP kernel,xor,"p=0, 100 shots",0.0,100,5,0.8
-Separable kernel,xor,"p=0, 100 shots",0.0,100,5,0.8666666666666667
-Projected kernel,xor,"p=0, 100 shots",0.0,100,5,0.7333333333333333
-IQP kernel,xor,"p=0, 1000 shots",0.0,1000,5,1.0
-Separable kernel,xor,"p=0, 1000 shots",0.0,1000,5,0.9333333333333333
-Projected kernel,xor,"p=0, 1000 shots",0.0,1000,5,0.9333333333333333
-IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,5,0.9333333333333333
-Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,5,1.0
-Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,5,0.9333333333333333
-IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,5,1.0
-Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,5,0.9333333333333333
-Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,5,1.0
-IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,5,0.9333333333333333
-Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,5,0.9333333333333333
-Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,5,0.9333333333333333
-IQP kernel,xor,exact,0.0,0,6,0.8
-Separable kernel,xor,exact,0.0,0,6,0.8
-Projected kernel,xor,exact,0.0,0,6,0.8666666666666667
-IQP kernel,xor,"p=0, 100 shots",0.0,100,6,0.8666666666666667
-Separable kernel,xor,"p=0, 100 shots",0.0,100,6,0.7333333333333333
-Projected kernel,xor,"p=0, 100 shots",0.0,100,6,0.9333333333333333
-IQP kernel,xor,"p=0, 1000 shots",0.0,1000,6,0.7333333333333333
-Separable kernel,xor,"p=0, 1000 shots",0.0,1000,6,0.8666666666666667
-Projected kernel,xor,"p=0, 1000 shots",0.0,1000,6,0.8666666666666667
-IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,6,0.8
-Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,6,0.8666666666666667
-Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,6,0.8666666666666667
-IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,6,0.9333333333333333
-Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,6,0.8666666666666667
-Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,6,0.8666666666666667
-IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,6,0.6666666666666666
-Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,6,0.9333333333333333
-Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,6,0.8666666666666667
-IQP kernel,xor,exact,0.0,0,7,0.9333333333333333
-Separable kernel,xor,exact,0.0,0,7,0.9333333333333333
-Projected kernel,xor,exact,0.0,0,7,0.8
-IQP kernel,xor,"p=0, 100 shots",0.0,100,7,0.8
-Separable kernel,xor,"p=0, 100 shots",0.0,100,7,0.6666666666666666
-Projected kernel,xor,"p=0, 100 shots",0.0,100,7,0.8
-IQP kernel,xor,"p=0, 1000 shots",0.0,1000,7,1.0
-Separable kernel,xor,"p=0, 1000 shots",0.0,1000,7,0.9333333333333333
-Projected kernel,xor,"p=0, 1000 shots",0.0,1000,7,0.8
-IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,7,0.8666666666666667
-Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,7,1.0
-Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,7,0.8
-IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,7,0.9333333333333333
-Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,7,1.0
-Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,7,0.8
-IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,7,0.6666666666666666
-Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,7,0.8666666666666667
-Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,7,0.9333333333333333
-IQP kernel,xor,exact,0.0,0,8,0.8666666666666667
-Separable kernel,xor,exact,0.0,0,8,0.9333333333333333
-Projected kernel,xor,exact,0.0,0,8,0.8666666666666667
-IQP kernel,xor,"p=0, 100 shots",0.0,100,8,0.6
-Separable kernel,xor,"p=0, 100 shots",0.0,100,8,0.9333333333333333
-Projected kernel,xor,"p=0, 100 shots",0.0,100,8,0.7333333333333333
-IQP kernel,xor,"p=0, 1000 shots",0.0,1000,8,0.9333333333333333
-Separable kernel,xor,"p=0, 1000 shots",0.0,1000,8,0.9333333333333333
-Projected kernel,xor,"p=0, 1000 shots",0.0,1000,8,0.7333333333333333
-IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,8,0.9333333333333333
-Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,8,0.9333333333333333
-Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,8,0.8666666666666667
-IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,8,0.7333333333333333
-Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,8,1.0
-Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,8,0.8666666666666667
-IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,8,0.7333333333333333
-Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,8,0.9333333333333333
-Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,8,0.6666666666666666
-IQP kernel,xor,exact,0.0,0,9,0.6666666666666666
-Separable kernel,xor,exact,0.0,0,9,0.6666666666666666
-Projected kernel,xor,exact,0.0,0,9,0.8
-IQP kernel,xor,"p=0, 100 shots",0.0,100,9,0.7333333333333333
-Separable kernel,xor,"p=0, 100 shots",0.0,100,9,0.6666666666666666
-Projected kernel,xor,"p=0, 100 shots",0.0,100,9,0.6
-IQP kernel,xor,"p=0, 1000 shots",0.0,1000,9,0.6666666666666666
-Separable kernel,xor,"p=0, 1000 shots",0.0,1000,9,0.6
-Projected kernel,xor,"p=0, 1000 shots",0.0,1000,9,0.8
-IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,9,0.7333333333333333
-Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,9,0.6666666666666666
-Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,9,0.8
-IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,9,0.6
-Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,9,0.6
-Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,9,0.7333333333333333
-IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,9,0.8
-Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,9,0.6
-Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,9,0.6666666666666666
-IQP kernel,hidden_manifold,exact,0.0,0,0,0.8666666666666667
-Separable kernel,hidden_manifold,exact,0.0,0,0,0.9333333333333333
-Projected kernel,hidden_manifold,exact,0.0,0,0,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,0,0.8666666666666667
-Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,0,0.8
-Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,0,0.6666666666666666
-IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,0,0.8666666666666667
-Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,0,0.8666666666666667
-Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,0,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,0,1.0
-Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,0,0.8666666666666667
-Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,0,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,0,0.8666666666666667
-Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,0,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,0,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,0,0.7333333333333333
-Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,0,0.8666666666666667
-Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,0,0.7333333333333333
-IQP kernel,hidden_manifold,exact,0.0,0,1,0.9333333333333333
-Separable kernel,hidden_manifold,exact,0.0,0,1,0.9333333333333333
-Projected kernel,hidden_manifold,exact,0.0,0,1,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,1,0.6666666666666666
-Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,1,0.8666666666666667
-Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,1,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,1,0.9333333333333333
-Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,1,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,1,0.8
-IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,1,0.9333333333333333
-Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,1,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,1,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,1,0.9333333333333333
-Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,1,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,1,0.6666666666666666
-IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,1,0.8666666666666667
-Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,1,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,1,0.7333333333333333
-IQP kernel,hidden_manifold,exact,0.0,0,2,0.9333333333333333
-Separable kernel,hidden_manifold,exact,0.0,0,2,0.9333333333333333
-Projected kernel,hidden_manifold,exact,0.0,0,2,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,2,0.7333333333333333
-Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,2,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,2,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,2,0.9333333333333333
-Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,2,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,2,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,2,0.9333333333333333
-Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,2,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,2,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,2,0.9333333333333333
-Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,2,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,2,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,2,0.8666666666666667
-Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,2,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,2,0.7333333333333333
-IQP kernel,hidden_manifold,exact,0.0,0,3,0.8666666666666667
-Separable kernel,hidden_manifold,exact,0.0,0,3,0.8666666666666667
-Projected kernel,hidden_manifold,exact,0.0,0,3,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,3,0.7333333333333333
-Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,3,0.8
-Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,3,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,3,0.8666666666666667
-Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,3,0.8666666666666667
-Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,3,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,3,0.9333333333333333
-Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,3,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,3,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,3,0.8
-Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,3,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,3,0.8
-IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,3,0.7333333333333333
-Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,3,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,3,0.8
+Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,3,0.94
+IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,3,0.86
+Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,3,0.86
+Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,3,0.88
+IQP kernel,xor,exact,0.0,0,4,0.9
+Separable kernel,xor,exact,0.0,0,4,0.9
+Projected kernel,xor,exact,0.0,0,4,0.82
+IQP kernel,xor,"p=0, 100 shots",0.0,100,4,0.84
+Separable kernel,xor,"p=0, 100 shots",0.0,100,4,0.8
+Projected kernel,xor,"p=0, 100 shots",0.0,100,4,0.72
+IQP kernel,xor,"p=0, 1000 shots",0.0,1000,4,0.84
+Separable kernel,xor,"p=0, 1000 shots",0.0,1000,4,0.78
+Projected kernel,xor,"p=0, 1000 shots",0.0,1000,4,0.8
+IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,4,0.86
+Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,4,0.76
+Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,4,0.8
+IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,4,0.84
+Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,4,0.74
+Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,4,0.82
+IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,4,0.82
+Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,4,0.78
+Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,4,0.68
+IQP kernel,xor,exact,0.0,0,5,0.94
+Separable kernel,xor,exact,0.0,0,5,0.88
+Projected kernel,xor,exact,0.0,0,5,0.96
+IQP kernel,xor,"p=0, 100 shots",0.0,100,5,0.82
+Separable kernel,xor,"p=0, 100 shots",0.0,100,5,0.82
+Projected kernel,xor,"p=0, 100 shots",0.0,100,5,0.9
+IQP kernel,xor,"p=0, 1000 shots",0.0,1000,5,0.92
+Separable kernel,xor,"p=0, 1000 shots",0.0,1000,5,0.88
+Projected kernel,xor,"p=0, 1000 shots",0.0,1000,5,0.9
+IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,5,0.96
+Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,5,0.92
+Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,5,0.92
+IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,5,0.86
+Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,5,0.9
+Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,5,0.96
+IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,5,0.92
+Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,5,0.86
+Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,5,0.9
+IQP kernel,xor,exact,0.0,0,6,0.96
+Separable kernel,xor,exact,0.0,0,6,0.94
+Projected kernel,xor,exact,0.0,0,6,0.94
+IQP kernel,xor,"p=0, 100 shots",0.0,100,6,0.88
+Separable kernel,xor,"p=0, 100 shots",0.0,100,6,0.88
+Projected kernel,xor,"p=0, 100 shots",0.0,100,6,0.9
+IQP kernel,xor,"p=0, 1000 shots",0.0,1000,6,0.94
+Separable kernel,xor,"p=0, 1000 shots",0.0,1000,6,0.96
+Projected kernel,xor,"p=0, 1000 shots",0.0,1000,6,0.94
+IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,6,0.92
+Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,6,0.94
+Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,6,0.94
+IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,6,0.92
+Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,6,0.92
+Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,6,0.94
+IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,6,0.9
+Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,6,0.9
+Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,6,0.88
+IQP kernel,xor,exact,0.0,0,7,1.0
+Separable kernel,xor,exact,0.0,0,7,1.0
+Projected kernel,xor,exact,0.0,0,7,0.96
+IQP kernel,xor,"p=0, 100 shots",0.0,100,7,0.78
+Separable kernel,xor,"p=0, 100 shots",0.0,100,7,0.84
+Projected kernel,xor,"p=0, 100 shots",0.0,100,7,0.84
+IQP kernel,xor,"p=0, 1000 shots",0.0,1000,7,0.92
+Separable kernel,xor,"p=0, 1000 shots",0.0,1000,7,0.86
+Projected kernel,xor,"p=0, 1000 shots",0.0,1000,7,0.98
+IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,7,0.92
+Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,7,0.88
+Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,7,0.94
+IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,7,0.88
+Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,7,0.8
+Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,7,0.96
+IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,7,0.82
+Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,7,0.76
+Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,7,0.98
+IQP kernel,xor,exact,0.0,0,8,0.92
+Separable kernel,xor,exact,0.0,0,8,0.92
+Projected kernel,xor,exact,0.0,0,8,0.98
+IQP kernel,xor,"p=0, 100 shots",0.0,100,8,0.7
+Separable kernel,xor,"p=0, 100 shots",0.0,100,8,0.7
+Projected kernel,xor,"p=0, 100 shots",0.0,100,8,0.84
+IQP kernel,xor,"p=0, 1000 shots",0.0,1000,8,0.9
+Separable kernel,xor,"p=0, 1000 shots",0.0,1000,8,0.92
+Projected kernel,xor,"p=0, 1000 shots",0.0,1000,8,0.9
+IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,8,0.92
+Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,8,0.92
+Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,8,0.92
+IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,8,0.84
+Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,8,0.88
+Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,8,0.94
+IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,8,0.86
+Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,8,0.86
+Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,8,0.84
+IQP kernel,xor,exact,0.0,0,9,0.9
+Separable kernel,xor,exact,0.0,0,9,0.86
+Projected kernel,xor,exact,0.0,0,9,0.92
+IQP kernel,xor,"p=0, 100 shots",0.0,100,9,0.8
+Separable kernel,xor,"p=0, 100 shots",0.0,100,9,0.84
+Projected kernel,xor,"p=0, 100 shots",0.0,100,9,0.84
+IQP kernel,xor,"p=0, 1000 shots",0.0,1000,9,0.84
+Separable kernel,xor,"p=0, 1000 shots",0.0,1000,9,0.88
+Projected kernel,xor,"p=0, 1000 shots",0.0,1000,9,0.92
+IQP kernel,xor,"p=0.001, 1000 shots",0.001,1000,9,0.82
+Separable kernel,xor,"p=0.001, 1000 shots",0.001,1000,9,0.84
+Projected kernel,xor,"p=0.001, 1000 shots",0.001,1000,9,0.92
+IQP kernel,xor,"p=0.005, 1000 shots",0.005,1000,9,0.84
+Separable kernel,xor,"p=0.005, 1000 shots",0.005,1000,9,0.86
+Projected kernel,xor,"p=0.005, 1000 shots",0.005,1000,9,0.92
+IQP kernel,xor,"p=0.02, 1000 shots",0.02,1000,9,0.88
+Separable kernel,xor,"p=0.02, 1000 shots",0.02,1000,9,0.82
+Projected kernel,xor,"p=0.02, 1000 shots",0.02,1000,9,0.82
+IQP kernel,spirals,exact,0.0,0,0,0.84
+Separable kernel,spirals,exact,0.0,0,0,0.84
+Projected kernel,spirals,exact,0.0,0,0,1.0
+IQP kernel,spirals,"p=0, 100 shots",0.0,100,0,0.72
+Separable kernel,spirals,"p=0, 100 shots",0.0,100,0,0.48
+Projected kernel,spirals,"p=0, 100 shots",0.0,100,0,0.98
+IQP kernel,spirals,"p=0, 1000 shots",0.0,1000,0,0.72
+Separable kernel,spirals,"p=0, 1000 shots",0.0,1000,0,0.7
+Projected kernel,spirals,"p=0, 1000 shots",0.0,1000,0,1.0
+IQP kernel,spirals,"p=0.001, 1000 shots",0.001,1000,0,0.68
+Separable kernel,spirals,"p=0.001, 1000 shots",0.001,1000,0,0.7
+Projected kernel,spirals,"p=0.001, 1000 shots",0.001,1000,0,1.0
+IQP kernel,spirals,"p=0.005, 1000 shots",0.005,1000,0,0.74
+Separable kernel,spirals,"p=0.005, 1000 shots",0.005,1000,0,0.62
+Projected kernel,spirals,"p=0.005, 1000 shots",0.005,1000,0,1.0
+IQP kernel,spirals,"p=0.02, 1000 shots",0.02,1000,0,0.64
+Separable kernel,spirals,"p=0.02, 1000 shots",0.02,1000,0,0.6
+Projected kernel,spirals,"p=0.02, 1000 shots",0.02,1000,0,1.0
+IQP kernel,spirals,exact,0.0,0,1,0.72
+Separable kernel,spirals,exact,0.0,0,1,0.7
+Projected kernel,spirals,exact,0.0,0,1,1.0
+IQP kernel,spirals,"p=0, 100 shots",0.0,100,1,0.6
+Separable kernel,spirals,"p=0, 100 shots",0.0,100,1,0.62
+Projected kernel,spirals,"p=0, 100 shots",0.0,100,1,0.96
+IQP kernel,spirals,"p=0, 1000 shots",0.0,1000,1,0.62
+Separable kernel,spirals,"p=0, 1000 shots",0.0,1000,1,0.72
+Projected kernel,spirals,"p=0, 1000 shots",0.0,1000,1,1.0
+IQP kernel,spirals,"p=0.001, 1000 shots",0.001,1000,1,0.66
+Separable kernel,spirals,"p=0.001, 1000 shots",0.001,1000,1,0.74
+Projected kernel,spirals,"p=0.001, 1000 shots",0.001,1000,1,1.0
+IQP kernel,spirals,"p=0.005, 1000 shots",0.005,1000,1,0.66
+Separable kernel,spirals,"p=0.005, 1000 shots",0.005,1000,1,0.7
+Projected kernel,spirals,"p=0.005, 1000 shots",0.005,1000,1,0.98
+IQP kernel,spirals,"p=0.02, 1000 shots",0.02,1000,1,0.56
+Separable kernel,spirals,"p=0.02, 1000 shots",0.02,1000,1,0.7
+Projected kernel,spirals,"p=0.02, 1000 shots",0.02,1000,1,0.94
+IQP kernel,spirals,exact,0.0,0,2,0.54
+Separable kernel,spirals,exact,0.0,0,2,0.6
+Projected kernel,spirals,exact,0.0,0,2,1.0
+IQP kernel,spirals,"p=0, 100 shots",0.0,100,2,0.56
+Separable kernel,spirals,"p=0, 100 shots",0.0,100,2,0.48
+Projected kernel,spirals,"p=0, 100 shots",0.0,100,2,0.92
+IQP kernel,spirals,"p=0, 1000 shots",0.0,1000,2,0.38
+Separable kernel,spirals,"p=0, 1000 shots",0.0,1000,2,0.56
+Projected kernel,spirals,"p=0, 1000 shots",0.0,1000,2,1.0
+IQP kernel,spirals,"p=0.001, 1000 shots",0.001,1000,2,0.56
+Separable kernel,spirals,"p=0.001, 1000 shots",0.001,1000,2,0.54
+Projected kernel,spirals,"p=0.001, 1000 shots",0.001,1000,2,1.0
+IQP kernel,spirals,"p=0.005, 1000 shots",0.005,1000,2,0.46
+Separable kernel,spirals,"p=0.005, 1000 shots",0.005,1000,2,0.52
+Projected kernel,spirals,"p=0.005, 1000 shots",0.005,1000,2,1.0
+IQP kernel,spirals,"p=0.02, 1000 shots",0.02,1000,2,0.42
+Separable kernel,spirals,"p=0.02, 1000 shots",0.02,1000,2,0.54
+Projected kernel,spirals,"p=0.02, 1000 shots",0.02,1000,2,0.94
+IQP kernel,spirals,exact,0.0,0,3,0.64
+Separable kernel,spirals,exact,0.0,0,3,0.64
+Projected kernel,spirals,exact,0.0,0,3,0.98
+IQP kernel,spirals,"p=0, 100 shots",0.0,100,3,0.72
+Separable kernel,spirals,"p=0, 100 shots",0.0,100,3,0.6
+Projected kernel,spirals,"p=0, 100 shots",0.0,100,3,0.94
+IQP kernel,spirals,"p=0, 1000 shots",0.0,1000,3,0.56
+Separable kernel,spirals,"p=0, 1000 shots",0.0,1000,3,0.56
+Projected kernel,spirals,"p=0, 1000 shots",0.0,1000,3,0.98
+IQP kernel,spirals,"p=0.001, 1000 shots",0.001,1000,3,0.62
+Separable kernel,spirals,"p=0.001, 1000 shots",0.001,1000,3,0.56
+Projected kernel,spirals,"p=0.001, 1000 shots",0.001,1000,3,0.98
+IQP kernel,spirals,"p=0.005, 1000 shots",0.005,1000,3,0.64
+Separable kernel,spirals,"p=0.005, 1000 shots",0.005,1000,3,0.62
+Projected kernel,spirals,"p=0.005, 1000 shots",0.005,1000,3,0.98
+IQP kernel,spirals,"p=0.02, 1000 shots",0.02,1000,3,0.58
+Separable kernel,spirals,"p=0.02, 1000 shots",0.02,1000,3,0.62
+Projected kernel,spirals,"p=0.02, 1000 shots",0.02,1000,3,0.98
+IQP kernel,spirals,exact,0.0,0,4,0.72
+Separable kernel,spirals,exact,0.0,0,4,0.58
+Projected kernel,spirals,exact,0.0,0,4,1.0
+IQP kernel,spirals,"p=0, 100 shots",0.0,100,4,0.54
+Separable kernel,spirals,"p=0, 100 shots",0.0,100,4,0.6
+Projected kernel,spirals,"p=0, 100 shots",0.0,100,4,0.98
+IQP kernel,spirals,"p=0, 1000 shots",0.0,1000,4,0.64
+Separable kernel,spirals,"p=0, 1000 shots",0.0,1000,4,0.62
+Projected kernel,spirals,"p=0, 1000 shots",0.0,1000,4,1.0
+IQP kernel,spirals,"p=0.001, 1000 shots",0.001,1000,4,0.52
+Separable kernel,spirals,"p=0.001, 1000 shots",0.001,1000,4,0.64
+Projected kernel,spirals,"p=0.001, 1000 shots",0.001,1000,4,1.0
+IQP kernel,spirals,"p=0.005, 1000 shots",0.005,1000,4,0.58
+Separable kernel,spirals,"p=0.005, 1000 shots",0.005,1000,4,0.66
+Projected kernel,spirals,"p=0.005, 1000 shots",0.005,1000,4,1.0
+IQP kernel,spirals,"p=0.02, 1000 shots",0.02,1000,4,0.44
+Separable kernel,spirals,"p=0.02, 1000 shots",0.02,1000,4,0.58
+Projected kernel,spirals,"p=0.02, 1000 shots",0.02,1000,4,1.0
+IQP kernel,spirals,exact,0.0,0,5,0.62
+Separable kernel,spirals,exact,0.0,0,5,0.62
+Projected kernel,spirals,exact,0.0,0,5,1.0
+IQP kernel,spirals,"p=0, 100 shots",0.0,100,5,0.56
+Separable kernel,spirals,"p=0, 100 shots",0.0,100,5,0.54
+Projected kernel,spirals,"p=0, 100 shots",0.0,100,5,0.98
+IQP kernel,spirals,"p=0, 1000 shots",0.0,1000,5,0.6
+Separable kernel,spirals,"p=0, 1000 shots",0.0,1000,5,0.5
+Projected kernel,spirals,"p=0, 1000 shots",0.0,1000,5,1.0
+IQP kernel,spirals,"p=0.001, 1000 shots",0.001,1000,5,0.58
+Separable kernel,spirals,"p=0.001, 1000 shots",0.001,1000,5,0.52
+Projected kernel,spirals,"p=0.001, 1000 shots",0.001,1000,5,1.0
+IQP kernel,spirals,"p=0.005, 1000 shots",0.005,1000,5,0.54
+Separable kernel,spirals,"p=0.005, 1000 shots",0.005,1000,5,0.52
+Projected kernel,spirals,"p=0.005, 1000 shots",0.005,1000,5,1.0
+IQP kernel,spirals,"p=0.02, 1000 shots",0.02,1000,5,0.6
+Separable kernel,spirals,"p=0.02, 1000 shots",0.02,1000,5,0.48
+Projected kernel,spirals,"p=0.02, 1000 shots",0.02,1000,5,0.96
+IQP kernel,spirals,exact,0.0,0,6,0.68
+Separable kernel,spirals,exact,0.0,0,6,0.68
+Projected kernel,spirals,exact,0.0,0,6,1.0
+IQP kernel,spirals,"p=0, 100 shots",0.0,100,6,0.72
+Separable kernel,spirals,"p=0, 100 shots",0.0,100,6,0.66
+Projected kernel,spirals,"p=0, 100 shots",0.0,100,6,1.0
+IQP kernel,spirals,"p=0, 1000 shots",0.0,1000,6,0.64
+Separable kernel,spirals,"p=0, 1000 shots",0.0,1000,6,0.62
+Projected kernel,spirals,"p=0, 1000 shots",0.0,1000,6,1.0
+IQP kernel,spirals,"p=0.001, 1000 shots",0.001,1000,6,0.64
+Separable kernel,spirals,"p=0.001, 1000 shots",0.001,1000,6,0.66
+Projected kernel,spirals,"p=0.001, 1000 shots",0.001,1000,6,1.0
+IQP kernel,spirals,"p=0.005, 1000 shots",0.005,1000,6,0.62
+Separable kernel,spirals,"p=0.005, 1000 shots",0.005,1000,6,0.54
+Projected kernel,spirals,"p=0.005, 1000 shots",0.005,1000,6,1.0
+IQP kernel,spirals,"p=0.02, 1000 shots",0.02,1000,6,0.6
+Separable kernel,spirals,"p=0.02, 1000 shots",0.02,1000,6,0.64
+Projected kernel,spirals,"p=0.02, 1000 shots",0.02,1000,6,1.0
+IQP kernel,spirals,exact,0.0,0,7,0.74
+Separable kernel,spirals,exact,0.0,0,7,0.7
+Projected kernel,spirals,exact,0.0,0,7,1.0
+IQP kernel,spirals,"p=0, 100 shots",0.0,100,7,0.62
+Separable kernel,spirals,"p=0, 100 shots",0.0,100,7,0.48
+Projected kernel,spirals,"p=0, 100 shots",0.0,100,7,0.96
+IQP kernel,spirals,"p=0, 1000 shots",0.0,1000,7,0.7
+Separable kernel,spirals,"p=0, 1000 shots",0.0,1000,7,0.62
+Projected kernel,spirals,"p=0, 1000 shots",0.0,1000,7,1.0
+IQP kernel,spirals,"p=0.001, 1000 shots",0.001,1000,7,0.7
+Separable kernel,spirals,"p=0.001, 1000 shots",0.001,1000,7,0.52
+Projected kernel,spirals,"p=0.001, 1000 shots",0.001,1000,7,1.0
+IQP kernel,spirals,"p=0.005, 1000 shots",0.005,1000,7,0.66
+Separable kernel,spirals,"p=0.005, 1000 shots",0.005,1000,7,0.56
+Projected kernel,spirals,"p=0.005, 1000 shots",0.005,1000,7,1.0
+IQP kernel,spirals,"p=0.02, 1000 shots",0.02,1000,7,0.6
+Separable kernel,spirals,"p=0.02, 1000 shots",0.02,1000,7,0.58
+Projected kernel,spirals,"p=0.02, 1000 shots",0.02,1000,7,1.0
+IQP kernel,spirals,exact,0.0,0,8,0.74
+Separable kernel,spirals,exact,0.0,0,8,0.72
+Projected kernel,spirals,exact,0.0,0,8,0.94
+IQP kernel,spirals,"p=0, 100 shots",0.0,100,8,0.5
+Separable kernel,spirals,"p=0, 100 shots",0.0,100,8,0.5
+Projected kernel,spirals,"p=0, 100 shots",0.0,100,8,0.92
+IQP kernel,spirals,"p=0, 1000 shots",0.0,1000,8,0.62
+Separable kernel,spirals,"p=0, 1000 shots",0.0,1000,8,0.66
+Projected kernel,spirals,"p=0, 1000 shots",0.0,1000,8,0.96
+IQP kernel,spirals,"p=0.001, 1000 shots",0.001,1000,8,0.58
+Separable kernel,spirals,"p=0.001, 1000 shots",0.001,1000,8,0.7
+Projected kernel,spirals,"p=0.001, 1000 shots",0.001,1000,8,0.94
+IQP kernel,spirals,"p=0.005, 1000 shots",0.005,1000,8,0.68
+Separable kernel,spirals,"p=0.005, 1000 shots",0.005,1000,8,0.68
+Projected kernel,spirals,"p=0.005, 1000 shots",0.005,1000,8,0.94
+IQP kernel,spirals,"p=0.02, 1000 shots",0.02,1000,8,0.7
+Separable kernel,spirals,"p=0.02, 1000 shots",0.02,1000,8,0.66
+Projected kernel,spirals,"p=0.02, 1000 shots",0.02,1000,8,0.9
+IQP kernel,spirals,exact,0.0,0,9,0.58
+Separable kernel,spirals,exact,0.0,0,9,0.56
+Projected kernel,spirals,exact,0.0,0,9,1.0
+IQP kernel,spirals,"p=0, 100 shots",0.0,100,9,0.54
+Separable kernel,spirals,"p=0, 100 shots",0.0,100,9,0.52
+Projected kernel,spirals,"p=0, 100 shots",0.0,100,9,0.96
+IQP kernel,spirals,"p=0, 1000 shots",0.0,1000,9,0.52
+Separable kernel,spirals,"p=0, 1000 shots",0.0,1000,9,0.54
+Projected kernel,spirals,"p=0, 1000 shots",0.0,1000,9,1.0
+IQP kernel,spirals,"p=0.001, 1000 shots",0.001,1000,9,0.54
+Separable kernel,spirals,"p=0.001, 1000 shots",0.001,1000,9,0.48
+Projected kernel,spirals,"p=0.001, 1000 shots",0.001,1000,9,1.0
+IQP kernel,spirals,"p=0.005, 1000 shots",0.005,1000,9,0.6
+Separable kernel,spirals,"p=0.005, 1000 shots",0.005,1000,9,0.5
+Projected kernel,spirals,"p=0.005, 1000 shots",0.005,1000,9,1.0
+IQP kernel,spirals,"p=0.02, 1000 shots",0.02,1000,9,0.58
+Separable kernel,spirals,"p=0.02, 1000 shots",0.02,1000,9,0.56
+Projected kernel,spirals,"p=0.02, 1000 shots",0.02,1000,9,0.96
+IQP kernel,checkerboard,exact,0.0,0,0,0.82
+Separable kernel,checkerboard,exact,0.0,0,0,0.56
+Projected kernel,checkerboard,exact,0.0,0,0,0.96
+IQP kernel,checkerboard,"p=0, 100 shots",0.0,100,0,0.52
+Separable kernel,checkerboard,"p=0, 100 shots",0.0,100,0,0.52
+Projected kernel,checkerboard,"p=0, 100 shots",0.0,100,0,0.9
+IQP kernel,checkerboard,"p=0, 1000 shots",0.0,1000,0,0.68
+Separable kernel,checkerboard,"p=0, 1000 shots",0.0,1000,0,0.52
+Projected kernel,checkerboard,"p=0, 1000 shots",0.0,1000,0,0.94
+IQP kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,0,0.7
+Separable kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,0,0.48
+Projected kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,0,0.94
+IQP kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,0,0.68
+Separable kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,0,0.46
+Projected kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,0,0.94
+IQP kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,0,0.66
+Separable kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,0,0.48
+Projected kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,0,0.88
+IQP kernel,checkerboard,exact,0.0,0,1,0.68
+Separable kernel,checkerboard,exact,0.0,0,1,0.6
+Projected kernel,checkerboard,exact,0.0,0,1,0.88
+IQP kernel,checkerboard,"p=0, 100 shots",0.0,100,1,0.56
+Separable kernel,checkerboard,"p=0, 100 shots",0.0,100,1,0.58
+Projected kernel,checkerboard,"p=0, 100 shots",0.0,100,1,0.7
+IQP kernel,checkerboard,"p=0, 1000 shots",0.0,1000,1,0.68
+Separable kernel,checkerboard,"p=0, 1000 shots",0.0,1000,1,0.62
+Projected kernel,checkerboard,"p=0, 1000 shots",0.0,1000,1,0.84
+IQP kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,1,0.72
+Separable kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,1,0.62
+Projected kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,1,0.86
+IQP kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,1,0.78
+Separable kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,1,0.48
+Projected kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,1,0.8
+IQP kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,1,0.58
+Separable kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,1,0.48
+Projected kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,1,0.8
+IQP kernel,checkerboard,exact,0.0,0,2,0.78
+Separable kernel,checkerboard,exact,0.0,0,2,0.58
+Projected kernel,checkerboard,exact,0.0,0,2,0.9
+IQP kernel,checkerboard,"p=0, 100 shots",0.0,100,2,0.7
+Separable kernel,checkerboard,"p=0, 100 shots",0.0,100,2,0.56
+Projected kernel,checkerboard,"p=0, 100 shots",0.0,100,2,0.78
+IQP kernel,checkerboard,"p=0, 1000 shots",0.0,1000,2,0.62
+Separable kernel,checkerboard,"p=0, 1000 shots",0.0,1000,2,0.68
+Projected kernel,checkerboard,"p=0, 1000 shots",0.0,1000,2,0.88
+IQP kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,2,0.64
+Separable kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,2,0.6
+Projected kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,2,0.86
+IQP kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,2,0.66
+Separable kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,2,0.66
+Projected kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,2,0.88
+IQP kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,2,0.66
+Separable kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,2,0.58
+Projected kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,2,0.82
+IQP kernel,checkerboard,exact,0.0,0,3,0.74
+Separable kernel,checkerboard,exact,0.0,0,3,0.6
+Projected kernel,checkerboard,exact,0.0,0,3,0.9
+IQP kernel,checkerboard,"p=0, 100 shots",0.0,100,3,0.58
+Separable kernel,checkerboard,"p=0, 100 shots",0.0,100,3,0.54
+Projected kernel,checkerboard,"p=0, 100 shots",0.0,100,3,0.9
+IQP kernel,checkerboard,"p=0, 1000 shots",0.0,1000,3,0.64
+Separable kernel,checkerboard,"p=0, 1000 shots",0.0,1000,3,0.62
+Projected kernel,checkerboard,"p=0, 1000 shots",0.0,1000,3,0.9
+IQP kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,3,0.54
+Separable kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,3,0.62
+Projected kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,3,0.94
+IQP kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,3,0.52
+Separable kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,3,0.64
+Projected kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,3,0.9
+IQP kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,3,0.58
+Separable kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,3,0.64
+Projected kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,3,0.86
+IQP kernel,checkerboard,exact,0.0,0,4,0.66
+Separable kernel,checkerboard,exact,0.0,0,4,0.48
+Projected kernel,checkerboard,exact,0.0,0,4,0.9
+IQP kernel,checkerboard,"p=0, 100 shots",0.0,100,4,0.64
+Separable kernel,checkerboard,"p=0, 100 shots",0.0,100,4,0.38
+Projected kernel,checkerboard,"p=0, 100 shots",0.0,100,4,0.88
+IQP kernel,checkerboard,"p=0, 1000 shots",0.0,1000,4,0.6
+Separable kernel,checkerboard,"p=0, 1000 shots",0.0,1000,4,0.52
+Projected kernel,checkerboard,"p=0, 1000 shots",0.0,1000,4,0.94
+IQP kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,4,0.64
+Separable kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,4,0.5
+Projected kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,4,0.92
+IQP kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,4,0.5
+Separable kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,4,0.48
+Projected kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,4,0.92
+IQP kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,4,0.66
+Separable kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,4,0.4
+Projected kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,4,0.94
+IQP kernel,checkerboard,exact,0.0,0,5,0.82
+Separable kernel,checkerboard,exact,0.0,0,5,0.72
+Projected kernel,checkerboard,exact,0.0,0,5,0.94
+IQP kernel,checkerboard,"p=0, 100 shots",0.0,100,5,0.72
+Separable kernel,checkerboard,"p=0, 100 shots",0.0,100,5,0.5
+Projected kernel,checkerboard,"p=0, 100 shots",0.0,100,5,0.82
+IQP kernel,checkerboard,"p=0, 1000 shots",0.0,1000,5,0.7
+Separable kernel,checkerboard,"p=0, 1000 shots",0.0,1000,5,0.5
+Projected kernel,checkerboard,"p=0, 1000 shots",0.0,1000,5,0.96
+IQP kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,5,0.62
+Separable kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,5,0.5
+Projected kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,5,0.96
+IQP kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,5,0.64
+Separable kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,5,0.54
+Projected kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,5,0.92
+IQP kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,5,0.7
+Separable kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,5,0.6
+Projected kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,5,0.86
+IQP kernel,checkerboard,exact,0.0,0,6,0.8
+Separable kernel,checkerboard,exact,0.0,0,6,0.64
+Projected kernel,checkerboard,exact,0.0,0,6,0.9
+IQP kernel,checkerboard,"p=0, 100 shots",0.0,100,6,0.64
+Separable kernel,checkerboard,"p=0, 100 shots",0.0,100,6,0.6
+Projected kernel,checkerboard,"p=0, 100 shots",0.0,100,6,0.88
+IQP kernel,checkerboard,"p=0, 1000 shots",0.0,1000,6,0.66
+Separable kernel,checkerboard,"p=0, 1000 shots",0.0,1000,6,0.66
+Projected kernel,checkerboard,"p=0, 1000 shots",0.0,1000,6,0.9
+IQP kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,6,0.68
+Separable kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,6,0.72
+Projected kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,6,0.88
+IQP kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,6,0.8
+Separable kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,6,0.66
+Projected kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,6,0.92
+IQP kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,6,0.68
+Separable kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,6,0.72
+Projected kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,6,0.88
+IQP kernel,checkerboard,exact,0.0,0,7,0.86
+Separable kernel,checkerboard,exact,0.0,0,7,0.78
+Projected kernel,checkerboard,exact,0.0,0,7,0.92
+IQP kernel,checkerboard,"p=0, 100 shots",0.0,100,7,0.74
+Separable kernel,checkerboard,"p=0, 100 shots",0.0,100,7,0.58
+Projected kernel,checkerboard,"p=0, 100 shots",0.0,100,7,0.9
+IQP kernel,checkerboard,"p=0, 1000 shots",0.0,1000,7,0.78
+Separable kernel,checkerboard,"p=0, 1000 shots",0.0,1000,7,0.66
+Projected kernel,checkerboard,"p=0, 1000 shots",0.0,1000,7,0.9
+IQP kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,7,0.86
+Separable kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,7,0.66
+Projected kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,7,0.88
+IQP kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,7,0.74
+Separable kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,7,0.68
+Projected kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,7,0.92
+IQP kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,7,0.72
+Separable kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,7,0.58
+Projected kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,7,0.9
+IQP kernel,checkerboard,exact,0.0,0,8,0.7
+Separable kernel,checkerboard,exact,0.0,0,8,0.64
+Projected kernel,checkerboard,exact,0.0,0,8,0.86
+IQP kernel,checkerboard,"p=0, 100 shots",0.0,100,8,0.52
+Separable kernel,checkerboard,"p=0, 100 shots",0.0,100,8,0.54
+Projected kernel,checkerboard,"p=0, 100 shots",0.0,100,8,0.78
+IQP kernel,checkerboard,"p=0, 1000 shots",0.0,1000,8,0.78
+Separable kernel,checkerboard,"p=0, 1000 shots",0.0,1000,8,0.52
+Projected kernel,checkerboard,"p=0, 1000 shots",0.0,1000,8,0.88
+IQP kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,8,0.66
+Separable kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,8,0.54
+Projected kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,8,0.86
+IQP kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,8,0.64
+Separable kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,8,0.54
+Projected kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,8,0.88
+IQP kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,8,0.56
+Separable kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,8,0.56
+Projected kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,8,0.84
+IQP kernel,checkerboard,exact,0.0,0,9,0.78
+Separable kernel,checkerboard,exact,0.0,0,9,0.58
+Projected kernel,checkerboard,exact,0.0,0,9,0.88
+IQP kernel,checkerboard,"p=0, 100 shots",0.0,100,9,0.68
+Separable kernel,checkerboard,"p=0, 100 shots",0.0,100,9,0.64
+Projected kernel,checkerboard,"p=0, 100 shots",0.0,100,9,0.84
+IQP kernel,checkerboard,"p=0, 1000 shots",0.0,1000,9,0.72
+Separable kernel,checkerboard,"p=0, 1000 shots",0.0,1000,9,0.7
+Projected kernel,checkerboard,"p=0, 1000 shots",0.0,1000,9,0.92
+IQP kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,9,0.72
+Separable kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,9,0.66
+Projected kernel,checkerboard,"p=0.001, 1000 shots",0.001,1000,9,0.92
+IQP kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,9,0.68
+Separable kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,9,0.72
+Projected kernel,checkerboard,"p=0.005, 1000 shots",0.005,1000,9,0.92
+IQP kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,9,0.58
+Separable kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,9,0.68
+Projected kernel,checkerboard,"p=0.02, 1000 shots",0.02,1000,9,0.88
+IQP kernel,two_curves,exact,0.0,0,0,0.7
+Separable kernel,two_curves,exact,0.0,0,0,0.74
+Projected kernel,two_curves,exact,0.0,0,0,0.88
+IQP kernel,two_curves,"p=0, 100 shots",0.0,100,0,0.52
+Separable kernel,two_curves,"p=0, 100 shots",0.0,100,0,0.54
+Projected kernel,two_curves,"p=0, 100 shots",0.0,100,0,0.76
+IQP kernel,two_curves,"p=0, 1000 shots",0.0,1000,0,0.7
+Separable kernel,two_curves,"p=0, 1000 shots",0.0,1000,0,0.68
+Projected kernel,two_curves,"p=0, 1000 shots",0.0,1000,0,0.82
+IQP kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,0,0.7
+Separable kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,0,0.66
+Projected kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,0,0.84
+IQP kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,0,0.6
+Separable kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,0,0.58
+Projected kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,0,0.82
+IQP kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,0,0.54
+Separable kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,0,0.64
+Projected kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,0,0.76
+IQP kernel,two_curves,exact,0.0,0,1,0.7
+Separable kernel,two_curves,exact,0.0,0,1,0.56
+Projected kernel,two_curves,exact,0.0,0,1,0.78
+IQP kernel,two_curves,"p=0, 100 shots",0.0,100,1,0.64
+Separable kernel,two_curves,"p=0, 100 shots",0.0,100,1,0.56
+Projected kernel,two_curves,"p=0, 100 shots",0.0,100,1,0.74
+IQP kernel,two_curves,"p=0, 1000 shots",0.0,1000,1,0.6
+Separable kernel,two_curves,"p=0, 1000 shots",0.0,1000,1,0.54
+Projected kernel,two_curves,"p=0, 1000 shots",0.0,1000,1,0.78
+IQP kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,1,0.54
+Separable kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,1,0.56
+Projected kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,1,0.78
+IQP kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,1,0.44
+Separable kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,1,0.52
+Projected kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,1,0.74
+IQP kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,1,0.48
+Separable kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,1,0.64
+Projected kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,1,0.84
+IQP kernel,two_curves,exact,0.0,0,2,0.58
+Separable kernel,two_curves,exact,0.0,0,2,0.58
+Projected kernel,two_curves,exact,0.0,0,2,0.54
+IQP kernel,two_curves,"p=0, 100 shots",0.0,100,2,0.52
+Separable kernel,two_curves,"p=0, 100 shots",0.0,100,2,0.46
+Projected kernel,two_curves,"p=0, 100 shots",0.0,100,2,0.54
+IQP kernel,two_curves,"p=0, 1000 shots",0.0,1000,2,0.48
+Separable kernel,two_curves,"p=0, 1000 shots",0.0,1000,2,0.5
+Projected kernel,two_curves,"p=0, 1000 shots",0.0,1000,2,0.56
+IQP kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,2,0.52
+Separable kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,2,0.52
+Projected kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,2,0.54
+IQP kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,2,0.58
+Separable kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,2,0.5
+Projected kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,2,0.64
+IQP kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,2,0.54
+Separable kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,2,0.54
+Projected kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,2,0.54
+IQP kernel,two_curves,exact,0.0,0,3,0.5
+Separable kernel,two_curves,exact,0.0,0,3,0.6
+Projected kernel,two_curves,exact,0.0,0,3,0.84
+IQP kernel,two_curves,"p=0, 100 shots",0.0,100,3,0.62
+Separable kernel,two_curves,"p=0, 100 shots",0.0,100,3,0.4
+Projected kernel,two_curves,"p=0, 100 shots",0.0,100,3,0.82
+IQP kernel,two_curves,"p=0, 1000 shots",0.0,1000,3,0.52
+Separable kernel,two_curves,"p=0, 1000 shots",0.0,1000,3,0.56
+Projected kernel,two_curves,"p=0, 1000 shots",0.0,1000,3,0.88
+IQP kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,3,0.48
+Separable kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,3,0.52
+Projected kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,3,0.86
+IQP kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,3,0.54
+Separable kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,3,0.56
+Projected kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,3,0.84
+IQP kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,3,0.6
+Separable kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,3,0.64
+Projected kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,3,0.76
+IQP kernel,two_curves,exact,0.0,0,4,0.64
+Separable kernel,two_curves,exact,0.0,0,4,0.74
+Projected kernel,two_curves,exact,0.0,0,4,0.82
+IQP kernel,two_curves,"p=0, 100 shots",0.0,100,4,0.46
+Separable kernel,two_curves,"p=0, 100 shots",0.0,100,4,0.58
+Projected kernel,two_curves,"p=0, 100 shots",0.0,100,4,0.68
+IQP kernel,two_curves,"p=0, 1000 shots",0.0,1000,4,0.68
+Separable kernel,two_curves,"p=0, 1000 shots",0.0,1000,4,0.56
+Projected kernel,two_curves,"p=0, 1000 shots",0.0,1000,4,0.82
+IQP kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,4,0.68
+Separable kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,4,0.66
+Projected kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,4,0.78
+IQP kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,4,0.66
+Separable kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,4,0.56
+Projected kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,4,0.8
+IQP kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,4,0.62
+Separable kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,4,0.7
+Projected kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,4,0.74
+IQP kernel,two_curves,exact,0.0,0,5,0.62
+Separable kernel,two_curves,exact,0.0,0,5,0.6
+Projected kernel,two_curves,exact,0.0,0,5,0.76
+IQP kernel,two_curves,"p=0, 100 shots",0.0,100,5,0.68
+Separable kernel,two_curves,"p=0, 100 shots",0.0,100,5,0.54
+Projected kernel,two_curves,"p=0, 100 shots",0.0,100,5,0.54
+IQP kernel,two_curves,"p=0, 1000 shots",0.0,1000,5,0.48
+Separable kernel,two_curves,"p=0, 1000 shots",0.0,1000,5,0.56
+Projected kernel,two_curves,"p=0, 1000 shots",0.0,1000,5,0.76
+IQP kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,5,0.6
+Separable kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,5,0.5
+Projected kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,5,0.82
+IQP kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,5,0.6
+Separable kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,5,0.54
+Projected kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,5,0.78
+IQP kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,5,0.7
+Separable kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,5,0.5
+Projected kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,5,0.7
+IQP kernel,two_curves,exact,0.0,0,6,0.58
+Separable kernel,two_curves,exact,0.0,0,6,0.52
+Projected kernel,two_curves,exact,0.0,0,6,0.86
+IQP kernel,two_curves,"p=0, 100 shots",0.0,100,6,0.5
+Separable kernel,two_curves,"p=0, 100 shots",0.0,100,6,0.58
+Projected kernel,two_curves,"p=0, 100 shots",0.0,100,6,0.82
+IQP kernel,two_curves,"p=0, 1000 shots",0.0,1000,6,0.58
+Separable kernel,two_curves,"p=0, 1000 shots",0.0,1000,6,0.54
+Projected kernel,two_curves,"p=0, 1000 shots",0.0,1000,6,0.84
+IQP kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,6,0.56
+Separable kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,6,0.54
+Projected kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,6,0.8
+IQP kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,6,0.48
+Separable kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,6,0.48
+Projected kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,6,0.76
+IQP kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,6,0.52
+Separable kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,6,0.46
+Projected kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,6,0.7
+IQP kernel,two_curves,exact,0.0,0,7,0.78
+Separable kernel,two_curves,exact,0.0,0,7,0.66
+Projected kernel,two_curves,exact,0.0,0,7,0.62
+IQP kernel,two_curves,"p=0, 100 shots",0.0,100,7,0.56
+Separable kernel,two_curves,"p=0, 100 shots",0.0,100,7,0.42
+Projected kernel,two_curves,"p=0, 100 shots",0.0,100,7,0.7
+IQP kernel,two_curves,"p=0, 1000 shots",0.0,1000,7,0.58
+Separable kernel,two_curves,"p=0, 1000 shots",0.0,1000,7,0.46
+Projected kernel,two_curves,"p=0, 1000 shots",0.0,1000,7,0.7
+IQP kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,7,0.58
+Separable kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,7,0.48
+Projected kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,7,0.68
+IQP kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,7,0.62
+Separable kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,7,0.4
+Projected kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,7,0.66
+IQP kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,7,0.44
+Separable kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,7,0.42
+Projected kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,7,0.68
+IQP kernel,two_curves,exact,0.0,0,8,0.64
+Separable kernel,two_curves,exact,0.0,0,8,0.58
+Projected kernel,two_curves,exact,0.0,0,8,0.76
+IQP kernel,two_curves,"p=0, 100 shots",0.0,100,8,0.6
+Separable kernel,two_curves,"p=0, 100 shots",0.0,100,8,0.6
+Projected kernel,two_curves,"p=0, 100 shots",0.0,100,8,0.6
+IQP kernel,two_curves,"p=0, 1000 shots",0.0,1000,8,0.6
+Separable kernel,two_curves,"p=0, 1000 shots",0.0,1000,8,0.6
+Projected kernel,two_curves,"p=0, 1000 shots",0.0,1000,8,0.76
+IQP kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,8,0.58
+Separable kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,8,0.54
+Projected kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,8,0.78
+IQP kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,8,0.52
+Separable kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,8,0.58
+Projected kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,8,0.78
+IQP kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,8,0.6
+Separable kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,8,0.62
+Projected kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,8,0.78
+IQP kernel,two_curves,exact,0.0,0,9,0.82
+Separable kernel,two_curves,exact,0.0,0,9,0.64
+Projected kernel,two_curves,exact,0.0,0,9,0.94
+IQP kernel,two_curves,"p=0, 100 shots",0.0,100,9,0.62
+Separable kernel,two_curves,"p=0, 100 shots",0.0,100,9,0.58
+Projected kernel,two_curves,"p=0, 100 shots",0.0,100,9,0.84
+IQP kernel,two_curves,"p=0, 1000 shots",0.0,1000,9,0.64
+Separable kernel,two_curves,"p=0, 1000 shots",0.0,1000,9,0.56
+Projected kernel,two_curves,"p=0, 1000 shots",0.0,1000,9,0.92
+IQP kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,9,0.68
+Separable kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,9,0.58
+Projected kernel,two_curves,"p=0.001, 1000 shots",0.001,1000,9,0.94
+IQP kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,9,0.62
+Separable kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,9,0.56
+Projected kernel,two_curves,"p=0.005, 1000 shots",0.005,1000,9,0.86
+IQP kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,9,0.68
+Separable kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,9,0.62
+Projected kernel,two_curves,"p=0.02, 1000 shots",0.02,1000,9,0.76
+IQP kernel,hidden_manifold,exact,0.0,0,0,0.98
+Separable kernel,hidden_manifold,exact,0.0,0,0,0.94
+Projected kernel,hidden_manifold,exact,0.0,0,0,0.9
+IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,0,0.8
+Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,0,0.88
+Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,0,0.88
+IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,0,0.9
+Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,0,0.92
+Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,0,0.9
+IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,0,0.9
+Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,0,0.92
+Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,0,0.9
+IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,0,0.96
+Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,0,0.92
+Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,0,0.9
+IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,0,0.88
+Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,0,0.94
+Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,0,0.92
+IQP kernel,hidden_manifold,exact,0.0,0,1,1.0
+Separable kernel,hidden_manifold,exact,0.0,0,1,0.94
+Projected kernel,hidden_manifold,exact,0.0,0,1,0.94
+IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,1,0.94
+Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,1,0.92
+Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,1,0.92
+IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,1,0.98
+Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,1,0.94
+Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,1,0.96
+IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,1,0.98
+Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,1,0.92
+Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,1,0.96
+IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,1,0.98
+Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,1,0.94
+Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,1,0.92
+IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,1,0.94
+Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,1,0.94
+Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,1,0.9
+IQP kernel,hidden_manifold,exact,0.0,0,2,1.0
+Separable kernel,hidden_manifold,exact,0.0,0,2,0.98
+Projected kernel,hidden_manifold,exact,0.0,0,2,0.98
+IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,2,0.96
+Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,2,1.0
+Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,2,0.94
+IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,2,1.0
+Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,2,0.96
+Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,2,0.98
+IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,2,1.0
+Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,2,0.96
+Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,2,0.98
+IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,2,0.98
+Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,2,0.98
+Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,2,0.96
+IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,2,0.98
+Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,2,0.96
+Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,2,0.96
+IQP kernel,hidden_manifold,exact,0.0,0,3,0.98
+Separable kernel,hidden_manifold,exact,0.0,0,3,0.98
+Projected kernel,hidden_manifold,exact,0.0,0,3,0.92
+IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,3,0.9
+Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,3,0.88
+Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,3,0.94
+IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,3,0.92
+Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,3,0.94
+Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,3,0.94
+IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,3,0.84
+Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,3,1.0
+Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,3,0.94
+IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,3,0.94
+Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,3,0.96
+Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,3,0.94
+IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,3,0.9
+Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,3,0.92
+Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,3,0.96
 IQP kernel,hidden_manifold,exact,0.0,0,4,1.0
 Separable kernel,hidden_manifold,exact,0.0,0,4,1.0
-Projected kernel,hidden_manifold,exact,0.0,0,4,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,4,0.9333333333333333
-Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,4,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,4,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,4,1.0
-Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,4,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,4,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,4,1.0
-Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,4,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,4,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,4,0.9333333333333333
-Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,4,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,4,0.9333333333333333
-IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,4,0.8
-Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,4,1.0
-Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,4,0.9333333333333333
-IQP kernel,hidden_manifold,exact,0.0,0,5,1.0
-Separable kernel,hidden_manifold,exact,0.0,0,5,0.9333333333333333
-Projected kernel,hidden_manifold,exact,0.0,0,5,1.0
-IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,5,0.9333333333333333
-Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,5,1.0
-Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,5,1.0
-IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,5,1.0
-Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,5,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,5,1.0
-IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,5,1.0
-Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,5,1.0
+Projected kernel,hidden_manifold,exact,0.0,0,4,0.92
+IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,4,0.94
+Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,4,0.94
+Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,4,0.94
+IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,4,0.96
+Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,4,1.0
+Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,4,0.94
+IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,4,0.98
+Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,4,1.0
+Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,4,0.94
+IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,4,1.0
+Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,4,0.96
+Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,4,0.94
+IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,4,0.92
+Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,4,0.98
+Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,4,0.92
+IQP kernel,hidden_manifold,exact,0.0,0,5,0.98
+Separable kernel,hidden_manifold,exact,0.0,0,5,0.98
+Projected kernel,hidden_manifold,exact,0.0,0,5,0.98
+IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,5,0.96
+Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,5,0.96
+Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,5,0.92
+IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,5,0.92
+Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,5,0.96
+Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,5,0.98
+IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,5,0.94
+Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,5,0.96
 Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,5,1.0
-IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,5,1.0
-Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,5,1.0
-Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,5,1.0
-IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,5,1.0
-Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,5,1.0
-Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,5,1.0
-IQP kernel,hidden_manifold,exact,0.0,0,6,0.9333333333333333
-Separable kernel,hidden_manifold,exact,0.0,0,6,0.8666666666666667
-Projected kernel,hidden_manifold,exact,0.0,0,6,0.9333333333333333
+IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,5,0.98
+Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,5,0.96
+Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,5,0.98
+IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,5,0.94
+Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,5,0.96
+Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,5,0.98
+IQP kernel,hidden_manifold,exact,0.0,0,6,1.0
+Separable kernel,hidden_manifold,exact,0.0,0,6,1.0
+Projected kernel,hidden_manifold,exact,0.0,0,6,1.0
 IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,6,1.0
-Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,6,0.8666666666666667
-Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,6,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,6,0.8666666666666667
-Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,6,0.8
-Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,6,0.9333333333333333
-IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,6,0.8666666666666667
-Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,6,0.8666666666666667
-Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,6,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,6,0.8666666666666667
-Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,6,0.8666666666666667
-Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,6,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,6,0.8
-Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,6,0.8666666666666667
-Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,6,0.8666666666666667
-IQP kernel,hidden_manifold,exact,0.0,0,7,0.8
-Separable kernel,hidden_manifold,exact,0.0,0,7,0.8
-Projected kernel,hidden_manifold,exact,0.0,0,7,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,7,0.7333333333333333
-Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,7,0.8
-Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,7,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,7,0.7333333333333333
-Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,7,0.8
-Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,7,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,7,0.8
-Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,7,0.8
-Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,7,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,7,0.8
-Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,7,0.8666666666666667
-Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,7,0.7333333333333333
-IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,7,0.6666666666666666
-Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,7,0.8
-Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,7,0.6666666666666666
-IQP kernel,hidden_manifold,exact,0.0,0,8,1.0
-Separable kernel,hidden_manifold,exact,0.0,0,8,1.0
-Projected kernel,hidden_manifold,exact,0.0,0,8,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,8,0.8
-Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,8,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,8,0.8
-IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,8,0.9333333333333333
-Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,8,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,8,0.8
-IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,8,1.0
-Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,8,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,8,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,8,1.0
-Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,8,1.0
-Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,8,0.8666666666666667
-IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,8,0.8666666666666667
-Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,8,1.0
-Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,8,0.8
-IQP kernel,hidden_manifold,exact,0.0,0,9,0.9333333333333333
-Separable kernel,hidden_manifold,exact,0.0,0,9,1.0
-Projected kernel,hidden_manifold,exact,0.0,0,9,1.0
-IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,9,0.8666666666666667
-Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,9,1.0
-Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,9,0.9333333333333333
-IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,9,1.0
-Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,9,0.9333333333333333
-Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,9,1.0
-IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,9,0.9333333333333333
-Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,9,1.0
-Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,9,1.0
-IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,9,0.8666666666666667
-Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,9,1.0
-Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,9,1.0
-IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,9,0.8666666666666667
-Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,9,1.0
-Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,9,0.9333333333333333
-IQP kernel,hyperplanes,exact,0.0,0,0,0.7333333333333333
-Separable kernel,hyperplanes,exact,0.0,0,0,0.9333333333333333
-Projected kernel,hyperplanes,exact,0.0,0,0,0.6666666666666666
-IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,0,0.5333333333333333
-Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,0,0.9333333333333333
-Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,0,0.7333333333333333
-IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,0,0.5333333333333333
-Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,0,0.9333333333333333
-Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,0,0.7333333333333333
-IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,0,0.4666666666666667
-Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,0,0.9333333333333333
-Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,0,0.7333333333333333
-IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,0,0.6666666666666666
-Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,0,0.9333333333333333
-Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,0,0.7333333333333333
-IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,0,0.4
-Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,0,0.8
-Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,0,0.6666666666666666
-IQP kernel,hyperplanes,exact,0.0,0,1,0.7333333333333333
-Separable kernel,hyperplanes,exact,0.0,0,1,0.9333333333333333
-Projected kernel,hyperplanes,exact,0.0,0,1,0.8666666666666667
-IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,1,0.8
-Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,1,0.8666666666666667
-Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,1,0.8
-IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,1,0.8
-Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,1,1.0
-Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,1,0.7333333333333333
-IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,1,0.8
-Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,1,1.0
-Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,1,0.8
-IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,1,0.6666666666666666
-Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,1,1.0
-Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,1,0.8666666666666667
-IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,1,0.6
-Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,1,0.8666666666666667
-Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,1,0.8
-IQP kernel,hyperplanes,exact,0.0,0,2,0.7333333333333333
-Separable kernel,hyperplanes,exact,0.0,0,2,0.9333333333333333
-Projected kernel,hyperplanes,exact,0.0,0,2,1.0
-IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,2,0.6666666666666666
-Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,2,0.8666666666666667
-Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,2,0.9333333333333333
-IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,2,0.6666666666666666
-Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,2,0.8666666666666667
-Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,2,1.0
-IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,2,0.7333333333333333
-Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,2,0.9333333333333333
-Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,2,0.9333333333333333
-IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,2,0.6666666666666666
-Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,2,0.9333333333333333
-Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,2,1.0
-IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,2,0.6666666666666666
-Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,2,0.8666666666666667
-Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,2,0.9333333333333333
-IQP kernel,hyperplanes,exact,0.0,0,3,0.8666666666666667
-Separable kernel,hyperplanes,exact,0.0,0,3,0.8666666666666667
-Projected kernel,hyperplanes,exact,0.0,0,3,0.8666666666666667
-IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,3,0.8666666666666667
-Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,3,0.7333333333333333
-Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,3,0.8
-IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,3,0.8666666666666667
-Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,3,0.9333333333333333
-Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,3,0.7333333333333333
-IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,3,0.8666666666666667
-Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,3,0.8666666666666667
-Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,3,0.8
-IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,3,0.9333333333333333
-Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,3,0.8666666666666667
-Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,3,0.8666666666666667
-IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,3,0.7333333333333333
-Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,3,0.9333333333333333
-Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,3,0.8666666666666667
-IQP kernel,hyperplanes,exact,0.0,0,4,0.8
-Separable kernel,hyperplanes,exact,0.0,0,4,0.6666666666666666
-Projected kernel,hyperplanes,exact,0.0,0,4,0.9333333333333333
-IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,4,0.8666666666666667
-Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,4,0.6666666666666666
-Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,4,0.9333333333333333
-IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,4,0.7333333333333333
-Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,4,0.6666666666666666
-Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,4,1.0
-IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,4,0.7333333333333333
-Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,4,0.7333333333333333
-Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,4,1.0
-IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,4,0.7333333333333333
+Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,6,1.0
+Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,6,1.0
+IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,6,0.98
+Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,6,0.98
+Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,6,1.0
+IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,6,1.0
+Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,6,1.0
+Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,6,1.0
+IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,6,1.0
+Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,6,1.0
+Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,6,1.0
+IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,6,0.96
+Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,6,0.98
+Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,6,1.0
+IQP kernel,hidden_manifold,exact,0.0,0,7,0.94
+Separable kernel,hidden_manifold,exact,0.0,0,7,0.92
+Projected kernel,hidden_manifold,exact,0.0,0,7,0.94
+IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,7,0.9
+Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,7,0.88
+Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,7,0.94
+IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,7,0.9
+Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,7,0.92
+Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,7,0.94
+IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,7,0.96
+Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,7,0.92
+Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,7,0.96
+IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,7,0.94
+Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,7,0.92
+Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,7,0.94
+IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,7,0.86
+Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,7,0.9
+Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,7,0.92
+IQP kernel,hidden_manifold,exact,0.0,0,8,0.98
+Separable kernel,hidden_manifold,exact,0.0,0,8,0.94
+Projected kernel,hidden_manifold,exact,0.0,0,8,0.98
+IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,8,0.96
+Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,8,0.94
+Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,8,0.94
+IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,8,0.98
+Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,8,0.94
+Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,8,0.96
+IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,8,0.94
+Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,8,0.94
+Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,8,0.98
+IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,8,0.92
+Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,8,0.9
+Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,8,0.94
+IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,8,0.9
+Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,8,0.94
+Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,8,0.9
+IQP kernel,hidden_manifold,exact,0.0,0,9,0.94
+Separable kernel,hidden_manifold,exact,0.0,0,9,0.96
+Projected kernel,hidden_manifold,exact,0.0,0,9,0.98
+IQP kernel,hidden_manifold,"p=0, 100 shots",0.0,100,9,0.84
+Separable kernel,hidden_manifold,"p=0, 100 shots",0.0,100,9,0.9
+Projected kernel,hidden_manifold,"p=0, 100 shots",0.0,100,9,0.94
+IQP kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,9,0.9
+Separable kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,9,0.9
+Projected kernel,hidden_manifold,"p=0, 1000 shots",0.0,1000,9,0.98
+IQP kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,9,0.92
+Separable kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,9,0.92
+Projected kernel,hidden_manifold,"p=0.001, 1000 shots",0.001,1000,9,0.98
+IQP kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,9,0.8
+Separable kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,9,0.96
+Projected kernel,hidden_manifold,"p=0.005, 1000 shots",0.005,1000,9,0.98
+IQP kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,9,0.78
+Separable kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,9,0.9
+Projected kernel,hidden_manifold,"p=0.02, 1000 shots",0.02,1000,9,0.96
+IQP kernel,hyperplanes,exact,0.0,0,0,0.86
+Separable kernel,hyperplanes,exact,0.0,0,0,0.96
+Projected kernel,hyperplanes,exact,0.0,0,0,0.78
+IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,0,0.62
+Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,0,0.78
+Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,0,0.76
+IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,0,0.84
+Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,0,0.88
+Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,0,0.82
+IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,0,0.82
+Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,0,0.92
+Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,0,0.82
+IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,0,0.76
+Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,0,0.88
+Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,0,0.8
+IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,0,0.74
+Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,0,0.86
+Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,0,0.82
+IQP kernel,hyperplanes,exact,0.0,0,1,0.9
+Separable kernel,hyperplanes,exact,0.0,0,1,0.84
+Projected kernel,hyperplanes,exact,0.0,0,1,0.72
+IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,1,0.68
+Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,1,0.86
+Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,1,0.74
+IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,1,0.78
+Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,1,0.82
+Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,1,0.78
+IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,1,0.74
+Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,1,0.82
+Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,1,0.78
+IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,1,0.84
+Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,1,0.84
+Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,1,0.78
+IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,1,0.78
+Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,1,0.82
+Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,1,0.7
+IQP kernel,hyperplanes,exact,0.0,0,2,0.82
+Separable kernel,hyperplanes,exact,0.0,0,2,0.86
+Projected kernel,hyperplanes,exact,0.0,0,2,0.92
+IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,2,0.76
+Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,2,0.78
+Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,2,0.9
+IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,2,0.84
+Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,2,0.86
+Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,2,0.88
+IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,2,0.86
+Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,2,0.84
+Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,2,0.9
+IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,2,0.86
+Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,2,0.82
+Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,2,0.92
+IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,2,0.78
+Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,2,0.78
+Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,2,0.88
+IQP kernel,hyperplanes,exact,0.0,0,3,0.82
+Separable kernel,hyperplanes,exact,0.0,0,3,0.88
+Projected kernel,hyperplanes,exact,0.0,0,3,0.9
+IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,3,0.7
+Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,3,0.86
+Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,3,0.94
+IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,3,0.86
+Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,3,0.94
+Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,3,0.9
+IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,3,0.82
+Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,3,0.9
+Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,3,0.9
+IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,3,0.84
+Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,3,0.94
+Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,3,0.9
+IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,3,0.76
+Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,3,0.88
+Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,3,0.94
+IQP kernel,hyperplanes,exact,0.0,0,4,0.82
+Separable kernel,hyperplanes,exact,0.0,0,4,0.8
+Projected kernel,hyperplanes,exact,0.0,0,4,0.88
+IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,4,0.72
+Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,4,0.78
+Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,4,0.86
+IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,4,0.74
+Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,4,0.76
+Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,4,0.9
+IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,4,0.66
+Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,4,0.8
+Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,4,0.88
+IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,4,0.72
 Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,4,0.8
-Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,4,0.9333333333333333
-IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,4,0.6
-Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,4,0.7333333333333333
-Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,4,0.8
-IQP kernel,hyperplanes,exact,0.0,0,5,0.6
-Separable kernel,hyperplanes,exact,0.0,0,5,0.9333333333333333
-Projected kernel,hyperplanes,exact,0.0,0,5,0.7333333333333333
-IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,5,0.6
-Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,5,0.8666666666666667
-Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,5,0.7333333333333333
-IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,5,0.5333333333333333
-Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,5,0.9333333333333333
-Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,5,0.7333333333333333
-IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,5,0.5333333333333333
-Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,5,0.9333333333333333
-Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,5,0.7333333333333333
-IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,5,0.6666666666666666
-Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,5,0.9333333333333333
-Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,5,0.7333333333333333
-IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,5,0.4666666666666667
-Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,5,0.8666666666666667
-Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,5,0.7333333333333333
-IQP kernel,hyperplanes,exact,0.0,0,6,0.8
-Separable kernel,hyperplanes,exact,0.0,0,6,0.8666666666666667
-Projected kernel,hyperplanes,exact,0.0,0,6,0.7333333333333333
-IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,6,0.8
-Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,6,0.8
-Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,6,0.7333333333333333
-IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,6,0.8
-Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,6,0.9333333333333333
-Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,6,0.8
-IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,6,0.8666666666666667
-Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,6,0.8
-Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,6,0.7333333333333333
-IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,6,0.8
-Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,6,0.8
-Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,6,0.8
-IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,6,0.8666666666666667
-Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,6,0.9333333333333333
-Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,6,0.7333333333333333
-IQP kernel,hyperplanes,exact,0.0,0,7,0.7333333333333333
-Separable kernel,hyperplanes,exact,0.0,0,7,0.8
-Projected kernel,hyperplanes,exact,0.0,0,7,0.6666666666666666
-IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,7,0.5333333333333333
-Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,7,0.6666666666666666
-Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,7,0.6
-IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,7,0.7333333333333333
-Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,7,0.8
-Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,7,0.5333333333333333
-IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,7,0.7333333333333333
-Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,7,0.7333333333333333
-Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,7,0.5333333333333333
-IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,7,0.6666666666666666
-Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,7,0.7333333333333333
-Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,7,0.4666666666666667
-IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,7,0.6
-Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,7,0.8
-Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,7,0.4666666666666667
-IQP kernel,hyperplanes,exact,0.0,0,8,0.6666666666666666
-Separable kernel,hyperplanes,exact,0.0,0,8,0.6
-Projected kernel,hyperplanes,exact,0.0,0,8,0.8
-IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,8,0.6666666666666666
-Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,8,0.6
-Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,8,0.6666666666666666
-IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,8,0.6666666666666666
-Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,8,0.7333333333333333
-Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,8,0.8
-IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,8,0.5333333333333333
-Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,8,0.6666666666666666
-Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,8,0.8
-IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,8,0.6
-Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,8,0.6666666666666666
-Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,8,0.7333333333333333
-IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,8,0.6
-Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,8,0.6
-Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,8,0.7333333333333333
-IQP kernel,hyperplanes,exact,0.0,0,9,0.8
-Separable kernel,hyperplanes,exact,0.0,0,9,0.9333333333333333
-Projected kernel,hyperplanes,exact,0.0,0,9,0.8666666666666667
-IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,9,0.4
-Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,9,0.5333333333333333
-Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,9,0.8
-IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,9,0.9333333333333333
-Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,9,0.7333333333333333
-Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,9,0.8666666666666667
-IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,9,0.9333333333333333
-Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,9,0.7333333333333333
-Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,9,0.8666666666666667
-IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,9,0.9333333333333333
-Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,9,0.6
-Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,9,0.8666666666666667
-IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,9,0.3333333333333333
-Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,9,0.4666666666666667
-Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,9,0.7333333333333333
+Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,4,0.92
+IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,4,0.8
+Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,4,0.74
+Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,4,0.88
+IQP kernel,hyperplanes,exact,0.0,0,5,0.96
+Separable kernel,hyperplanes,exact,0.0,0,5,0.94
+Projected kernel,hyperplanes,exact,0.0,0,5,0.9
+IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,5,0.72
+Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,5,0.88
+Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,5,0.9
+IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,5,0.8
+Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,5,0.86
+Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,5,1.0
+IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,5,0.74
+Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,5,0.9
+Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,5,0.98
+IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,5,0.78
+Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,5,0.84
+Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,5,0.94
+IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,5,0.82
+Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,5,0.82
+Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,5,0.94
+IQP kernel,hyperplanes,exact,0.0,0,6,0.76
+Separable kernel,hyperplanes,exact,0.0,0,6,0.82
+Projected kernel,hyperplanes,exact,0.0,0,6,0.84
+IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,6,0.72
+Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,6,0.78
+Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,6,0.78
+IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,6,0.72
+Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,6,0.82
+Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,6,0.84
+IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,6,0.76
+Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,6,0.78
+Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,6,0.84
+IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,6,0.78
+Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,6,0.76
+Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,6,0.84
+IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,6,0.76
+Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,6,0.68
+Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,6,0.84
+IQP kernel,hyperplanes,exact,0.0,0,7,0.88
+Separable kernel,hyperplanes,exact,0.0,0,7,0.72
+Projected kernel,hyperplanes,exact,0.0,0,7,0.8
+IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,7,0.76
+Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,7,0.66
+Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,7,0.8
+IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,7,0.76
+Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,7,0.72
+Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,7,0.76
+IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,7,0.82
+Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,7,0.74
+Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,7,0.78
+IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,7,0.8
+Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,7,0.72
+Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,7,0.82
+IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,7,0.78
+Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,7,0.76
+Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,7,0.82
+IQP kernel,hyperplanes,exact,0.0,0,9,0.76
+Separable kernel,hyperplanes,exact,0.0,0,9,0.84
+Projected kernel,hyperplanes,exact,0.0,0,9,0.92
+IQP kernel,hyperplanes,"p=0, 100 shots",0.0,100,9,0.64
+Separable kernel,hyperplanes,"p=0, 100 shots",0.0,100,9,0.68
+Projected kernel,hyperplanes,"p=0, 100 shots",0.0,100,9,0.9
+IQP kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,9,0.66
+Separable kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,9,0.66
+Projected kernel,hyperplanes,"p=0, 1000 shots",0.0,1000,9,0.92
+IQP kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,9,0.58
+Separable kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,9,0.66
+Projected kernel,hyperplanes,"p=0.001, 1000 shots",0.001,1000,9,0.92
+IQP kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,9,0.66
+Separable kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,9,0.72
+Projected kernel,hyperplanes,"p=0.005, 1000 shots",0.005,1000,9,0.92
+IQP kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,9,0.58
+Separable kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,9,0.62
+Projected kernel,hyperplanes,"p=0.02, 1000 shots",0.02,1000,9,0.94
