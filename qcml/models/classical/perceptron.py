@@ -17,6 +17,7 @@ from scipy.special import expit
 from sklearn.base import BaseEstimator, ClassifierMixin
 
 from qcml import _native
+from qcml.models.classical.kernel_perceptron import _passes
 
 
 class Perceptron(ClassifierMixin, BaseEstimator):
@@ -27,13 +28,13 @@ class Perceptron(ClassifierMixin, BaseEstimator):
     ``b += y_i``, with the two classes mapped to ``-1`` and ``+1``.
 
     Args:
-        n_iter (int): Number of passes over the training data.
+        n_iter (int): Deprecated; if given, used instead of ``max_iter``.
         random_state (int): Not used (training is deterministic). Kept for
             backward compatibility.
-        max_iter (int): Not used. Kept for backward compatibility.
+        max_iter (int): Number of passes over the training data.
     """
 
-    def __init__(self, n_iter=5, random_state=42, max_iter=1000):
+    def __init__(self, n_iter=None, random_state=42, max_iter=5):
         self.n_iter = n_iter
         self.max_iter = max_iter
         self.random_state = random_state
@@ -59,7 +60,8 @@ class Perceptron(ClassifierMixin, BaseEstimator):
             )
         y_pm = np.where(np.asarray(y) == self.classes_[1], 1.0, -1.0)
         self.weights = np.zeros(X.shape[1])
-        self.bias = _native.perceptron(X, y_pm, max(self.n_iter, 0), self.weights)
+        self.n_iter_ = _passes(self.n_iter, self.max_iter)
+        self.bias = _native.perceptron(X, y_pm, self.n_iter_, self.weights)
         self.fitted = True
         return self
 

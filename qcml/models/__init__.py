@@ -348,10 +348,10 @@ class KernelPerceptron(KernelPerceptron_base):
     def __init__(
         self,
         kernel="rbf",  # "rbf", "precomputed" or a kernel function
-        n_iter=200,  # Number of passes over the training data
+        n_iter=None,  # Deprecated: use max_iter
         random_state=42,  # Seed for the random number generator
         params=None,  # Additional parameters for the kernel function
-        max_iter=1000,  # Maximum number of passes over the training data
+        max_iter=200,  # Passes over the training data, fewer after one without mistakes
     ):
         super().__init__(
             kernel=kernel,
@@ -370,5 +370,5 @@ class PerceptronCustom(PerceptronCustom_base):
         check_parameters(self)
         return super().fit(X, y)
 
-    def __init__(self, n_iter=5, random_state=42, max_iter=1000):
+    def __init__(self, n_iter=None, random_state=42, max_iter=5):
         super().__init__(n_iter=n_iter, random_state=random_state, max_iter=max_iter)

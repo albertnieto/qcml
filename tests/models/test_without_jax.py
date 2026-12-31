@@ -40,7 +40,7 @@ def _data(n=80, d=3, seed=0):
 @pytest.mark.parametrize("passes", [0, 1, 7])
 def test_perceptron_matches_the_plain_loop(passes):
     X, y = _data()
-    model = Perceptron(n_iter=passes).fit(X, y)
+    model = Perceptron(max_iter=passes).fit(X, y)
     weights, bias = slow.perceptron(X, y, passes)
     np.testing.assert_allclose(model.weights, weights, atol=1e-12)
     assert model.bias == bias
@@ -50,18 +50,18 @@ def test_perceptron_matches_the_plain_loop(passes):
 def test_kernel_perceptron_matches_the_plain_loop(passes):
     X, y = _data()
     K = np.exp(-0.1 * np.sum((X[:, None] - X) ** 2, axis=-1))
-    model = M.KernelPerceptron(kernel="precomputed", n_iter=passes).fit(K, y)
+    model = M.KernelPerceptron(kernel="precomputed", max_iter=passes).fit(K, y)
     alpha = slow.kernel_perceptron(K, y, passes)
     np.testing.assert_array_equal(model.sv, np.flatnonzero(alpha))
     np.testing.assert_array_equal(model.alpha, alpha[alpha > 0])
-    assert model.n_iter_ == passes
+    assert 1 <= model.n_iter_ <= passes
 
 
 def test_kernel_perceptron_stops_after_a_pass_without_mistakes():
     X, y = _data(20)
-    until = KernelPerceptron(n_iter=-1, params={"gamma": 5.0}).fit(X, y)
+    until = KernelPerceptron(params={"gamma": 5.0}).fit(X, y)
     assert 1 < until.n_iter_ < 1000
-    again = KernelPerceptron(n_iter=500, params={"gamma": 5.0}).fit(X, y)
+    again = KernelPerceptron(max_iter=500, params={"gamma": 5.0}).fit(X, y)
     np.testing.assert_array_equal(until.alpha, again.alpha)
     assert until.score(X, y) == 1.0
 

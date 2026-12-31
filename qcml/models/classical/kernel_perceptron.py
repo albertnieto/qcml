@@ -27,6 +27,19 @@ from qcml.kernels.classical import rbf_kernel
 from qcml.utils.kernel import compute_gram_matrix
 
 
+def _passes(n_iter, max_iter) -> int:
+    """``max_iter``, unless the deprecated ``n_iter`` sets another number (not -1)."""
+    if n_iter is None:
+        return max(max_iter, 0)
+    warnings.warn(
+        "n_iter is deprecated and will be removed in qcml 2.0; use max_iter, the "
+        "number of passes (training stops by itself after a pass without mistakes).",
+        FutureWarning,
+        stacklevel=3,
+    )
+    return max(max_iter if n_iter == -1 else n_iter, 0)
+
+
 class KernelPerceptron(ClassifierMixin, BaseEstimator):
     """
     Kernel Perceptron classifier.
@@ -37,17 +50,18 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         ``k(x1, x2, **params)``; or ``"precomputed"``: then ``fit``
         takes the symmetric matrix ``K[i, j] = k(x_i, x_j)`` and ``predict`` the
         matrix between the new points and the training points.
-    n_iter (int): Number of iterations for training. If -1, the algorithm will run until convergence or max_iter.
+    n_iter (int): Deprecated; if given (and not -1), used instead of ``max_iter``.
     random_state (int): Not used (training is deterministic). Kept for
         backward compatibility.
     params (dict): Parameters to pass to the kernel function.
-    max_iter (int): Maximum number of iterations to run if n_iter is -1.
+    max_iter (int): Passes over the training data. Training stops before that after a
+        pass without a mistake, since no later pass would change anything.
     """
 
     def __init__(
         self,
         kernel="rbf",
-        n_iter=-1,
+        n_iter=None,
         random_state=42,
         params=None,
         max_iter=1000,
@@ -143,7 +157,7 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         passes = _native.kernel_perceptron(
             np.ascontiguousarray(K, dtype=float),
             y_transformed.astype(float),
-            max(self.max_iter if self.n_iter == -1 else self.n_iter, 0),
+            _passes(self.n_iter, self.max_iter),
             alpha,
         )
 
@@ -153,7 +167,7 @@ class KernelPerceptron(ClassifierMixin, BaseEstimator):
         self.sv_y_ = y_transformed[sv]
         self.classes_ = classes
         self.n_features_in_ = X.shape[1]
-        self.n_iter_ = passes if self.n_iter == -1 else self.n_iter
+        self.n_iter_ = passes
         return self
 
     def project(self, X):

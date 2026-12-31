@@ -158,7 +158,7 @@ def test_custom_perceptron_learns_separable_data_with_any_labels(labels):
     rng = np.random.default_rng(0)
     X = rng.normal(size=(40, 2))
     y = np.where(X[:, 0] - X[:, 1] > 0, labels[1], labels[0])
-    model = PerceptronCustom(n_iter=50).fit(X, y)
+    model = PerceptronCustom(max_iter=50).fit(X, y)
     assert model.score(X, y) == 1.0
     assert set(np.unique(model.predict(X))) == set(labels)
 
@@ -487,3 +487,15 @@ def test_kitchen_sinks_draws_a_number_for_every_measurement():
     features = model.transform(X[:6])
     np.testing.assert_array_equal(model.transform(X[:6][::-1])[::-1], features)
     np.testing.assert_array_equal(model.transform(X[2:3]), features[2:3])
+
+
+@pytest.mark.parametrize("name", ["PerceptronCustom", "KernelPerceptron"])
+def test_the_old_n_iter_of_a_perceptron_still_works(name):
+    X = np.random.default_rng(0).normal(size=(30, 2))
+    y = np.where(X[:, 0] * X[:, 1] > 0, 1, -1)
+    model = getattr(M, name)
+    with pytest.warns(FutureWarning, match="max_iter"):
+        old = model(n_iter=3).fit(X, y)
+    new = model(max_iter=3).fit(X, y)
+    np.testing.assert_array_equal(old.predict(X), new.predict(X))
+    assert new.n_iter_ <= 3

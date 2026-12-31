@@ -22,6 +22,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Changed
 
+- The perceptrons take the number of passes as `max_iter`, as scikit-learn does. `n_iter`
+  still works and warns that it is deprecated. The default numbers of passes, and so the
+  results, are the same.
 - **`QuantumKitchenSinks` draws its own random number for every measurement**, as one shot
   per episode does on a device. It used one number for all of them. Scores change, mostly
   down at the default 100 episodes (on the reference datasets by 0.06 to 0.34 in the mean);
