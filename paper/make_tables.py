@@ -463,6 +463,7 @@ def scaling(numbers: dict) -> None:
     table("scaling", "l" + "r" * len(sizes), ["Qubits", *map(str, sizes)], rows)
     info = meta(f"scaling_{sizes[0]}_ranks")
     numbers["ScaleDatasets"] = info["n_datasets"]
+    numbers["ScaleLargest"] = sizes[-1]
     numbers["ScaleSeeds"], numbers["ScaleSamples"] = info["seeds"], info["n_samples"]
 
 

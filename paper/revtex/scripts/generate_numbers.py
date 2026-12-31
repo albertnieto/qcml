@@ -2,6 +2,7 @@
 
 Replace the example with the paper's own results files. Macro names are letters only.
 """
+
 from math import sqrt
 from pathlib import Path
 

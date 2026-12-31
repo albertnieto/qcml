@@ -3,7 +3,7 @@
 PYTHON ?= python
 RUNS ?= /tmp/qcml-paper-runs
 
-main.pdf: main.tex references.bib generated/numbers.tex
+main.pdf: main.tex supplement.tex references.bib generated/numbers.tex
 	latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 
 generated/numbers.tex: make_tables.py make_figures.py $(wildcard data/*)

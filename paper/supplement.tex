@@ -1,0 +1,97 @@
+% Body-only Supplemental Material include.
+% In main.tex, place \input{supplement} immediately after
+% the shared \bibliography{references} command.
+
+  \clearpage
+  \onecolumngrid
+  \begin{center}
+    {\large\bfseries Supplemental Material}
+  \end{center}
+  \vspace{0.5em}
+
+\setcounter{section}{0}
+\setcounter{subsection}{0}
+\setcounter{equation}{0}
+\setcounter{figure}{0}
+\setcounter{table}{0}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\makeatletter\renewcommand{\p@subsection}{}\makeatother
+\raggedbottom
+\renewcommand{\theequation}{S\arabic{equation}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+
+\renewcommand{\theHequation}{SM.\arabic{equation}}
+\renewcommand{\theHtable}{SM.\arabic{table}}
+
+
+This Supplemental Material gives the results behind three statements of the main text: that all
+simulator backends agree, that no quantum kernel is significantly better than the RBF kernel on
+ordinary data, and how long a kernel matrix takes.
+
+\section{Agreement between backends}
+\label{sm:backends}
+
+Table~\ref{tab:backends} gives the largest difference for each circuit and backend.
+
+\begin{table}[H]
+\caption{Largest difference between the amplitudes from PennyLane and from each other
+backend for the same circuit.}
+\label{tab:backends}
+\centering
+\small
+\setlength{\tabcolsep}{8pt}
+\input{generated/backends}
+\end{table}
+
+\section{All scores of the kernel study}
+\label{sm:study}
+
+Table~\ref{tab:study} gives the mean score of every model on every dataset.
+
+\begin{table}[H]
+\caption{Mean test accuracy over \StudySeeds{} seeds; $d$ is the number of features ($^{*}$:
+principal components of a larger number). Bold: best in the row. $^{+}$ and $^{-}$:
+significantly better or worse than the RBF kernel; $^{=}$: equal within \StudyMargin{}
+percentage points (each $p<0.05$ after Holm's correction); no mark: not decided. The last
+block is built to favour a quantum kernel and does not count for the mean rank (1 is best).}
+\label{tab:study}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\input{generated/study}
+\end{table}
+
+\section{Further times}
+\label{app:timing}
+
+Tables~\ref{tab:timingcores} to \ref{tab:timingiqpcores} give the times that are not in the main
+text, measured in the same way.
+
+\begin{table}[H]
+\caption{ZZ map on \TimingCores{} cores.}
+\label{tab:timingcores}
+\centering
+\small
+\setlength{\tabcolsep}{8pt}
+\input{generated/timing_cores}
+\end{table}
+
+\begin{table}[H]
+\caption{IQP map on one core.}
+\label{tab:timingiqp}
+\centering
+\small
+\setlength{\tabcolsep}{8pt}
+\input{generated/timing_iqp}
+\end{table}
+
+\begin{table}[H]
+\caption{IQP map on \TimingCores{} cores.}
+\label{tab:timingiqpcores}
+\centering
+\small
+\setlength{\tabcolsep}{8pt}
+\input{generated/timing_iqp_cores}
+\end{table}
