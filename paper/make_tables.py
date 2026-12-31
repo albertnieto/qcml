@@ -101,7 +101,13 @@ def agreement(numbers: dict) -> None:
 def backends(numbers: dict) -> None:
     data = pd.read_csv(DATA / "backends.csv")
     others = list(dict.fromkeys(data["backend"]))
-    names = {"qiskit": "Qiskit", "cirq": "Cirq", "qutip": "QuTiP", "qulacs": "Qulacs"}
+    names = {
+        "qcml": "qcml",
+        "qiskit": "Qiskit",
+        "cirq": "Cirq",
+        "qutip": "QuTiP",
+        "qulacs": "Qulacs",
+    }
     worst = data.pivot(index="name", columns="backend", values="max_abs_diff")
     size = data.groupby("name")["n_values"].first()
     table(
@@ -116,8 +122,8 @@ def backends(numbers: dict) -> None:
     numbers["BackendWorst"] = scientific(data["max_abs_diff"].max())
 
 
-def timing(numbers: dict) -> None:
-    data = pd.read_csv(DATA / "timing.csv")
+def timing_table(name: str, data: pd.DataFrame) -> None:
+    """One feature map and number of cores: later calls and the first call."""
     qubits = sorted(data["qubits"].unique())
     libraries = list(dict.fromkeys(data["library"]))
     cells = data.set_index(["library", "qubits"])
@@ -132,9 +138,24 @@ def timing(numbers: dict) -> None:
             [library, *(seconds(cells.loc[(library, q), column]) for q in qubits)]
             for library in libraries
         ]
-    table(
-        "timing", "l" + "r" * len(qubits), ["Qubits", *(str(q) for q in qubits)], rows
-    )
+    table(name, "l" + "r" * len(qubits), ["Qubits", *(str(q) for q in qubits)], rows)
+
+
+def timing(numbers: dict) -> None:
+    every = pd.read_csv(DATA / "timing.csv")
+    most = int(every["cores"].max())
+    # The table of the text is the ZZ map on one core; the others go beside it.
+    for name, feature_map, cores in (
+        ("timing", "zz", 1),
+        ("timing_cores", "zz", most),
+        ("timing_iqp", "iqp", 1),
+        ("timing_iqp_cores", "iqp", most),
+    ):
+        part = every[(every["map"] == feature_map) & (every["cores"] == cores)]
+        timing_table(name, part)
+    numbers["TimingCores"] = most
+    data = every[(every["map"] == "zz") & (every["cores"] == 1)]
+    qubits = sorted(data["qubits"].unique())
     info = meta("timing")
     numbers["TimingProcessor"] = info["processor"].split(" @")[0].replace("(R)", "")
     numbers["TimingPoints"] = int(data["points"].max())
@@ -166,6 +187,9 @@ SHORT = {
     "Data re-uploading": "Re-up.",
     "Data re-uploading, no entanglement": "Re-up. (sep.)",
     "Neural network": "MLP",
+    "IQP circuit": "IQP circ.",
+    "Circuit-centric": "Centric",
+    "Separable circuit": "Sep. circ.",
 }
 QUANTUM = ["ZZ kernel", "IQP kernel", "Projected kernel", "Separable kernel"]
 MADE = "made for quantum"
@@ -296,6 +320,13 @@ def networks(numbers: dict) -> None:
     numbers["NetEntangledHigher"] = int((gain[entangled] > 0).sum())
     numbers["NetGainLow"] = f"{gain[entangled].min():.1f}"
     numbers["NetGainHigh"] = f"{gain[entangled].max():.1f}"
+    test = pd.read_csv(DATA / "networks_entanglement.csv").iloc[0]
+    numbers |= {
+        "NetEntDatasets": int(test["datasets"]),
+        "NetEntHigher": int(test["higher"]),
+        "NetEntMean": f"{100 * test['mean_difference']:+.1f}".replace("-", "$-$"),
+        "NetEntP": f"{test['p']:.2g}",
+    }
     scores = pd.read_csv(DATA / "networks_scores.csv")
     cost = scores.groupby("model")["fit_seconds"].median()
     numbers |= {
@@ -362,10 +393,37 @@ def noise(numbers: dict) -> None:
             numbers[f"Noise{tag}{prefix}"] = text
 
 
+def scaling(numbers: dict) -> None:
+    """Mean accuracy over the datasets, per model and number of qubits."""
+    sizes = sorted(int(p.stem.split("_")[1]) for p in DATA.glob("scaling_*_scores.csv"))
+    means = pd.DataFrame(
+        {
+            d: pd.read_csv(DATA / f"scaling_{d}_scores.csv")
+            .groupby(["model", "dataset"], sort=False)["test_score"]
+            .mean()
+            .groupby("model", sort=False)
+            .mean()
+            for d in sizes
+        }
+    )
+    ranks = {
+        d: pd.read_csv(DATA / f"scaling_{d}_ranks.csv").set_index("model")["mean_rank"]
+        for d in sizes
+    }
+    rows = [
+        [model, *(f"{means.loc[model, d]:.3f} ({ranks[d][model]:.1f})" for d in sizes)]
+        for model in means.index
+    ]
+    table("scaling", "l" + "r" * len(sizes), ["Qubits", *map(str, sizes)], rows)
+    info = meta(f"scaling_{sizes[0]}_ranks")
+    numbers["ScaleDatasets"] = info["n_datasets"]
+    numbers["ScaleSeeds"], numbers["ScaleSamples"] = info["seeds"], info["n_samples"]
+
+
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     numbers: dict = {}
-    for write in (agreement, backends, timing, study, networks, noise):
+    for write in (agreement, backends, timing, study, networks, noise, scaling):
         write(numbers)
     libraries = meta("timing")["libraries"]
     for command, name in (

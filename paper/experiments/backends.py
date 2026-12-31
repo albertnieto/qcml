@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""M2: does the same circuit give the same numbers on all five backends?
+"""M2: does the same circuit give the same numbers on all six backends?
 
 python paper/experiments/backends.py OUTPUT_DIR
 """
@@ -25,7 +25,7 @@ from pathlib import Path
 import common
 import numpy as np
 
-OTHERS = ("qiskit", "cirq", "qutip", "qulacs")
+OTHERS = ("qcml", "qiskit", "cirq", "qutip", "qulacs")
 
 
 def difference(circuit, other=None, backend="qiskit") -> tuple[float, int]:

@@ -26,9 +26,19 @@ import pandas as pd
 from make_tables import DATA, MADE, OUT, QUANTUM, noise_changes, verdicts
 
 INK, MUTED, GRID = "#191919", "#666666", "#e4e4e4"
-# Checked for colour-blind readers; every colour also has its own marker.
-COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]
-MARKERS = ["o", "s", "^", "D", "v", "P"]
+# The first six were checked for colour-blind readers; every colour also has its own
+# marker, which tells the last two apart.
+COLORS = [
+    "#257de0",
+    "#f47230",
+    "#00b894",
+    "#f2a600",
+    "#ee7fac",
+    "#008a17",
+    "#7a52c7",
+    "#6b6b6b",
+]
+MARKERS = ["o", "s", "^", "D", "v", "P", "X", "<"]
 mpl.rcParams.update(
     {
         "font.family": "serif",
@@ -62,14 +72,14 @@ def save(figure, name: str) -> None:
 
 
 def timing() -> None:
-    data = pd.read_csv(DATA / "timing.csv")
+    data = pd.read_csv(DATA / "timing.csv").query("map == 'zz' and cores == 1")
     figure, axes = plt.subplots(1, 2, figsize=(6.6, 2.9), sharey=True)
     for axis, column, title in (
         (axes[0], "median_seconds", "Later calls (median, range)"),
         (axes[1], "first_seconds", "First call"),
     ):
         for (library, block), color, marker in zip(
-            data.groupby("library", sort=False), COLORS, MARKERS, strict=True
+            data.groupby("library", sort=False), COLORS, MARKERS, strict=False
         ):
             axis.plot(
                 block["qubits"],

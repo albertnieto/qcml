@@ -65,7 +65,17 @@ MODELS = {
     ),
     "Projected kernel": (ProjectedQuantumKernel(C=10, rescale=False), {}),
 }
-DATASETS = ["linearly_separable", "moons", "xor", "hidden_manifold", "hyperplanes"]
+DATASETS = [
+    "linearly_separable",
+    "moons",
+    "circles",
+    "xor",
+    "spirals",
+    "checkerboard",
+    "two_curves",
+    "hidden_manifold",
+    "hyperplanes",
+]
 
 
 def noise_model(p: float) -> NoiseModel | None:
@@ -105,7 +115,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("output", type=Path)
     parser.add_argument("--seeds", type=int, default=10)
-    parser.add_argument("--n-samples", type=int, default=60)
+    parser.add_argument("--n-samples", type=int, default=200)
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
     logging.basicConfig(level=logging.ERROR)

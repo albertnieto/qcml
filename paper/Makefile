@@ -17,6 +17,7 @@ results:
 	OMP_NUM_THREADS=1 $(PYTHON) -W ignore experiments/study.py data --runs $(RUNS)
 	OMP_NUM_THREADS=1 $(PYTHON) -W ignore experiments/networks.py data --runs $(RUNS)
 	OMP_NUM_THREADS=1 $(PYTHON) -W ignore experiments/noise.py data
+	OMP_NUM_THREADS=1 $(PYTHON) -W ignore experiments/scaling.py data --runs $(RUNS)
 
 clean:
 	latexmk -C main.tex
