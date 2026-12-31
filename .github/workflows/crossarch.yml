@@ -1,0 +1,94 @@
+name: Cross-architecture benchmark
+
+# Runs the same fixed workloads on every system that qcml has wheels for, then merges
+# the results and checks that all machines compute the same numbers.
+#
+# This workflow does not run on every push: timings on shared runners are noisy. It
+# checks that the harness works everywhere and that the numbers agree. The timings are
+# kept as artifacts and in the job summary, not as a pass or fail gate.
+# Design: design/cross-arch-harness.md. Guide: docs/guides/cross-architecture.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      size:
+        description: "Problem size of every case"
+        type: choice
+        options: [tiny, small, medium]
+        default: small
+  schedule:
+    - cron: "17 4 * * 1" # Mondays
+
+permissions:
+  contents: read
+
+env:
+  FORCE_COLOR: "1"
+  # No GPU on hosted runners; the accel.* cases are skipped with a reason.
+  JAX_PLATFORMS: cpu
+  XLA_PYTHON_CLIENT_PREALLOCATE: "false"
+  SIZE: ${{ inputs.size || 'small' }}
+
+jobs:
+  run:
+    name: Run (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - name: Install (compiles the Rust part)
+        shell: bash
+        run: |
+          uv venv
+          uv pip install -e .
+      - name: Run the cases
+        shell: bash
+        run: |
+          uv run --no-sync python -m qcml.bench.crossarch run \
+            --output out --size "$SIZE" --label "${{ matrix.runner }}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: crossarch-${{ matrix.runner }}
+          path: out/
+          if-no-files-found: warn
+
+  compare:
+    name: Compare machines
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          uv venv
+          uv pip install -e .
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: crossarch-*
+          path: results
+      - name: Compare (fails if the machines disagree on a number)
+        shell: bash
+        run: |
+          set +e
+          uv run --no-sync python -m qcml.bench.crossarch compare results/*/result.json \
+            --baseline ubuntu-latest > comparison.md
+          status=$?
+          cat comparison.md >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: crossarch-comparison
+          path: comparison.md

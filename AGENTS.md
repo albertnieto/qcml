@@ -105,7 +105,9 @@ qcml/
     quantum/              quantum classifiers (most adapted from XanaduAI/qml-benchmarks)
     classical/            SVC/perceptron/MLP baselines and kernel variants
     __init__.py           public model list + thin sklearn wrappers with benchmark defaults
-  bench/                  GridSearch, ParameterGrid, ModelEvaluator, checkpoints, grids/
+  bench/                  GridSearch, ParameterGrid, ModelEvaluator, checkpoints, grids/,
+                          crossarch.py + machine.py (the same workloads on every machine,
+                          merged and checked for agreement: python -m qcml.bench.crossarch)
   data/                   synthetic dataset generators; generate_*.py are scripts
   utils/                  kernel.py (Gram matrices), model.py (training loop, helpers),
                           circuits.py (broadcast helper), logging, plotting, GPU helpers
@@ -246,9 +248,10 @@ tools/                    developer scripts, not shipped in the wheel
   in the changelog, it changes published benchmark results.
 - Don't add heavy dependencies to the core `dependencies` list; use an extra.
 - Don't commit datasets, results, checkpoints, logs or notebooks with outputs
-  (see `.gitignore`). The one exception is `benchmarks/`, the reference results
-  that `tools/check_reference.py` verifies; replace them only on purpose, and say
-  so in the changelog.
+  (see `.gitignore`). The exceptions are `benchmarks/`, the reference results
+  that `tools/check_reference.py` verifies (replace them only on purpose, and say
+  so in the changelog), and `benchmarks/crossarch/<machine>/result.json`, the
+  cross-architecture runs the paper cites (add one per machine; never edit one).
 - Don't bump the version or publish releases unless asked; releases are made
   by pushing a `vX.Y.Z` tag (see `.github/workflows/release.yml`).
 

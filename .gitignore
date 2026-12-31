@@ -163,6 +163,8 @@ cython_debug/
 
 # QCML output
 results/
+# Cross-architecture runs: keep result.json (the paper cites it), not the checkpoint.
+benchmarks/crossarch/**/checkpoint.jsonl
 datasets/
 # Local virtual environments and tooling caches
 .venv/
