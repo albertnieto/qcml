@@ -13,7 +13,6 @@
 # limitations under the License.
 
 import colorsys
-import math
 import re
 
 import numpy as np
@@ -114,6 +113,10 @@ class QuantumState:
 
         num_qubits = int(np.log2(len(complex_numbers)))
         dimension = len(complex_numbers)
+        if dimension != 2**num_qubits:
+            raise QuantumError(
+                "Invalid state vector: the number of amplitudes must be a power of 2."
+            )
 
         return cls(complex_numbers, num_qubits, dimension)
 
@@ -147,10 +150,9 @@ class QuantumState:
         num_qubits = int(np.log2(len(complex_numbers)))
         dimension = len(complex_numbers)
 
-        # Check if num_qubits is a power of 2
-        if not (num_qubits and not num_qubits & (num_qubits - 1)):
+        if not (num_qubits and dimension == 2**num_qubits):
             raise QuantumError(
-                "Invalid state vector: Number of qubits must be a power of 2."
+                "Invalid state vector: the number of amplitudes must be a power of 2."
             )
 
         # Creating a QuantumState instance
@@ -217,8 +219,7 @@ class QuantumState:
         """
 
         label = [
-            f"|{bin(i)[2:].zfill(int(math.sqrt(self.dimension)))}⟩"
-            for i in range(2**self.dimension)
+            f"|{bin(i)[2:].zfill(self.num_qubits)}⟩" for i in range(self.dimension)
         ]
 
         angle = self.zero_phase if use_zero_phase else self.phases
