@@ -45,6 +45,8 @@ def test_analysis_extra_sets_a_numba_floor():
     project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
     # without it uv picks a numba of 2021 that does not build (#53)
     assert "numba>=0.61" in project["optional-dependencies"]["analysis"]
+
+
 def test_nn_extra_installs_what_qcml_nn_imports():
     path = Path(__file__).parents[1] / "pyproject.toml"
     project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
