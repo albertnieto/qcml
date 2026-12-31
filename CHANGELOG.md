@@ -49,6 +49,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
   `CircuitCentricClassifier` and `TreeTensorClassifier` make their training steps in Rust
   on qcml's simulator: 1.1 to 4.6 times faster on one processor and 1.5 to 9.6 times on
   four (4 and 8 qubits), with the same batches and results equal to rounding.
+- `QuantumNeuralNetworkRegressor` trains in Rust in the same way: 2.3 to 4 times faster on
+  four processors (2 to 12 qubits, batches of 32).
 - Training is up to 14 % faster for models with many gates: a slow lookup of the trained
   parameters is gone.
 - The default backend is `"qcml"` instead of `"pennylane"`, in `get_backend` and in every

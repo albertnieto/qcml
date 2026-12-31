@@ -438,8 +438,13 @@ the simulation.
       (compiled BLAS). Training: moved (2026-12-30) for the five classifiers whose output
       is one word of Z letters (`rust/src/train.rs`): 1.1 to 4.6 times faster on one
       processor, 1.5 to 9.6 times on four, at 4 and 8 qubits, 200 steps of 100 points.
-- [ ] Training steps in Rust for the other circuit models (the regressor, data
-      reuploading, dressed circuits and more), after measuring each.
+- [x] Training steps in Rust for the other circuit models, after measuring each
+      (2026-12-31, four processors). Moved: `QuantumNeuralNetworkRegressor`, 2.3 to 4
+      times faster. Not moved, at 4 and 8 features and 300 steps: the data-reuploading
+      classifier (0.2 s, a third of it in Rust), the dressed circuit (0.2 to 0.5 s),
+      `WeiNet` (0.1 s), `QuantumMetricLearner` (1.6 to 4.4 s, up to 58 % already in Rust)
+      and `QuantumBoltzmannMachine`, whose time on 8 features is matrix decompositions in
+      NumPy, not circuits.
 - [x] Another library instead of NumPy: not tried. NumPy was 2 to 20 % of the flows
       measured, so it cannot make a whole flow clearly faster.
 - [x] Decided (2026-12-30): NumPy stays for input, output and what remains in Python. Rust
@@ -461,9 +466,9 @@ the simulation.
       `QuantumKitchenSinks`.
 - [x] The published benchmark scores did not change (210 runs). The two convolutional
       networks and `KernelMLP` stay with JAX: they are neural networks written with Flax.
-- [ ] `QuantumKitchenSinks` uses the same random number for every measurement, because JAX
-      had compiled it into the circuit. Each measurement should have its own. That changes
-      its scores in the reference results, so it needs a decision first.
+- [x] `QuantumKitchenSinks` draws its own random number for every measurement (it used
+      one for all, because JAX had compiled it into the circuit). Its rows of the reference
+      results are measured again.
 - [x] Models that only use kernels, and the perceptrons.
 - [x] `models/generative.py` (the restricted Boltzmann machine and `DeepEBM`) without JAX.
 - [x] `pip install qcml` without JAX, Flax, Optax and PennyLane, which are extras now, with

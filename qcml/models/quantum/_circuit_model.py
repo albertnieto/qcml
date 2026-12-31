@@ -186,6 +186,10 @@ class CircuitModel:
             self._run = self._simulated(circuit, words)
             self.circuit = circuit
 
+    def _native_extras(self) -> tuple[str | None, str | None]:
+        """The names of the offset and the scale that Rust training adds and applies."""
+        return self._offset, None
+
     def _simulated(self, circuit, words):
         return _Simulated(self.backend, circuit, words)
 
@@ -267,6 +271,7 @@ _WRONG = (2, 1.0)  # mean(1 - output * y) / 2
 # promises that its own versions of them fit; a subclass that changes one does not.
 _REPLACED = ("_loss", "_loss_slopes", "_angles", "_angles_slopes", "_starts")
 _REPLACED += ("_output", "_output_slopes", "_trained_angles", "_value_and_grad")
+_REPLACED += ("_native_extras",)
 _BLOCK = 50  # steps in one call
 
 
@@ -286,15 +291,20 @@ class _NativeSteps:
         ):
             return None
         run = model._run
-        if not isinstance(run, _Simulated) or run.own is None or len(run.measured) != 1:
+        if not isinstance(run, _Simulated) or run.own is None:
             return None
-        [(word, factor)] = run.measured[0][1]
-        names = ["weights"] + ([model._offset] if model._offset else [])
-        if factor != 1 or set(word) - set("IZ") or set(model.params_) != set(names):
+        if any(kind != "expectation" for kind, _ in run.measured):
             return None
-        return cls(model, X, y, word, names)
+        words = [terms for _, terms in run.measured]
+        if any(f != 1 or set(word) - set("IZ") for [(word, f)] in words):
+            return None
+        offset, scale = model._native_extras()
+        names = ["weights", *(name for name in (offset, scale) if name)]
+        if set(model.params_) != set(names):
+            return None
+        return cls(model, X, y, [word for [(word, _)] in words], names)
 
-    def __init__(self, model, X, y, word: str, names: list) -> None:
+    def __init__(self, model, X, y, words: list, names: list) -> None:
         self.model, self.names, self.y = model, names, y.astype(float)
         self.shapes = [np.shape(model.params_[name]) for name in names]
         prepared = model._run.own.prepared
@@ -308,12 +318,18 @@ class _NativeSteps:
         else:
             starts = np.ascontiguousarray(starts, dtype=complex)
         program = prepared.program
+        offset, scale = model._native_extras()
+        basis = np.arange(2**prepared.n)
+        seen = np.zeros(len(basis))  # the mean of the words, one basis state each
+        for word in words:
+            mask = int("".join("01"[letter == "Z"] for letter in word), 2)
+            seen += 1 - 2 * (np.bitwise_count(basis & mask) % 2).astype(float)
         self.fixed_arguments = (
             (prepared.n, program.kinds, program.qubits, program.matrices),
             (prepared.fixed, np.array(prepared.trained, dtype=np.int64)),
             (prepared.index, prepared.scale, prepared.offset),
-            int("".join("01"[letter == "Z"] for letter in word), 2),
-            (table, starts, self.y, copies, model._offset is not None),
+            seen / len(words),
+            (table, starts, self.y, copies, offset is not None, scale is not None),
         )
         count = sum(int(np.prod(shape)) for shape in self.shapes)
         self.mean, self.square = np.zeros(count), np.zeros(count)

@@ -17,6 +17,7 @@ NAMES = [
     "IQPVariationalClassifier",
     "CircuitCentricClassifier",
     "TreeTensorClassifier",
+    "QuantumNeuralNetworkRegressor",
 ]
 
 
@@ -24,6 +25,8 @@ def _fit(name, steps, interval, monkeypatch, native):
     rng = np.random.default_rng(4)
     X = rng.random((30, 4))
     y = np.where(X.sum(axis=1) > 2, 1, -1)
+    if name == "QuantumNeuralNetworkRegressor":
+        y = np.sin(X.sum(axis=1))
     used = []
     with monkeypatch.context() as patch:
         of = _circuit_model._NativeSteps.of

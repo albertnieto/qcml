@@ -15,8 +15,8 @@
 //! Training steps of a circuit model: run, loss, slopes and Adam, without going back to
 //! Python in between.
 //!
-//! The model's output for a sample is the mean of one word of Z letters over the copies of
-//! its circuit, plus a trained offset if it has one. `qcml/models/quantum/_circuit_model.py`
+//! The model's output for a sample is the mean of a diagonal observable over the copies of
+//! its circuit, times a trained scale and plus a trained offset if it has them. `qcml/models/quantum/_circuit_model.py`
 //! decides which models fit, and makes the same steps itself for the others.
 
 use numpy::PyReadonlyArray3;
@@ -51,16 +51,6 @@ fn loss_of(kind: u8, factor: f64, output: f64, y: f64) -> (f64, f64) {
     }
 }
 
-/// `+1` or `-1` of a basis state for a word with Z on the bits of `mask`.
-#[inline]
-fn parity(index: usize, mask: usize) -> f64 {
-    if (index & mask).count_ones() & 1 == 0 {
-        1.0
-    } else {
-        -1.0
-    }
-}
-
 type Matrices<'py> = Vec<(PyReadonlyArray3<'py, C>, Vec<usize>)>;
 type Gates<'py> = (
     usize,
@@ -74,6 +64,7 @@ type Data<'py> = (
     PyReadonlyArray1<'py, f64>,
     usize,
     bool,
+    bool,
 );
 type Taken<'py> = (
     Bound<'py, PyArray2<f64>>,
@@ -86,8 +77,10 @@ type Taken<'py> = (
 ///
 /// The circuit has `fixed` angles; the gates `trained[k]` take `value * scale[k] +
 /// offset[k]` of the value `index[k]`, which counts the weights of one copy and then its
-/// row of `data` (one row for each sample and copy). `state` is the trained numbers, the
-/// two means of Adam and the number of steps made before. Returns the trained numbers
+/// row of `data` (one row for each sample and copy). `observable` is the diagonal of what
+/// is measured. `data` ends with whether the trained numbers hold an offset and a scale,
+/// after the weights in this order. `state` is the trained numbers, the two means of Adam
+/// and the number of steps made before. Returns the trained numbers
 /// after each step, the loss of each step and the two means.
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
@@ -100,7 +93,7 @@ pub fn train_steps<'py>(
         PyReadonlyArray1<'py, f64>,
         PyReadonlyArray1<'py, f64>,
     ),
-    mask: usize,
+    observable: PyReadonlyArray1<'py, f64>,
     data: Data<'py>,
     loss: (u8, f64),
     batches: PyReadonlyArray2<'py, i64>,
@@ -125,8 +118,9 @@ pub fn train_steps<'py>(
         sources.1.as_slice()?,
         sources.2.as_slice()?,
     );
-    let (table, starts, y, copies, has_offset) = &data;
-    let (copies, has_offset) = (*copies, *has_offset);
+    let (table, starts, y, copies, has_offset, has_scale) = &data;
+    let (copies, has_offset, has_scale) = (*copies, *has_offset, *has_scale);
+    let observable = observable.as_slice()?;
     let width = table.shape()[1];
     let (table, y) = (table.as_slice()?, y.as_slice()?);
     let dim = 1usize << n;
@@ -134,12 +128,15 @@ pub fn train_steps<'py>(
     let mut now = state.0.as_slice()?.to_vec();
     let (mut mean, mut square) = (state.1.as_slice()?.to_vec(), state.2.as_slice()?.to_vec());
     let (count, done) = (now.len(), state.3);
-    let weights = count - usize::from(has_offset);
+    let weights = count.saturating_sub(usize::from(has_offset) + usize::from(has_scale));
+    let (offset, scaled) = (weights, weights + usize::from(has_offset));
     let per_copy = weights / copies.max(1);
     let size = batches.shape()[1];
     let batches = batches.as_slice()?;
     let samples = y.len();
     let fits = fixed.len() == kinds.as_slice()?.len()
+        && observable.len() == dim
+        && weights + usize::from(has_offset) + usize::from(has_scale) == count
         && copies > 0
         && weights % copies == 0
         && size > 0
@@ -171,14 +168,15 @@ pub fn train_steps<'py>(
     let mut losses = Vec::with_capacity(steps);
     py.detach(|| {
         for (step, batch) in batches.chunks_exact(size).enumerate() {
-            // For each sample: its loss, the slope for the offset, and for each copy the
-            // slopes of the gates.
-            let found: Vec<(f64, f64, Vec<f64>)> = batch
+            // For each sample: its loss, the slopes for the offset and the scale, and
+            // for each copy the slopes of the gates.
+            let found: Vec<(f64, f64, f64, Vec<f64>)> = batch
                 .par_iter()
                 .map(|&row| {
                     let row = row as usize;
+                    let scale_now = if has_scale { now[scaled] } else { 1.0 };
                     let mut runs = Vec::with_capacity(copies);
-                    let mut output = if has_offset { now[weights] } else { 0.0 };
+                    let mut measured = 0.0;
                     for copy in 0..copies {
                         let values = &now[copy * per_copy..][..per_copy];
                         let given = &table[(row * copies + copy) * width..][..width];
@@ -199,32 +197,35 @@ pub fn train_steps<'py>(
                             None => psi[0] = C::new(1.0, 0.0),
                         }
                         circuit.run(&mut psi, &theta);
-                        let numbers = psi.iter().enumerate();
-                        let seen: f64 = numbers.map(|(i, a)| a.norm_sqr() * parity(i, mask)).sum();
-                        output += seen / copies as f64;
+                        let numbers = psi.iter().zip(observable);
+                        let seen: f64 = numbers.map(|(a, d)| a.norm_sqr() * d).sum();
+                        measured += seen / copies as f64;
                         runs.push((psi, theta));
                     }
+                    let added = if has_offset { now[offset] } else { 0.0 };
+                    let output = scale_now * measured + added;
                     let (loss, slope) = loss_of(loss.0, loss.1, output, y[row]);
                     let slope = slope / size as f64;
                     let mut by_gate = vec![0.0; copies * trained.len()];
                     for (copy, (mut psi, theta)) in runs.into_iter().enumerate() {
-                        let factor = slope / copies as f64;
-                        let numbers = psi.iter().enumerate();
-                        let mut lam: Vec<C> = numbers
-                            .map(|(i, a)| a * (factor * parity(i, mask)))
-                            .collect();
+                        let factor = slope * scale_now / copies as f64;
+                        let numbers = psi.iter().zip(observable);
+                        let mut lam: Vec<C> = numbers.map(|(a, d)| a * (factor * d)).collect();
                         let out = &mut by_gate[copy * trained.len()..][..trained.len()];
                         circuit.sweep(&mut psi, &mut lam, &theta, &slots, out);
                     }
-                    (loss, slope, by_gate)
+                    (loss, slope, slope * measured, by_gate)
                 })
                 .collect();
             let mut gradient = vec![0.0; count];
             let mut total = 0.0;
-            for (loss, slope, by_gate) in &found {
+            for (loss, for_offset, for_scale, by_gate) in &found {
                 total += loss / size as f64;
                 if has_offset {
-                    gradient[weights] += slope;
+                    gradient[offset] += for_offset;
+                }
+                if has_scale {
+                    gradient[scaled] += for_scale;
                 }
                 for copy in 0..copies {
                     for (k, &i) in index.iter().enumerate() {

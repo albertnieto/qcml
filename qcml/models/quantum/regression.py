@@ -25,6 +25,7 @@ from sklearn.utils.validation import check_is_fitted
 
 from qcml.circuits import Circuit, Parameter
 from qcml.models.quantum._circuit_model import (
+    _SQUARE,
     CircuitModel,
     entangling_layers,
     weights_and_data,
@@ -132,6 +133,12 @@ class QuantumNeuralNetworkRegressor(CircuitModel, RegressorMixin, BaseEstimator)
             return self.scaler_.transform(X) * self.scaling
         # the encoding decides what its input means
         return np.array([self.encoding.angles(x) for x in X * self.scaling])
+
+    # Rust training: the same output and loss, see _circuit_model._NativeSteps
+    _native_loss = _SQUARE
+
+    def _native_extras(self):
+        return "b", "a"
 
     def _output(self, means, params, xp):
         return params["a"] * super()._output(means, params, xp) + params["b"]
