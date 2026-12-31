@@ -129,7 +129,7 @@ Before 1.0, minor versions could contain breaking changes.
 ### Fixed
 
 - `NoiseModel` and the noise channels raise a `ValueError` that names the argument when a
-  probability is a list, a string or `None`, not a bare `TypeError` (#97).
+  probability is a list or a string, not a bare `TypeError` (#97).
 - `complex_matrix_to_string` writes `i`, not `I`, for a negative imaginary part (#85).
 - `qcml.utils.visualization.from_array.cartesian_to_spherical` converts Cartesian to spherical
   coordinates, not the reverse, and leaves its input unchanged (#84).

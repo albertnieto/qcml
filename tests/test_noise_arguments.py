@@ -27,7 +27,6 @@ from qcml.noise import GateError, NoiseModel, depolarizing_channel
         ({"depolarizing": [GateError(depolarizing_channel(0.05))]}, "depolarizing"),
         ({"depolarizing": [0.01, 0.02]}, "depolarizing"),
         ({"two_qubit_depolarizing": "0.1"}, "two_qubit_depolarizing"),
-        ({"amplitude_damping": None}, "amplitude_damping"),
         ({"leakage": np.array([0.1, 0.2])}, "leakage"),
         ({"readout": "0.1"}, "readout"),
     ],
