@@ -16,7 +16,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
   evidence says it is hard or easy, with no extra qubits.
 - `qcml.hardness`: exact measures of one instance (optimal answers, local minima,
   time to solution of greedy search, annealing gap) and `hardest` to filter draws.
-- The guide "How hard is an instance?", a review of the literature behind both.
+- A guide to both, and a "Research" section in the docs: how hard an instance is,
+  and whether entangling gates help a trained circuit.
 - `qcml.mqlib.read_mqlib`: a reader for MQLib MaxCut and QUBO files.
 - `qcml.qoblib`: readers for QOBLIB instances, and `load` for the small ones.
 - The docstring of `qcml.circuits.amplitude_order` says how two orderings differ from the

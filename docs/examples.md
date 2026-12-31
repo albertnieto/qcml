@@ -85,7 +85,7 @@ projected quantum kernel test accuracy: 1.00
 
 ## 10: how hard are the instances?
 
-The families are explained in [How hard is an instance?](guides/instance-hardness.md).
+The families are explained in [Hard optimization instances](guides/instance-hardness.md).
 
 ```python
 --8<-- "examples/10_instance_hardness.py"

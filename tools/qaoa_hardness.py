@@ -14,7 +14,7 @@
 
 """QAOA on every instance family, over sizes and depths.
 
-The numbers in the guide "How hard is an instance?" come from::
+The numbers in the research page "How hard is an optimization instance?" come from::
 
     OMP_NUM_THREADS=1 python tools/qaoa_hardness.py run qaoa.csv
     python tools/qaoa_hardness.py table qaoa.csv

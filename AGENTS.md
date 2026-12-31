@@ -218,6 +218,7 @@ are there now, and nothing else. `tools/check_layout.py` has the full list; pre-
 
 ## Documentation
 
+- Studies (a question, what was run, what it does not show) go in `docs/research/`.
 - Every user-visible change needs the docs updated: the guide in `docs/guides/`
   and the docstring. API pages are generated from docstrings (Google style), so
   write the docstring first.
