@@ -20,7 +20,8 @@ import pytest
 from qcml import _native
 from qcml.backends import Backend, get_backend
 from qcml.backends.density import apply_channels
-from qcml.circuits import Circuit
+from qcml.circuits import Circuit, Parameter
+from qcml.circuits.matrices import gate_matrix
 from qcml.error_correction import _graph, logical_error_rate, surface_code
 from qcml.noise import NoiseModel
 from qcml.stabilizer import StabilizerState
@@ -256,3 +257,48 @@ def test_apply_qutrit_channel_matches_numpy(qubits):
         rtol=0,
         atol=1e-10,
     )
+
+
+def _gate_by_gate(n, gates):
+    """The final state with one matrix product per gate."""
+    state = np.zeros(2**n, dtype=complex)
+    state[0] = 1
+    for name, qubits, *values in gates:
+        matrix = np.asarray(gate_matrix(name, len(qubits), values), dtype=complex)
+        state = _native.apply_matrix(state, np.ascontiguousarray(matrix), list(qubits))
+    return state
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 4, 7, 9, 10, 12, 14, 15])
+def test_gates_done_together_equal_single_gates(n):
+    """Layers of Hadamard and phase gates run in a few passes, also in odd orders."""
+    rng = np.random.default_rng(n)
+    one = ["h"] * 4 + ["rz", "p", "z", "ry", "x"]
+    two = ["rzz", "cp", "crz", "cz"] * 2 + ["cx"]
+    for repeat in range(6):
+        gates = [("h", (int(q),)) for q in rng.permutation(n)[: n - repeat % 2]]
+        for _ in range(60):
+            if n > 1 and rng.random() < 0.6:
+                name, qubits = rng.choice(two), rng.choice(n, 2, replace=False)
+            else:
+                name, qubits = rng.choice(one), rng.choice(n, 1)
+            angle = [] if name in ("h", "z", "x", "cz", "cx") else [rng.normal() * 3]
+            gates.append((str(name), tuple(int(q) for q in qubits), *angle))
+        if repeat > 3:  # the same layer again, and with one other angle
+            layer = [("h", (q,)) for q in range(n)]
+            layer += [("rz", (q,), 0.3 * q) for q in range(n)]
+            layer += [("rzz", (q, q + 1), 0.7 * q) for q in range(n - 1)]
+            gates += layer + layer + layer[:-1] + [("rz", (0,), 0.1)]
+        state = get_backend("qcml").state(Circuit(n, gates))
+        np.testing.assert_allclose(state, _gate_by_gate(n, gates), atol=1e-13)
+
+
+def test_each_row_has_its_own_phases():
+    rng = np.random.default_rng(0)
+    angles = rng.normal(size=(5, 3))
+    layer = [("h", (q,)) for q in range(3)]
+    layer += [("rz", (q,), Parameter(q)) for q in range(3)] + [("cz", (0, 2))]
+    states = get_backend("qcml").state(Circuit(3, layer * 2), angles)
+    for state, row in zip(states, angles, strict=True):
+        gates = [(g[0], g[1], *(row[p.index] for p in g[2:])) for g in layer * 2]
+        np.testing.assert_allclose(state, _gate_by_gate(3, gates), atol=1e-14)

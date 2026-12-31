@@ -21,6 +21,7 @@ mod apply;
 mod decoder;
 mod density;
 mod gates;
+mod layers;
 mod perceptron;
 mod qutrit;
 mod random;

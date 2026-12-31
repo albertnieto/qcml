@@ -1,7 +1,10 @@
 model,mean_rank
-Neural network,2.2142857142857144
-SVM (RBF),2.5
-Data re-uploading,3.2857142857142856
-Separable kernel,4.071428571428571
-"Data re-uploading, no entanglement",4.321428571428571
-Logistic regression,4.607142857142857
+SVM (RBF),2.4038461538461537
+Neural network,2.9615384615384617
+Separable kernel,3.9615384615384617
+Data re-uploading,4.634615384615385
+Logistic regression,4.846153846153846
+"Data re-uploading, no entanglement",5.5576923076923075
+Separable circuit,5.711538461538462
+Circuit-centric,6.884615384615385
+IQP circuit,8.038461538461538
