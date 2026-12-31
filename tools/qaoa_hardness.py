@@ -18,6 +18,7 @@ The numbers in the guide "How hard is an instance?" come from::
 
     OMP_NUM_THREADS=1 python tools/qaoa_hardness.py run qaoa.csv
     python tools/qaoa_hardness.py table qaoa.csv
+    OMP_NUM_THREADS=1 python tools/qaoa_hardness.py predict qaoa.csv
 
 Depth ``p + 1`` is optimized with L-BFGS-B (they use BFGS) from two points, and
 the lower energy is kept: the parameters of depth ``p`` stretched by the INTERP
@@ -25,6 +26,9 @@ rule of Zhou et al., arXiv:1812.01041v2, Eq. (B1), and the same parameters with
 one layer of zeros added (own design: that layer does nothing, so more depth
 never gives a worse energy). Depth 1 starts from three points (own choice).
 Each instance uses its normalized cost.
+
+``predict`` asks whether the measures of :mod:`qcml.hardness` rank instances of
+one family and size the way QAOA with 5 layers does (own design).
 """
 
 from __future__ import annotations
@@ -37,6 +41,7 @@ import numpy as np
 import pandas as pd
 
 from qcml.algorithms import qaoa
+from qcml.hardness import annealing_gap, measure
 from qcml.instances import FAMILIES, generate
 
 SIZES = (8, 10, 12, 14, 16)
@@ -103,6 +108,65 @@ def run(path: str, workers: int) -> None:
             print(f"{done}/{len(jobs)}", flush=True)
 
 
+#: Measure to the sign that makes a larger number mean harder.
+SCORES = {
+    "tts99": 1,
+    "local_minima": 1,
+    "descent_probability": -1,
+    "annealing_gap": -1,
+    "gap": -1,
+    "random_probability": -1,
+}
+
+
+def scores(family: str, n: int, seed: int) -> dict:
+    cost = generate(family, n, seed=seed).normalized()
+    values = measure(cost)
+    if n <= 14:
+        values["annealing_gap"] = annealing_gap(cost)
+    return {"family": family, "n": n, "seed": seed} | {
+        name: sign * values[name] for name, sign in SCORES.items() if name in values
+    }
+
+
+def predict(path: str, workers: int) -> None:
+    data = pd.read_csv(path)
+    deepest = data[data.p == DEPTHS][["family", "n", "seed", "p_optimal"]]
+    jobs = deepest[["family", "n", "seed"]].itertuples(index=False, name=None)
+    with ProcessPoolExecutor(workers) as pool:
+        measured = pd.DataFrame(pool.map(scores, *zip(*jobs, strict=True)))
+    both = deepest.merge(measured, on=["family", "n", "seed"])
+    both["difficulty"] = -both.p_optimal
+    rows = []
+    for (family, n), group in both.groupby(["family", "n"]):
+        for name in SCORES:
+            part = group[[name, "difficulty", "p_optimal"]].dropna()
+            if len(part) < 5 or part[name].nunique() < 2:
+                continue
+            top = part[part[name] == part[name].max()]
+            median = part.p_optimal.median()
+            rows.append(
+                {
+                    "family": family,
+                    "n": n,
+                    "measure": name,
+                    "spearman": part[name].corr(part.difficulty, method="spearman"),
+                    # ties for the highest score count in proportion
+                    "top_is_hard": (top.p_optimal < median).mean(),
+                }
+            )
+    result = pd.DataFrame(rows)
+    by_measure = result.groupby("measure")
+    print("Instances of one family and size: does the measure rank them as QAOA?")
+    summary = by_measure[["spearman", "top_is_hard"]].mean()
+    summary["positive"] = by_measure.spearman.apply(lambda x: (x > 0).mean())
+    summary["groups"] = by_measure.size()
+    print(summary.sort_values("spearman", ascending=False).round(2).to_string())
+    print("\nMean rank correlation by family")
+    families = result.pivot_table("spearman", "family", "measure")
+    print(families.round(2).to_string())
+
+
 def table(path: str) -> None:
     data = pd.read_csv(path)
     median = data.groupby(["family", "p", "n"])[["p_optimal", "ratio"]].median()
@@ -116,11 +180,13 @@ def table(path: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["run", "table"])
+    parser.add_argument("command", choices=["run", "table", "predict"])
     parser.add_argument("path", help="the CSV file of the results")
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
     if args.command == "run":
         run(args.path, args.workers)
-    else:
+    elif args.command == "table":
         table(args.path)
+    else:
+        predict(args.path, args.workers)
