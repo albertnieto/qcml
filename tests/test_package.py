@@ -61,3 +61,10 @@ def test_nn_extra_installs_what_qcml_nn_imports():
     project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
     nn = project["optional-dependencies"]["nn"]
     assert "qcml[pennylane]" in nn  # qcml.nn imports PennyLane (#51)
+
+
+def test_the_sdist_ships_what_its_tests_read():
+    path = Path(__file__).parents[1] / "pyproject.toml"
+    include = tomllib.loads(path.read_text(encoding="utf-8"))["tool"]["maturin"]
+    shipped = {e["path"].split("/")[0] for e in include["include"]}
+    assert {"tests", "docs", "benchmarks", "tools"} <= shipped  # (#75)

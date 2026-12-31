@@ -117,6 +117,10 @@ strip = true
 include = [
     { path = "tests/**/*.py", format = "sdist" },
     { path = "examples/**/*.py", format = "sdist" },
+    # read by the tests
+    { path = "docs/**/*", format = "sdist" },
+    { path = "benchmarks/**/*", format = "sdist" },
+    { path = "tools/**/*.py", format = "sdist" },
     { path = "CHANGELOG.md", format = "sdist" },
     { path = "CITATION.cff", format = "sdist" },
 ]

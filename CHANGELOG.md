@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- The source distribution now holds `docs/`, `benchmarks/` and `tools/`, which its tests
+  read; they failed without them (#75).
 - `molecule_integrals` says that its shells are Cartesian, so that energies with d functions,
   such as cc-pVDZ, match PySCF only with `cart=True` (#46).
 - `GridSearch` runs two classifiers with the same name, such as two `functools.partial`: the
