@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "qcml"
-version = "0.4.1"
+version = "1.0.0"
 description = "Quantum Computational Methods Library: circuits on several backends, variational algorithms, quantum machine learning and fair benchmarks."
 readme = "README.md"
 license = "Apache-2.0"
@@ -21,7 +21,7 @@ keywords = [
     "jax",
 ]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Education",
     "Operating System :: MacOS",

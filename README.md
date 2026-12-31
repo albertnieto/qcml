@@ -197,8 +197,9 @@ backend.sample(bell, shots=10, seed=7)  # only 00 and 11, one row per shot
 
 ## Status
 
-qcml is **alpha** software used for research. The API can still change
-between minor versions; every change is listed in the
+qcml is software for research. From version 1.0 on it follows
+[semantic versioning](https://semver.org): a change that breaks existing code comes
+only with a new major version. Every change is listed in the
 [changelog](CHANGELOG.md).
 
 ## References
