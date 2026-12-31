@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `qcml.data.mnist` no longer needs keras, which `qcml[datasets]` does not install; it reads
+  MNIST with torchvision, the same images in the same order (#52).
 - `uv pip install "qcml[analysis]"` no longer fails while building an old numba (#53).
 - `qcml.data.get_dataset` refuses a file with a header row or other text in the features;
   the header was read as a data sample (#56).
