@@ -1357,6 +1357,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.models = (
             ["SVR", "DummyRegressor"] if regression else ["SVC", "IQPKernelClassifier"]
         )
+    if args.csv_data and args.datasets is not None:
+        parser.error("give --datasets or --csv-data, not both")
     if args.datasets is None:
         args.datasets = ["friedman1" if regression else "linearly_separable"]
     datasets: dict[str, Any] = {} if args.csv_data else {d: d for d in args.datasets}

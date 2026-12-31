@@ -146,3 +146,11 @@ def test_merging_a_missing_file_is_a_message_not_a_traceback(tmp_path, capsys):
         main(["--merge", str(tmp_path / "nothing.csv")])
     assert error.value.code == 2
     assert "nothing.csv" in capsys.readouterr().err
+
+
+def test_command_line_refuses_datasets_with_csv_data(tmp_path, capsys):
+    path = tmp_path / "d.csv"
+    path.write_text("0.1,0\n0.2,1\n" * 10, encoding="utf-8")
+    with pytest.raises(SystemExit):
+        main(["--csv-data", str(path), "--datasets", "moons", "--models", "SVC"])
+    assert "--datasets" in capsys.readouterr().err
