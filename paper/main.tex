@@ -437,21 +437,22 @@ fastest to the slowest call.}
 \end{figure*}
 
 Table~\ref{tab:timing} and Figure~\ref{fig:timing} show the result for the ZZ map on one core;
-the other cases are in SM Sec.~\ref{app:timing}. Up to \TimingMiddleQubits{} qubits \qcml{} is
-the fastest: the other programs take \SmallRatioMin{} to \SmallRatioMax{} times as long at
-\SmallQubits{} qubits, and the next one, \MiddleNext, takes \MiddleNextSeconds{} against
-\MiddleSeconds{} at \TimingMiddleQubits{} qubits. At \LargeQubits{} qubits on one core it is not
-the fastest: \LargeNext{} needs \LargeNextSeconds{} and \qcml{} \LargeSeconds. On \TimingCores{}
-cores \qcml{} is the fastest in every case we measured, and takes \CoresSeconds{} for the ZZ map
-at \LargeQubits{} qubits, where the next program takes \CoresRatioMin{} times as long. The IQP map
-gives the same picture.
+the other cases are in SM Sec.~\ref{app:timing}. \qcml{} is the fastest in every case we measured.
+On one core the other programs take \SmallRatioMin{} to \SmallRatioMax{} times as long at
+\SmallQubits{} qubits and \LargeRatioMin{} to \LargeRatioMax{} times at \LargeQubits{} qubits,
+where the next one, \LargeNext, takes \LargeNextSeconds{} and \qcml{} \LargeSeconds. On
+\TimingCores{} cores \qcml{} takes \CoresSeconds{} for the ZZ map at \LargeQubits{} qubits, and the
+next program \CoresRatioMin{} times as long.
 
 At few qubits the simulation itself is short, so we expect the differences there to come
 mostly from the work around it, which we did not measure separately. \qcml{} describes the circuit once, with a table of angles that has one row
 for each point, and passes both to the compiled code in one call. A program that builds a circuit
 or calls the simulator for each point pays for this every time. If both sets of points are the
 same, \qcml{} also simulates each point only once. At many qubits these costs disappear next to
-the simulation, and the compiled simulators come close to each other. \qcml{} compiles nothing when it
+the simulation. There \qcml{} gains from the form of the circuits: the phase gates of a layer
+commute, so it applies all of them in one pass over the state, and it computes only half of the
+symmetric kernel matrix. Circuits without such layers gain less. The time of every program still
+grows with the size of the state, which doubles with each qubit. \qcml{} compiles nothing when it
 runs, so the first call has almost no extra cost (\FirstCallSmall{} at \SmallQubits{} qubits
 and \FirstCallLarge{} at \LargeQubits).
 

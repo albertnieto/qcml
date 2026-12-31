@@ -186,8 +186,11 @@ def timing(numbers: dict) -> None:
     everywhere = every[every["cores"] == most].pivot(
         index=["map", "qubits"], columns="library", values="median_seconds"
     )
-    if (everywhere.idxmin(axis=1) != "qcml").any():
-        raise SystemExit("the text says that qcml is the fastest on all cores")
+    cases = every.pivot(
+        index=["map", "cores", "qubits"], columns="library", values="median_seconds"
+    )
+    if (cases.idxmin(axis=1) != "qcml").any():
+        raise SystemExit("the text says that qcml is the fastest in every case")
     ratio = everywhere.drop(columns="qcml").div(everywhere["qcml"], axis=0)
     numbers["CoresRatioMin"] = f"{ratio.loc[('zz', qubits[-1])].min():.1f}"
     numbers["CoresSeconds"] = seconds(everywhere.loc[("zz", qubits[-1]), "qcml"])
