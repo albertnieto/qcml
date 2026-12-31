@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `QuantumState.from_string` accepts any number of qubits; it refused 3, 5, 6, 7 and others
+  (#80).
 - The source distribution now holds `docs/`, `benchmarks/` and `tools/`, which its tests
   read; they failed without them (#75).
 - The install tables no longer say that the `torch` extra has a simulator; it was removed in

@@ -147,10 +147,9 @@ class QuantumState:
         num_qubits = int(np.log2(len(complex_numbers)))
         dimension = len(complex_numbers)
 
-        # Check if num_qubits is a power of 2
-        if not (num_qubits and not num_qubits & (num_qubits - 1)):
+        if not (num_qubits and dimension == 2**num_qubits):
             raise QuantumError(
-                "Invalid state vector: Number of qubits must be a power of 2."
+                "Invalid state vector: the number of amplitudes must be a power of 2."
             )
 
         # Creating a QuantumState instance
