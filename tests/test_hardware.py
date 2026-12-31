@@ -323,3 +323,11 @@ def test_a_model_without_gradients_also_sends_batches():
             n_episodes=5, n_qfeatures="full", backend=_backend(device, shots=10)
         ).fit(X, y)
     assert len(device._jobs) == 1
+
+
+@pytest.mark.parametrize("method", ["probabilities", "sample", "run_counts"])
+def test_a_measurement_inside_the_circuit_is_refused_clearly(method):
+    circuit = Circuit(1, [("h", (0,)), ("measure", (0,), 0)])
+    argument = [circuit] if method == "run_counts" else circuit
+    with pytest.raises(ValueError, match="HardwareBackend does not run"):
+        getattr(_backend(), method)(argument)
