@@ -54,6 +54,8 @@ from qcml.operators import PauliSum
 from qcml.problems import independent_set, ising, maxcut, qubo
 
 __all__ = [
+    "knapsack",
+    "traveling_salesman",
     "FAMILIES",
     "Family",
     "Instance",
@@ -558,11 +560,7 @@ def portfolio(
     mu = rng.uniform(0.0, 0.2, n)
     loadings = rng.normal(0.0, 0.2 / np.sqrt(factors), (n, factors))
     covariance = loadings @ loadings.T + np.diag(rng.uniform(0.01, 0.05, n))
-    # Larger than the whole range of the objective, so breaking the budget never pays.
-    penalty = float(risk_aversion * np.abs(covariance).sum() + 2 * mu.sum())
-    q = risk_aversion * covariance - np.diag(mu)
-    q += penalty * (np.ones((n, n)) - 2 * budget * np.eye(n))
-    cost = qubo(q) + PauliSum([("I" * n, penalty * budget**2)], n)
+    cost, penalty = _portfolio_cost(mu, covariance, budget, risk_aversion)
     data = {
         "returns": mu,
         "covariance": covariance,
@@ -570,6 +568,122 @@ def portfolio(
         "penalty": penalty,
     }
     return Instance("portfolio", cost, seed, data)
+
+
+def _portfolio_cost(mu, covariance, budget: int, risk_aversion: float):
+    """``risk_aversion x^T C x - mu^T x`` with ``sum x = budget`` as a penalty."""
+    n = len(mu)
+    # Larger than the whole range of the objective, so breaking the budget never pays.
+    penalty = float(risk_aversion * np.abs(covariance).sum() + 2 * np.abs(mu).sum())
+    q = risk_aversion * covariance - np.diag(mu)
+    q += penalty * (np.ones((n, n)) - 2 * budget * np.eye(n))
+    return qubo(q) + PauliSum([("I" * n, penalty * budget**2)], n), penalty
+
+
+def knapsack(n_qubits: int, *, largest_weight: int = 10, seed: int = 0) -> Instance:
+    """Pack items of most value into a knapsack that carries at most ``capacity``.
+
+    The formulation is that of Lucas, arXiv:1302.5843v3, Sec. 5.2, with the
+    "log trick": slack bits, not one bit per possible weight, hold the weight of
+    the packed items. It minimizes ``A (sum w x + slack - capacity)**2 - sum v x``
+    with ``A = max v + 1`` (Lucas asks for ``A > max v``). The first qubits are
+    the items, the last ones the slack, so ``n_qubits`` counts both.
+
+    The data are own design: weights uniform in ``1 .. largest_weight``, values
+    ``weight + largest_weight / 10``, the "strongly correlated" kind that the
+    literature reports as harder (Pisinger 2005; not read), and a capacity of
+    about half the total weight. Instances this small are not the hard ones of
+    that literature.
+
+    Args:
+        n_qubits: Items plus slack bits, at least 6.
+        largest_weight: Largest weight, at least 2.
+        seed: Seed of the weights.
+
+    Raises:
+        ValueError: If the size and the weights leave no valid instance.
+    """
+    _check_size(n_qubits, 6)
+    if largest_weight < 2:
+        raise ValueError(f"largest_weight must be at least 2, got {largest_weight}")
+    slack = max(2, int(np.floor(np.log2(n_qubits * largest_weight / 4))))
+    n = n_qubits - slack
+    if n < 2:
+        raise ValueError(f"{n_qubits} qubits leave fewer than 2 items")
+    rng = _rng(seed)
+    for _ in range(_TRIES):
+        weights = rng.integers(1, largest_weight + 1, n)
+        total = int(weights.sum())
+        # ``slack`` bits hold exactly the numbers 0 .. capacity.
+        capacity = min(max(total // 2, 2 ** (slack - 1)), 2**slack - 1)
+        if capacity < total:
+            break
+    else:
+        raise ValueError("the items always fit; use smaller weights")
+    values = weights + largest_weight / 10
+    steps = [2**k for k in range(slack - 1)]
+    steps.append(capacity - sum(steps))
+    row = np.concatenate([weights, steps]).astype(float)
+    penalty = float(values.max() + 1)
+    linear = np.concatenate([values, np.zeros(slack)])
+    q = penalty * (np.outer(row, row) - 2 * capacity * np.diag(row)) - np.diag(linear)
+    cost = qubo(q) + PauliSum([("I" * n_qubits, penalty * capacity**2)], n_qubits)
+    data = {
+        "weights": weights,
+        "values": values,
+        "capacity": capacity,
+        "penalty": penalty,
+    }
+    return Instance("knapsack", cost, seed, data)
+
+
+def traveling_salesman(n_qubits: int, *, seed: int = 0) -> Instance:
+    """The shortest round trip through ``m`` cities, with ``(m - 1)**2`` qubits.
+
+    The formulation of Lucas, arXiv:1302.5843v3, Sec. 7.1 and 7.2: the trip
+    starts at city 0, and the bit ``(v - 1)(m - 1) + j - 1`` says that city ``v``
+    is the ``j``-th stop. The cost is the length of the trip plus ``A`` times
+    ``(1 - visits)**2`` for every city and every stop, with ``B = 1`` and
+    ``A = 2 max distance`` (Lucas asks for ``A > max distance``). The cities are
+    random points in the unit square (own design).
+
+    Args:
+        n_qubits: ``(m - 1)**2`` for ``m`` of at least 3 cities: 4, 9, 16, ...
+        seed: Seed of the cities.
+
+    Raises:
+        ValueError: If ``n_qubits`` is not such a square.
+    """
+    _check_size(n_qubits, 4)
+    side = round(np.sqrt(n_qubits))
+    if side**2 != n_qubits:
+        raise ValueError(f"n_qubits must be a square (4, 9, 16), got {n_qubits}")
+    cities = side + 1
+    points = _rng(seed).random((cities, 2))
+    distance = np.linalg.norm(points[:, None] - points[None], axis=-1)
+    penalty = float(2 * distance.max())
+    q = np.zeros((n_qubits, n_qubits))
+
+    def bit(city: int, stop: int) -> int:
+        return (city - 1) * side + stop - 1
+
+    groups = [[bit(v, j) for j in range(1, cities)] for v in range(1, cities)]
+    groups += [[bit(v, j) for v in range(1, cities)] for j in range(1, cities)]
+    for group in groups:  # (1 - sum x)**2 = 1 - sum x + 2 sum of pairs
+        for i in group:
+            q[i, i] -= penalty
+        for i, k in combinations(group, 2):
+            q[i, k] += 2 * penalty
+    for v in range(1, cities):
+        q[bit(v, 1), bit(v, 1)] += distance[0, v]
+        q[bit(v, side), bit(v, side)] += distance[v, 0]
+        for u in range(1, cities):
+            if u != v:
+                for j in range(1, side):
+                    q[bit(u, j), bit(v, j + 1)] += distance[u, v]
+    cost = qubo(q) + PauliSum([("I" * n_qubits, penalty * len(groups))], n_qubits)
+    data = {"points": points, "distance": distance, "penalty": penalty}
+    return Instance("traveling_salesman", cost, seed, data)
 
 
 @dataclass(frozen=True)
@@ -657,6 +771,20 @@ FAMILIES: dict[str, Family] = {
         "worst-case",
         "nothing is known about small random instances",
         "own design",
+    ),
+    "knapsack": Family(
+        knapsack,
+        "loading, budgets with an upper limit",
+        "worst-case",
+        "NP-hard; small strongly correlated instances are not known to be hard",
+        "arXiv:1302.5843",
+    ),
+    "traveling_salesman": Family(
+        traveling_salesman,
+        "routing; sizes 4, 9, 16",
+        "worst-case",
+        "NP-hard; nothing is known about tiny random instances",
+        "arXiv:1302.5843",
     ),
     "sherrington_kirkpatrick": Family(
         sherrington_kirkpatrick,

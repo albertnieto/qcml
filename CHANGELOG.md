@@ -18,6 +18,10 @@ Before 1.0, minor versions could contain breaking changes.
   time to solution of greedy search, annealing gap) and `hardest` to filter draws.
 - A guide to both, and a "Research" section in the docs: how hard an instance is,
   and whether entangling gates help a trained circuit.
+- Families `knapsack` and `traveling_salesman` (with extra qubits), and
+  `qoblib.load_portfolio` for portfolios from real stock prices.
+- `qcml.hardness.simulated_annealing`, a classical baseline; `hardest` warns when
+  its score says little.
 - `qcml.mqlib.read_mqlib`: a reader for MQLib MaxCut and QUBO files.
 - `qcml.qoblib`: readers for QOBLIB instances, and `load` for the small ones.
 

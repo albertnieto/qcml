@@ -5,8 +5,8 @@ algorithm such as QAOA (a quantum method for optimization) is compared with a
 classical one, it helps to know whether the instances are difficult at all. This
 page reviews how the literature decides that, and measures it for the families in
 `qcml.instances`. How to use the generators is in the
-[guide](../guides/instance-hardness.md). Why some problems, such as routing, have
-no generator: they need too many qubits [40]. Public collections of instances are
+[guide](../guides/instance-hardness.md). Knapsack and routing need extra qubits; their formulations
+follow Lucas [40]. Public collections of instances are
 QOBLIB [24] and MQLib [41].
 
 ## The short answer
@@ -89,7 +89,7 @@ layers only sees the neighbourhood within distance `p` of each term.
 - For some MaxCut instances the Goemans-Williamson algorithm beats QAOA at every
   fixed depth (Bravyi et al. [18]); simple local classical algorithms beat two
   layers on graphs without short cycles (Marwaha [19]; Barak and Marwaha [20]).
-- At fixed depth it stays away from the optimum on spin models with 4 or more
+- At fixed depth it stays away from the optimum on spin models with an even number, 4 or more, of
   spins per term and on the matching XORSAT problems (Basso et al. [21]); Chou
   et al. [22] extend this to logarithmic depth.
 - With fixed depth, performance drops as the number of constraints per variable
@@ -266,10 +266,79 @@ not cover the same groups. By family, averaged over sizes:
   group. One group's correlation is very uncertain; the family means are only
   indications.
 
+## A classical baseline
+
+`qcml.hardness.simulated_annealing` is the yardstick a quantum method should be
+held to: random single-bit changes, accepted more rarely as a "temperature"
+falls. The table gives the **sweeps** (tries of every bit once) needed to see an
+optimum with 99% probability, medians over 20 seeds (one LABS instance), from
+`tools/qaoa_hardness.py classical`:
+
+| Family | 8 | 10 | 12 | 14 | 16 | 18 | 20 qubits |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| maxcut_regular | 20 | 20 | 37 | 43 | 87 | 50 | 91 |
+| random_ksat | 20 | 27 | 31 | 57 | 54 | 48 | 99 |
+| maximum_independent_set | 20 | 24 | 41 | 42 | 64 | 99 | 102 |
+| sherrington_kirkpatrick | 35 | 69 | 113 | 84 | 117 | 159 | 252 |
+| labs | 20 | 20 | 156 | 84 | 399 | 1288 | 18375 |
+| xorsat_3regular | 165 | 302 | 547 | 933 | 1476 | 2200 | 3638 |
+| wishart | 114 | 362 | 893 | 2443 | 6786 | 22980 | 92057 |
+| number_partitioning | 133 | 402 | 1502 | 4801 | 13112 | 69031 | 92057 |
+| portfolio | 189 | 545 | 1935 | 7039 | 30655 | 92057 | none |
+
+- 20 is the floor: one run of 20 sweeps almost always succeeds. 92057 means one
+  success in 1000 runs, and "none" no success: read these as "at least this much".
+- MaxCut, k-SAT and independent sets are **easy** for it at these sizes. A
+  quantum method that does well only there has not been shown to do anything hard.
+- Partitioning, Wishart and portfolio get hard fastest. For portfolio that owes
+  much to the penalty that holds the budget: annealing by single flips must pass
+  through answers that break it.
+- The schedule and the 20 sweeps were not tuned per family, so another solver, or
+  another schedule, can do much better. XORSAT is solved by linear algebra.
+
+## Larger sizes and noise
+
+Optimizing QAOA on every instance gets slow beyond 16 qubits. Here the angles of
+5 layers were optimized on three other instances with 12 qubits and then reused
+unchanged (own design; `tools/qaoa_hardness.py transfer`). Medians over 5 seeds:
+the chance of an optimal answer without noise.
+
+| Family | 8 | 12 | 16 | 20 qubits |
+| --- | ---: | ---: | ---: | ---: |
+| maxcut_regular | 0.7286 | 0.4174 | 0.2029 | 0.1963 |
+| maximum_independent_set | 0.4442 | 0.2773 | 0.0783 | 0.0465 |
+| random_ksat | 0.3978 | 0.2644 | 0.1082 | 0.1115 |
+| sherrington_kirkpatrick | 0.2253 | 0.1746 | 0.0711 | 0.0489 |
+| xorsat_3regular | 0.0942 | 0.0292 | 0.0093 | 0.0029 |
+| wishart | 0.0572 | 0.0071 | 0.0006 | 0.0001 |
+| labs | 0.0796 | 0.0106 | 0.0004 | < 0.00005 |
+| number_partitioning | 0.0242 | 0.0019 | 0.0001 | < 0.00005 |
+| portfolio | 0.0145 | 0.0011 | 0.0001 | < 0.00005 |
+
+And with simulated noise at 10 qubits: an error after 0.1% of one-qubit gates and
+1% of two-qubit gates, and 1% wrong readings.
+
+| Family | no noise | noise |
+| --- | ---: | ---: |
+| maxcut_regular | 0.7470 | 0.2802 |
+| maximum_independent_set | 0.3957 | 0.1303 |
+| xorsat_3regular | 0.0520 | 0.0186 |
+| labs | 0.0456 | 0.0391 |
+| sherrington_kirkpatrick | 0.1865 | 0.0212 |
+| random_ksat | 0.3308 | 0.0130 |
+| wishart | 0.0197 | 0.0044 |
+| number_partitioning | 0.0066 | 0.0028 |
+| portfolio | 0.0041 | 0.0014 |
+
+- Reused angles are not the best angles of each instance, so these are lower
+  values than the tables above can reach.
+- Noise costs most where the circuit has many gates, such as dense couplings.
+- Nothing here ran on a real quantum computer.
+
 ## References
 
 How far each source was checked: **read** means the relevant sections,
-**abstract** only the abstract, **listed** only its title, authors and venue were
+**checked** the statement cited here was found in the paper, not the whole proof, **listed** only its title, authors and venue were
 checked (in Crossref); what this page says about a listed source is common
 knowledge of the field, not verified against its text.
 
@@ -279,26 +348,26 @@ knowledge of the field, not verified against its text.
 4. Goemans, Williamson, *Improved approximation algorithms for maximum cut and satisfiability problems using semidefinite programming*, 1995. [doi](https://doi.org/10.1145/227683.227684) (listed)
 5. Khot, Kindler, Mossel, O'Donnell, *Optimal inapproximability results for MAX-CUT and other 2-variable CSPs?*, 2007. [doi](https://doi.org/10.1137/S0097539705447372) (listed)
 6. Gamarnik, *The overlap gap property: a geometric barrier to optimizing over random structures*. [arXiv:2109.14409v1](https://arxiv.org/abs/2109.14409v1) (read)
-7. Coja-Oghlan, Efthymiou, *On independent sets in random graphs*. [arXiv:1007.1378v3](https://arxiv.org/abs/1007.1378v3) (abstract)
-8. Gamarnik, Sudan, *Limits of local algorithms over sparse random graphs*. [arXiv:1304.1831v1](https://arxiv.org/abs/1304.1831v1) (abstract)
-9. Gamarnik, Kızıldağ, *Algorithmic obstructions in the random number partitioning problem*. [arXiv:2103.01369v1](https://arxiv.org/abs/2103.01369v1) (abstract)
-10. Barak et al., *A nearly tight sum-of-squares lower bound for the planted clique problem*. [arXiv:1604.03084v2](https://arxiv.org/abs/1604.03084v2) (abstract)
-11. Ding, Sly, Sun, *Proof of the satisfiability conjecture for large k*. [arXiv:1411.0650v3](https://arxiv.org/abs/1411.0650v3) (abstract)
+7. Coja-Oghlan, Efthymiou, *On independent sets in random graphs*. [arXiv:1007.1378v3](https://arxiv.org/abs/1007.1378v3) (checked)
+8. Gamarnik, Sudan, *Limits of local algorithms over sparse random graphs*. [arXiv:1304.1831v1](https://arxiv.org/abs/1304.1831v1) (checked)
+9. Gamarnik, Kızıldağ, *Algorithmic obstructions in the random number partitioning problem*. [arXiv:2103.01369v1](https://arxiv.org/abs/2103.01369v1) (checked)
+10. Barak et al., *A nearly tight sum-of-squares lower bound for the planted clique problem*. [arXiv:1604.03084v2](https://arxiv.org/abs/1604.03084v2) (checked)
+11. Ding, Sly, Sun, *Proof of the satisfiability conjecture for large k*. [arXiv:1411.0650v3](https://arxiv.org/abs/1411.0650v3) (checked)
 12. Mertens, *Phase transition in the number partitioning problem*. [arXiv:cond-mat/9807077v3](https://arxiv.org/abs/cond-mat/9807077v3) (read)
 13. Borgs, Chayes, Pittel, *Phase transition and finite-size scaling for the integer partitioning problem*, 2001. [doi](https://doi.org/10.1002/rsa.10004) (listed)
-14. Farhi, Goldstone, Gutmann, *A quantum approximate optimization algorithm*. [arXiv:1411.4028v1](https://arxiv.org/abs/1411.4028v1) (abstract)
-15. Wurtz, Love, *MaxCut QAOA performance guarantees for p > 1*. [arXiv:2010.11209v2](https://arxiv.org/abs/2010.11209v2) (abstract)
-16. Farhi, Gamarnik, Gutmann, *The QAOA needs to see the whole graph: a typical case*. [arXiv:2004.09002v1](https://arxiv.org/abs/2004.09002v1) (abstract)
-17. Farhi, Gamarnik, Gutmann, *The QAOA needs to see the whole graph: worst case examples*. [arXiv:2005.08747v1](https://arxiv.org/abs/2005.08747v1) (abstract)
-18. Bravyi, Kliesch, Koenig, Tang, *Obstacles to state preparation and variational optimization from symmetry protection*. [arXiv:1910.08980v1](https://arxiv.org/abs/1910.08980v1) (abstract)
-19. Marwaha, *Local classical MAX-CUT algorithm outperforms p = 2 QAOA on high-girth regular graphs*. [arXiv:2101.05513v2](https://arxiv.org/abs/2101.05513v2) (abstract)
-20. Barak, Marwaha, *Classical algorithms and quantum limitations for maximum cut on high-girth graphs*. [arXiv:2106.05900v1](https://arxiv.org/abs/2106.05900v1) (abstract)
-21. Basso, Gamarnik, Mei, Zhou, *Performance and limitations of the QAOA at constant levels on large sparse hypergraphs and spin glass models*. [arXiv:2204.10306v2](https://arxiv.org/abs/2204.10306v2) (abstract)
-22. Chou, Love, Sandhu, Shi, *Limitations of local quantum algorithms on random MAX-k-XOR and beyond*. [arXiv:2108.06049v3](https://arxiv.org/abs/2108.06049v3) (abstract)
-23. Akshay et al., *Reachability deficits in quantum approximate optimization*. [arXiv:1906.11259v2](https://arxiv.org/abs/1906.11259v2) (abstract)
+14. Farhi, Goldstone, Gutmann, *A quantum approximate optimization algorithm*. [arXiv:1411.4028v1](https://arxiv.org/abs/1411.4028v1) (checked)
+15. Wurtz, Love, *MaxCut QAOA performance guarantees for p > 1*. [arXiv:2010.11209v2](https://arxiv.org/abs/2010.11209v2) (checked)
+16. Farhi, Gamarnik, Gutmann, *The QAOA needs to see the whole graph: a typical case*. [arXiv:2004.09002v1](https://arxiv.org/abs/2004.09002v1) (checked)
+17. Farhi, Gamarnik, Gutmann, *The QAOA needs to see the whole graph: worst case examples*. [arXiv:2005.08747v1](https://arxiv.org/abs/2005.08747v1) (checked)
+18. Bravyi, Kliesch, Koenig, Tang, *Obstacles to state preparation and variational optimization from symmetry protection*. [arXiv:1910.08980v1](https://arxiv.org/abs/1910.08980v1) (checked)
+19. Marwaha, *Local classical MAX-CUT algorithm outperforms p = 2 QAOA on high-girth regular graphs*. [arXiv:2101.05513v2](https://arxiv.org/abs/2101.05513v2) (checked)
+20. Barak, Marwaha, *Classical algorithms and quantum limitations for maximum cut on high-girth graphs*. [arXiv:2106.05900v1](https://arxiv.org/abs/2106.05900v1) (checked)
+21. Basso, Gamarnik, Mei, Zhou, *Performance and limitations of the QAOA at constant levels on large sparse hypergraphs and spin glass models*. [arXiv:2204.10306v2](https://arxiv.org/abs/2204.10306v2) (checked)
+22. Chou, Love, Sandhu, Shi, *Limitations of local quantum algorithms on random MAX-k-XOR and beyond*. [arXiv:2108.06049v3](https://arxiv.org/abs/2108.06049v3) (checked)
+23. Akshay et al., *Reachability deficits in quantum approximate optimization*. [arXiv:1906.11259v2](https://arxiv.org/abs/1906.11259v2) (checked)
 24. Koch et al., *Quantum Optimization Benchmarking Library: the intractable decathlon*. [arXiv:2504.03832v2](https://arxiv.org/abs/2504.03832v2) (read)
 25. Packebusch, Mertens, *Low autocorrelation binary sequences*. [arXiv:1512.02475v2](https://arxiv.org/abs/1512.02475v2) (read)
-26. Shaydulin et al., *Evidence of scaling advantage for the QAOA on a classically intractable problem*. [arXiv:2308.02342v2](https://arxiv.org/abs/2308.02342v2) (abstract)
+26. Shaydulin et al., *Evidence of scaling advantage for the QAOA on a classically intractable problem*. [arXiv:2308.02342v2](https://arxiv.org/abs/2308.02342v2) (checked)
 27. Kowalsky, Albash, Hen, Lidar, *3-regular 3-XORSAT planted solutions benchmark of classical and quantum heuristic optimizers*. [arXiv:2103.08464v2](https://arxiv.org/abs/2103.08464v2) (read)
 28. Hamze et al., *The Wishart planted ensemble*. [arXiv:1906.00275v2](https://arxiv.org/abs/1906.00275v2) (read)
 29. Boulebnane, Montanaro, *Solving boolean satisfiability problems with the QAOA*. [arXiv:2208.06909v1](https://arxiv.org/abs/2208.06909v1) (read)
@@ -306,11 +375,11 @@ knowledge of the field, not verified against its text.
 31. Pisinger, *Where are the hard knapsack problems?*, 2005. [doi](https://doi.org/10.1016/j.cor.2004.03.002) (listed)
 32. Jooken, Leyman, De Causmaecker, *A new class of hard problem instances for the 0-1 knapsack problem*, 2022. [doi](https://doi.org/10.1016/j.ejor.2021.12.009) (listed; the same authors summarize it in [arXiv:2211.09665v1](https://arxiv.org/abs/2211.09665v1), read)
 33. Smith-Miles, Christiansen, Muñoz, *Revisiting "Where are the hard knapsack problems?" via instance space analysis*, 2021. [doi](https://doi.org/10.1016/j.cor.2020.105184) (listed)
-34. Hen et al., *Probing for quantum speedup in spin glass problems with planted solutions*. [arXiv:1502.01663v3](https://arxiv.org/abs/1502.01663v3) (abstract)
+34. Hen et al., *Probing for quantum speedup in spin glass problems with planted solutions*. [arXiv:1502.01663v3](https://arxiv.org/abs/1502.01663v3) (checked)
 35. Perera et al., *Chook: a comprehensive suite for generating binary optimization problems with planted solutions*. [arXiv:2005.14344v2](https://arxiv.org/abs/2005.14344v2) (read)
-36. Montanari, *Optimization of the Sherrington-Kirkpatrick Hamiltonian*. [arXiv:1812.10897v2](https://arxiv.org/abs/1812.10897v2) (abstract)
+36. Montanari, *Optimization of the Sherrington-Kirkpatrick Hamiltonian*. [arXiv:1812.10897v2](https://arxiv.org/abs/1812.10897v2) (checked)
 37. Farhi, Goldstone, Gutmann, Zhou, *The QAOA and the Sherrington-Kirkpatrick model at infinite size*. [arXiv:1910.08187v4](https://arxiv.org/abs/1910.08187v4) (read)
-38. Dembo, Montanari, Sen, *Extremal cuts of sparse random graphs*. [arXiv:1503.03923v2](https://arxiv.org/abs/1503.03923v2) (abstract)
+38. Dembo, Montanari, Sen, *Extremal cuts of sparse random graphs*. [arXiv:1503.03923v2](https://arxiv.org/abs/1503.03923v2) (checked)
 39. Smith-Miles, Lopes, *Measuring instance difficulty for combinatorial optimization problems*, 2012. [doi](https://doi.org/10.1016/j.cor.2011.07.006) (listed)
-40. Lucas, *Ising formulations of many NP problems*. [arXiv:1302.5843v3](https://arxiv.org/abs/1302.5843v3) (abstract)
+40. Lucas, *Ising formulations of many NP problems*. [arXiv:1302.5843v3](https://arxiv.org/abs/1302.5843v3) (checked)
 41. Dunning, Gupta, Silberholz, *What works best when? A systematic evaluation of heuristics for Max-Cut and QUBO*, 2018. [doi](https://doi.org/10.1287/ijoc.2017.0798) (listed)

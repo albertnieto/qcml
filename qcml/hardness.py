@@ -28,6 +28,8 @@ Example:
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import eigsh
@@ -35,9 +37,13 @@ from scipy.sparse.linalg import eigsh
 from qcml.instances import Instance, generate
 from qcml.operators import PauliSum
 
-__all__ = ["annealing_gap", "hardest", "measure"]
+__all__ = ["annealing_gap", "hardest", "measure", "simulated_annealing"]
 
 _GAP_LIMIT = 14
+# Families where these keys did not rank instances as QAOA did: mean rank
+# correlation below 0.3 (docs/research/instance-hardness.md).
+_WEAK_FAMILIES = ("number_partitioning", "portfolio", "wishart", "xorsat_3regular")
+_WEAK_KEYS = ("tts99", "descent_probability", "local_minima", "annealing_gap")
 
 
 def _rounding(cost: PauliSum) -> float:
@@ -187,6 +193,70 @@ def annealing_gap(cost: PauliSum, points: int = 51) -> float:
     return smallest
 
 
+def simulated_annealing(
+    cost: PauliSum, *, sweeps: int = 20, runs: int = 1000, seed: int = 0
+) -> dict[str, float]:
+    """How hard the instance is for simulated annealing, a classical baseline.
+
+    Each run starts at a random answer and, ``sweeps`` times, proposes to flip
+    every bit in turn: a flip that changes the cost by ``d`` is taken with
+    probability ``min(1, exp(-beta d))`` (Metropolis). ``beta`` rises
+    geometrically from ``ln 2 / d_max`` to ``ln 100 / d_min``, the largest and
+    the smallest change a single flip can make. The method is that of
+    Kirkpatrick, Gelatt and Vecchi (1983; not read); this schedule is own design.
+    The time to solution follows Kowalsky et al., arXiv:2103.08464v2, Eq. (2),
+    counted in sweeps.
+
+    Args:
+        cost: A :class:`~qcml.operators.PauliSum` with only ``I`` and ``Z``.
+        sweeps: Sweeps of one run.
+        runs: Independent runs used to estimate the chance of success.
+        seed: Seed of the random numbers.
+
+    Returns:
+        ``success_probability`` (share of runs that visited an optimum) and
+        ``tts99``, the sweeps needed in total to see an optimum with probability
+        0.99 (at least ``sweeps``; infinite if no run succeeded).
+
+    Raises:
+        ValueError: If ``sweeps`` or ``runs`` is below 1, or the cost is not
+            diagonal or has more than 24 qubits.
+    """
+    if sweeps < 1 or runs < 1:
+        raise ValueError(f"sweeps and runs must be at least 1, got {sweeps}, {runs}")
+    values = cost.diagonal()
+    tolerance = _rounding(cost)
+    index = np.arange(len(values))
+    largest, smallest = 0.0, np.inf
+    for qubit in range(cost.n_qubits):
+        step = np.abs(values[index ^ (1 << qubit)] - values)
+        step = step[step > tolerance]
+        if step.size:
+            largest = max(largest, step.max())
+            smallest = min(smallest, step.min())
+    optimal = values <= values.min() + tolerance
+    rng = np.random.default_rng(seed)
+    state = rng.integers(len(values), size=runs)
+    found = optimal[state]
+    if largest:
+        betas = np.geomspace(np.log(2) / largest, np.log(100) / smallest, sweeps)
+        for beta in betas:
+            for qubit in range(cost.n_qubits):
+                proposal = state ^ (1 << qubit)
+                change = values[proposal] - values[state]
+                accept = rng.random(runs) < np.exp(-beta * np.maximum(change, 0.0))
+                state = np.where(accept, proposal, state)
+                found |= optimal[state]
+    probability = float(found.mean())
+    if probability >= 1:
+        tts = float(sweeps)
+    elif probability > 0:
+        tts = sweeps * max(1.0, float(np.log(0.01) / np.log1p(-probability)))
+    else:
+        tts = np.inf
+    return {"success_probability": probability, "tts99": tts}
+
+
 def hardest(
     family: str,
     n_qubits: int,
@@ -215,6 +285,10 @@ def hardest(
 
     Raises:
         ValueError: For an unknown key or fewer trials than ``keep``.
+
+    Warns:
+        UserWarning: If the key did not predict QAOA for this family in the
+            research page, or gives every instance the same score.
     """
     higher = ("tts99", "local_minima")
     lower = ("descent_probability", "random_probability", "annealing_gap")
@@ -229,5 +303,15 @@ def hardest(
         scores = [annealing_gap(i.cost) for i in instances]
     else:
         scores = [measure(i.cost)[key] for i in instances]
+    if trials > 1 and np.ptp(scores) == 0:
+        warnings.warn(
+            f"{key} is the same for all {trials} instances: they are not ranked",
+            stacklevel=2,
+        )
+    elif family in _WEAK_FAMILIES and key in _WEAK_KEYS:
+        warnings.warn(
+            f"{key} did not predict which {family} instances are hard for QAOA",
+            stacklevel=2,
+        )
     order = np.argsort(np.asarray(scores) * (-1 if key in higher else 1), kind="stable")
     return [instances[k] for k in order[:keep]]

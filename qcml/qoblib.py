@@ -24,11 +24,14 @@ Only the instances small enough to simulate are listed in :data:`SMALL`. The
 low autocorrelation sequences of QOBLIB need no file:
 :func:`qcml.instances.labs` is the same cost. (QOBLIB's own QUBO files for them
 add one extra variable per product.) The other problem classes need more
-variables than can be simulated; their files can still be read.
+variables than can be simulated; their files can still be read. The stock
+prices of the portfolio class can also be used on their own, see
+:func:`load_portfolio`.
 """
 
 from __future__ import annotations
 
+import gzip
 import logging
 import lzma
 import shutil
@@ -38,11 +41,19 @@ from pathlib import Path
 
 import numpy as np
 
-from qcml.instances import Instance, _market_split_cost
+from qcml.instances import Instance, _market_split_cost, _portfolio_cost
 from qcml.operators import PauliSum
 from qcml.problems import independent_set, qubo
 
-__all__ = ["SMALL", "load", "read_graph", "read_market_split", "read_qubo"]
+__all__ = [
+    "SMALL",
+    "load",
+    "load_portfolio",
+    "read_graph",
+    "read_market_split",
+    "read_prices",
+    "read_qubo",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -166,6 +177,114 @@ def read_qubo(path: str | Path) -> Instance:
     return Instance("qoblib_qubo", cost, data={"Q": q, "offset": offset})
 
 
+def _fetch(relative: str, root: str | Path, download: bool) -> Path:
+    path = Path(root) / relative
+    if not path.exists():
+        if not download:
+            raise FileNotFoundError(f"{path} is missing; use download=True")
+        url = URL + relative
+        logger.info("Downloading %s", url)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+            part = Path(tmp) / path.name
+            with urllib.request.urlopen(url) as response, open(part, "wb") as file:
+                shutil.copyfileobj(response, file)
+            part.rename(path)
+    return path
+
+
+def read_prices(path: str | Path) -> tuple[list[str], np.ndarray]:
+    """A ``stock_prices.txt`` or ``.gz`` file: lines ``day symbol price``.
+
+    Args:
+        path: A file of ``06-portfolio/instances``.
+
+    Returns:
+        The symbols, in the order of the file, and the prices with shape
+        ``(days, symbols)``.
+
+    Raises:
+        ValueError: If a symbol has no price on some day.
+    """
+    opener = gzip.open if Path(path).suffix == ".gz" else open
+    prices: dict[tuple[int, str], float] = {}
+    symbols: dict[str, None] = {}
+    with opener(path, "rt") as file:
+        for line in file:
+            if line.strip() and not line.startswith("#"):
+                day, symbol, price = line.split()
+                prices[int(day), symbol] = float(price)
+                symbols[symbol] = None
+    days = sorted({day for day, _ in prices})
+    if len(prices) != len(days) * len(symbols):
+        raise ValueError(f"{path}: some symbols have no price on some day")
+    table = np.array([[prices[day, s] for s in symbols] for day in days])
+    return list(symbols), table
+
+
+def load_portfolio(
+    name: str = "a010_t10_orig",
+    *,
+    assets: int | list[str] | None = None,
+    budget: int | None = None,
+    risk_aversion: float = 1.0,
+    root: str | Path = "data/qoblib",
+    download: bool = False,
+) -> Instance:
+    """A portfolio to choose from real stock prices of QOBLIB.
+
+    Only the *data* are QOBLIB's. The problem is that of
+    :func:`qcml.instances.portfolio` (one period, one bit per asset, ``budget``
+    assets), not QOBLIB's multi-period problem with short selling and costs, so
+    its solutions cannot be compared with QOBLIB's. Return and covariance are
+    the mean and the covariance of the daily returns, times the number of daily
+    returns (own design).
+
+    Args:
+        name: A folder of ``06-portfolio/instances`` without ``po_``, such as
+            ``"a010_t10_orig"`` (10 stocks, 10 days) or ``"a050_t15_orig"``.
+        assets: Symbols to choose among, or how many of the first ones of the
+            file; default all.
+        budget: How many to choose; default half.
+        risk_aversion: Weight of the risk; at least 0.
+        root: Folder that keeps the downloaded files.
+        download: Fetch the file from GitHub if it is not there yet.
+
+    Raises:
+        ValueError: For an unknown symbol, more than 24 assets, or a budget that
+            does not fit.
+        FileNotFoundError: If the file is missing and ``download`` is false.
+    """
+    relative = f"06-portfolio/instances/po_{name}/stock_prices.txt.gz"
+    symbols, prices = read_prices(_fetch(relative, root, download))
+    if assets is None:
+        assets = len(symbols)
+    chosen = symbols[:assets] if isinstance(assets, int) else list(assets)
+    if unknown := set(chosen) - set(symbols):
+        raise ValueError(f"unknown symbols: {sorted(unknown)}")
+    n = len(chosen)
+    if not 2 <= n <= 24:
+        raise ValueError(f"choose 2 to 24 assets, got {n}")
+    budget = n // 2 if budget is None else budget
+    if not 0 < budget < n:
+        raise ValueError(f"budget must be between 1 and {n - 1}, got {budget}")
+    if risk_aversion < 0:
+        raise ValueError(f"risk_aversion must be at least 0, got {risk_aversion}")
+    table = prices[:, [symbols.index(s) for s in chosen]]
+    returns = table[1:] / table[:-1] - 1
+    mu = returns.mean(axis=0) * len(returns)
+    covariance = np.cov(returns, rowvar=False) * len(returns)
+    cost, penalty = _portfolio_cost(mu, covariance, budget, risk_aversion)
+    data = {
+        "symbols": chosen,
+        "returns": mu,
+        "covariance": covariance,
+        "budget": budget,
+        "penalty": penalty,
+    }
+    return Instance("qoblib_portfolio", cost, data=data)
+
+
 def load(name: str, *, root: str | Path = "data/qoblib", download: bool = False):
     """One of the small instances, by name.
 
@@ -184,17 +303,6 @@ def load(name: str, *, root: str | Path = "data/qoblib", download: bool = False)
     if name not in SMALL:
         raise ValueError(f"unknown instance {name!r}; choose one of {list(SMALL)}")
     relative = SMALL[name]
-    path = Path(root) / relative
-    if not path.exists():
-        if not download:
-            raise FileNotFoundError(f"{path} is missing; use download=True")
-        logger.info("Downloading %s", URL + relative)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
-            part = Path(tmp) / path.name
-            url = URL + relative
-            with urllib.request.urlopen(url) as response, open(part, "wb") as file:
-                shutil.copyfileobj(response, file)
-            part.rename(path)
+    path = _fetch(relative, root, download)
     reader = read_market_split if relative.endswith(".dat") else read_graph
     return reader(path)

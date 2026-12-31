@@ -1,6 +1,6 @@
 """How hard are the generated instances, for local search and for QAOA?
 
-The sources of the families are in the guide "How hard is an instance?".
+The sources of the families are in the research page on instance hardness.
 """
 
 import numpy as np
@@ -10,13 +10,15 @@ from qcml.hardness import annealing_gap, measure
 from qcml.instances import FAMILIES, generate, list_families
 
 print(list_families()[["evidence", "source"]].to_string())
+# Knapsack and the travelling salesman use extra qubits and are left out below.
+NAMES = [f for f in FAMILIES if f not in ("knapsack", "traveling_salesman")]
 
 # Greedy descents from random starts needed to find the optimum (median).
 # Market split exists at 10 and 20 variables only; LABS has one instance per size.
 SIZES = (8, 10, 12, 14, 16)
 print("\ndescents for 99% success, by number of qubits")
 print(f"{'family':24s}" + "".join(f"{n:>8d}" for n in SIZES))
-for name in FAMILIES:
+for name in NAMES:
     row = f"{name:24s}"
     for n in SIZES:
         if name == "market_split" and n != 10:
@@ -30,7 +32,7 @@ for name in FAMILIES:
 # QAOA on 10 qubits: chance of measuring an optimal answer (median).
 print("\n10 qubits: chance of an optimal answer, and the annealing gap")
 print(f"{'family':24s}{'random':>8s}{'p=1':>8s}{'p=3':>8s}{'gap':>8s}")
-for name in FAMILIES:
+for name in NAMES:
     rows = []
     for seed in range(1 if name == "labs" else 5):
         instance = generate(name, 10, seed=seed)

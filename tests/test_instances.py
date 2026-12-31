@@ -16,17 +16,17 @@
 
 from __future__ import annotations
 
-from itertools import product
+from itertools import permutations, product
 
 import numpy as np
 import pytest
 
-from qcml.hardness import annealing_gap, hardest, measure
+from qcml.hardness import annealing_gap, hardest, measure, simulated_annealing
 from qcml.instances import FAMILIES, generate, list_families
 from qcml.operators import PauliSum
 from qcml.problems import maxcut
 
-SIZES = dict.fromkeys(FAMILIES, 8) | {"market_split": 10}
+SIZES = dict.fromkeys(FAMILIES, 8) | {"market_split": 10, "traveling_salesman": 9}
 
 
 def answers(n):
@@ -304,3 +304,65 @@ def test_annealing_gap_converges_on_crowded_levels():
     # With SciPy's default Lanczos basis this raised ArpackNoConvergence.
     gap = annealing_gap(generate("labs", 12).normalized())
     assert gap == pytest.approx(0.31001022, abs=1e-6)
+
+
+def test_simulated_annealing_finds_optima_and_is_reproducible():
+    cost = generate("maxcut_regular", 10).cost
+    result = simulated_annealing(cost, sweeps=50, runs=200)
+    assert result == simulated_annealing(cost, sweeps=50, runs=200)
+    assert result["success_probability"] > 0.9
+    assert result["tts99"] >= 50
+
+
+def test_simulated_annealing_without_sweeps_to_help():
+    # one optimum among 2**10 answers: one short run rarely sees it
+    cost = generate("xorsat_3regular", 10).cost
+    short = simulated_annealing(cost, sweeps=1, runs=2000)
+    long = simulated_annealing(cost, sweeps=200, runs=2000)
+    assert short["success_probability"] < long["success_probability"]
+    constant = simulated_annealing(PauliSum([("III", 2.0)], 3), sweeps=4)
+    assert constant == {"success_probability": 1.0, "tts99": 4.0}
+    with pytest.raises(ValueError, match="at least 1"):
+        simulated_annealing(cost, sweeps=0)
+
+
+@pytest.mark.parametrize(
+    ("family", "key", "message"),
+    [
+        ("number_partitioning", "tts99", "did not predict"),
+        ("xorsat_3regular", "random_probability", "not ranked"),
+    ],
+)
+def test_hardest_warns_when_the_score_says_little(family, key, message):
+    with pytest.warns(UserWarning, match=message):
+        hardest(family, 8, trials=4, key=key)
+
+
+def test_knapsack_optimum_is_the_best_packing():
+    instance = generate("knapsack", 9, seed=3)
+    weights, values = instance.data["weights"], instance.data["values"]
+    best = max(
+        values @ x
+        for x in product((0, 1), repeat=len(weights))
+        if weights @ x <= instance.data["capacity"]
+    )
+    assert instance.optimum == pytest.approx(-best)
+
+
+@pytest.mark.parametrize("n_qubits", [4, 9, 16])
+def test_traveling_salesman_optimum_is_the_shortest_trip(n_qubits):
+    instance = generate("traveling_salesman", n_qubits, seed=1)
+    distance = instance.data["distance"]
+    shortest = min(
+        sum(distance[a, b] for a, b in zip((0, *order), (*order, 0), strict=True))
+        for order in permutations(range(1, len(distance)))
+    )
+    assert instance.optimum == pytest.approx(shortest)
+
+
+@pytest.mark.parametrize(
+    ("family", "n_qubits"), [("knapsack", 5), ("traveling_salesman", 8)]
+)
+def test_extra_qubit_families_refuse_sizes(family, n_qubits):
+    with pytest.raises(ValueError, match="n_qubits"):
+        generate(family, n_qubits)
