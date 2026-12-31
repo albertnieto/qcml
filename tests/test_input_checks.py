@@ -105,6 +105,13 @@ def test_molecules_reject_a_position_that_is_not_a_number():
         molecule_integrals([("H", (0, 0, np.nan)), ("H", (0, 0, 1))])
 
 
+def test_integrals_say_that_their_d_functions_are_cartesian():
+    from qcml.algorithms.integrals import molecule_integrals
+
+    assert "Cartesian" in molecule_integrals.__doc__
+    assert "cart=True" in molecule_integrals.__doc__
+
+
 def test_get_dataset_refuses_a_header_row(tmp_path):
     from qcml.data import get_dataset
 

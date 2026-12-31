@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `molecule_integrals` says that its shells are Cartesian, so that energies with d functions,
+  such as cc-pVDZ, match PySCF only with `cart=True` (#46).
 - `GridSearch` runs two classifiers with the same name, such as two `functools.partial`: the
   second one gets `_2` in its name. Before, it was skipped as already done (#55).
 - `HardwareBackend` says that it does not run circuits with `measure`, `reset`, `set`, `if`
