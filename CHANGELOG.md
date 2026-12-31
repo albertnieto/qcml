@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `GridSearchAnalysis.plot_dataset_evolution` draws the datasets in the order given; it sorted
+  them by name, so `x_labels` named the wrong values (#83).
 - The source distribution now holds `docs/`, `benchmarks/` and `tools/`, which its tests
   read; they failed without them (#75).
 - The install tables no longer say that the `torch` extra has a simulator; it was removed in

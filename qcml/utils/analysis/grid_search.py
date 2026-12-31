@@ -205,20 +205,26 @@ class GridSearchAnalysis:
             evolution_df = (
                 classifier_df.groupby("experiment_name")["accuracy"]
                 .agg(["min", "max"])
+                # the caller's order, not the sorted names
+                .reindex(datasets)
+                .dropna()
                 .reset_index()
             )
+            positions = [
+                list(datasets).index(n) for n in evolution_df["experiment_name"]
+            ]
             evolution_df["mean"] = (evolution_df["min"] + evolution_df["max"]) / 2
 
             sns.lineplot(
                 data=evolution_df,
-                x="experiment_name",
+                x=positions,
                 y="mean",
                 color=palette_colors[i],
                 label=classifier,
                 linewidth=2,
             )
             plt.fill_between(
-                evolution_df["experiment_name"],
+                positions,
                 evolution_df["min"],
                 evolution_df["max"],
                 color=palette_colors[i],
@@ -228,10 +234,8 @@ class GridSearchAnalysis:
         plt.xlabel("Dataset")
         plt.ylabel("Accuracy")
 
-        if x_labels:
-            plt.xticks(np.arange(len(x_labels)), x_labels, rotation=45, ha="right")
-        else:
-            plt.xticks(rotation=45, ha="right")
+        labels = x_labels or list(datasets)
+        plt.xticks(np.arange(len(labels)), labels, rotation=45, ha="right")
 
         if title:
             plt.title(title)
