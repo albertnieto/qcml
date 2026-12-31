@@ -82,6 +82,7 @@ import logging
 from collections.abc import Callable
 
 import numpy as np
+from scipy.linalg.blas import zherk
 
 from qcml._extras import needed_for
 from qcml._validation import check_finite, check_kernel_inputs
@@ -213,7 +214,12 @@ def _backend_states(backend, circuit_of: Callable, X) -> np.ndarray:
 def _with_parameters(circuit: Circuit, n_rows: int) -> tuple[Circuit, np.ndarray]:
     """Arrays of angles as parameters, and the table with one row per data point."""
     gates, columns, place = [], [], {}
-    for name, qubits, *values in circuit.gates:
+    done = {}  # a repeated layer holds the same gate objects again
+    for gate in circuit.gates:
+        if id(gate) in done:
+            gates.append(done[id(gate)])
+            continue
+        name, qubits, *values = gate
         for i, value in enumerate(values):
             if np.ndim(value) == 1:
                 key = np.asarray(value).tobytes()
@@ -221,7 +227,8 @@ def _with_parameters(circuit: Circuit, n_rows: int) -> tuple[Circuit, np.ndarray
                     place[key] = Parameter(len(columns))
                     columns.append(value)
                 values[i] = place[key]
-        gates.append((name, qubits, *values))
+        done[id(gate)] = (name, qubits, *values)
+        gates.append(done[id(gate)])
     return Circuit(circuit.n_qubits, gates), np.reshape(columns, (-1, n_rows)).T
 
 
@@ -263,6 +270,13 @@ def _product_gram(states_of: Callable, X1, X2) -> np.ndarray:
 
 def _fidelity_gram(states1, states2):
     """``|<psi2_j|psi1_i>|^2`` for state vectors of shape ``(n, 2**n_qubits)``."""
+    if states1 is states2 and isinstance(states1, np.ndarray):
+        # The table is symmetric: BLAS computes one half and leaves zeros in the other.
+        overlaps = zherk(1.0, states1.T, trans=2, lower=1)
+        half = overlaps.real**2 + overlaps.imag**2
+        gram = half + half.T
+        np.fill_diagonal(gram, half.diagonal())
+        return gram
     overlaps = states1 @ states2.conj().T
     return overlaps.real**2 + overlaps.imag**2
 

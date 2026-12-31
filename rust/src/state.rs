@@ -29,6 +29,7 @@ use rayon::prelude::*;
 
 use crate::apply::{C, ZERO, apply};
 use crate::gates;
+use crate::layers::{self, Part, Phases};
 
 pub const RX: u8 = 0;
 pub const RY: u8 = 1;
@@ -48,8 +49,8 @@ pub const SWAP: u8 = 13;
 const MATRIX: u8 = 14;
 
 /// Below this many amplitudes per task, threads cost more than they save.
-const GRAIN: usize = 1 << GRAIN_QUBITS;
-const GRAIN_QUBITS: usize = 13;
+pub const GRAIN: usize = 1 << GRAIN_QUBITS;
+pub const GRAIN_QUBITS: usize = 13;
 
 #[inline]
 fn sign(index: usize, q: usize) -> f64 {
@@ -77,6 +78,15 @@ fn apply_2x2(psi: &mut [C], target: usize, controls: usize, m: [[C; 2]; 2]) {
                     }
                 });
         });
+}
+
+/// On how many qubits a gate acts that is not a matrix.
+fn qubits_of(kind: u8) -> usize {
+    match kind {
+        RZZ | CP | CRZ | CX | CZ | SWAP => 2,
+        CCX => 3,
+        _ => 1,
+    }
 }
 
 fn apply_diagonal(psi: &mut [C], phase: impl Fn(usize) -> C + Sync) {
@@ -234,6 +244,8 @@ pub(crate) struct Circuit<'a> {
     /// Three for each gate; unused ones are 0.
     qubits: &'a [u32],
     matrices: Vec<Matrix>,
+    /// The gates in the order of a forward run, many of them together.
+    parts: Vec<Part>,
 }
 
 impl<'a> Circuit<'a> {
@@ -287,10 +299,18 @@ impl<'a> Circuit<'a> {
                 back,
             });
         }
+        let parts = layers::plan(kinds, |k| {
+            let q = &qubits[3 * k..][..3];
+            match kinds[k] {
+                MATRIX => own[q[0] as usize].qubits.iter().map(|q| 1 << q).sum(),
+                kind => q[..qubits_of(kind)].iter().fold(0, |all, q| all | 1 << q),
+            }
+        });
         Ok(Self {
             kinds,
             qubits,
             matrices: own,
+            parts,
         })
     }
 
@@ -321,10 +341,51 @@ impl<'a> Circuit<'a> {
         self.kinds.iter().zip(slots).any(bad)
     }
 
-    pub(crate) fn run(&self, psi: &mut [C], thetas: &[f64]) {
+    /// The final state. `from_zero`: `psi` is `|0...0>`.
+    pub(crate) fn run(&self, psi: &mut [C], thetas: &[f64], from_zero: bool) {
         let mut room = Vec::new();
-        for (k, &theta) in thetas.iter().enumerate() {
-            self.step(psi, k, theta, false, &mut room);
+        let n = psi.len().trailing_zeros() as usize;
+        let mut phases = Phases::new(n);
+        let mut last: Option<&Vec<usize>> = None;
+        for (number, part) in self.parts.iter().enumerate() {
+            let (hadamards, diagonal) = match part {
+                Part::Gate(k) => {
+                    self.step(psi, *k, thetas[*k], false, &mut room);
+                    continue;
+                }
+                Part::Layer {
+                    hadamards,
+                    diagonal,
+                } => (hadamards, diagonal),
+            };
+            let mut factor = 1.0;
+            if !hadamards.is_empty() {
+                factor = 0.5f64.powi(hadamards.len() as i32 / 2);
+                if hadamards.len() % 2 == 1 {
+                    factor *= std::f64::consts::FRAC_1_SQRT_2;
+                }
+                if number == 0 && from_zero && hadamards.len() == n {
+                    psi.fill(C::new(1.0, 0.0));
+                } else {
+                    let mut on: Vec<_> = hadamards.iter().map(|&k| self.on(k)[0]).collect();
+                    layers::hadamards(psi, &mut on);
+                }
+            }
+            // Feature maps repeat a layer with the same angles: its phases are kept.
+            let same = |(&j, &k): (&usize, &usize)| {
+                self.kinds[j] == self.kinds[k] && self.on(j) == self.on(k) && thetas[j] == thetas[k]
+            };
+            if !last.is_some_and(|l| l.len() == diagonal.len() && l.iter().zip(diagonal).all(same))
+            {
+                phases.clear();
+                for &k in diagonal {
+                    let [a, b, _] = self.on(k);
+                    phases.add(self.kinds[k], a, b, thetas[k]);
+                }
+                phases.finish();
+            }
+            last = Some(diagonal);
+            phases.apply(psi, factor);
         }
     }
 
@@ -424,7 +485,7 @@ pub fn states<'py>(
                 Some(start) => psi.copy_from_slice(&start[row * dim..][..dim]),
                 None => psi[0] = C::new(1.0, 0.0),
             }
-            circuit.run(psi, &angles[row * width..][..width]);
+            circuit.run(psi, &angles[row * width..][..width], start.is_none());
         };
         py.detach(|| match rows {
             1 => one((0, out)),
