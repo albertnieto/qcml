@@ -483,10 +483,12 @@ def test_integer_inputs_give_the_same_values_as_floats(backend, name, dtype):
             return a
 
     x, y = _INT_X.astype(dtype), _INT_Y.astype(dtype)
-    # Both as the same float type, so that only the input type differs.
-    floats = [a.astype(np.float32) for a in (x, y)]
-    if backend != "jax":
-        floats = [a.astype(np.float64) for a in (x, y)]
+    # Both as the same float type, so that only the input type differs. For JAX it
+    # is float32 or float64, as JAX is set up (quantum kernels switch to float64).
+    precision = np.float64
+    if backend == "jax":
+        precision = convert_module.result_type(float)
+    floats = [a.astype(precision) for a in (x, y)]
     for pair in ((0, 1), (0, 0)):
         given = [(x, y)[i] for i in pair]
         expected = [floats[i] for i in pair]
