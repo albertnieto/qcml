@@ -33,11 +33,15 @@ Four changes lead there:
 | 1.2 | Experiments and statistics | No |
 | 1.3 | Speed and larger problems | No |
 | 1.4 | New names next to the old ones, with warnings | No |
+| 1.5 | Azure Quantum: full support for sending jobs | No |
+| 1.6 | Framework to evaluate variational quantum algorithms (part 5.5) | No |
 | 2.0 beta | Old names removed; tried by users | Yes |
 | 2.0 | The same after fixes, with a guide for moving | Yes |
 
 There are no dates here on purpose. A release is made when its list is done. Every removal
-in 2.0 gives a warning in at least one 1.x release first.
+in 2.0 gives a warning in at least one 1.x release first. New functions of 1.5 and 1.6 use the
+names chosen in 1.4 from the start. The Azure part does not depend on 1.2 to 1.4, so it can
+move forward if the paper's hardware runs are made on Azure.
 
 **Priorities.** P0: 2.0 is not released without it. P1: planned. P2: if there is time.
 P3: an idea that needs a decision. "Needs you" marks a decision, account or money that only the
@@ -130,6 +134,9 @@ Counted in the code of 1.0.0, as the number of files that use a name for an argu
 ### 2.1 Running jobs
 
 - [ ] **2.1.1 First run on a real chip.** P0. Needs you. Parts A to C of the paper's backlog.
+- [ ] **2.1.10 A run on IBM.** P0. Needs you. `IBMDevice` is written and tested with fake chips only.
+      *Done when:* a Bell pair and a small kernel matrix ran on a real IBM chip, and the date, chip
+      and results are in the documentation.
 - [ ] **2.1.2 Record of a job.** P0. A public object with job number, provider, chip, time in the
       queue and on the machine, compiled circuits, qubits, shots, raw counts and calibration. The
       paper needs it first.
@@ -171,12 +178,100 @@ Counted in the code of 1.0.0, as the number of files that use a name for an argu
 
 ### 2.4 Other providers
 
-- [ ] **2.4.1 A run on a second provider.** P1. Needs you. Amazon Braket is written and tested with
-      its simulator only.
+The order is IBM (2.1.10), then Azure Quantum (2.5). Amazon Braket waits for access.
+
+- [ ] **2.4.1 A run on Amazon Braket.** P3. **On hold: no access to AWS.** The code exists and is
+      tested with Braket's local simulator only. Keep these tests green, and say in the docs that it
+      was never used on a real machine.
 - [ ] **2.4.2 Guide and checks for a new provider.** P1. `check_backend` tests simulators; write the
       same for a `Device`: qubit order, shots, interruption, limits.
 - [ ] **2.4.3 Plug-ins for devices.** P2. An entry point like `qcml.backends`, so that another
       package can add a machine.
+
+### 2.5 Azure Quantum (release 1.5)
+
+Goal: `HardwareBackend(AzureDevice(...))` does everything that it does with IBM: kernels, models,
+algorithms, limits, saved jobs and mitigation.
+
+What is known was read in the source of `azure-quantum` 3.14.0 (PyPI, 31 December 2026). Microsoft's
+web pages were not read for this plan. Read them first, and check each fact again: targets and
+prices change.
+
+- It has targets of IonQ, Quantinuum, Rigetti, Pasqal and QCI. A workspace shows which of
+  them it can use.
+- Its Qiskit backends take **one circuit for each job** and refuse a list with more.
+- Standard input formats differ: `ionq.circuit.v1`, `honeywell.openqasm.v1` (Quantinuum),
+  `rigetti.quil.v1`, `pasqal.pulser.v1`, and `qir.v1` in the general case.
+- A job can be read again from its number (`Workspace.get_job`), cancelled, and grouped with
+  others in a session.
+
+#### Before writing code
+
+- [ ] **2.5.1 Workspace and access.** P0. Needs you. An Azure subscription with a Quantum workspace.
+      Write down region, providers, plan, credits and quota, without any key or subscription number.
+- [ ] **2.5.2 Run it from the maintainer's Mac.** P0. Needs you. `azure-quantum` is plain Python and
+      `qdk` has a file for Macs with an Apple chip, so sending jobs should work there. The graphics
+      processor is not used for this. *Done when:* a new environment on the Mac lists the
+      targets of the workspace without sending a job.
+- [ ] **2.5.3 Choose the way in.** P0. Three choices: the Qiskit provider of `azure-quantum`, the
+      newer `qdk` package, or `Workspace` with a format for each provider. Proposal: Qiskit, because
+      `IBMDevice` already translates to it. Check that the needed versions fit with qcml's.
+- [ ] **2.5.4 Choose the first machine.** P0. Needs you. Gate-based machines only: Pasqal's
+      machines are programmed in another way (see 2.5.19). Compare price for each shot, smallest
+      charge, qubits and errors on the provider's own pages.
+
+#### The device
+
+- [ ] **2.5.5 `AzureDevice`.** P0. In `qcml/hardware/azure.py`, with `compile`, `submit`, `status` and
+      `counts` like the other devices. An extra `qcml[azure]`; nothing is loaded before it is used.
+- [ ] **2.5.6 One circuit for each job.** P0. `Device` returns one job number for a list of circuits.
+      Decide: `max_circuits = 1`, or a group of jobs under one number, for example a session. It
+      must be possible to continue after half of a group failed.
+- [ ] **2.5.7 What this costs for kernels.** P0. The matrix planned for the paper has 276 pairs, so it
+      would be 276 jobs for each kernel, and a smallest charge for a job counts 276 times. Calculate
+      it before sending. Compare with the projected kernel, which needs jobs for each point and not
+      for each pair.
+- [ ] **2.5.8 Order of the bits.** P0. qcml writes qubit 0 on the left. The package reverses the bits
+      in some paths and not in others. *Done when:* for each provider, a circuit that is not
+      symmetric gives the right string on its free simulator.
+- [ ] **2.5.9 Counts and not probabilities.** P0. Some results come as fractions. Turn them back into
+      whole counts that add up to the shots, or read the single shots; never invent precision.
+- [ ] **2.5.10 Gates of each machine.** P0. All qcml gates, also user matrices, arrive correctly.
+      Check it with `check_backend` on simulators and with known circuits.
+- [ ] **2.5.11 Measurement during a circuit.** P1. Which targets allow it, and `if`? The others give
+      a clear error before anything is sent.
+- [ ] **2.5.12 States of a job.** P0. Translate every state into the four of qcml. An unknown new state
+      must not count as finished.
+
+#### Money and safety
+
+- [ ] **2.5.13 Cost before sending.** P0. Shots alone do not tell the price: providers may also charge
+      for each gate or job. Show the estimate with its currency, or say that there is none, and ask
+      `confirm`.
+- [ ] **2.5.14 Limit in money.** P0. Next to `max_total_shots`, for all providers.
+- [ ] **2.5.15 Never pay twice.** P0. Test stops before sending, while waiting and while reading, with
+      `job_file`. Test the case where the network fails after Azure received the job.
+- [ ] **2.5.16 Signing in.** P0. Use Azure's own sign-in. No key in code, logs, errors, the job
+      file or a result; a test looks for them.
+- [ ] **2.5.17 Results that disappear.** P1. Find out how long results are kept, and save them on the
+      user's disk as soon as a job is done.
+
+#### Use and proof
+
+- [ ] **2.5.18 Tests without an account.** P0. A false workspace for CI that copies the states, errors
+      and result formats of the real one.
+- [ ] **2.5.19 Neutral-atom machines.** P3. Needs a decision. They run pulses on atoms and not gates.
+      It would be a separate feature.
+- [ ] **2.5.20 Rehearsal on free targets.** P0. Needs you. The syntax checkers and simulators of the
+      workspace, after checking that they cost nothing. All kernels and one algorithm.
+- [ ] **2.5.21 First paid run.** P0. Needs you to confirm it. A Bell pair, then a circuit that shows the
+      order of the bits, then 10 pairs of a kernel matrix.
+- [ ] **2.5.22 The same experiment on IBM and Azure.** P1. The plan of the paper's hardware part without
+      changes, with shots, price, time in the queue and error of each.
+- [ ] **2.5.23 Noise model.** P1. IBM gives a noise model from its calibration. Find out which data
+      each provider gives through Azure, and build one only where the data are enough.
+- [ ] **2.5.24 Guide.** P0. From the empty account to the first result: signing in, choosing a target,
+      the estimate, the limit, getting results later, and deleting what may cost money.
 
 ---
 
@@ -264,7 +359,9 @@ measurement stays in the repository.
 
 ### 4.3 Graphics processors
 
-- [ ] **4.3.1 Decide.** P3. Needs you and a machine with one. qcml has no simulation on a graphics
+- [ ] **4.3.1 Decide.** P3. Needs you. The maintainer's Mac has a graphics processor that is used
+      through Apple's Metal, so it can serve for a trial. Check first whether it can calculate in
+      double precision; without it, 4.1.6 comes before. qcml has no simulation on a graphics
       processor; `qcml[gpu]` only shows information about the card. Choices: a backend from
       another library as a plug-in (proposed first), or own code.
 - [ ] **4.3.2 Measure when it pays.** P3. It is of little use for small circuits.
@@ -328,7 +425,109 @@ measurement stays in the repository.
       optimisers need noise at all.
 - [ ] **5.4.3 Compare with a real annealer.** P3. Needs an account.
 - [ ] **5.4.4 QAOA against annealing against classical solvers.** P2. The same problems, the same
-      time, and the statistics of part 3.
+      time, and the statistics of part 3. Use the measures of part 5.5.
+
+### 5.5 A framework to evaluate variational algorithms (release 1.6)
+
+Source: E. Mamedaliev, V. Libov, A. Nieto-Morales, O. Słowik and A. K. Bishwas, "A framework to
+evaluate the performance of Variational Quantum Algorithms", <https://arxiv.org/abs/2601.18812>
+(version 1, 21 January 2026). The equation numbers below are from that version.
+
+A variational algorithm gives a different result in each run, so one run says little. The paper
+repeats an algorithm many times on a QUBO problem (a cost of yes-or-no variables to make as small as
+possible). Each run is a point in a **quality diagram**: how many circuits it used, and how likely its
+final circuit is to give the best answer. Three numbers describe the cloud of points:
+
+| Measure | Question | Equations |
+| --- | --- | --- |
+| Feasibility | How often does a run reach the wanted probability? | 6, 7 |
+| Quality | How good is the result for the circuits used? | 9 to 11 |
+| Reproducibility | How close together are the runs? From the entropy | 8, 17, 18 |
+
+An algorithm is accepted if it passes a threshold for each, one after another.
+
+qcml already has: QUBO, Ising, MaxCut and independent-set problems, QAOA and VQE, COBYLA and other
+optimizers, shots, noise, the number of evaluations of a run, and hardware. The code of the paper is
+on another computer of the maintainer.
+
+#### The existing code
+
+- [ ] **5.5.1 Bring the code.** P0. Needs you. Copy it from the other computer to a private place first,
+      with its history, the QUBO matrix, the first parameters and the raw results. Look for keys and
+      private data before anything is pushed: this repository is public.
+- [ ] **5.5.2 Permission and licence.** P0. Needs you. The paper has five authors. Settle in writing who
+      owns the code and that it may be published under Apache 2.0. The paper's own licence (CC BY 4.0)
+      covers the text, not the code. *Done when:* the answer is noted here, before 5.5.4.
+- [ ] **5.5.3 Run it unchanged.** P0. Repeat one row of the paper's tables in its original
+      environment. Write down versions and seeds.
+- [ ] **5.5.4 Compare paper and code.** P0. Write every difference down. The text of version 1 does not
+      give the values of the probability threshold and of the largest number of circuits: take
+      them from the code. Also: does a threshold apply to the value or to the end of its
+      interval, and is "equal to the threshold" a success? (Equations 6 and 9 differ here.)
+
+#### In the library
+
+- [ ] **5.5.5 The measures.** P0. `feasibility`, `quality` and `reproducibility` from the two numbers of
+      each run, without any circuit, so that they work for results from elsewhere. Tests with values
+      calculated by hand.
+- [ ] **5.5.6 Uncertainty.** P0. The intervals of the paper (equations 13 to 23), and a check by
+      simulation that they hold the true value as often as they say. Compare with resampling,
+      especially near 0 and 1 and with few runs.
+- [ ] **5.5.7 Entropy with few runs.** P1. 400 runs in 100 boxes give an entropy that is too low on
+      average. Measure the effect for each number of runs, and offer a correction from a source that
+      was read. The paper's formula stays available.
+- [ ] **5.5.8 Size of the boxes.** P1. Reproducibility depends on the grid (0.1 × 0.1 in the paper).
+      Keep it as a setting, report it, and show how much the result changes.
+- [ ] **5.5.9 Read the three together.** P0. An algorithm that always fails in the same way has a high
+      reproducibility. The report must not show that number alone.
+- [ ] **5.5.10 CVaR.** P0. The mean of the best part of the measured costs. qcml has no such cost
+      function. Read its source, add it for shots and exact states, and check that a part of 1 gives
+      the normal mean.
+- [ ] **5.5.11 The circuit of the paper.** P0. RealAmplitudes with reverse-linear entanglement and one
+      repetition, compared with Qiskit's as a matrix.
+- [ ] **5.5.12 Count the circuits.** P0. One rule for all optimizers: every circuit that is run counts,
+      also the ones for gradients. Report shots in total too, because 100 circuits with 1000 shots
+      cost less than 100 with 100 000.
+- [ ] **5.5.13 Many runs.** P0. `evaluate_vqa(algorithm, problem, n_runs=...)`: parallel, with a seed for
+      each run, saved as it goes, and possible to continue. Use the engine of `qcml.bench` and not a
+      second one.
+- [ ] **5.5.14 How many runs?** P1. The paper uses 400, from the wanted precision (equation 13). Give a
+      function for it, together with 3.1.1.
+- [ ] **5.5.15 Quality diagram.** P0. Points, density, the threshold and lines of equal quality. Follow
+      the paper's figure 1.
+- [ ] **5.5.16 Selection.** P0. The steps of section II-D, with the reason for each refusal. The
+      thresholds are chosen before the runs and are part of the saved plan (3.1.2).
+- [ ] **5.5.17 Any algorithm.** P1. QAOA, VQE and a user's own function give the same two numbers for
+      a run.
+
+#### Proof
+
+- [ ] **5.5.18 Repeat the paper.** P0. The 16-qubit problem, 5 values of CVaR, 9 numbers of shots and 400
+      runs: 18 000 optimizations. Measure the time of a few before planning. Compare with Tables I to
+      III; explain every difference that is larger than the intervals.
+- [ ] **5.5.19 Problems where the best answer is unknown.** P1. The measures need the probability of the
+      best answer, so somebody must know it. For large problems use the best known answer, or a cost
+      close enough to it, and say so in the result.
+- [ ] **5.5.20 More problems.** P1. The paper used one problem, one circuit and one optimizer, and names
+      this as its limit. Use groups of problems of several sizes and kinds, with a fixed list.
+- [ ] **5.5.21 More algorithms.** P1. QAOA against RealAmplitudes, several optimizers, and different
+      starts. Compare with the paired tests and corrections of qcml.
+- [ ] **5.5.22 Classical opponents.** P0. Simulated annealing, a greedy search and random guesses with
+      the same number of samples. Without them a good score says nothing about being useful.
+- [ ] **5.5.23 With noise.** P1. The same with the noise models of qcml.
+- [ ] **5.5.24 On a real chip.** P2. Needs you. Hundreds of full optimizations are too expensive. Study
+      which smaller plan still gives a useful answer, for example optimizing in simulation and
+      measuring only the final circuits. On IBM first, then Azure.
+- [ ] **5.5.25 Annealers.** P3. Can the same diagram be used, with samples instead of circuits? See 5.4.
+
+#### Documentation
+
+- [ ] **5.5.26 Guide with an example.** P0. From a problem to the choice of an algorithm, with a small
+      example that finishes in about a minute.
+- [ ] **5.5.27 Name the source.** P0. The five authors and the paper in the module, in the guide and
+      under "How to cite".
+- [ ] **5.5.28 A follow-up paper.** P3. Needs you and the co-authors. 5.5.20 to 5.5.24 are the future
+      work that the paper names.
 
 ---
 
@@ -429,7 +628,9 @@ In this order:
 
 | Question | Proposal | Item |
 | --- | --- | --- |
-| Which provider and which limit for the first run? | IBM; limit still open | 2.1.1 |
+| Which limit for the first run? | IBM first; the limit is open | 2.1.1 |
+| Which machine first on Azure? | Open; needs the workspace's list and prices | 2.5.4 |
+| May the code of the framework be published? | Settle it with the co-authors first | 5.5.2 |
 | Does annealing belong to qcml? | Only an interface | 5.4.1 |
 | Own code for graphics processors? | No, a plug-in first | 4.3.1 |
 | How long is 1.x supported after 2.0? | Open | 1.6.5 |

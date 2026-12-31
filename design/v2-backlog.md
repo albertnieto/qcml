@@ -43,8 +43,9 @@ library, up to qcml 2.0, is in [qcml-2.0-roadmap.md](qcml-2.0-roadmap.md); numbe
 ## A. Decisions before anything is sent
 
 - [ ] **A1. Choose the provider and the account.** P0. Needs you.
-      IBM and Amazon Braket are both supported by `qcml.hardware`. IBM is the simplest
-      first choice, because its fake chips are already used in the tests.
+      IBM comes first: `qcml.hardware` supports it and its fake chips are used in the tests. Azure
+      Quantum is a possible second one, but its support is planned for qcml 1.5 (roadmap, 2.5) and
+      would have to come earlier. Amazon Braket is out, because there is no access.
       Check on the provider's own page which plan the account has, how much machine time
       it gives, and which chips it may use; plans change, so do not rely on memory.
       *Done when:* the provider, plan, chips and available machine time are written here.
