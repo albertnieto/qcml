@@ -23,7 +23,8 @@ library, up to qcml 2.0, is in [qcml-2.0-roadmap.md](qcml-2.0-roadmap.md); numbe
 3. Part E (paper text) needs C and D.
 4. Part F can be done at any time. A study there that changes a number in the paper must be
    done before C, or wait until after version 2.
-5. The library items 2.1.2 to 2.1.5 of the roadmap come before part C.
+5. The library items 2.1.2 to 2.1.5 and the first part of 2.5 (Azure) of the roadmap come before
+   part C.
 
 ### Rules for every hardware result
 
@@ -42,15 +43,15 @@ library, up to qcml 2.0, is in [qcml-2.0-roadmap.md](qcml-2.0-roadmap.md); numbe
 
 ## A. Decisions before anything is sent
 
-- [ ] **A1. Choose the provider and the account.** P0. Needs you.
-      IBM comes first: `qcml.hardware` supports it and its fake chips are used in the tests. Azure
-      Quantum is a possible second one, but its support is planned for qcml 1.5 (roadmap, 2.5) and
-      would have to come earlier. Amazon Braket is out, because there is no access.
-      Check on the provider's own page which plan the account has, how much machine time
-      it gives, and which chips it may use; plans change, so do not rely on memory.
-      *Done when:* the provider, plan, chips and available machine time are written here.
-- [ ] **A2. Set the limit.** P0. Needs you.
-      The largest cost or machine time for all runs together, and who confirms each job.
+- [x] **A1. Choose the providers.** Decided by the maintainer on 31 December 2026: **IBM and Azure
+      Quantum**. Amazon Braket is out, because there is no access.
+- [ ] **A1.1 Accounts and machines.** P0. Needs you.
+      For each of the two: plan, machine time or credits, price, and the chips that the account may
+      use, read on the provider's own page and not from memory. Azure offers machines of
+      several makers: choose one, with a price for the whole experiment.
+      *Done when:* both are written here, without keys or account numbers.
+- [ ] **A2. Set the limits.** P0. Needs you.
+      The largest cost or machine time for IBM and for Azure, and who confirms each job.
       It is given to `HardwareBackend(max_total_shots=..., confirm=...)`.
       *Done when:* the number is written here and the script refuses to go beyond it.
 - [ ] **A3. Choose the main question.** P0. Needs you.
@@ -59,9 +60,10 @@ library, up to qcml 2.0, is in [qcml-2.0-roadmap.md](qcml-2.0-roadmap.md); numbe
       time and does not depend on a model being good.
       Second question: *does the accuracy of the classifier change?* With few test
       points this can only be described, not tested.
-- [ ] **A4. One chip or two.** P1. Needs you.
-      A second chip, or a second provider, shows whether the result is about one machine.
-      It doubles the cost.
+- [x] **A4. One chip or two.** Two, one on each provider (follows from A1).
+- [ ] **A4.1 What the two are compared for.** P0.
+      The question is whether the result of A3 holds on both machines. It is **not** which provider
+      is better: one chip of each on one day cannot show that, and the text says so.
 - [ ] **A5. Decide what happens when a run fails.** P0.
       Rules for: a job that is cancelled, a chip that goes offline, a calibration that
       changes between two jobs, the limit reached half way.
@@ -125,7 +127,24 @@ library, up to qcml 2.0, is in [qcml-2.0-roadmap.md](qcml-2.0-roadmap.md); numbe
       them for the whole experiment.
       *Done when:* the choice is made by a script and not by hand.
 
+- [ ] **B12. Write the Azure device.** P0.
+      qcml cannot send jobs to Azure yet. Roadmap items 2.5.1 to 2.5.10, 2.5.12 to 2.5.18 and 2.5.20.
+      `paper/experiments/hardware.py` gets a choice of provider.
+      *Done when:* B2 to B5 also pass on a free Azure simulator.
+- [ ] **B13. A size that both can pay.** P0. Before B6 is decided.
+      Azure's Qiskit way takes one circuit for each job, so 276 pairs are 276 jobs for each kernel.
+      If the cost is too high, use the same smaller set of pairs on **both** machines. The larger
+      matrix can then run on IBM as an addition.
+- [ ] **B14. The same circuits on both.** P0.
+      The same data, kernels, pairs and shots, fixed in the plan. The compiled circuits differ, because
+      the gates and the connections of the chips differ: report both.
+- [ ] **B15. The IBM run does not wait.** P1.
+      If Azure is late, IBM can run first with the same fixed plan. Its results do not change the plan
+      for Azure.
+
 ## C. The hardware runs
+
+Every item is done on IBM and on Azure, unless it says otherwise.
 
 - [ ] **C1. Smoke run.** P0. Needs you to confirm the job.
       A Bell pair and one pair of points. It checks the account, qubit order, the counts,
@@ -156,8 +175,9 @@ library, up to qcml 2.0, is in [qcml-2.0-roadmap.md](qcml-2.0-roadmap.md); numbe
 - [ ] **C10. One trained circuit, prediction only.** P2.
       Train in simulation, then predict on the chip. Training on the chip needs two
       circuits for each angle, each point and each step, which is too expensive now.
-- [ ] **C11. A second chip or provider.** P1. Depends on A4.
-      The same plan, without changes.
+- [ ] **C11. The second machine.** P0.
+      C1 to C5 on the other provider, without changes to the plan. Randomized benchmarking (C2) only
+      if the cost allows it; readout errors always.
 
 ## D. Analysis
 
@@ -183,6 +203,9 @@ library, up to qcml 2.0, is in [qcml-2.0-roadmap.md](qcml-2.0-roadmap.md); numbe
 - [ ] **D7. Was the noise model right?** P1.
       Version 1 uses a simple noise model. Compare its prediction with the machine and
       say in the paper how far it was wrong.
+- [ ] **D9. Both machines side by side.** P0.
+      The same measures for the same pairs, each with its interval, and the simulation next to it.
+      Machine time, waiting time and price for each. No ranking of the providers.
 - [ ] **D8. Figures.** P0.
       Measured against exact values for every pair; error against number of qubits;
       with and without mitigation.
@@ -190,7 +213,7 @@ library, up to qcml 2.0, is in [qcml-2.0-roadmap.md](qcml-2.0-roadmap.md); numbe
 ## E. The paper, version 2
 
 - [ ] **E1. New section: a kernel on a real quantum computer.** P0.
-      Question, set-up, result, limits. Name the chip, the date and the qubits.
+      Question, set-up, result, limits. Name both chips, the dates and the qubits.
 - [ ] **E2. Correct every sentence that says "not yet".** P0.
       The abstract, the note under the comparison table, the limitations, and in the
       docs `real-hardware.md` ("What has been tested").

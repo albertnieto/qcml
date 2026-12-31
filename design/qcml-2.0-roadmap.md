@@ -29,19 +29,18 @@ Four changes lead there:
 | Release | Main subject | May it break code? |
 | --- | --- | --- |
 | 1.0.x | Fixes only | No |
-| 1.1 | Hardware runs and their records (needed by the paper) | No |
+| 1.1 | Hardware runs on IBM and Azure Quantum, and their records (needed by the paper) | No |
 | 1.2 | Experiments and statistics | No |
 | 1.3 | Speed and larger problems | No |
 | 1.4 | New names next to the old ones, with warnings | No |
-| 1.5 | Azure Quantum: full support for sending jobs | No |
+| 1.5 | Azure Quantum: full support (the first part is in 1.1) | No |
 | 1.6 | Framework to evaluate variational quantum algorithms (part 5.5) | No |
 | 2.0 beta | Old names removed; tried by users | Yes |
 | 2.0 | The same after fixes, with a guide for moving | Yes |
 
 There are no dates here on purpose. A release is made when its list is done. Every removal
 in 2.0 gives a warning in at least one 1.x release first. New functions of 1.5 and 1.6 use the
-names chosen in 1.4 from the start. The Azure part does not depend on 1.2 to 1.4, so it can
-move forward if the paper's hardware runs are made on Azure.
+names chosen in 1.4 from the start.
 
 **Priorities.** P0: 2.0 is not released without it. P1: planned. P2: if there is time.
 P3: an idea that needs a decision. "Needs you" marks a decision, account or money that only the
@@ -188,7 +187,11 @@ The order is IBM (2.1.10), then Azure Quantum (2.5). Amazon Braket waits for acc
 - [ ] **2.4.3 Plug-ins for devices.** P2. An entry point like `qcml.backends`, so that another
       package can add a machine.
 
-### 2.5 Azure Quantum (release 1.5)
+### 2.5 Azure Quantum (releases 1.1 and 1.5)
+
+Version 2 of the paper uses IBM **and** Azure, so what its runs need comes in 1.1: items 2.5.1 to
+2.5.10, 2.5.12 to 2.5.18, and 2.5.20 to 2.5.22. The others complete the support in 1.5: measurement
+during a circuit, noise models, the guide, and the decision about neutral atoms.
 
 Goal: `HardwareBackend(AzureDevice(...))` does everything that it does with IBM: kernels, models,
 algorithms, limits, saved jobs and mitigation.
@@ -266,7 +269,7 @@ prices change.
       workspace, after checking that they cost nothing. All kernels and one algorithm.
 - [ ] **2.5.21 First paid run.** P0. Needs you to confirm it. A Bell pair, then a circuit that shows the
       order of the bits, then 10 pairs of a kernel matrix.
-- [ ] **2.5.22 The same experiment on IBM and Azure.** P1. The plan of the paper's hardware part without
+- [ ] **2.5.22 The same experiment on IBM and Azure.** P0. The plan of the paper's hardware part without
       changes, with shots, price, time in the queue and error of each.
 - [ ] **2.5.23 Noise model.** P1. IBM gives a noise model from its calibration. Find out which data
       each provider gives through Azure, and build one only where the data are enough.
@@ -619,7 +622,7 @@ it".
 In this order:
 
 1. Fix what is found in 1.0 (7.8), with releases 1.0.x.
-2. 2.1.2 to 2.1.5, because the hardware runs of the paper need them.
+2. 2.1.2 to 2.1.5 and the first part of 2.5, because the hardware runs of the paper need them.
 3. 3.1.1 and 3.3.1: they improve the next study, whatever it is about.
 4. 7.1 to 7.3, a few modules in every release.
 5. 1.4.1, the public list. All other work of part 1 needs it.
@@ -628,7 +631,7 @@ In this order:
 
 | Question | Proposal | Item |
 | --- | --- | --- |
-| Which limit for the first run? | IBM first; the limit is open | 2.1.1 |
+| Which limit for the runs on IBM and on Azure? | Open | 2.1.1 |
 | Which machine first on Azure? | Open; needs the workspace's list and prices | 2.5.4 |
 | May the code of the framework be published? | Settle it with the co-authors first | 5.5.2 |
 | Does annealing belong to qcml? | Only an interface | 5.4.1 |
