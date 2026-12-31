@@ -175,16 +175,17 @@ def cartesian_to_spherical(coords):
     Convert Cartesian coordinates to spherical coordinates.
 
     Parameters:
-    - coords (list or numpy array): List or array representing Cartesian coordinates [r, theta, phi].
+    - coords (list or numpy array): Cartesian coordinates [x, y, z].
 
     Returns:
-    - numpy array: Spherical coordinates [r, theta, phi].
+    - numpy array: Spherical coordinates [r, theta, phi], with theta the angle
+      from the z axis and phi the angle in the x-y plane from the x axis.
     """
-    r, theta, phi = coords[0], coords[1], coords[2]
-    coords[0] = r * np.sin(theta) * np.cos(phi)
-    coords[1] = r * np.sin(theta) * np.sin(phi)
-    coords[2] = r * np.cos(theta)
-    return coords
+    x, y, z = coords[0], coords[1], coords[2]
+    r = np.sqrt(x**2 + y**2 + z**2)
+    theta = np.arctan2(np.hypot(x, y), z)
+    phi = np.arctan2(y, x)
+    return np.array([r, theta, phi])
 
 
 def plot_bloch_multiple_vector(bloch_data, title="Bloch Sphere", font_size=16):
