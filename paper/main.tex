@@ -43,7 +43,7 @@ pdfkeywords={quantum machine learning, quantum kernels, benchmarking, quantum so
 \author{Albert Nieto Morales}
 \thanks{ORCID: \href{https://orcid.org/0009-0007-5060-6157}{0009-0007-5060-6157}}
 \affiliation{Universidad Internacional de La Rioja (UNIR), Spain}
-\date{\today}
+\date{December 31, 2026}
 
 \begin{abstract}
 Claims that a quantum computer helps to learn from data depend on how the comparison is made.
@@ -459,12 +459,13 @@ and \FirstCallLarge{} at \LargeQubits).
 These numbers hold for two feature maps of the same kind and one machine without a graphics
 processor. A program written by hand could be tuned further.
 
-\section{Three studies}
+\section{Four studies}
 \label{sec:study}
 
-The studies show what the benchmark engine does, and they ask three questions. Do quantum
-kernels do better than classical models on ordinary data? Do trained quantum circuits? And
-what remains when the kernel values are measured with errors? They are limited to a few
+The studies show what the benchmark engine does, and they ask four questions. Do quantum
+kernels do better than classical models on ordinary data? Does this change with more qubits?
+Do trained quantum circuits do better? And what remains when the kernel values are measured with
+errors? They are limited to a few
 qubits and cannot settle the question of quantum advantage.
 
 \subsection{Quantum kernels against classical models}
@@ -554,6 +555,43 @@ The projected kernel reaches \EngineeredProj{} on the engineered data and the RB
 \EngineeredRBF. Both differences are significant. In each case only the matching kernel wins:
 the other quantum kernels are not better than the RBF kernel.
 
+\subsection{More qubits}
+\label{sec:scaling}
+
+We repeated the comparison at 4, 8 and \ScaleLargest{} qubits on the same \ScaleDatasets{}
+datasets at every size: the four generated families whose number of features can be chosen, and
+the nine KEEL datasets with at least \ScaleLargest{} features, reduced to the number of qubits by
+principal components. There are \ScaleSeeds{} seeds, at most \ScaleSamples{} samples and
+\ScaleBudget{} settings per model.
+
+\begin{table}[t]
+\caption{Mean test accuracy over \ScaleDatasets{} datasets for each number of qubits, with the
+mean rank in brackets (1 is best). Two ranks in one column differ significantly when they are
+more than \ScaleCD{} apart.}
+\label{tab:scaling}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\input{generated/scaling}
+\end{table}
+
+Table~\ref{tab:scaling} shows the scores. The RBF kernel has the best mean rank at every size.
+The projected kernel is significantly worse than it at all three sizes, and the ZZ kernel at 8
+and \ScaleLargest{} qubits. The IQP and the separable kernel stay close to it. From 4 to
+\ScaleLargest{} qubits the mean difference to the RBF kernel goes from \ScaleSmallZZ{} to
+\ScaleLargeZZ{} points for the ZZ kernel and from \ScaleSmallProjected{} to
+\ScaleLargeProjected{} for the projected kernel, but from \ScaleSmallIQP{} to \ScaleLargeIQP{}
+for the IQP kernel and from \ScaleSmallSeparable{} to \ScaleLargeSeparable{} for the separable
+kernel. More qubits therefore did not help any quantum kernel to overtake the RBF kernel here, and
+two of them fell further behind. We did not test the cause. Kernel values that become almost
+equal~\cite{thanasilp} are one candidate; another is that all sizes choose from the same
+input widths, and a larger circuit may need a narrower one.
+
+On single datasets no quantum kernel differs significantly from the RBF kernel at any size. This
+says little: with \ScaleSeeds{} seeds and the correction for many tests, the Wilcoxon test used
+for the generated data cannot reach significance. The scores of one model at different sizes
+should not be compared directly either, because the data change with the number of features.
+
 \subsection{Trained quantum circuits}
 \label{sec:networks}
 
@@ -641,16 +679,19 @@ the exact simulation on the same data and split. Mean over \NoiseDatasets{} data
 
 Figure~\ref{fig:noise} shows the result. In the exact simulation the three kernels reach
 \NoiseExactIQP{}\%, \NoiseExactSep{}\% and \NoiseExactProj{}\% (IQP, separable, projected).
-With 100 shots and no noise every kernel loses accuracy: \NoiseFewShotsIQP{} points for the
-IQP kernel, \NoiseFewShotsSep{} for the separable and \NoiseFewShotsProj{} for the projected
-one. With 1000 shots the mean losses are at most 2 points, and all intervals contain zero,
-also with $p = 0.001$ and $p = 0.005$. With $p = 0.02$ the IQP kernel loses the most:
-\NoiseHighIQP{} points, against \NoiseHighSep{} for the separable and \NoiseHighProj{} for the
-projected kernel. For the kernels tested here, too few shots cost as much as strong noise.
+With 100 shots and no noise every kernel loses accuracy: the change is \NoiseFewShotsIQP{} points
+for the IQP kernel, \NoiseFewShotsSep{} for the separable and \NoiseFewShotsProj{} for the
+projected one. With 1000 shots the projected kernel is back at its exact score (\NoiseShotsProj),
+but the IQP kernel (\NoiseShotsIQP) and the separable kernel (\NoiseShotsSep) are not.
+Noise with $p = 0.001$ or $p = 0.005$ changes these means by at most one point. With $p = 0.02$
+the changes are \NoiseHighIQP{} points for the IQP, \NoiseHighSep{} for the separable and
+\NoiseHighProj{} for the projected kernel. For all three kernels, 100 shots without noise cost
+more accuracy on average than 1000 shots with the strongest noise.
 
-The intervals treat the \NoiseDatasets{} datasets times \NoiseSeeds{} seeds as independent
-runs, so they are a guide and not a test. The test sets have 15 points, so one point
-changes the accuracy of a run by 6.7 points.
+The settings were chosen in the exact simulation and not tuned again for measured values, so part
+of the loss could perhaps be avoided. The intervals treat the \NoiseRuns{} runs per kernel as
+independent, although seeds of one dataset are related, so they are a guide and not a test. The
+generator failed for one seed of one dataset, which is left out for all kernels.
 
 \section{Limitations}
 
@@ -660,7 +701,7 @@ changes the accuracy of a run by 6.7 points.
 \item State-vector simulation limits general circuits to a few tens of qubits at most.
 \item The checks in Section~\ref{sec:correct} cover small systems, where an exact answer is
   available. They do not prove that every option of every method is right.
-\item The studies use at most 8 qubits and \StudySamples{} samples. A quantum kernel that is
+\item The studies use at most \ScaleLargest{} qubits and \StudySamples{} samples. A quantum kernel that is
   useful only because it is hard to simulate cannot show its value at this size.
 \item Principal component analysis, needed for the datasets with more than 8 features, throws
   away information. All models get the same reduced data, but a classical model would not need
@@ -675,7 +716,7 @@ changes the accuracy of a run by 6.7 points.
 \qcml{} puts quantum and classical models under the same rules, checks its numbers against
 references from outside, and runs one circuit on several frameworks. In the studies here a tuned
 Gaussian kernel was not beaten significantly on any dataset that was not built for a quantum
-kernel. This does not show that quantum models cannot help: many comparisons stay undecided, and
+kernel, and with more qubits two of the four quantum kernels fell further behind it. This does not show that quantum models cannot help: many comparisons stay undecided, and
 the circuits are small. It shows how such a claim can be tested, and which mistakes to
 avoid. The next step is to repeat a kernel matrix on real quantum computers.
 
@@ -705,7 +746,8 @@ documentation.
 
 The folder \texttt{paper/} of the repository contains the scripts for all measurements, the
 result files, and a \texttt{Makefile} that rebuilds every table of this paper. The numbers
-here were measured on commit \texttt{\Commit} with PennyLane \VersionPennyLane, Qiskit
+here were measured on commit \texttt{\Commit}, and the times of Section~\ref{sec:timing} on
+\texttt{\TimingCommit}, which has a faster simulator, with PennyLane \VersionPennyLane, Qiskit
 \VersionQiskit, Cirq \VersionCirq, QuTiP \VersionQutip, Qulacs \VersionQulacs, JAX
 \VersionJax{} and scikit-learn \VersionSklearn.
 
