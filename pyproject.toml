@@ -54,8 +54,8 @@ jax = ["jax>=0.10.2,<0.11", "optax>=0.2.9", "flax>=0.12.8"]
 pennylane = ["pennylane>=0.45.1", "qcml[jax]"]
 # PyTorch backend for classical kernels and the state-vector simulator.
 torch = ["torch>=2.2"]
-# Hybrid and quantum image networks (qcml.nn).
-nn = ["torch>=2.2", "schedulefree>=1.4"]
+# Hybrid and quantum image networks (qcml.nn); their quantum layers use PennyLane.
+nn = ["torch>=2.2", "schedulefree>=1.4", "qcml[pennylane]"]
 # Plotting helpers in qcml.visualization and qcml.utils.visualization.
 viz = ["matplotlib>=3.8", "seaborn>=0.13", "sympy>=1.12", "ipython>=8.0"]
 # The Qiskit backend (qcml.backends) and kernels from your own Qiskit circuits.

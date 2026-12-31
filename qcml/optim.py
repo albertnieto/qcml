@@ -232,7 +232,7 @@ def _qnspsa(
     f(x)
 
 
-def circuit_fidelity(circuit: Circuit, backend="pennylane") -> Callable:
+def circuit_fidelity(circuit: Circuit, backend="qcml") -> Callable:
     r""":math:`F(x, y) = |\langle\psi(y)|\psi(x)\rangle|^2` for ``"qnspsa"``.
 
     Args:
@@ -279,7 +279,7 @@ def icans(
     observable,
     x0,
     *,
-    backend="pennylane",
+    backend="qcml",
     total_shots: int = 100_000,
     learning_rate: float | None = None,
     min_shots: int = 10,
