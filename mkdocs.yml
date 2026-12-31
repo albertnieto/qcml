@@ -56,12 +56,17 @@ nav:
       - Your own quantum kernel: guides/custom-kernels.md
       - Metrics: guides/metrics.md
       - Datasets: guides/datasets.md
+      - Hard optimization instances: guides/instance-hardness.md
       - Image networks: guides/image-networks.md
       - Speed: guides/speed.md
       - Cross-architecture benchmark: guides/cross-architecture.md
       - Reproducibility: guides/reproducibility.md
       - Troubleshooting: guides/troubleshooting.md
   - Examples: examples.md
+  - Research:
+      - Overview: research/index.md
+      - Instance hardness: research/instance-hardness.md
+      - Entanglement in a trained circuit: research/entanglement.md
   - Results: results.md
   - API reference:
       - qcml.kernels: reference/kernels.md
