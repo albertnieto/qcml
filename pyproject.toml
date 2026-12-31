@@ -52,7 +52,7 @@ jax = ["jax>=0.10.2,<0.11", "optax>=0.2.9", "flax>=0.12.8"]
 # The PennyLane backend, kernels and models from PennyLane circuits. PennyLane <=0.45
 # calls jax.core.is_concrete, which JAX 0.11 removed.
 pennylane = ["pennylane>=0.45.1", "qcml[jax]"]
-# PyTorch backend for classical kernels and the state-vector simulator.
+# PyTorch backend for the classical kernels.
 torch = ["torch>=2.2"]
 # Hybrid and quantum image networks (qcml.nn); their quantum layers use PennyLane.
 nn = ["torch>=2.2", "schedulefree>=1.4", "qcml[pennylane]"]
