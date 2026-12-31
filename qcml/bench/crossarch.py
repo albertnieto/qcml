@@ -552,8 +552,8 @@ def _register() -> dict[str, Case]:
         ),
         Case(
             "quantum.kernel.zz",
-            "quantum kernel Gram matrix (ZZ feature map, JAX and PennyLane)",
-            ("jax", "pennylane"),
+            "quantum kernel Gram matrix (ZZ feature map, qcml's own simulator)",
+            ("qcml._native",),
             _sizes(
                 tiny={"qubits": 3, "points": 8},
                 small={"qubits": 6, "points": 40},
@@ -884,6 +884,22 @@ def _fmt_seconds(value: float | None) -> str:
     return f"{value:.3g} s"
 
 
+def _wait_until_idle(seconds: float, say: Callable[[str], None]) -> None:
+    """Wait up to ``seconds`` for the load per core to fall below :data:`BUSY_LOAD`."""
+    deadline = time.monotonic() + seconds
+    announced = False
+    while True:
+        load = load_per_core()
+        if load is None or load <= BUSY_LOAD:
+            return
+        if not announced:
+            say(f"waiting up to {seconds:.0f} s for the machine to be idle ...")
+            announced = True
+        if time.monotonic() >= deadline:
+            return
+        time.sleep(min(5.0, max(0.0, deadline - time.monotonic())))
+
+
 def run_suite(
     output: str | Path,
     settings: Settings | None = None,
@@ -891,6 +907,7 @@ def run_suite(
     resume: bool = False,
     label: str | None = None,
     progress: Callable[[str], None] | None = None,
+    wait_idle: float = 0.0,
 ) -> Path:
     """Run the cases on this machine and write ``result.json``.
 
@@ -906,6 +923,9 @@ def run_suite(
         label: Name of this machine in the comparison (default: derived from the
             processor, the chip architecture and the system).
         progress: Called with a line of text after each case.
+        wait_idle: Seconds to wait before starting for the machine to become idle
+            (load per core below :data:`BUSY_LOAD`). After that the run starts
+            anyway, with a warning, and the result records the load.
 
     Returns:
         The path of ``result.json``.
@@ -933,6 +953,8 @@ def run_suite(
             "--output folder."
         )
     cores = pinned_cores(settings.threads)
+    if wait_idle > 0:
+        _wait_until_idle(wait_idle, say)
     busy = load_per_core()
     if busy is not None and busy > BUSY_LOAD:
         say(
@@ -1394,6 +1416,13 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--exclude", nargs="+", metavar="PATTERN")
     run.add_argument("--resume", action="store_true", help="continue a run in --output")
     run.add_argument("--label", help="name of this machine in comparisons")
+    run.add_argument(
+        "--wait-idle",
+        type=float,
+        default=0.0,
+        metavar="SECONDS",
+        help="wait up to this long for the machine to be idle before starting",
+    )
 
     compare = commands.add_parser(
         "compare", help="merge the results of several machines"
@@ -1472,6 +1501,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         resume=args.resume,
         label=args.label,
         progress=lambda line: print(line, flush=True),
+        wait_idle=args.wait_idle,
     )
     summary = json.loads(path.read_text())["summary"]
     print(f"\n{summary}\nresult: {path}")

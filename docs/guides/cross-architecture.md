@@ -25,7 +25,9 @@ It runs ten cases, one after the other, each in its own process, and prints one 
 case. Close other programs first, and plug in a laptop: a computer on battery is
 slower, and the result records that. The result also records how busy the computer was
 (the load per core). If it is above 0.25, the run prints a warning and `compare` repeats
-it, because the timings then carry noise from other programs.
+it, because the timings then carry noise from other programs. With
+`--wait-idle 600` the run waits up to ten minutes for the machine to become idle
+before it starts.
 
 The `result.json` of a run is small and is kept in the repository, in
 `benchmarks/crossarch/<machine>/`, so that the numbers of a paper can be traced to the
@@ -51,7 +53,7 @@ choose the baseline (the first file by default) and `--format json` for scripts.
 | `kernel.rbf.torch-cpu` | the same with PyTorch on the CPU | PyTorch |
 | `sim.state.qcml` | state of a layered circuit, qcml's Rust simulator | compiled `qcml._native` |
 | `sim.gradient.qcml` | energy and all gradients, same simulator | compiled `qcml._native` |
-| `quantum.kernel.zz` | quantum kernel Gram matrix (JAX and PennyLane) | JAX, PennyLane |
+| `quantum.kernel.zz` | quantum kernel Gram matrix, qcml's own simulator | compiled `qcml._native` |
 | `accel.matmul.torch` | float32 matrix product on a CUDA or Metal (MPS) GPU | PyTorch with a GPU |
 | `accel.matmul.jax` | the same through a JAX GPU plugin | JAX with a GPU plugin |
 
@@ -153,10 +155,11 @@ with `python -m qcml.bench.crossarch machine`.
 
 ## Intel Macs
 
-Current JAX releases have no wheels for Intel macOS, and `pip install qcml` needs JAX.
-Cases that need only NumPy, and `sim.*` with the extension built from source, still run
-if `import qcml` works in your environment. If Python on an Apple chip is an Intel build,
-the result says `translated: true`; use an arm64 Python instead.
+Current JAX releases have no wheels for Intel macOS. JAX is an optional extra, so
+`pip install qcml` works without it; the cases that need JAX (`kernel.rbf.jax-cpu`,
+`accel.matmul.jax`) are skipped and say why, and all the others run. If Python on an
+Apple chip is an Intel build, the result says `translated: true`; use an arm64 Python
+instead.
 
 ## Continuous integration
 

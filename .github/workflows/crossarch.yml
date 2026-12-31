@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           uv venv
-          uv pip install -e .
+          uv pip install -e ".[jax,torch]"
       - name: Run the cases
         shell: bash
         run: |

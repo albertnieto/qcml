@@ -97,7 +97,7 @@ Names are dotted, so `--cases "sim.*"` selects a family.
 | `kernel.rbf.torch-cpu` | the same, PyTorch on the CPU | PyTorch |
 | `sim.state.qcml` | state of a layered circuit on qcml's Rust simulator | built `qcml._native` |
 | `sim.gradient.qcml` | energy and all gradients on the same simulator | built `qcml._native` |
-| `quantum.kernel.zz` | quantum kernel Gram matrix (JAX and PennyLane) | JAX, PennyLane |
+| `quantum.kernel.zz` | quantum kernel Gram matrix, qcml's own simulator | compiled `qcml._native` |
 | `accel.matmul.torch` | float32 matrix product on a CUDA or Metal (MPS) GPU | PyTorch with a GPU |
 | `accel.matmul.jax` | the same through JAX on a GPU device | JAX with a GPU plugin |
 

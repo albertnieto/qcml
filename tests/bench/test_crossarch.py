@@ -485,6 +485,31 @@ def test_a_run_records_the_load_and_warns_when_busy(tmp_path, monkeypatch):
     assert result["cases"][0]["load_per_core"] == 3.0
 
 
+def test_wait_idle_waits_until_the_load_falls_then_starts(monkeypatch):
+    loads = iter([2.0, 1.0, 0.1])
+    clock = {"now": 0.0}
+    monkeypatch.setattr(crossarch, "load_per_core", lambda: next(loads))
+    monkeypatch.setattr(crossarch.time, "monotonic", lambda: clock["now"])
+    monkeypatch.setattr(
+        crossarch.time, "sleep", lambda s: clock.update(now=clock["now"] + s)
+    )
+    lines: list[str] = []
+    crossarch._wait_until_idle(60, lines.append)
+    assert clock["now"] == 10.0  # two sleeps of 5 s, then idle
+    assert len(lines) == 1
+
+
+def test_wait_idle_gives_up_after_the_time_limit(monkeypatch):
+    clock = {"now": 0.0}
+    monkeypatch.setattr(crossarch, "load_per_core", lambda: 5.0)
+    monkeypatch.setattr(crossarch.time, "monotonic", lambda: clock["now"])
+    monkeypatch.setattr(
+        crossarch.time, "sleep", lambda s: clock.update(now=clock["now"] + s)
+    )
+    crossarch._wait_until_idle(12, lambda line: None)
+    assert clock["now"] == 12.0
+
+
 class _FakeDeviceTensor:
     """Like a Metal tensor: it cannot be converted to float64 on the device."""
 

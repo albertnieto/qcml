@@ -26,7 +26,7 @@ While the version is below 1.0, minor versions may contain breaking changes.
   and ARM), macOS and Windows.
 - `qcml.bench.machine.describe_machine`, `thread_environment`: the machine description
   and thread limits that the benchmark uses. The cross-architecture benchmark also
-  records the load of the computer (`load_per_core`) and warns when it was busy; its
+  records the load of the computer (`load_per_core`), warns when it was busy and can wait for an idle machine (`--wait-idle`); its
   `result.json` files are kept in `benchmarks/crossarch/<machine>/`, with the first run
   on an Apple M3 Pro.
 
