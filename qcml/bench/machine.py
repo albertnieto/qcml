@@ -367,8 +367,8 @@ def describe_machine(runtime: bool = True) -> dict[str, Any]:
 
     Example:
         >>> info = describe_machine(runtime=False)
-        >>> sorted(info)[:3]
-        ['environment', 'hardware', 'libraries']
+        >>> print(*sorted(info)[:3])
+        environment hardware libraries
         >>> "hostname" in str(info).lower()
         False
     """
