@@ -114,6 +114,10 @@ class QuantumState:
 
         num_qubits = int(np.log2(len(complex_numbers)))
         dimension = len(complex_numbers)
+        if dimension != 2**num_qubits:
+            raise QuantumError(
+                "Invalid state vector: the number of amplitudes must be a power of 2."
+            )
 
         return cls(complex_numbers, num_qubits, dimension)
 

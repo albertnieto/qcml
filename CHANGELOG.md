@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `QuantumState.from_complex_numbers` refuses a number of amplitudes that is not a power of 2;
+  3 amplitudes were called 1 qubit (#81).
 - `QuantumState.from_string` accepts any number of qubits; it refused 3, 5, 6, 7 and others
   (#80).
 - The source distribution now holds `docs/`, `benchmarks/` and `tools/`, which its tests
