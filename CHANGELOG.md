@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `qcml-benchmark --csv-data` refuses two files with the same name; only the last one was
+  run, without a message (#48).
 - `qcml.optim.icans` and `qcml.optim.circuit_fidelity` use the `"qcml"` backend by default,
   as everything else does; they still asked for PennyLane and failed on a plain install.
   The same seed gives other samples in `icans` than with PennyLane (#50).

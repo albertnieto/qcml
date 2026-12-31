@@ -1362,7 +1362,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     datasets: dict[str, Any] = {} if args.csv_data else {d: d for d in args.datasets}
     try:
         for path in args.csv_data:
-            datasets[os.path.basename(path)] = _load_csv_dataset(path)
+            name = os.path.basename(path)
+            if name in datasets:  # the second file would replace the first
+                raise ValueError(
+                    f"--csv-data has two files named {name!r}; give them other names."
+                )
+            datasets[name] = _load_csv_dataset(path)
         results = run_benchmark(
             args.models,
             datasets,
