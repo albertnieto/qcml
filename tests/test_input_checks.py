@@ -119,3 +119,11 @@ def test_get_dataset_refuses_a_header_row(tmp_path):
     (tmp_path / "h" / "h.csv").write_text("x1,x2,label\n0.1,0.2,0\n", encoding="utf-8")
     with pytest.raises(ValueError, match="header"):
         get_dataset("h", root_path=str(tmp_path))
+
+
+def test_generate_mnist_refuses_an_unknown_preprocessing():
+    pytest.importorskip("torchvision")
+    from qcml.data.mnist import generate_mnist
+
+    with pytest.raises(ValueError, match="pca-"):
+        generate_mnist(3, 5, "PCA", n_features=4)
