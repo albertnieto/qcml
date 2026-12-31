@@ -19,6 +19,10 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import tomllib
+from pathlib import Path
+
+import pytest
 
 import qcml
 
@@ -36,3 +40,24 @@ def test_importing_qcml_has_no_side_effects_on_logging():
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert out.stdout.split() == ["0", str(30)]  # no handlers, default WARNING
+
+
+def test_mnist_needs_only_what_the_datasets_extra_installs():
+    pytest.importorskip("torchvision")
+    code = "import sys; sys.modules['keras'] = None\nimport qcml.data.mnist"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+
+
+def test_analysis_extra_sets_a_numba_floor():
+    path = Path(__file__).parents[1] / "pyproject.toml"
+    project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
+    # without it uv picks a numba of 2021 that does not build (#53)
+    assert "numba>=0.61" in project["optional-dependencies"]["analysis"]
+
+
+def test_nn_extra_installs_what_qcml_nn_imports():
+    path = Path(__file__).parents[1] / "pyproject.toml"
+    project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
+    nn = project["optional-dependencies"]["nn"]
+    assert "qcml[pennylane]" in nn  # qcml.nn imports PennyLane (#51)
