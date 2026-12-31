@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `QuantumState.draw_circle_notation` labels each basis state with one bit per qubit; 3 qubits
+  got wrong labels, and from 5 qubits it ran out of memory (#79).
 - The source distribution now holds `docs/`, `benchmarks/` and `tools/`, which its tests
   read; they failed without them (#75).
 - The install tables no longer say that the `torch` extra has a simulator; it was removed in

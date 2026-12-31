@@ -13,7 +13,6 @@
 # limitations under the License.
 
 import colorsys
-import math
 import re
 
 import numpy as np
@@ -217,8 +216,7 @@ class QuantumState:
         """
 
         label = [
-            f"|{bin(i)[2:].zfill(int(math.sqrt(self.dimension)))}⟩"
-            for i in range(2**self.dimension)
+            f"|{bin(i)[2:].zfill(self.num_qubits)}⟩" for i in range(self.dimension)
         ]
 
         angle = self.zero_phase if use_zero_phase else self.phases
