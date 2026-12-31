@@ -455,3 +455,58 @@ def test_more_kernels_have_finite_gradient_at_identical_inputs(name):
     x = jax.numpy.array([0.4, 1.1])
     grad = jax.grad(lambda a: getattr(kernels, name)(a, x, backend="jax"))(x)
     assert np.isfinite(np.asarray(grad)).all()
+
+
+_INT_X = np.array([0, 200, 3], dtype=np.uint8)
+_INT_Y = np.array([255, 100, 3], dtype=np.uint8)
+
+
+@pytest.mark.parametrize("backend", array_backends())
+@pytest.mark.parametrize(
+    "name",
+    sorted({case[0] for case in REFERENCE_CASES} | {"arc_cosine_kernel"}),
+)
+@pytest.mark.parametrize("dtype", [np.uint8, np.int32, bool])
+def test_integer_inputs_give_the_same_values_as_floats(backend, name, dtype):
+    kernel = getattr(kernels, name)
+    if backend == "torch":
+        import torch
+
+        convert = torch.from_numpy
+    elif backend == "jax":
+        import jax.numpy as convert_module
+
+        convert = convert_module.asarray
+    else:
+
+        def convert(a):
+            return a
+
+    x, y = _INT_X.astype(dtype), _INT_Y.astype(dtype)
+    # Both as the same float type, so that only the input type differs. For JAX it
+    # is float32 or float64, as JAX is set up (quantum kernels switch to float64).
+    precision = np.float64
+    if backend == "jax":
+        precision = convert_module.result_type(float)
+    floats = [a.astype(precision) for a in (x, y)]
+    for pair in ((0, 1), (0, 0)):
+        given = [(x, y)[i] for i in pair]
+        expected = [floats[i] for i in pair]
+        np.testing.assert_allclose(
+            as_float(kernel(*map(convert, given), backend=backend)),
+            as_float(kernel(*map(convert, expected), backend=backend)),
+            rtol=1e-5,
+        )
+    np.testing.assert_allclose(
+        np.asarray(
+            kernel(
+                convert(np.stack([x, y])), convert(np.stack([x, y])), backend=backend
+            )
+        ),
+        np.asarray(
+            kernel(
+                convert(np.stack(floats)), convert(np.stack(floats)), backend=backend
+            )
+        ),
+        rtol=1e-5,
+    )

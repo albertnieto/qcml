@@ -80,7 +80,7 @@ def _as_tensors(x1, x2):
     except ImportError:
         return x1, x2  # get_backend reports the missing library
     given = [x for x in (x1, x2) if isinstance(x, torch.Tensor)]
-    if len(given) == 2:
+    if len(given) == 2 and all(x.is_floating_point() or x.is_complex() for x in given):
         return x1, x2
     device = given[0].device if given else None
     x1, x2 = (
@@ -93,6 +93,24 @@ def _as_tensors(x1, x2):
     if not dtype.is_floating_point:
         dtype = torch.float64
     return x1.to(dtype), x2.to(dtype)
+
+
+def _as_float(x, backend: str):
+    """``x`` in floating point if it holds integers or booleans, else unchanged.
+
+    Integer arithmetic wraps around (``uint8``: ``255 + 1 == 0``), which gives wrong
+    kernel values. Torch inputs are converted by ``_as_tensors``.
+    """
+    array = x if hasattr(x, "dtype") and not hasattr(x, "iloc") else np.asarray(x)
+    if getattr(array.dtype, "kind", None) not in ("i", "u", "b"):
+        return x
+    if backend == "jax":
+        try:
+            import jax.numpy as jnp
+        except ImportError:
+            return x  # get_backend reports the missing library
+        return jnp.asarray(array).astype(jnp.result_type(float))
+    return np.asarray(array, dtype=np.float64)
 
 
 def _is_negative(value) -> bool:
@@ -165,7 +183,9 @@ def check_inputs(kernel: Callable) -> Callable:
         x1, x2 = arguments["x1"], arguments["x2"]
         if backend == "torch":
             x1, x2 = _as_tensors(x1, x2)
-            arguments["x1"], arguments["x2"] = x1, x2
+        else:
+            x1, x2 = _as_float(x1, backend), _as_float(x2, backend)
+        arguments["x1"], arguments["x2"] = x1, x2
         if _is_negative(arguments.get("gamma")):
             raise ValueError(f"gamma must be non-negative, got {arguments['gamma']}.")
         check_kernel_inputs(x1, x2)
