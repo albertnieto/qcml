@@ -219,20 +219,21 @@ Read these with care:
 ## QAOA over sizes and depths
 
 From `tools/qaoa_hardness.py`: QAOA with up to 5 layers, each depth started from
-the one below (Zhou et al. [30]). Medians over 10 seeds (3 seeds at 16 qubits,
-one LABS instance per size, market split only at 10). The first table is the
+the one below, in two ways: interpolated angles (Zhou et al. [30]) and one layer
+of zeros added, so that more depth never gives a worse energy. Medians over 10
+seeds (one LABS instance per size, market split only at 10). The first table is the
 chance of measuring an optimal answer with 5 layers:
 
 | Family | 8 | 10 | 12 | 14 | 16 qubits |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| maxcut_regular | 0.8132 | 0.6186 | 0.3528 | 0.2767 | 0.2334 |
-| random_ksat | 0.4798 | 0.3881 | 0.3274 | 0.1001 | 0.3319 |
-| sherrington_kirkpatrick | 0.4342 | 0.3070 | 0.2448 | 0.1936 | 0.2513 |
-| maximum_independent_set | 0.3955 | 0.3862 | 0.1983 | 0.1980 | 0.1471 |
-| labs | 0.3851 | 0.2814 | 0.0178 | 0.0165 | 0.0005 |
-| wishart | 0.0622 | 0.0168 | 0.0083 | 0.0028 | 0.0006 |
-| xorsat_3regular | 0.0895 | 0.0504 | 0.0280 | 0.0155 | 0.0088 |
-| number_partitioning | 0.0278 | 0.0075 | 0.0020 | 0.0005 | 0.0003 |
+| maxcut_regular | 0.8189 | 0.6186 | 0.3528 | 0.3221 | 0.2373 |
+| random_ksat | 0.4798 | 0.3881 | 0.3274 | 0.1001 | 0.1718 |
+| sherrington_kirkpatrick | 0.4342 | 0.3070 | 0.2448 | 0.1936 | 0.1639 |
+| maximum_independent_set | 0.3955 | 0.3862 | 0.1983 | 0.1980 | 0.1460 |
+| labs | 0.3851 | 0.2814 | 0.0178 | 0.0165 | 0.0003 |
+| wishart | 0.0622 | 0.0168 | 0.0083 | 0.0028 | 0.0008 |
+| xorsat_3regular | 0.0895 | 0.0504 | 0.0280 | 0.0155 | 0.0089 |
+| number_partitioning | 0.0278 | 0.0075 | 0.0020 | 0.0005 | 0.0001 |
 | market_split | | 0.0058 | | | |
 | portfolio | 0.0163 | 0.0042 | 0.0011 | 0.0003 | 0.0001 |
 
@@ -256,10 +257,11 @@ And at 12 qubits, by number of layers: the chance of an optimal answer, and the
   runs: a few very bad answers stretch the scale.
 - More layers help a great deal on MaxCut, k-SAT, spin glasses and independent
   sets, and little on portfolio and partitioning.
-- The optimizer finds local optima: the ratio sometimes fell when a layer was
-  added, so these are not the best values QAOA can reach at that depth.
-- Three seeds at 16 qubits and one LABS instance per size are too few to read a
-  trend from single entries.
+- The optimizer finds local optima, so these are not the best values QAOA can
+  reach at a depth. The energy never gets worse with depth, but the chance of an
+  optimal answer can: it is not what the optimizer minimizes (LABS above).
+- One LABS instance per size and 10 seeds elsewhere are too few to read a trend
+  from single entries.
 
 ## Choosing by use case
 
