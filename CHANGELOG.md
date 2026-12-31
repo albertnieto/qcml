@@ -128,6 +128,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `merge_csv_files(delete_merged_files=True)` no longer deletes its own output; a second call on
+  the same folder lost every result (#94).
 - The source distribution now holds `docs/`, `benchmarks/` and `tools/`, which its tests
   read; they failed without them (#75).
 - The install tables no longer say that the `torch` extra has a simulator; it was removed in
