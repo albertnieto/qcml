@@ -26,3 +26,13 @@ from qcml.visualization.quantum_state import QuantumState
 def test_from_string_takes_any_number_of_qubits(n):
     vector = [1 + 0j] + [0j] * (2**n - 1)
     assert QuantumState.from_string(str(vector)).num_qubits == n
+
+
+@pytest.mark.parametrize("vector", [[1, 0, 0], [1, 0, 0, 0, 0, 0]])
+def test_the_number_of_amplitudes_must_be_a_power_of_two(vector):
+    from qcml.utils.exceptions import QuantumError
+
+    with pytest.raises(QuantumError, match="power of 2"):
+        QuantumState.from_complex_numbers(vector)
+    with pytest.raises(QuantumError, match="power of 2"):
+        QuantumState.from_string(str(vector))
