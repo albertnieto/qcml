@@ -71,6 +71,8 @@ Without uv: `python -m venv .venv`, activate it, then
   kernels need a test that compares their value to a reference (scikit-learn
   or a formula) on every backend. Mark tests that take more than a few
   seconds with `@pytest.mark.slow`. Tests must only write to `tmp_path`.
+- **Files.** The root folder is closed, and data and results stay out of git. Read
+  "Where files go" in `AGENTS.md`; `tools/check_layout.py` checks it in pre-commit and CI.
 - **Style.** [Ruff](https://docs.astral.sh/ruff/) checks and formats the code;
   `pre-commit` runs it for you. Write Google-style docstrings (`Args:`,
   `Returns:`, `Raises:`).

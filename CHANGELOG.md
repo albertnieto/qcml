@@ -16,6 +16,22 @@ Before 1.0, minor versions could contain breaking changes.
   figure of their paper (they are its transpose); the numbers are unchanged.
 - Method modules name the source they implement, with the paper's version or the
   repository's commit, and say where they differ or that the paper was not read.
+- `python -m qcml.bench.crossarch`: a benchmark that runs the same fixed workloads
+  (linear algebra, classical and quantum kernels, qcml's Rust simulator, GPU matrix
+  products) on any machine and merges the results of several: speed factors against a
+  baseline and a check that all machines compute the same numbers (exit status 1 if
+  not). Every case runs in its own process with the thread limits in its environment, a
+  time limit and a checkpoint (`--resume`); a result file records the machine (chip,
+  Rosetta, cores, memory, power source, library versions, JAX and PyTorch devices) but no
+  host name, user name or path. See the guide "Cross-architecture benchmark" and
+  `design/cross-arch-harness.md`. The workflow `crossarch.yml` runs it on Linux (x86-64
+  and ARM), macOS and Windows.
+- `qcml.bench.machine.describe_machine`, `thread_environment`: the machine description
+  and thread limits that the benchmark uses. The cross-architecture benchmark also
+  records the load of the computer (`load_per_core`), warns when it was busy and can wait for an idle machine (`--wait-idle`); its
+  `result.json` files are kept in `benchmarks/crossarch/<machine>/`, with the first run
+  on an Apple M3 Pro.
+
 - `get_backend("qcml")`: qcml's own simulator, written in Rust. It needs no other
   library and finds the gradients of all parameters in one pass backwards through the
   circuit.
@@ -24,6 +40,12 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Changed
 
+- qcml's simulator runs all phase gates of a layer (`rz`, `rzz`, `p`, `cp`, `crz`, `z`, `cz`) in
+  one pass over the state, however many there are, and a layer of `h` gates as a fast
+  Walsh-Hadamard transform. A fidelity kernel matrix of a data set with itself computes only
+  half of its overlaps. Kernel matrices of 50 points with the ZZ and IQP feature maps are 1.6 to
+  2.8 times faster on 4 and 8 qubits, 6 to 9 times on 12 and 10 to 14 times on 14 and 16 (one
+  core). The numbers are the same up to rounding (3e-14).
 - `fidelity_kernel`, `noisy_fidelity_kernel`, `shadow_kernel` and `projected_kernel` also
   take a `qcml.encoding.Encoding`, and then need neither PennyLane nor JAX. A PennyLane
   function works as before.
@@ -151,6 +173,10 @@ Before 1.0, minor versions could contain breaking changes.
 - `pip install "qcml[nn]"` now installs PennyLane (and JAX), which `qcml.nn` imports; before,
   `import qcml.nn` failed after the documented install. A missing library now says which extra
   to install (#51).
+- The scripts `qcml/data/generate_*.py` no longer write files when they are imported, and write to
+  `--output` (default `datasets/`) and not to the current folder. The files are the same.
+- Six folders of generated data (about 50 MB) are gone from the root of the repository.
+  `tools/check_layout.py` refuses stray files in pre-commit and CI.
 - `TreeTensorClassifier` compared each prediction with the labels of the whole batch
   instead of its own label, so it learned almost nothing. Scores of this model get
   better: from 0.57 to 0.80 in one test. No published score used it.

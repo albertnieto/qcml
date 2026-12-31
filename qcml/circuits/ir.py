@@ -313,7 +313,12 @@ def _inverse(name: str, qubits: tuple, values: tuple) -> tuple:
 def _checked(gates, n_qubits: int, top: bool) -> tuple:
     """The gates, checked and with blocks of ``if`` and ``while`` as tuples."""
     checked = []
+    gates = list(gates)  # keeps every gate alive, so that no two share an id
+    done = {}  # a repeated layer holds the same gate objects again
     for position, gate in enumerate(gates):
+        if id(gate) in done:
+            checked.append(done[id(gate)])
+            continue
         name, qubits, *values = gate
         if name not in GATES:
             raise ValueError(f"unknown gate {name!r}")
@@ -328,6 +333,8 @@ def _checked(gates, n_qubits: int, top: bool) -> tuple:
         if name in ("if", "while"):
             values[1:] = [_checked(block, n_qubits, False) for block in values[1:]]
         checked.append((name, qubits, *values))
+        if isinstance(gate, tuple) and name != "amplitudes":
+            done[id(gate)] = checked[-1]
     return tuple(checked)
 
 
