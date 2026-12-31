@@ -473,3 +473,17 @@ def test_svc_custom_checks_the_number_of_features():
     model = M.SVCCustom().fit(X, np.where(X[:, 0] > 0, 1, -1))
     with pytest.raises(ValueError, match="3 features"):
         model.predict(X[:, :2])
+
+
+def test_kitchen_sinks_draws_a_number_for_every_measurement():
+    X, y = dataset("QuantumKitchenSinks")
+    model = M.QuantumKitchenSinks(n_episodes=50, random_state=0).fit(X, y)
+    draws = model._draws(np.random.default_rng(0).uniform(size=(2000, 2)))
+    assert len(np.unique(draws)) == 2000
+    assert draws.min() > 0
+    assert draws.max() <= 1
+    assert abs(draws.mean() - 0.5) < 0.03
+    # A point has the same features alone, in a batch and in another order.
+    features = model.transform(X[:6])
+    np.testing.assert_array_equal(model.transform(X[:6][::-1])[::-1], features)
+    np.testing.assert_array_equal(model.transform(X[2:3]), features[2:3])

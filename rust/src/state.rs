@@ -352,10 +352,6 @@ impl<'a> Circuit<'a> {
     }
 }
 
-/// Final states, one for each row of `angles`, which has one column per gate.
-///
-/// `start` has one start state for all rows or one for each; without it all start in
-/// `|0...0>`. Returns shape `(rows, 2**n)`.
 /// `M` on the qubits of one state vector; qubit 0 and the first qubit of `M` are the most
 /// significant bits.
 #[pyfunction]
@@ -390,6 +386,10 @@ pub fn apply_matrix<'py>(
     Ok(PyArray1::from_vec(py, out))
 }
 
+/// Final states, one for each row of `angles`, which has one column per gate.
+///
+/// `start` has one start state for all rows or one for each; without it all start in
+/// `|0...0>`. Returns shape `(rows, 2**n)`.
 #[pyfunction]
 pub fn states<'py>(
     py: Python<'py>,

@@ -22,6 +22,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Changed
 
+- **`QuantumKitchenSinks` draws its own random number for every measurement**, as one shot
+  per episode does on a device. It used one number for all of them. Scores change, mostly
+  down at the default 100 episodes (on the reference datasets by 0.06 to 0.34 in the mean);
+  more episodes win some of it back. A point has the same features in any batch.
 - **`pip install qcml` no longer installs JAX, Flax, Optax and PennyLane.** They are
   extras: `pip install "qcml[pennylane]"` for the PennyLane backend and for kernels and
   models from PennyLane circuits, `pip install "qcml[jax]"` for JAX arrays and the neural

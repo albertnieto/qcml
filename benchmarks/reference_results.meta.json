@@ -183,13 +183,10 @@
             "dev_type": "default.qubit",
             "jit": true,
             "linear_model": null,
-            "max_vmap": 100000,
+            "max_vmap": null,
             "n_episodes": 100,
             "n_qfeatures": "full",
-            "qnode_kwargs": {
-              "interface": "jax",
-              "diff_method": null
-            },
+            "qnode_kwargs": null,
             "random_state": 42,
             "scaling": 1.0,
             "var": 1.0
@@ -269,6 +266,22 @@
         "jax": "0.10.2",
         "pennylane": "0.45.1",
         "torch": "2.16.0"
+      }
+    },
+    {
+      "date": "2026-12-31T02:29:05.073547+00:00",
+      "python": "3.13.18",
+      "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+      "packages": {
+        "qcml": "0.4.1",
+        "numpy": "2.5.5",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.10.0",
+        "pandas": "3.1.2",
+        "jax": "0.10.2",
+        "pennylane": "0.45.1",
+        "torch": "2.16.0",
+        "realsv": "0.4.0"
       }
     }
   ]

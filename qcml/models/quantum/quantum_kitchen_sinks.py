@@ -23,6 +23,7 @@ or another backend (``backend``); PennyLane and JAX are used only when asked for
 """
 
 import time
+from hashlib import blake2b
 
 import numpy as np
 from sklearn.base import clone
@@ -56,6 +57,9 @@ class QuantumKitchenSinks(QuantumClassifier):
     Quantum kitchen sinks model classical data classification.
 
     Based on: https://arxiv.org/pdf/1806.08321.pdf
+
+    Every point and episode is measured once, so the features carry shot noise; use more
+    ``n_episodes`` for classes that are close.
 
     The quantum computer is used to generate random feature vectors which are
     fed to a linear classifier that we implement using scikit-learn's LogisticRegression (note logistic
@@ -152,20 +156,28 @@ class QuantumKitchenSinks(QuantumClassifier):
             backend = get_backend(backend)
         if getattr(backend, "counts_only", False):  # a real device
             return backend.sample(self.circuit, Q, shots=1)[:, 0]
-        # The same random number for every row, which the reference results use. It is
-        # the number that PennyLane's simulator drew from this key.
-        key = self.device_key_
-        for i in (1, 1, 1, 0, 1):
-            key = random.split(key)[i]
-        chance = 1 - random.uniform(key, (1,))
+        chance = self._draws(Q)
         shifts = np.arange(self.n_qubits_)[::-1]
         step = self.max_vmap or max(1, _NUMBERS_AT_ONCE >> self.n_qubits_)
         samples = []
         for i in range(0, len(Q), step):
             sums = np.cumsum(self._chances(backend, Q[i : i + step]), axis=1)
-            outcomes = np.sum(sums < chance * sums[:, -1:], axis=1)
+            outcomes = np.sum(sums < chance[i : i + step, None] * sums[:, -1:], axis=1)
             samples.append((outcomes[:, None] >> shifts) & 1)
         return np.concatenate(samples)
+
+    def _draws(self, Q) -> np.ndarray:
+        """The random number of each measurement, in ``(0, 1]``.
+
+        It depends on the seed and on the angles of that circuit only: every point and
+        episode has its own, and a point gets the same features in any batch.
+        """
+        seed = np.asarray(self.device_key_).tobytes()
+        rows = np.round(np.asarray(Q, dtype=float), 10) + 0.0  # no -0.0
+        words = [
+            blake2b(row.tobytes(), digest_size=8, key=seed).digest() for row in rows
+        ]
+        return 1 - (np.frombuffer(b"".join(words), dtype="<u8") >> 11) * 2.0**-53
 
     def _chances(self, backend, Q) -> np.ndarray:
         if circuit_backend(backend) is None and self.dev_type != "default.qubit":
