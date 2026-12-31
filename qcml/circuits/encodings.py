@@ -18,6 +18,14 @@ Every encoding is ``encoding(x, wires, layers, weights)`` with ``x`` of shape
 ``(batch, n_wires)`` (``amplitude``: ``(batch, up to 2**n_wires)``). ``layers``
 repeats the block where the encoding supports it. ``weights`` is used by
 ``qaoa`` only, see :func:`qaoa_weights_shape`.
+
+Source: the encodings compared in arXiv:2506.20355v2, Section II (``angle``,
+``amplitude``, ``iqp``, ``qaoa``, ``ring``, ``waterfall``); ``qaoa`` is PennyLane's
+``QAOAEmbedding``. Differs: ``ring`` applies ``RY(x)`` twice with a second, reversed
+ring of CNOTs, and ``waterfall`` adds ``RZ(x)`` and is applied once whatever ``layers``
+is. ``nqe`` is not in that paper: its pair angles ``(pi - x_i)(pi - x_j)`` are those of
+Havlíček et al., arXiv:1804.11326v2, given to ``RZ`` as they are (the paper's gate is
+``exp(i phi Z)``).
 """
 
 from __future__ import annotations

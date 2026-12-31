@@ -20,6 +20,12 @@ networks. ``qcnn``, ``one_kernel``, ``two_kernels`` and ``two_design`` are
 whole quantum classifiers for amplitude-encoded images; their pooling uses
 mid-circuit measurements and their weights are expected in ``[0, 1]``
 (they are mapped to ``[-pi, pi]``).
+
+Source: the ansatze compared in arXiv:2506.20355v2, Sections II and III (no
+entanglement, full, ring, NQ, QCNN, two kernels, the simplified two design; the QCNN
+idea is Cong et al., arXiv:1810.03787). ``full`` and ``two_design`` are PennyLane's
+``StronglyEntanglingLayers`` and ``SimplifiedTwoDesign``. ``one_kernel`` is not in that
+paper: it is the single-filter form of ``two_kernels``.
 """
 
 from __future__ import annotations
