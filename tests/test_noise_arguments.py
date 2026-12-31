@@ -34,3 +34,28 @@ from qcml.noise import GateError, NoiseModel, depolarizing_channel
 def test_a_probability_that_is_not_a_number_is_named(kwargs, name):
     with pytest.raises(ValueError, match=f"^{name} must be a number from 0 to 1"):
         NoiseModel(**kwargs)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "name"),
+    [
+        ({"detuning": [1.0, 2.0]}, "detuning"),
+        ({"detuning": "1"}, "detuning"),
+        ({"two_qubit_zz": (0.1,)}, "two_qubit_zz"),
+        ({"two_qubit_zz": np.array([0.1, 0.2])}, "two_qubit_zz"),
+        ({"t1": "5"}, "t1"),
+        ({"t1": 1.0, "t2": ["1"]}, "t2"),
+        ({"t1": [[1.0, 2.0]]}, "t1"),
+    ],
+)
+def test_a_time_or_systematic_error_that_is_not_a_number_is_named(kwargs, name):
+    with pytest.raises(ValueError, match=f"^{name} must be "):
+        NoiseModel(**kwargs)
+
+
+def test_numpy_numbers_are_still_taken():
+    NoiseModel(
+        detuning=np.float64(1.0),
+        two_qubit_zz=np.array(0.1),
+        t1=[np.float32(1.0), None],
+    )

@@ -128,6 +128,9 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `NoiseModel` raises a `ValueError` that names the argument when `detuning`, `two_qubit_zz`,
+  `t1` or `t2` has the wrong type, such as a string; a list for `detuning` was accepted and
+  failed during the simulation (#99).
 - `NoiseModel` and the noise channels raise a `ValueError` that names the argument when a
   probability is a list or a string, not a bare `TypeError` (#97).
 - `complex_matrix_to_string` writes `i`, not `I`, for a negative imaginary part (#85).
