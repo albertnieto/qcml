@@ -154,3 +154,13 @@ def test_command_line_refuses_datasets_with_csv_data(tmp_path, capsys):
     with pytest.raises(SystemExit):
         main(["--csv-data", str(path), "--datasets", "moons", "--models", "SVC"])
     assert "--datasets" in capsys.readouterr().err
+def test_command_line_refuses_two_csv_files_with_the_same_name(tmp_path, capsys):
+    paths = []
+    for folder in ("a", "b"):
+        path = tmp_path / folder / "data.csv"
+        path.parent.mkdir()
+        path.write_text("0.1,0\n0.2,1\n" * 10, encoding="utf-8")
+        paths.append(str(path))
+    with pytest.raises(SystemExit):
+        main(["--csv-data", *paths, "--models", "SVC", "--seeds", "1", "--cv", "2"])
+    assert "data.csv" in capsys.readouterr().err

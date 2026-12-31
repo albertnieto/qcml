@@ -19,6 +19,8 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import tomllib
+from pathlib import Path
 
 import qcml
 
@@ -36,3 +38,10 @@ def test_importing_qcml_has_no_side_effects_on_logging():
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert out.stdout.split() == ["0", str(30)]  # no handlers, default WARNING
+
+
+def test_nn_extra_installs_what_qcml_nn_imports():
+    path = Path(__file__).parents[1] / "pyproject.toml"
+    project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
+    nn = project["optional-dependencies"]["nn"]
+    assert "qcml[pennylane]" in nn  # qcml.nn imports PennyLane (#51)
