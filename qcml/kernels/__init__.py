@@ -25,8 +25,6 @@ from __future__ import annotations
 import importlib
 from typing import Any
 
-from qcml._extras import needed_for
-
 from .analysis import (
     KernelConcentrationWarning,
     center_gram,
@@ -148,8 +146,7 @@ def __getattr__(name: str) -> Any:
         module = importlib.import_module(".quantum_kernels", __name__)
         return getattr(module, name)
     if name in _CUSTOM_KERNELS:
-        with needed_for(f"qcml.kernels.{name}", "pennylane"):
-            module = importlib.import_module(".custom", __name__)
+        module = importlib.import_module(".custom", __name__)
         return getattr(module, name)
     if name in _QISKIT_KERNELS:
         module = importlib.import_module(".qiskit_kernels", __name__)

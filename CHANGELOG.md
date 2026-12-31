@@ -22,6 +22,9 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Changed
 
+- `fidelity_kernel`, `noisy_fidelity_kernel`, `shadow_kernel` and `projected_kernel` also
+  take a `qcml.encoding.Encoding`, and then need neither PennyLane nor JAX. A PennyLane
+  function works as before.
 - The perceptrons take the number of passes as `max_iter`, as scikit-learn does. `n_iter`
   still works and warns that it is deprecated. The default numbers of passes, and so the
   results, are the same.

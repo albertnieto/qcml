@@ -406,7 +406,19 @@ usable = nearest_psd(measured)  # sampling can create negative eigenvalues
 
 **Its gates make errors** ("noise"). `depolarize_kernel(exact, noise=0.05,
 n_qubits=3)` is a quick, rough model. `noisy_fidelity_kernel` simulates errors
-after every gate of your circuit, which is slower:
+after every gate of your circuit, which is slower. Your circuit is a function of
+PennyLane gates, or an `Encoding`, which qcml simulates itself (the same is true of
+`fidelity_kernel`, `shadow_kernel` and `projected_kernel`):
+
+```python
+from qcml.encoding import AngleEncoding
+from qcml.kernels import noisy_fidelity_kernel
+
+kernel = noisy_fidelity_kernel(AngleEncoding(), readout_error=0.02)
+kernel.gram_matrix([[0.1, 0.2], [0.5, 0.6]], [[0.1, 0.2]])
+```
+
+With a PennyLane function:
 
 ```python
 import numpy as np

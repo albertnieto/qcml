@@ -15,8 +15,10 @@
 r"""Quantum kernels from your own circuit: embedding, ansatz and measurements.
 
 The kernels in :mod:`qcml.kernels.quantum_kernels` use fixed circuits. Here you give
-the circuit yourself, as a function that applies PennyLane gates, and get back a kernel
-with the same fast ``gram_matrix`` path (every data point is simulated once).
+the circuit yourself and get back a kernel with the same fast ``gram_matrix`` path
+(every data point is simulated once). The circuit is a
+:class:`~qcml.encoding.Encoding`, run on qcml's own simulator, or a function that applies
+PennyLane gates.
 
 ``fidelity_kernel``
     ``k(x, x') = |<phi(x')|phi(x)>|^2`` for the state ``|phi(x)> = U(x[, params])|0>``
@@ -31,7 +33,8 @@ with the same fast ``gram_matrix`` path (every data point is simulated once).
     Adjust the ansatz parameters so that the kernel is aligned with the labels
     (Hubregtsen et al., 2022).
 
-Your circuit function is ``embedding(x, wires)`` or, with trainable parameters,
+An :class:`~qcml.encoding.Encoding` has no trainable parameters, so
+``train_kernel_alignment`` needs a function. A function is ``embedding(x, wires)`` or, with trainable parameters,
 ``embedding(x, wires, params)``. ``x`` is one data point, ``wires`` the list of qubits
 ``[0, ..., n_qubits - 1]``. Use ``jax.numpy`` for any maths on ``x`` or ``params``.
 
@@ -53,13 +56,15 @@ from __future__ import annotations
 import hashlib
 import inspect
 from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING
 
-import jax
-import jax.numpy as jnp
 import numpy as np
-import pennylane as qml
 
-from qcml.kernels._quantum_jax import map_in_chunks
+from qcml._extras import needed_for
+from qcml.backends import get_backend
+from qcml.backends.builtin import word_means
+from qcml.circuits import Circuit
+from qcml.encoding import Encoding
 from qcml.kernels._shapes import pairwise
 from qcml.kernels.analysis import classical_shadows, shadow_gram
 from qcml.kernels.quantum_kernels import (
@@ -70,8 +75,10 @@ from qcml.kernels.quantum_kernels import (
     _squared_distances,
     default_projected_gamma,
 )
+from qcml.noise import NoiseModel
 
-jax.config.update("jax_enable_x64", True)
+if TYPE_CHECKING:
+    import pennylane as qml
 
 __all__ = [
     "fidelity_kernel",
@@ -81,6 +88,112 @@ __all__ = [
     "pauli_observables",
     "train_kernel_alignment",
 ]
+
+
+def _pennylane():
+    """``jax``, ``jax.numpy``, ``pennylane`` and the chunking: only for your own functions."""
+    with needed_for("A kernel from a PennyLane function", "pennylane"):
+        import jax
+        import jax.numpy as jnp
+        import pennylane as qml
+
+        from qcml.kernels._quantum_jax import map_in_chunks
+    jax.config.update("jax_enable_x64", True)
+    return jax, jnp, qml, map_in_chunks
+
+
+def _check_encoding(encoding: Encoding, n_qubits, params=None) -> None:
+    if n_qubits is not None:
+        raise ValueError(
+            "An Encoding has its own number of qubits: leave n_qubits out."
+        )
+    if params is not None:
+        raise ValueError("An Encoding takes no params.")
+
+
+def _points(X1, X2) -> tuple[np.ndarray, np.ndarray]:
+    X1, X2 = _as_matrix(X1, np), _as_matrix(X2, np)
+    if X1.shape[1] != X2.shape[1]:
+        raise ValueError("X1 and X2 must have the same number of features.")
+    return X1, X2
+
+
+def _states(encoding: Encoding, X: np.ndarray) -> np.ndarray:
+    return encoding._states(X, get_backend("qcml"))
+
+
+def _encoding_fidelity(encoding: Encoding) -> Callable:
+    def gram(X1, X2, params=None):
+        _check_encoding(encoding, None, params)
+        return encoding.gram_matrix(*_points(X1, X2))
+
+    def kernel(x1, x2, params=None):
+        return pairwise(gram, x1, x2, params)
+
+    return _with_gram(kernel, gram)
+
+
+def _encoding_noisy(encoding: Encoding, errors: tuple) -> Callable:
+    single, two, readout = errors
+    noise = NoiseModel(depolarizing=single, two_qubit_depolarizing=two, readout=readout)
+
+    def gram(X1, X2, params=None):
+        _check_encoding(encoding, None, params)
+        X1, X2 = _points(X1, X2)
+        backend = get_backend("qcml")
+        there = [encoding.circuit(x) for x in X1]
+        back = [encoding.circuit(x).inverse() for x in X2]
+        symmetric = np.array_equal(X1, X2)
+        K = np.zeros((len(X1), len(X2)))
+        for i, first in enumerate(there):
+            for j in range(i if symmetric else 0, len(X2)):
+                circuit = Circuit(first.n_qubits, [*first.gates, *back[j].gates])
+                K[i, j] = backend.probabilities(circuit, noise=noise)[0]
+                if symmetric:
+                    K[j, i] = K[i, j]
+        return K
+
+    def kernel(x1, x2, params=None):
+        return pairwise(gram, x1, x2, params)
+
+    return _with_gram(kernel, gram)
+
+
+def _encoding_projected(
+    encoding: Encoding, observables, gamma: float | None, gamma_factor: float
+) -> Callable:
+    def features(X, params=None):
+        _check_encoding(encoding, None, params)
+        X = _as_matrix(X, np)
+        n = encoding.n_qubits(X.shape[1])
+        words = observables
+        if words is None:
+            words = ["I" * q + p + "I" * (n - q - 1) for p in "XYZ" for q in range(n)]
+        elif callable(words):
+            words = words(n)
+        words = list(words)
+        if not words or not all(isinstance(w, str) for w in words):
+            raise ValueError(
+                'With an Encoding, observables are Pauli words such as "XI" or "ZZ".'
+            )
+        return word_means(_states(encoding, X), words, n)
+
+    def gram(X1, X2, params=None):
+        X1, X2 = _points(X1, X2)
+        F1, F2 = _map_both(lambda X: features(X, params), X1, X2)
+        g = gamma if gamma is not None else default_projected_gamma(F2, X2.shape[1])
+        return np.exp(-gamma_factor * g * _squared_distances(F1, F2))
+
+    def kernel(x1, x2, params=None):
+        if gamma is None and np.ndim(x2) < 2:
+            raise ValueError(
+                "The pairwise form needs gamma: a single pair carries no information "
+                "about the data. Pass gamma, or use kernel.gram_matrix."
+            )
+        return pairwise(gram, x1, x2, params)
+
+    kernel.features = features
+    return _with_gram(kernel, gram)
 
 
 def _check_embedding(embedding: Callable) -> bool:
@@ -126,8 +239,37 @@ def _with_gram(kernel: Callable, gram: Callable) -> Callable:
     return kernel
 
 
+def _pennylane_states(
+    embedding: Callable, n_qubits: int | None, dev_type: str
+) -> Callable:
+    """``states(X, params)`` of the PennyLane function ``embedding``."""
+    jax, jnp, qml, map_in_chunks = _pennylane()
+    cache: dict[int, Callable] = {}
+
+    def states_fn(n: int) -> Callable:
+        if n not in cache:
+            dev = qml.device(dev_type, wires=n)
+
+            @qml.qnode(dev, interface="jax")
+            def state(x, params):
+                _apply(embedding, x, list(range(n)), params)
+                return qml.state()
+
+            cache[n] = jax.jit(jax.vmap(state, in_axes=(0, None)))
+        return cache[n]
+
+    def states(X, params):
+        fn = states_fn(_n_qubits(n_qubits, X.shape[1]))
+        p = None if params is None else jnp.asarray(params, dtype=jnp.float64)
+        return map_in_chunks(lambda chunk: fn(chunk, p), jnp.asarray(X))
+
+    return states
+
+
 def fidelity_kernel(
-    embedding: Callable, n_qubits: int | None = None, dev_type: str = DEFAULT_DEVICE
+    embedding: Callable | Encoding,
+    n_qubits: int | None = None,
+    dev_type: str = DEFAULT_DEVICE,
 ) -> Callable:
     r"""Build the fidelity kernel of your own circuit.
 
@@ -150,7 +292,9 @@ def fidelity_kernel(
     Args:
         embedding: ``embedding(x, wires)`` applies your gates for one data point
             ``x``. For a trainable circuit, write ``embedding(x, wires, params)`` and
-            give ``params`` when you call the kernel.
+            give ``params`` when you call the kernel. Or a
+            :class:`~qcml.encoding.Encoding`, which needs no PennyLane and takes no
+            ``params``, ``n_qubits`` or ``dev_type``.
         n_qubits: Number of qubits. By default one per feature.
         dev_type: PennyLane device (default ``"default.qubit"``).
 
@@ -175,31 +319,19 @@ def fidelity_kernel(
         >>> kernel.gram_matrix(X, X, params=np.array([0.3, 0.7])).shape
         (2, 2)
     """
+    if isinstance(embedding, Encoding):
+        _check_encoding(embedding, n_qubits)
+        return _encoding_fidelity(embedding)
     needs_params = _check_embedding(embedding)
-    cache: dict[int, Callable] = {}
-
-    def states_fn(n: int) -> Callable:
-        if n not in cache:
-            dev = qml.device(dev_type, wires=n)
-
-            @qml.qnode(dev, interface="jax")
-            def state(x, params):
-                _apply(embedding, x, list(range(n)), params)
-                return qml.state()
-
-            cache[n] = jax.jit(jax.vmap(state, in_axes=(0, None)))
-        return cache[n]
+    _, jnp, _, _ = _pennylane()
+    states = _pennylane_states(embedding, n_qubits, dev_type)
 
     def gram(X1, X2, params=None):
         _check_params(needs_params, params)
         X1, X2 = _as_matrix(X1, jnp), _as_matrix(X2, jnp)
         if X1.shape[1] != X2.shape[1]:
             raise ValueError("X1 and X2 must have the same number of features.")
-        fn = states_fn(_n_qubits(n_qubits, X1.shape[1]))
-        p = None if params is None else jnp.asarray(params, dtype=jnp.float64)
-        return _fidelity_gram(
-            *_map_both(lambda X: map_in_chunks(lambda chunk: fn(chunk, p), X), X1, X2)
-        )
+        return _fidelity_gram(*_map_both(lambda X: states(X, params), X1, X2))
 
     def kernel(x1, x2, params=None):
         return pairwise(gram, x1, x2, params)
@@ -216,7 +348,7 @@ def _gates(operation) -> list:
 
 
 def noisy_fidelity_kernel(
-    embedding: Callable,
+    embedding: Callable | Encoding,
     n_qubits: int | None = None,
     single_qubit_error: float = 0.0,
     two_qubit_error: float = 0.0,
@@ -231,6 +363,10 @@ def noisy_fidelity_kernel(
     * after every gate, each qubit it touched gets depolarising noise
       (``qml.DepolarizingChannel``) with the one- or two-qubit error;
     * before reading, each qubit's bit is flipped with ``readout_error``.
+
+    With an :class:`~qcml.encoding.Encoding` the same errors are added by qcml's
+    simulator, to its own gates. A ``pauli_rot`` on three or more qubits is one gate
+    there, while PennyLane splits it into several that each have errors.
 
     Every pair of points is one simulation, so this is much slower than
     :func:`fidelity_kernel` and meant for small problems. With noise the result
@@ -266,10 +402,14 @@ def noisy_fidelity_kernel(
         >>> round(float(kernel(np.array([0.4]), np.array([0.4]))), 6)
         0.9
     """
-    needs_params = _check_embedding(embedding)
     errors = (single_qubit_error, two_qubit_error, readout_error)
     if not all(0 <= e <= 1 for e in errors):
         raise ValueError(f"Error probabilities must be between 0 and 1, got {errors}.")
+    if isinstance(embedding, Encoding):
+        _check_encoding(embedding, n_qubits)
+        return _encoding_noisy(embedding, errors)
+    needs_params = _check_embedding(embedding)
+    jax, jnp, qml, map_in_chunks = _pennylane()
     cache: dict[int, Callable] = {}
 
     def probability_fn(n: int) -> Callable:
@@ -334,7 +474,7 @@ def noisy_fidelity_kernel(
 
 
 def shadow_kernel(
-    embedding: Callable,
+    embedding: Callable | Encoding,
     shots: int = 200,
     gamma: float = 1.0,
     tau: float = 1.0,
@@ -381,41 +521,31 @@ def shadow_kernel(
         >>> round(float(kernel(np.array([0.3, 0.4]), np.array([0.3, 0.4]))), 6)
         1.0
     """
-    needs_params = _check_embedding(embedding)
-    cache: dict[int, Callable] = {}
+    if isinstance(embedding, Encoding):
+        _check_encoding(embedding, n_qubits)
+        needs_params = False
 
-    def states_fn(n: int) -> Callable:
-        if n not in cache:
-            dev = qml.device(dev_type, wires=n)
+        def states(X, params):
+            return _states(embedding, X)
 
-            @qml.qnode(dev, interface="jax")
-            def state(x, params):
-                _apply(embedding, x, list(range(n)), params)
-                return qml.state()
-
-            cache[n] = jax.jit(jax.vmap(state, in_axes=(0, None)))
-        return cache[n]
+    else:
+        needs_params = _check_embedding(embedding)
+        states = _pennylane_states(embedding, n_qubits, dev_type)
 
     def shadows(X, params):
-        fn = states_fn(_n_qubits(n_qubits, X.shape[1]))
-        states = np.asarray(map_in_chunks(lambda chunk: fn(chunk, params), X))
+        found = states(X, params)
         seeds = [
             [seed, *np.frombuffer(hashlib.sha256(row.tobytes()).digest(), "<u4")]
-            for row in np.asarray(X)
+            for row in X
         ]
-        return classical_shadows(states, shots, seeds)
+        return classical_shadows(found, shots, seeds)
 
     def gram(X1, X2, params=None):
         _check_params(needs_params, params)
-        X1, X2 = _as_matrix(X1, jnp), _as_matrix(X2, jnp)
-        if X1.shape[1] != X2.shape[1]:
-            raise ValueError("X1 and X2 must have the same number of features.")
-        p = None if params is None else jnp.asarray(params, dtype=jnp.float64)
-        S1 = shadows(X1, p)
-        S2 = S1 if jnp.array_equal(X1, X2) else shadows(X2, p)
-        return jnp.asarray(
-            shadow_gram(S1, S2, gamma, tau, exclude_self_pairs=exclude_self_pairs)
-        )
+        X1, X2 = _points(X1, X2)
+        S1 = shadows(X1, params)
+        S2 = S1 if np.array_equal(X1, X2) else shadows(X2, params)
+        return shadow_gram(S1, S2, gamma, tau, exclude_self_pairs=exclude_self_pairs)
 
     def kernel(x1, x2, params=None):
         return pairwise(gram, x1, x2, params)
@@ -443,6 +573,8 @@ def pauli_observables(
     Raises:
         ValueError: If ``paulis`` has a letter other than X, Y, Z.
     """
+    with needed_for("qcml.kernels.pauli_observables", "pennylane"):
+        import pennylane as qml
     table = {"X": qml.PauliX, "Y": qml.PauliY, "Z": qml.PauliZ}
     if not paulis or any(p not in table for p in paulis):
         raise ValueError(f"paulis must use the letters X, Y and Z, got {paulis!r}.")
@@ -455,7 +587,7 @@ def pauli_observables(
 
 
 def projected_kernel(
-    embedding: Callable,
+    embedding: Callable | Encoding,
     observables: Sequence | Callable | None = None,
     n_qubits: int | None = None,
     gamma: float | None = None,
@@ -478,7 +610,8 @@ def projected_kernel(
     Args:
         embedding: ``embedding(x, wires)`` (or ``embedding(x, wires, params)``).
         observables: A list of PennyLane observables (see :func:`pauli_observables`),
-            or a function ``n_qubits -> list``. Default: all one-qubit X, Y, Z.
+            or a function ``n_qubits -> list``. Default: all one-qubit X, Y, Z. With an
+            :class:`~qcml.encoding.Encoding`, Pauli words such as ``"XI"`` or ``"ZZ"``.
         n_qubits: Number of qubits. By default one per feature.
         gamma: Base bandwidth. ``None`` means the data-dependent default above, which
             needs a data set: the pairwise form ``k(x1, x2)`` then needs ``gamma``.
@@ -492,7 +625,11 @@ def projected_kernel(
     Raises:
         ValueError: If ``embedding`` has the wrong signature or no observable is given.
     """
+    if isinstance(embedding, Encoding):
+        _check_encoding(embedding, n_qubits)
+        return _encoding_projected(embedding, observables, gamma, gamma_factor)
     needs_params = _check_embedding(embedding)
+    jax, jnp, qml, map_in_chunks = _pennylane()
     cache: dict[int, Callable] = {}
 
     def features_fn(n: int) -> Callable:
@@ -547,6 +684,8 @@ def projected_kernel(
 
 def _alignment(K, y, centered: bool):
     """Differentiable kernel-target alignment (the NumPy version is in analysis.py)."""
+    import jax.numpy as jnp
+
     if centered:
         n = K.shape[0]
         H = jnp.eye(n) - 1.0 / n
@@ -593,6 +732,7 @@ def train_kernel_alignment(
         ValueError: If there are not exactly two classes, ``steps < 0``, or ``kernel``
             has no ``gram_matrix``.
     """
+    jax, jnp, _, _ = _pennylane()
     import optax
 
     if not hasattr(kernel, "gram_matrix"):
