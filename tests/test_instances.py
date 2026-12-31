@@ -298,3 +298,9 @@ def test_measure_keeps_close_levels_of_large_costs():
     assert result["optimal_answers"] == np.sum(squares == squares.min())
     levels = np.unique(squares)
     assert result["gap"] == levels[1] - levels[0]
+
+
+def test_annealing_gap_converges_on_crowded_levels():
+    # With SciPy's default Lanczos basis this raised ArpackNoConvergence.
+    gap = annealing_gap(generate("labs", 12).normalized())
+    assert gap == pytest.approx(0.31001022, abs=1e-6)

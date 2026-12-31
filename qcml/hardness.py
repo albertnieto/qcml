@@ -178,6 +178,8 @@ def annealing_gap(cost: PauliSum, points: int = 51) -> float:
                         k=ground + 1,
                         which="SA",
                         v0=start,
+                        # SciPy's 20 vectors do not converge on crowded levels
+                        ncv=max(64, 2 * ground + 3),
                         return_eigenvectors=False,
                     )
                 )
