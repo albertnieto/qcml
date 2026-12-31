@@ -452,7 +452,11 @@ def molecule_integrals(
             (1 bohr is 0.529 ångström).
         charge: Total charge. The number of electrons must come out even
             (restricted, closed-shell Hartree-Fock).
-        basis: ``"sto-3g"``, or a name known to ``basis_set_exchange``.
+        basis: ``"sto-3g"``, or a name known to ``basis_set_exchange``. All shells
+            are Cartesian (6 d functions, not 5 spherical ones), also for sets
+            such as cc-pVDZ that are defined with spherical functions. With d or
+            higher functions there are therefore more orbitals and lower energies
+            than the usual published ones; they match PySCF with ``cart=True``.
         active_electrons: Keep only this many electrons; the deeper ones stay
             in their orbitals and are added to the constant.
         active_orbitals: Keep only this many orbitals (above the frozen ones).
