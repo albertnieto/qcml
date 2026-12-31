@@ -41,6 +41,25 @@ logger = logging.getLogger(__name__)
 __all__ = ["Ranking", "rank_models", "holm"]
 
 
+# Columns of a results table that measure what a run cost.
+_COSTS = (
+    "fit_seconds",
+    "predict_seconds",
+    "peak_memory_mb",
+    "circuit_runs",
+    "n_qubits",
+    "n_gates",
+    "shots",
+)
+
+
+def _higher_is_better(column: str) -> bool:
+    """Which way is better for a column of a results table."""
+    if column in _COSTS:
+        return False
+    return HIGHER_IS_BETTER.get(column.removeprefix("test_"), True)
+
+
 def holm(p_values) -> np.ndarray:
     """Holm's step-down correction of a list of p-values.
 
@@ -97,7 +116,8 @@ def rank_models(
     Args:
         results: The table returned by :func:`~qcml.bench.run_benchmark`.
         metric: Column to compare. For metrics where lower is better (such as
-            ``test_log_loss``) the smallest value gets rank 1.
+            ``test_log_loss``) and for the costs (``fit_seconds`` and the columns
+            that ``cost=True`` adds) the smallest value gets rank 1.
         alpha: Significance level for the critical difference.
 
     Returns:
@@ -132,7 +152,7 @@ def rank_models(
         raise ValueError(f"rank_models needs at least 2 complete datasets, got {n}.")
     if n < 10:
         logger.warning("Only %d datasets: the tests are rough.", n)
-    higher = HIGHER_IS_BETTER.get(metric.removeprefix("test_"), True)
+    higher = _higher_is_better(metric)
     ranks = scores.rank(axis=1, ascending=not higher)
     mean_ranks = ranks.mean()
     if (ranks.to_numpy() == (k + 1) / 2).all():  # every model tied everywhere

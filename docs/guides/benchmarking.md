@@ -506,6 +506,9 @@ print(ranking.friedman_p)  # is there any difference at all?
 print(ranking.critical_difference)  # ranks further apart than this differ
 ```
 
+For a cost, such as `rank_models(results, metric="fit_seconds")`, the smallest value
+gets rank 1.
+
 Read the pairs only if `friedman_p` is small. These tests are rough with fewer than
 about 10 datasets (qcml warns you).
 
