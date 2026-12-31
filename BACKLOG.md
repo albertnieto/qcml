@@ -455,7 +455,9 @@ the simulation.
 - [x] Circuits, noise, algorithms and encodings load and run without them.
 - [x] Quantum kernels (`kernels/quantum_kernels.py`): the built-in simulator as the normal
       way. The values are the same up to rounding.
-- [ ] Kernels from your own circuit (`kernels/custom.py`), which take a PennyLane function.
+- [x] Kernels from your own circuit (`kernels/custom.py`) also take a `qcml.encoding.Encoding`,
+      which needs no PennyLane. PennyLane functions work as before, and trainable circuits
+      (`train_kernel_alignment`) still are PennyLane functions.
 - [x] The random numbers of `jax.random` without JAX (`utils/random.py`), so that a model
       starts from the same values and draws the same batches.
 - [x] The base for models that train a circuit (`models/quantum/_circuit_model.py`), used by
