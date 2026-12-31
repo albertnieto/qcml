@@ -23,6 +23,9 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- The `waterfall` encoding repeats its block `layers` times; it ignored `layers`. Results
+  with `layers=1` do not change.
+- The GPU helpers adapted from GPUtil carry its MIT license notice and name it.
 - `CircuitCentricClassifier` cites its own paper (arXiv:1804.00633, not 1804.03680) and
   says that its two-qubit gates are plain controlled-NOTs. Files adapted from
   qml-benchmarks name the upstream file, commit and differences.

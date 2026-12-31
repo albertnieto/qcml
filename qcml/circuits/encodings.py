@@ -22,8 +22,7 @@ repeats the block where the encoding supports it. ``weights`` is used by
 Source: the encodings compared in arXiv:2506.20355v2, Section II (``angle``,
 ``amplitude``, ``iqp``, ``qaoa``, ``ring``, ``waterfall``); ``qaoa`` is PennyLane's
 ``QAOAEmbedding``. Differs: ``ring`` applies ``RY(x)`` twice with a second, reversed
-ring of CNOTs, and ``waterfall`` adds ``RZ(x)`` and is applied once whatever ``layers``
-is. ``nqe`` is not in that paper: its pair angles ``(pi - x_i)(pi - x_j)`` are those of
+ring of CNOTs, and ``waterfall`` adds ``RZ(x)``. ``nqe`` is not in that paper: its pair angles ``(pi - x_i)(pi - x_j)`` are those of
 Havlíček et al., arXiv:1804.11326v2, given to ``RZ`` as they are (the paper's gate is
 ``exp(i phi Z)``).
 """
@@ -96,15 +95,16 @@ def ring(x, wires, layers=1, weights=None):
 
 
 def waterfall(x, wires, layers=1, weights=None):
-    """H and RY(x), CNOT from every qubit to all later ones, then RZ(x)."""
+    """Per layer: H and RY(x), CNOT from every qubit to all later ones, then RZ(x)."""
     wires = list(wires)
-    for i, wire in enumerate(wires):
-        qml.Hadamard(wires=wire)
-        qml.RY(x[:, i], wires=wire)
-    for control, target in combinations(wires, 2):
-        qml.CNOT(wires=[control, target])
-    for i, wire in enumerate(wires):
-        qml.RZ(x[:, i], wires=wire)
+    for _ in range(layers):
+        for i, wire in enumerate(wires):
+            qml.Hadamard(wires=wire)
+            qml.RY(x[:, i], wires=wire)
+        for control, target in combinations(wires, 2):
+            qml.CNOT(wires=[control, target])
+        for i, wire in enumerate(wires):
+            qml.RZ(x[:, i], wires=wire)
 
 
 def qaoa(local_field: str) -> Callable:
