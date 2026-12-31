@@ -143,6 +143,8 @@ Before 1.0, minor versions could contain breaking changes.
   got wrong labels, and from 5 qubits it ran out of memory (#79).
 - `plot_decision_boundary` (and `plot_2d_dataset`) colours every class for any labels; with
   qcml's -1 and 1 one region stayed white (#93).
+- `merge_csv_files(delete_merged_files=True)` no longer deletes its own output; a second call on
+  the same folder lost every result (#94).
 - The source distribution now holds `docs/`, `benchmarks/` and `tools/`, which its tests
   read; they failed without them (#75).
 - The install tables no longer say that the `torch` extra has a simulator; it was removed in
