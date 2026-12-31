@@ -17,7 +17,10 @@ from __future__ import annotations
 
 import pytest
 
+pytest.importorskip("matplotlib")
 pytest.importorskip("qiskit")
+
+import matplotlib.pyplot as plt
 
 from qcml.visualization.quantum_state import QuantumState
 
@@ -26,3 +29,15 @@ from qcml.visualization.quantum_state import QuantumState
 def test_from_string_takes_any_number_of_qubits(n):
     vector = [1 + 0j] + [0j] * (2**n - 1)
     assert QuantumState.from_string(str(vector)).num_qubits == n
+
+
+@pytest.mark.parametrize("n", [2, 3, 5])
+def test_circle_notation_has_one_circle_per_basis_state(n, monkeypatch):
+    monkeypatch.setattr(plt, "show", lambda: None)
+    plt.close("all")
+    vector = [0] * 2**n
+    vector[1] = 1
+    QuantumState.from_complex_numbers(vector).draw_circle_notation()
+    labels = [t.get_text() for t in plt.gcf().axes[0].texts]
+    assert labels == [f"|{i:0{n}b}⟩" for i in range(2**n)]
+    plt.close("all")
