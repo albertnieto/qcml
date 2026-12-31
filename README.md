@@ -63,7 +63,7 @@ systems with a compiled file). Optional features are installed with
 | `jax` | JAX arrays in kernels, and the neural networks in `qcml.models` (JAX, Flax) | `pip install "qcml[jax]"` |
 | `pennylane` | PennyLane backend, kernels from PennyLane circuits | `pip install "qcml[pennylane]"` |
 | `torch` | PyTorch backend for kernels and the simulator | `pip install "qcml[torch]"` |
-| `nn` | Hybrid and quantum image networks, `qcml.nn` (PyTorch, schedulefree) | `pip install "qcml[nn]"` |
+| `nn` | Hybrid and quantum image networks, `qcml.nn` (PyTorch, schedulefree, PennyLane, JAX) | `pip install "qcml[nn]"` |
 | `viz` | Plotting helpers (matplotlib, seaborn) | `pip install "qcml[viz]"` |
 | `qiskit` | Qiskit backend and kernels from Qiskit circuits | `pip install "qcml[qiskit]"` |
 | `cirq` | Cirq backend | `pip install "qcml[cirq]"` |
