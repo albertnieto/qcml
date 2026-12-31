@@ -131,10 +131,12 @@ class GridSearchAnalysis:
                 if group_names and i < len(group_names)
                 else f"Group {i + 1}"
             )
+            # positions on the axis, after the groups and gaps before this one
+            positions = np.arange(len(accuracy_range)) + len(xticks)
+
             sns.scatterplot(
-                data=accuracy_range,
-                x="kernel_func",
-                y="mean",
+                x=positions,
+                y=accuracy_range["mean"],
                 color=palette_colors[i],
                 marker="o",
                 s=100,
@@ -142,7 +144,7 @@ class GridSearchAnalysis:
             )
 
             plt.errorbar(
-                x=accuracy_range["kernel_func"],
+                x=positions,
                 y=accuracy_range["mean"],
                 yerr=accuracy_range["error"],
                 fmt="none",
@@ -205,20 +207,27 @@ class GridSearchAnalysis:
             evolution_df = (
                 classifier_df.groupby("experiment_name")["accuracy"]
                 .agg(["min", "max"])
+                # the caller's order, not the sorted names
+                .reindex(list(datasets))
+                .rename_axis("experiment_name")
+                .dropna()
                 .reset_index()
             )
+            positions = [
+                list(datasets).index(n) for n in evolution_df["experiment_name"]
+            ]
             evolution_df["mean"] = (evolution_df["min"] + evolution_df["max"]) / 2
 
             sns.lineplot(
                 data=evolution_df,
-                x="experiment_name",
+                x=positions,
                 y="mean",
                 color=palette_colors[i],
                 label=classifier,
                 linewidth=2,
             )
             plt.fill_between(
-                evolution_df["experiment_name"],
+                positions,
                 evolution_df["min"],
                 evolution_df["max"],
                 color=palette_colors[i],
@@ -228,10 +237,8 @@ class GridSearchAnalysis:
         plt.xlabel("Dataset")
         plt.ylabel("Accuracy")
 
-        if x_labels:
-            plt.xticks(np.arange(len(x_labels)), x_labels, rotation=45, ha="right")
-        else:
-            plt.xticks(rotation=45, ha="right")
+        labels = x_labels or list(datasets)
+        plt.xticks(np.arange(len(labels)), labels, rotation=45, ha="right")
 
         if title:
             plt.title(title)

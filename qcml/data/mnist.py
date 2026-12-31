@@ -14,7 +14,7 @@
 # limitations under the License.
 
 """
-Note: Requires the torch, torchvision and keras packages to be installed to download the original data.
+Note: Requires the torch and torchvision packages (the ``datasets`` extra) to download the original data.
 Since these are large they are not listed as dependencies of this repo.
 
 The return type differs from other data generators since we want to reproduce the original
@@ -22,7 +22,8 @@ MNIST train/test split.
 
 Source: adapted from XanaduAI/qml-benchmarks, commit 95e5a07e8e9e75ba7e24e67fb32b030112a1309a,
 ``src/qml_benchmarks/data/mnist.py``.
-Differs only in how the code is written.
+Differs in how the code is written, and in that the PCA data are also read with
+torchvision instead of keras (the same images in the same order).
 """
 
 from random import choices
@@ -30,7 +31,6 @@ from random import choices
 import numpy as np
 import torchvision
 import torchvision.transforms as transforms
-from keras.datasets import mnist
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
@@ -38,6 +38,10 @@ from sklearn.preprocessing import StandardScaler
 def generate_mnist(
     digitA, digitB, preprocessing, n_features=None, n_samples=None, height=None
 ):
+    if preprocessing not in ("cg", "pca", "pca-"):
+        raise ValueError(
+            f"preprocessing must be 'cg', 'pca' or 'pca-', got {preprocessing!r}."
+        )
     if preprocessing == "cg":
         mnist_train = torchvision.datasets.MNIST(
             "mnist_original/", download=True, train=True
@@ -85,7 +89,15 @@ def generate_mnist(
         return X_train_flat, X_test_flat, y_train, y_test
 
     if preprocessing in ["pca", "pca-"]:
-        (X_train_original, y_train), (X_test_original, y_test) = mnist.load_data()
+        (X_train_original, y_train), (X_test_original, y_test) = (
+            (data.data.numpy(), data.targets.numpy().astype(np.uint8))
+            for data in (
+                torchvision.datasets.MNIST(
+                    "mnist_original/", download=True, train=train
+                )
+                for train in (True, False)
+            )
+        )
 
         # subselect a binary classification task
         pick_train = [i for i, y in enumerate(y_train) if (y in (digitA, digitB))]

@@ -74,3 +74,22 @@ def test_the_code_of_a_page_runs(page, tmp_path, monkeypatch):
             if package is None:
                 raise
             pytest.skip(f"needs the optional package {package}")
+
+
+@pytest.mark.parametrize(
+    ("page", "extra"),
+    [
+        ("README.md", "jax"),
+        ("docs/getting-started.md", "jax"),
+        ("docs/guides/custom-kernels.md", "pennylane"),
+        ("docs/guides/differential-equations.md", "pennylane"),
+        ("docs/guides/encodings.md", "jax"),
+        ("docs/guides/kernels.md", "pennylane"),
+        ("docs/guides/models.md", "pennylane"),
+        ("docs/guides/quantum-ml.md", "pennylane"),
+        ("docs/guides/speed.md", "jax"),
+    ],
+)
+def test_pages_say_which_extra_their_code_needs(page, extra):
+    text = (Path(__file__).parents[1] / page).read_text(encoding="utf-8")
+    assert f'needs `pip install "qcml[{extra}]"`' in " ".join(text.split())

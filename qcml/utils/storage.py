@@ -171,5 +171,8 @@ def merge_csv_files(
     # Delete original files if the delete_merged_files flag is set to True
     if delete_merged_files:
         for file_path in processed_files:
+            # an earlier output that was merged again holds the new one by now
+            if os.path.samefile(file_path, output_file):
+                continue
             os.remove(file_path)
             logger.debug(f"Deleted merged file: {file_path}")

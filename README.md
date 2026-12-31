@@ -62,8 +62,8 @@ systems with a compiled file). Optional features are installed with
 | --- | --- | --- |
 | `jax` | JAX arrays in kernels, and the neural networks in `qcml.models` (JAX, Flax) | `pip install "qcml[jax]"` |
 | `pennylane` | PennyLane backend, kernels from PennyLane circuits | `pip install "qcml[pennylane]"` |
-| `torch` | PyTorch backend for kernels and the simulator | `pip install "qcml[torch]"` |
-| `nn` | Hybrid and quantum image networks, `qcml.nn` (PyTorch, schedulefree) | `pip install "qcml[nn]"` |
+| `torch` | PyTorch backend for the classical kernels | `pip install "qcml[torch]"` |
+| `nn` | Hybrid and quantum image networks, `qcml.nn` (PyTorch, schedulefree, PennyLane, JAX) | `pip install "qcml[nn]"` |
 | `viz` | Plotting helpers (matplotlib, seaborn) | `pip install "qcml[viz]"` |
 | `qiskit` | Qiskit backend and kernels from Qiskit circuits | `pip install "qcml[qiskit]"` |
 | `cirq` | Cirq backend | `pip install "qcml[cirq]"` |
@@ -84,6 +84,8 @@ To work on qcml itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Quick start
 
 ### Classical kernels on any backend
+
+The `backend="jax"` line needs `pip install "qcml[jax]"`.
 
 ```python
 import numpy as np
@@ -197,8 +199,9 @@ backend.sample(bell, shots=10, seed=7)  # only 00 and 11, one row per shot
 
 ## Status
 
-qcml is **alpha** software used for research. The API can still change
-between minor versions; every change is listed in the
+qcml is software for research. From version 1.0 on it follows
+[semantic versioning](https://semver.org): a change that breaks existing code comes
+only with a new major version. Every change is listed in the
 [changelog](CHANGELOG.md).
 
 ## References

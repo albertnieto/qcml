@@ -79,6 +79,8 @@ work on a simulator.
 Define `gates`: the list of gates for one data point. Use `jax.numpy` for any
 maths on the data, so that the derivatives can be worked out.
 
+This example needs `pip install "qcml[jax]"`.
+
 ```python
 import jax.numpy as jnp
 

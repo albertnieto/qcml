@@ -30,6 +30,9 @@ print(backend.shots_used)  # 2000: two jobs of 1000 shots
 A `HardwareBackend` is used like any other [backend](circuits.md): in quantum
 kernels, quantum models and benchmarks.
 
+One limit: it does not run circuits that measure, reset or branch inside
+(`measure`, `reset`, `set`, `if`, `while`).
+
 ```python
 import numpy as np
 

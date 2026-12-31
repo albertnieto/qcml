@@ -119,6 +119,13 @@ def _blocked_broadcast_gram(X1, X2, kernel_func, block_size=100, **kernel_params
     qcml kernels reduce over the last axis, so ``k(X1[:, None, :], X2[None])``
     returns the whole ``(n1, n2)`` block in one call, on any backend.
     """
+    # A kernel for single vectors that indexes features (``x[0]``) picks rows of
+    # these blocks, and the shape is still right if there are as many rows in X2 as
+    # features. One more row, dropped again below, makes that shape wrong.
+    n2 = X2.shape[0]
+    pad = n2 == X2.shape[-1]
+    if pad:
+        X2 = X2[np.append(np.arange(n2), n2 - 1)]
     with allow_batches():
         rows = [
             kernel_func(
@@ -126,6 +133,17 @@ def _blocked_broadcast_gram(X1, X2, kernel_func, block_size=100, **kernel_params
             )
             for i in range(0, X1.shape[0], block_size)
         ]
+    if pad:
+        sizes = [
+            min(block_size, X1.shape[0] - i) for i in range(0, len(X1), block_size)
+        ]
+        for row, size in zip(rows, sizes, strict=True):
+            if tuple(row.shape) != (size, n2 + 1):
+                raise ValueError(
+                    "the kernel does not broadcast over the last axis; write it "
+                    "with jax.numpy, so that it can be applied to single vectors"
+                )
+        rows = [row[:, :n2] for row in rows]
     if all(isinstance(r, np.ndarray) for r in rows):
         return np.concatenate(rows, axis=0)
     if type(rows[0]).__module__.startswith("torch"):

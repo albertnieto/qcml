@@ -178,9 +178,10 @@ backend.sample(bell, shots=10, seed=7)  # solo 00 y 11, una fila por medida
 
 ## Estado
 
-qcml es software **alfa** usado en investigación. La API aún puede cambiar
-entre versiones menores; todos los cambios se recogen en el
-[changelog](CHANGELOG.md).
+qcml es software para investigación. Desde la versión 1.0 sigue el
+[versionado semántico](https://semver.org/lang/es/): un cambio que rompa código existente
+solo llega con una nueva versión mayor. Todos los cambios están en el
+[registro de cambios](CHANGELOG.md).
 
 ## Referencias
 

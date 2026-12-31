@@ -15,10 +15,11 @@
 # test_grid_search.py
 
 import logging
+from functools import partial
 
 import numpy as np
 import pytest
-from sklearn.datasets import make_classification
+from sklearn.datasets import make_circles, make_classification
 from sklearn.svm import SVC
 
 from qcml.bench.grid_search import GridSearch
@@ -98,7 +99,7 @@ def test_run_with_return_best(data, tmp_path):
     assert isinstance(best_score, float)
 
 
-def test_run_invalid_classifier(data, caplog):
+def test_run_invalid_classifier(data, caplog, tmp_path):
     X_train, y_train, X_val, y_val = data
     classifiers = [None]  # Invalid classifier
     param_grid = {"C": [1.0]}
@@ -106,6 +107,7 @@ def test_run_invalid_classifier(data, caplog):
         classifiers=classifiers,
         param_grid=param_grid,
         experiment_name="test_experiment",
+        results_path=str(tmp_path),
         error_stop=False,  # To prevent the test from stopping
     )
     with caplog.at_level(logging.ERROR):
@@ -116,7 +118,7 @@ def test_run_invalid_classifier(data, caplog):
     assert len(grid_search.results) == 0
 
 
-def test_run_with_datasets(monkeypatch):
+def test_run_with_datasets(monkeypatch, tmp_path):
     classifiers = [SVC]
     param_grid = {"C": [1.0], "kernel": ["linear"]}
     datasets = [{"name": "synthetic_dataset", "parameters": {}}]
@@ -133,6 +135,7 @@ def test_run_with_datasets(monkeypatch):
         classifiers=classifiers,
         param_grid=param_grid,
         experiment_name="test_experiment",
+        results_path=str(tmp_path),
         split_ratio="80/20",  # Provide split_ratio to avoid ValueError
     )
     results = grid_search_instance.run(datasets=datasets)
@@ -337,3 +340,15 @@ def test_summary_has_columns_for_extra_metrics(tmp_path):
     assert 0 <= row["test_balanced_accuracy"] <= 1
     assert "test_roc_auc" in row
     assert "test_accuracy" in row
+
+
+def test_two_classifiers_with_the_same_name_both_run(tmp_path):
+    X, y = make_circles(n_samples=100, noise=0.05, factor=0.4, random_state=0)
+    data = [{"name": "circles", "X": X, "y": y}]
+    linear, rbf = partial(SVC, kernel="linear"), partial(SVC, kernel="rbf")
+    search = GridSearch([linear, rbf], {"C": [1.0]}, results_path=str(tmp_path))
+    assert [len(r) for r in search.run(datasets=data)] == [1, 1]
+    assert len(list(tmp_path.glob("*.csv"))) == 2
+    # a later search into the same folder does not take over the other's result
+    again = GridSearch([rbf], {"C": [1.0]}, results_path=str(tmp_path))
+    assert [len(r) for r in again.run(datasets=data)] == [1]

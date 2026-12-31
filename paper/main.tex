@@ -1,50 +1,70 @@
-\documentclass[11pt,a4paper]{article}
+\documentclass[aps,prx,reprint,superscriptaddress,nofootinbib,showkeys]{revtex4-2}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,listings,xcolor,tikz,array,graphicx}
-\usepackage[section]{placeins}
-\usepackage[margin=2.4cm]{geometry}
-\usepackage[numbers,sort&compress]{natbib}
-\usepackage[colorlinks,allcolors=blue!50!black]{hyperref}
+\usepackage{lmodern,microtype,amsmath,amssymb,mathtools,bm}
+\usepackage{graphicx,booktabs,array,xcolor,tikz,listings,float}
+\usepackage[colorlinks=true,allcolors=blue!55!black]{hyperref}
 \usetikzlibrary{positioning}
 \lstset{language=Python,basicstyle=\ttfamily\footnotesize,columns=fullflexible,
-  keepspaces=true,frame=single,rulecolor=\color{black!25},showstringspaces=false}
+  keepspaces=true,frame=single,rulecolor=\color{black!25},showstringspaces=false,
+  xleftmargin=3pt,xrightmargin=3pt}
+\hypersetup{
+pdftitle={qcml: a Python library for quantum computational methods and fair comparison with classical machine learning},
+pdfauthor={Albert Nieto Morales},
+pdfkeywords={quantum machine learning, quantum kernels, benchmarking, quantum software},
+}
 \newcommand{\qcml}{\texttt{qcml}}
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+% REVTeX joins all notes of one author into a single footnote, so a note shared by
+% two authors would print twice. Give each note its own mark; identical notes merge.
+\makeatletter
+\def\doauthor#1#2#3{%
+  \ignorespaces#1\unskip\@listcomma
+  \begingroup
+   #3%
+  \@if@empty{#2}{\endgroup{}{}}{\endgroup{\comma@space}{}\split@author@notes{#2}}%
+  \space \@listand
+}%
+\def\split@author@notes#1{%
+ \begingroup
+  \def\@join##1##2##3{##2\@if@empty{##2}{}{\comma@space}\frontmatter@footnote{##3}}%
+  #1%
+ \endgroup
+}%
+\makeatother
+
 \input{generated/numbers}
 
-\title{\qcml: a Python library for quantum computational methods\\
-  and fair comparison with classical machine learning}
-\author{Albert Nieto Morales\\
-  \small ORCID: \href{https://orcid.org/0009-0007-5060-6157}{0009-0007-5060-6157}\\
-  \small Universidad Internacional de La Rioja (UNIR), Spain}
-\date{\textcolor{red}{DRAFT of the paper for version 1.0. Measured on commit
-  \texttt{\Commit}.}}
-
 \begin{document}
-\maketitle
+
+\title{\qcml: a Python library for quantum computational methods and fair comparison with
+  classical machine learning}
+\author{Albert Nieto Morales}
+\thanks{ORCID: \href{https://orcid.org/0009-0007-5060-6157}{0009-0007-5060-6157}}
+\affiliation{Universidad Internacional de La Rioja (UNIR), Spain}
+\date{December 31, 2026}
 
 \begin{abstract}
-We present \qcml, the Quantum Computational Methods Library, an open-source Python
-package for research on quantum algorithms and quantum machine learning. It has three
-aims. First, quantum and classical models are used through the same scikit-learn
-interface, and a benchmark engine tunes them with the same rules and compares them with
-statistical tests. Second, a circuit is described once and runs on PennyLane, Qiskit,
-Cirq, QuTiP or Qulacs, and can be read and written as OpenQASM~3. Third, the numbers are
-checked: we compare kernels, algorithms and simulators with \AgreementChecks{} independent
-references (exact solutions, published formulas and other libraries), and every compared
-kernel value agrees within \KernelWorst{}. We describe the design, measure
-the time needed to compute quantum kernel matrices against three other packages, and use
-the library in three studies: four quantum kernels against five classical models on
-\StudyDatasets{} datasets, trained quantum circuits on \NetDatasets{} datasets, and quantum
-kernels with a limited number of measurements and noise. No quantum kernel is
-significantly better than a tuned Gaussian (RBF) kernel on any of the \RankDatasets{} datasets that
-were not built for a quantum kernel, and no trained circuit on any of \NetNeutral. On two
-datasets that were built for a quantum kernel, the matching kernel wins, so the setup can find
-an advantage when there is one. We make no claim of quantum
-advantage: the purpose of the library is to make such claims easy to test. \qcml{} is
-available on PyPI under the Apache~2.0 licence.
+Claims that a quantum computer helps to learn from data depend on how the comparison is made.
+We present \qcml{} (Quantum Computational Methods Library), an open-source Python package that
+puts quantum and classical models behind one interface, tunes them with the same rules and
+compares them with statistical tests. A circuit is written once and runs on a built-in compiled
+simulator or on five other frameworks. \AgreementChecks{} checks against exact solutions,
+formulas and other libraries pass, and every compared kernel value agrees within
+\KernelWorst{}. We use the library to compare four quantum kernels with five classical models
+(\StudyDatasets{} datasets, \StudySeeds{} seeds) and to test five trained quantum circuits. On the
+\RankDatasets{} datasets that were not built for a quantum kernel, no quantum kernel and no
+trained circuit is significantly better than a tuned Gaussian kernel, but most single
+comparisons are too uncertain to call the models equal. On two datasets that were built for a
+quantum kernel, the matching kernel wins, so the setup can find an advantage. In a test
+written down before its runs, entangling gates improved one trained circuit by a small amount.
+All results are simulated, with at most \ScaleLargest{} qubits.
 \end{abstract}
+
+\keywords{quantum machine learning, quantum kernels, benchmarking, quantum software}
+
+\maketitle
 
 \section{Introduction}
 
@@ -79,7 +99,8 @@ qubit order still gives plausible numbers.
   scikit-learn interface~\cite{sklearn}. A benchmark engine applies the same tuning rules
   and tests to all of them.
 \item \textbf{Circuits that do not depend on one framework.} The same circuit object runs
-  on five frameworks and is converted from and to OpenQASM~3~\cite{openqasm3}.
+  on \qcml's own simulator and on five frameworks, and is converted from and to
+  OpenQASM~3~\cite{openqasm3}.
 \item \textbf{Checked numbers.} Results are compared with references that do not use
   \qcml.
 \end{enumerate}
@@ -94,7 +115,16 @@ Table~\ref{tab:compare} compares \qcml{} with the packages closest to it. We che
 entry in the source code of the stated version, except the row on quantum hardware, which
 follows the paper or documentation of each project.
 
-\begin{table}[!tb]
+\begin{table*}[t]
+\caption{Features of \qcml{} and related packages, checked in December 2026.
+$^{a}$Own: a simulator that is part of \qcml, P: PennyLane, Q: Qiskit, C: Cirq, T: QuTiP,
+U: Qulacs, B: Qibo. PennyLane reaches other frameworks through plugins, and has simulators of
+its own.
+$^{b}$PyTorch, Keras or TensorFlow.
+$^{c}$For example phase estimation or singular value transformation.
+$^{d}$IBM and Amazon Braket; tested with their simulators and with imitations of real
+chips, not yet on a real quantum computer.}
+\label{tab:compare}
 \centering
 \footnotesize
 \setlength{\tabcolsep}{2.2pt}
@@ -103,28 +133,19 @@ follows the paper or documentation of each project.
  & \qcml & sQUlearn & Qiskit & qml- & Penny- & TF & Qiboml \\
  &       &          & ML     & benchmarks & Lane & Quantum & \\
 \midrule
-Version checked & \VersionQcml$^{a}$ & \VersionSqulearn & \VersionQiskitML
+Version checked & \VersionQcml{} & \VersionSqulearn & \VersionQiskitML
   & \texttt{95e5a07} & \VersionPennyLane & 0.7.6 & 0.1.1 \\
-Circuits run on$^{b}$ & P, Q, C, T, U & P, Q, U & Q & P & P & C & B \\
+Circuits run on$^{a}$ & own, P, Q, C, T, U & P, Q, U & Q & P & P & C & B \\
 scikit-learn estimators & yes & yes & yes & yes & -- & -- & -- \\
 Quantum kernels & yes & yes & yes & yes & yes & -- & -- \\
-Layers for deep learning$^{c}$ & yes & -- & yes & -- & yes & yes & yes \\
+Layers for deep learning$^{b}$ & yes & -- & yes & -- & yes & yes & yes \\
 Tuned runs over many models and data & yes & -- & -- & scripts & -- & -- & -- \\
 Statistical tests between models & yes & -- & -- & -- & -- & -- & -- \\
-Algorithms outside learning$^{d}$ & yes & -- & -- & -- & yes & -- & -- \\
-Runs on quantum hardware & yes$^{e}$ & yes & yes & -- & yes & yes & yes \\
+Algorithms outside learning$^{c}$ & yes & -- & -- & -- & yes & -- & -- \\
+Runs on quantum hardware & yes$^{d}$ & yes & yes & -- & yes & yes & yes \\
 \bottomrule
 \end{tabular}
-\caption{Features of \qcml{} and related packages, checked in December 2026.
-$^{a}$Development version after this release.
-$^{b}$P: PennyLane, Q: Qiskit, C: Cirq, T: QuTiP, U: Qulacs, B: Qibo. PennyLane reaches other
-frameworks through plugins.
-$^{c}$PyTorch, Keras or TensorFlow.
-$^{d}$For example phase estimation or singular value transformation.
-$^{e}$IBM and Amazon Braket; tested with their simulators and with imitations of real
-chips, not yet on a real quantum computer.}
-\label{tab:compare}
-\end{table}
+\end{table*}
 
 \textbf{sQUlearn}~\cite{squlearn} is the closest package for learning. It offers quantum
 kernels and quantum neural networks with a scikit-learn interface, and runs on simulators
@@ -144,22 +165,23 @@ the statistical tests. Two recent works treat neighbouring questions. FermiML~\c
 replaces a quantum model by a similar one that is easy to simulate, to see whether the
 quantum part matters; our kernels and circuits without entanglement play the same role here.
 Qkabrine~\cite{qkabrine} searches automatically over circuits, encodings and settings, and
-its authors leave a systematic comparison with classical models to future work.
+its author leaves a systematic comparison with classical models to future work.
 
 Running one model on several frameworks is also the aim of Kumaresan et
-al.~\cite{agnostic}, who export trained quantum neural networks between Qiskit, Cirq,
-PennyLane and Braket and ran them on hardware of several makers. In \qcml{} the same circuit
+al.~\cite{agnostic}, who translate trained quantum neural networks to Qiskit, Cirq,
+PennyLane and Braket and also estimate gradients on quantum hardware. In \qcml{} the same circuit
 object also serves the algorithms outside machine learning.
 
-Among general packages, \textbf{PennyLane} and \textbf{Qiskit} are the frameworks on
-which \qcml{} is built. \textbf{OpenQARP}~\cite{openqarp} is close in scope for algorithms,
+Among general packages, \textbf{PennyLane} and \textbf{Qiskit} are the most widely used. Both
+can run the circuits of \qcml, but neither is needed: they are optional installs.
+\textbf{OpenQARP}~\cite{openqarp} is close in scope for algorithms,
 circuit cutting and resource counting. It has a compiled simulator and also checks
 numerical features against independent references. By its own description it has no
 machine-learning interface, which is the main use of \qcml.
 
 \section{Design}
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
 \begin{tikzpicture}[font=\small,
   box/.style={draw=black!50,rounded corners=2pt,align=center,minimum height=9mm,
@@ -173,7 +195,8 @@ machine-learning interface, which is the main use of \qcml.
 \node[box,text width=4.05cm,below=4mm of models.south west,anchor=north west,fill=orange!9]
   (arrays) {\textbf{Array libraries}\\NumPy, JAX, PyTorch};
 \node[box,text width=8.72cm,right=4mm of arrays,fill=orange!9] (circuit)
-  {\textbf{Circuit}, OpenQASM 3\\PennyLane, Qiskit, Cirq, QuTiP, Qulacs, hardware};
+  {\textbf{Circuit}, OpenQASM 3\\own simulator, PennyLane, Qiskit, Cirq, QuTiP, Qulacs,
+  hardware};
 \coordinate (middle) at ([xshift=-2.2cm]models.south east);
 \draw[->] (models.south -| arrays) -- (arrays);
 \draw[->] (middle) -- (middle |- circuit.north);
@@ -181,33 +204,45 @@ machine-learning interface, which is the main use of \qcml.
 \draw[->] (bench.south -| models) -- (models);
 \end{tikzpicture}
 \caption{Main parts of \qcml. An arrow means ``uses''. The algorithms use only the circuit
-object, so each runs on every framework. Quantum kernels and quantum models have a fast
-built-in simulation in JAX and PennyLane and can also be sent to any other framework.}
+object, so each runs on every backend. Everything runs on \qcml's own simulator unless the
+user names another one.}
 \label{fig:design}
-\end{figure}
+\end{figure*}
 
 Figure~\ref{fig:design} shows the main parts.
 
 \paragraph{Circuits and backends.} A \texttt{Circuit} is a list of gates on numbered
 qubits, without any framework object inside. A \emph{backend} turns it into a state
-vector, probabilities, expectation values or samples. There are five backends: PennyLane,
-Qiskit~\cite{qiskit}, Cirq~\cite{cirq}, QuTiP~\cite{qutip} and Qulacs~\cite{qulacs}. All use
-the same qubit order, although their own orders differ. A new backend needs one method, and
-a test function checks it. The PennyLane backend also works inside JAX, which gives compiled
-code and gradients. Circuits can contain free parameters, measurement during the circuit,
+vector, probabilities, expectation values or samples. The default backend is a state-vector
+simulator that is part of \qcml{} and written in Rust, a compiled language. It needs no other
+quantum library, runs one circuit for a whole table of parameter values in one call, and finds
+the gradient for all parameters in one pass backwards through the
+circuit~\cite{adjoint}. Five more backends use PennyLane, Qiskit~\cite{qiskit},
+Cirq~\cite{cirq}, QuTiP~\cite{qutip} and Qulacs~\cite{qulacs}. All use the same qubit order,
+although their own orders differ. A new backend needs one method, and a test function checks
+it. The PennyLane backend also works inside JAX. Circuits can contain free parameters, measurement during the circuit,
 and noise. A further backend sends circuits to a real quantum computer from IBM or through
 Amazon Braket. It returns counts only, stops at a limit on the number of measurements that
 the user sets, and writes down each job, so that a program that stops does not pay twice.
 
+\par\smallskip\noindent\begin{minipage}{\columnwidth}
 \begin{lstlisting}
 from qcml.backends import get_backend
-from qcml.circuits import Circuit, Parameter, to_openqasm3
+from qcml.circuits import (
+    Circuit, Parameter, to_openqasm3)
 
-circuit = Circuit(2, [("h", (0,)), ("cx", (0, 1)), ("rz", (1,), Parameter(0))])
-for name in ("pennylane", "qiskit", "cirq", "qutip", "qulacs"):
-    print(get_backend(name).expectation(circuit, [("XX", 1.0)], [0.3]))
+circuit = Circuit(2, [
+    ("h", (0,)), ("cx", (0, 1)),
+    ("rz", (1,), Parameter(0)),
+])
+for name in ("qcml", "pennylane", "qiskit",
+             "cirq", "qutip", "qulacs"):
+    backend = get_backend(name)
+    print(backend.expectation(
+        circuit, [("XX", 1.0)], [0.3]))
 print(to_openqasm3(circuit.bind([0.3])))
 \end{lstlisting}
+\end{minipage}\par\smallskip
 Every backend prints $\cos 0.3 = 0.955336\dots$ as expected.
 
 \paragraph{Kernels.} A kernel is a function of two vectors. The 18 classical kernels have
@@ -250,14 +285,19 @@ one-sided tests show whether the true difference is inside it.
 The same benchmark can be run on several backends, with a limited number of measurements, or
 with a noise model, to see how much each changes the scores.
 
+\par\smallskip\noindent\begin{minipage}{\columnwidth}
 \begin{lstlisting}
 from qcml.bench import compare, run_benchmark
 from qcml.kernels import zz_feature_map_kernel
 
 results = run_benchmark(
     {
-        "quantum": ("SVCCustom", {"kernel": [zz_feature_map_kernel], "C": [1, 10, 100]}),
-        "classical": ("SVC", {"C": [1, 10, 100], "gamma": [0.1, 1, 10]}),
+        "quantum": ("SVCCustom", {
+            "kernel": [zz_feature_map_kernel],
+            "C": [1, 10, 100]}),
+        "classical": ("SVC", {
+            "C": [1, 10, 100],
+            "gamma": [0.1, 1, 10]}),
     },
     ["moons", "circles"],
     seeds=range(6),
@@ -267,16 +307,19 @@ results = run_benchmark(
 )
 print(compare(results, "quantum", "classical"))
 \end{lstlisting}
+\end{minipage}\par\smallskip
 
 \section{What is included}
 
 Table~\ref{tab:content} lists the main methods with the work they follow. The documentation
 gives the formula of each method and says where it differs from its source.
 
-\begin{table}[!tb]
+\begin{table*}[t]
+\caption{Main contents of \qcml. Unless a reference is given, the method is standard.}
+\label{tab:content}
 \centering
 \small
-\begin{tabular}{>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{11.3cm}}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{13.4cm}}
 \toprule
 Area & Methods \\
 \midrule
@@ -320,9 +363,7 @@ Circuit analysis & expressibility and entangling capability~\cite{sim}, gradient
   variance, Fourier spectrum~\cite{fourier} \\
 \bottomrule
 \end{tabular}
-\caption{Main contents of \qcml. Unless a reference is given, the method is standard.}
-\label{tab:content}
-\end{table}
+\end{table*}
 
 \section{Are the numbers right?}
 \label{sec:correct}
@@ -336,32 +377,23 @@ come from a numerical solver). Rows that contain an optimizer, an iterative solv
 finite difference have a wider limit, at most $10^{-4}$. All \AgreementChecks{} checks pass. The Trotter formula is itself an approximation, whose
 error becomes smaller with more steps.
 
-\begin{table}[!tb]
-\centering
-\footnotesize
-\input{generated/agreement}
+\begin{table*}[t]
 \caption{Largest absolute difference between \qcml{} and an independent reference. The
 classical kernels are computed on 40 by 40 pairs of points for each of the three array
 libraries.}
 \label{tab:agreement}
-\end{table}
+\centering
+\footnotesize
+\input{generated/agreement}
+\end{table*}
 
-\paragraph{Agreement between backends.} Table~\ref{tab:backends} compares the state
-vectors of the same circuit on PennyLane and on the four other frameworks. The random circuits contain 17 gate
+\paragraph{Agreement between backends.} Table~\ref{tab:backends} of the Supplemental Material (SM) compares the state
+vectors of the same circuit on PennyLane and on the five other backends. The random circuits contain 17 gate
 types and random two-qubit matrices. The named circuits run after a random circuit, so that
 an error in any amplitude is visible and not only an error for the start state. In one row
 the circuit goes through OpenQASM~3 text before it reaches the other backend. The largest
 difference is \BackendWorst{}. The script also checks that a rotation by $10^{-6}$ is
 detected as an error.
-
-\begin{table}[!tb]
-\centering
-\small
-\input{generated/backends}
-\caption{Largest difference between the amplitudes from PennyLane and from each other
-framework for the same circuit.}
-\label{tab:backends}
-\end{table}
 
 \paragraph{Tests.} Separately from these comparisons, the library has a test suite, which runs on Python
 3.11 to 3.13 for every change. The code examples in the documentation of the main modules
@@ -371,56 +403,69 @@ are run as tests too.
 \label{sec:timing}
 
 Users of quantum kernels spend most of their time on the kernel matrix. We measure this
-step for the ZZ feature map (two layers, all pairs of qubits), which all packages can
-compute exactly from state vectors. The compared programs are \qcml, sQUlearn
-\VersionSqulearn{} with its three frameworks, Qiskit Machine Learning \VersionQiskitML{} with
-its state-vector kernel, and a short PennyLane \VersionPennyLane{} program written by hand
-that simulates all points in one batch.
+step for two feature maps with two layers and all pairs of qubits: the ZZ
+map~\cite{havlicek} and the IQP map in the form that PennyLane gives it. All packages can
+compute them exactly from state vectors. The compared programs are \qcml{} with its own
+simulator, sQUlearn \VersionSqulearn{} with its three frameworks, Qiskit Machine Learning
+\VersionQiskitML{} with its state-vector kernel, and three short programs written by hand:
+PennyLane \VersionPennyLane{} with its standard simulator, which takes all points in one
+batch, PennyLane with its compiled simulator Lightning, and Qulacs \VersionQulacs, both without
+a kernel library around them.
 
-Everything runs on one core of an \TimingProcessor{} processor, with \TimingPoints{} data
-points. We report the first call, which can include compiling, and the median of
-\TimingRepeats{} later calls with new data each time. A time is accepted only if the matrix
-equals the one from \qcml; the largest difference was \TimingWorst.
+The processor is an \TimingProcessor, and there are \TimingPoints{} data points. We measure on
+one core, and again on \TimingCores{} cores; the process is tied to these cores and every
+library may use all of them. We report the first call and the median of \TimingRepeats{} later
+calls with new data each time. A time is accepted only if the matrix equals the one from
+\qcml; the largest difference was \TimingWorst.
 
-\begin{table}[!tb]
+\begin{table*}[t]
+\caption{Time for one kernel matrix of \TimingPoints{} data points with the ZZ map on one CPU
+core.}
+\label{tab:timing}
 \centering
 \small
+\setlength{\tabcolsep}{8pt}
 \input{generated/timing}
-\caption{Time for one kernel matrix of \TimingPoints{} data points on one CPU core. A case
-that takes more than \TimingLimit{} seconds is not repeated.}
-\label{tab:timing}
-\end{table}
+\end{table*}
 
-\begin{figure}[!tb]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\linewidth]{generated/fig_timing}
+\includegraphics[width=\textwidth]{generated/fig_timing}
 \caption{The times of Table~\ref{tab:timing}. The vertical lines on the left go from the
 fastest to the slowest call.}
 \label{fig:timing}
-\end{figure}
+\end{figure*}
 
-Table~\ref{tab:timing} and Figure~\ref{fig:timing} show the result. For later calls \qcml{}
-is the fastest at every size: the other programs take \SmallRatioMin{} to \SmallRatioMax{}
-times as long at \SmallQubits{} qubits and \LargeRatioMin{} to \LargeRatioMax{} times as long
-at \LargeQubits{} qubits. There are three reasons. \qcml{} simulates all points in one
-compiled batch, while the state-vector kernel of Qiskit Machine Learning, which sQUlearn also
-uses with Qiskit, simulates them one after the other. The gates of this feature map between
-two layers of Hadamard gates only change phases, and \qcml{} computes all these phases
-together; this holds for maps made of $Z$ and $ZZ$ terms and not for a general circuit. And
-if both sets of points are the same, each point is simulated once.
+Table~\ref{tab:timing} and Figure~\ref{fig:timing} show the result for the ZZ map on one core;
+the other cases are in SM Sec.~\ref{app:timing}. \qcml{} is the fastest in every case we measured.
+On one core the other programs take \SmallRatioMin{} to \SmallRatioMax{} times as long at
+\SmallQubits{} qubits and \LargeRatioMin{} to \LargeRatioMax{} times at \LargeQubits{} qubits,
+where the next one, \LargeNext, takes \LargeNextSeconds{} and \qcml{} \LargeSeconds. On
+\TimingCores{} cores \qcml{} takes \CoresSeconds{} for the ZZ map at \LargeQubits{} qubits, and the
+next program \CoresRatioMin{} times as long.
 
-Compiling has a cost. The first call of \qcml{} for a new size took \FirstCallSmall{} at
-\SmallQubits{} qubits and \FirstCallLarge{} at \LargeQubits{} qubits. For a single small
-matrix most other programs are therefore faster. These numbers hold for one feature map and
-one machine without a graphics processor, and a kernel from a circuit that is not of this
-form gains less.
+At few qubits the simulation itself is short, so we expect the differences there to come
+mostly from the work around it, which we did not measure separately. \qcml{} describes the circuit once, with a table of angles that has one row
+for each point, and passes both to the compiled code in one call. A program that builds a circuit
+or calls the simulator for each point pays for this every time. If both sets of points are the
+same, \qcml{} also simulates each point only once. At many qubits these costs disappear next to
+the simulation. There \qcml{} gains from the form of the circuits: the phase gates of a layer
+commute, so it applies all of them in one pass over the state, and it computes only half of the
+symmetric kernel matrix. Circuits without such layers gain less. The time of every program still
+grows with the size of the state, which doubles with each qubit. \qcml{} compiles nothing when it
+runs, so the first call has almost no extra cost (\FirstCallSmall{} at \SmallQubits{} qubits
+and \FirstCallLarge{} at \LargeQubits).
 
-\section{Three studies}
+These numbers hold for two feature maps of the same kind and one machine without a graphics
+processor. A program written by hand could be tuned further.
+
+\section{Four studies}
 \label{sec:study}
 
-The studies show what the benchmark engine does, and they ask three questions. Do quantum
-kernels do better than classical models on ordinary data? Do trained quantum circuits? And
-what remains when the kernel values are measured with errors? They are limited to a few
+The studies show what the benchmark engine does, and they ask four questions. Do quantum
+kernels do better than classical models on ordinary data? Does this change with more qubits?
+Do trained quantum circuits do better? And what remains when the kernel values are measured with
+errors? They are limited to a few
 qubits and cannot settle the question of quantum advantage.
 
 \subsection{Quantum kernels against classical models}
@@ -465,27 +510,35 @@ the rescaling. A hidden preprocessing step was enough to hide the only case wher
 quantum kernel must win. In this study every kernel is therefore used directly, and the
 classifiers now have an option (\texttt{rescale=False}) that turns the rescaling off.
 
-\begin{figure}[!tb]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\linewidth]{generated/fig_study}
+\includegraphics[width=\textwidth]{generated/fig_study}
 \caption{Mean difference in test accuracy between each quantum kernel and the RBF kernel,
 in the same support vector machine. The grey band is the margin of \StudyMargin{} points.
 Upper block: generated data; middle: KEEL; lower: built to favour a quantum kernel.
-Table~\ref{tab:study} gives the numbers.}
+SM Table~\ref{tab:study} gives the numbers.}
 \label{fig:study}
-\end{figure}
+\end{figure*}
 
 \paragraph{Result.} Of the \StudyRuns{} runs, \StudyFailed{} failed: for one seed the generator of
 the hyperplanes data could not find enough points in one class. This removes the same seed for
 all models.
 
-Figure~\ref{fig:study} and Table~\ref{tab:study} show the scores. On the \RankDatasets{}
+Figure~\ref{fig:study} and SM Table~\ref{tab:study} show the scores. On the \RankDatasets{}
 datasets that were not built for a quantum kernel, no quantum kernel is significantly better
 than the RBF kernel on any dataset. Of these \QuantumTests{} comparisons \QuantumWorse{} are
 significantly worse, \QuantumEqual{} are equal within the margin, and \QuantumOpen{} are not
 decided. All the significant losses are on generated data with two features. On the KEEL data
 the corrected test is strict, and \KeelOpen{} of \KeelTests{} comparisons stay undecided; this
 is not evidence that the models are equal.
+
+Two checks were added after we saw the results. First, the correction for many tests does not
+hide a win: also without it, no quantum kernel is significantly better on any of these datasets,
+and the largest mean gain is \LargestGain{} points. Second, the mean difference to the RBF kernel
+over the \RankDatasets{} datasets, with a 95\% interval, is \GapZZ{} $\pm$ \GapZZHalf{} points for
+the ZZ kernel, \GapIQP{} $\pm$ \GapIQPHalf{} for the IQP kernel, \GapProjected{} $\pm$
+\GapProjectedHalf{} for the projected kernel and \GapSeparable{} $\pm$ \GapSeparableHalf{} for the
+separable kernel.
 
 The mean ranks differ (Friedman test, $p=$~\RankFriedman). Two mean ranks differ
 significantly when they are more than \RankCD{} apart. The Mat\'ern kernel has the best rank
@@ -502,55 +555,105 @@ The projected kernel reaches \EngineeredProj{} on the engineered data and the RB
 \EngineeredRBF. Both differences are significant. In each case only the matching kernel wins:
 the other quantum kernels are not better than the RBF kernel.
 
+\subsection{More qubits}
+\label{sec:scaling}
+
+We repeated the comparison at 4, 8 and \ScaleLargest{} qubits on the same \ScaleDatasets{}
+datasets at every size: the four generated families whose number of features can be chosen, and
+the nine KEEL datasets with at least \ScaleLargest{} features, reduced to the number of qubits by
+principal components. There are \ScaleSeeds{} seeds, at most \ScaleSamples{} samples and
+\ScaleBudget{} settings per model.
+
+\begin{table}[t]
+\caption{Mean test accuracy over \ScaleDatasets{} datasets for each number of qubits, with the
+mean rank in brackets (1 is best). Two ranks in one column differ significantly when they are
+more than \ScaleCD{} apart.}
+\label{tab:scaling}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\input{generated/scaling}
+\end{table}
+
+Table~\ref{tab:scaling} shows the scores. The RBF kernel has the best mean rank at every size.
+The projected kernel is significantly worse than it at all three sizes, and the ZZ kernel at 8
+and \ScaleLargest{} qubits. The IQP and the separable kernel stay close to it. From 4 to
+\ScaleLargest{} qubits the mean difference to the RBF kernel goes from \ScaleSmallZZ{} to
+\ScaleLargeZZ{} points for the ZZ kernel and from \ScaleSmallProjected{} to
+\ScaleLargeProjected{} for the projected kernel, but from \ScaleSmallIQP{} to \ScaleLargeIQP{}
+for the IQP kernel and from \ScaleSmallSeparable{} to \ScaleLargeSeparable{} for the separable
+kernel. More qubits therefore did not help any quantum kernel to overtake the RBF kernel here, and
+two of them fell further behind. We did not test the cause. Kernel values that become almost
+equal~\cite{thanasilp} are one candidate; another is that all sizes choose from the same
+input widths, and a larger circuit may need a narrower one.
+
+On single datasets no quantum kernel differs significantly from the RBF kernel at any size. This
+says little: with \ScaleSeeds{} seeds and the correction for many tests, the Wilcoxon test used
+for the generated data cannot reach significance. The scores of one model at different sizes
+should not be compared directly either, because the data change with the number of features.
+
 \subsection{Trained quantum circuits}
 \label{sec:networks}
 
 A quantum kernel is fixed, but a quantum circuit can also be trained like a neural network.
-We test the data re-uploading classifier~\cite{reuploading}, which enters the data several
-times between trained gates, in the implementation adapted from Bowles et al.~\cite{bowles}.
-A second version has no entangling gates. They are compared with the RBF kernel, the
-separable quantum kernel, logistic regression and a classical neural network.
+We test four kinds of trained circuit, in the implementations adapted from Bowles et
+al.~\cite{bowles}. The data re-uploading classifier~\cite{reuploading} enters the data
+several times between trained gates. The IQP circuit enters the data once with the IQP
+map~\cite{havlicek} and then applies trained gates. The circuit-centric
+classifier~\cite{circuitcentric} writes the data into the amplitudes of the state. The
+separable circuit has no gates between qubits. We also test the re-uploading circuit without
+its entangling gates. They are compared with the RBF kernel, the separable quantum kernel,
+logistic regression and a classical neural network.
 
 Training one circuit takes much longer than computing a kernel, so this study is smaller:
-the \NetDatasets{} datasets with at most 6 features, \NetSamples{} samples, \NetSeeds{} seeds
-and \NetBudget{} settings per model. The tests are the same as before. With
-\NetSeeds{} seeds a Wilcoxon test cannot give a $p$-value below 0.06, so on generated data
-the tests of single datasets cannot decide, and there we rely on the mean ranks.
+the same \NetDatasets{} datasets, but \NetSamples{} samples and only \NetBudget{} settings per
+model, with \NetSeeds{} seeds. The tests are the same as before.
 
-\begin{table}[!tb]
+\begin{table*}[t]
+\caption{Trained circuits: mean test accuracy over \NetSeeds{} seeds, marked as in
+SM Table~\ref{tab:study}. Re-up.: data re-uploading; (sep.): without entangling gates; IQP
+circ., Centric, Sep. circ.: the other trained circuits; Sep.: separable quantum kernel; MLP:
+classical neural network.}
+\label{tab:networks}
 \centering
 \footnotesize
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{3pt}
 \input{generated/networks}
-\caption{Trained circuits: mean test accuracy over \NetSeeds{} seeds, marked as in
-Table~\ref{tab:study}. Re-up.: data re-uploading; (sep.): without entangling gates; Sep.:
-separable quantum kernel; MLP: classical neural network.}
-\label{tab:networks}
-\end{table}
+\end{table*}
 
-Table~\ref{tab:networks} shows the scores of the \NetRuns{} runs; none failed. On the
-\NetNeutral{} datasets that were not built for a quantum kernel, no trained circuit is
-significantly better or worse than the RBF kernel on any dataset. With \NetSeeds{} seeds this
-is expected, and it is not evidence that the models are equal. The mean ranks differ (Friedman test,
-$p=$~\NetFriedman), and here two of them differ significantly when they are more than \NetCD{}
-apart. The classical neural network has the best rank (\NetRankMlp), followed by the RBF kernel
-(\NetRankRBF), the re-uploading circuit (\NetRankReup), the separable kernel
-(\NetRankSeparable), the circuit without entangling gates (\NetRankReupSep) and logistic
-regression (\NetRankLogistic). The re-uploading circuit is not significantly worse than the two
-best models. The circuit without entangling gates is significantly worse than the neural
-network, but not than the RBF kernel.
+\paragraph{Result.} Table~\ref{tab:networks} shows the scores of the \NetRuns{} runs; none
+failed. On the \NetNeutral{} datasets that were not built for a quantum kernel, no trained
+circuit is significantly better than the RBF kernel on any dataset. Of these \NetTrainedTests{}
+comparisons \NetTrainedWorse{} are significantly worse, \NetTrainedEqual{} are equal within the
+margin, and \NetTrainedOpen{} are not decided.
 
-The two circuits can be compared only on part of the data. The model puts three features on
-one qubit, so for the \NetOneQubit{} datasets with two features there is a single qubit,
-nothing can be entangled, and both versions are the same circuit. The other \NetTwoQubits{}
-datasets use two qubits. There the version with entangling gates has the higher mean accuracy
-on \NetEntangledHigher{} of \NetTwoQubits, by \NetGainLow{} to \NetGainHigh{} points. We did not
-plan a test for this comparison, and two qubits are easy to simulate, so it does not show a
-quantum advantage.
+The mean ranks differ (Friedman test, $p=$~\NetFriedman), and two of them differ significantly
+when they are more than \NetCD{} apart. The RBF kernel has the best rank (\NetRankRBF), followed
+by the neural network (\NetRankMlp), the separable kernel (\NetRankSeparable) and the
+re-uploading circuit (\NetRankReup), which is the best trained circuit and not significantly
+behind these three. The re-uploading circuit without entangling gates (\NetRankReupSep), the
+separable circuit (\NetRankSepCircuit), the circuit-centric classifier (\NetRankCentric) and
+the IQP circuit (\NetRankIQPCircuit) are significantly worse than the RBF kernel, and so is
+logistic regression (\NetRankLogistic). With only \NetBudget{} settings per model, a circuit that
+needs careful tuning may score below its best.
 
-The cost differs much more than the accuracy. Tuning and training on one dataset took
-\NetSecondsReup~s (median) for the re-uploading circuit, \NetSecondsMlp~s for the neural
-network and \NetSecondsRBF~s for the RBF kernel, with four runs in parallel on the same
+\paragraph{Does entanglement help?} In a first run on other seeds, the re-uploading circuit
+looked better with its entangling gates than without them. We therefore wrote down one test
+before the runs reported here, with new seeds. It uses the \NetEntDatasets{} datasets that
+were not built for a quantum kernel and have at least four features; with fewer, the model
+has a single qubit and nothing can be entangled. The circuit with entangling gates has the
+higher mean accuracy on \NetEntHigher{} of them, and the mean difference is \NetEntMean{} points
+(two-sided Wilcoxon test over datasets, $p=\NetEntP$). By the rule fixed in advance,
+entanglement helped this circuit, but a difference below \StudyMargin{} points is called small.
+The mean depends on one dataset: on \texttt{\NetGainTopName} the gain is \NetGainTop{} points, and on
+the others \NetGainRest{} points on average (median of all: \NetGainMedian). The generated data
+are new for this test, but for the KEEL datasets only the splits are. The result does not show a
+quantum advantage: the circuits have at most three qubits, and the RBF kernel has the better
+rank.
+
+\paragraph{Cost.} The cost differs much more than the accuracy. Tuning and training on one
+dataset took \NetSecondsReup~s (median) for the re-uploading circuit, \NetSecondsMlp~s for the
+neural network and \NetSecondsRBF~s for the RBF kernel, with four runs in parallel on the same
 processor. The circuits were simulated, so this says nothing about the time on a quantum
 computer.
 
@@ -565,27 +668,30 @@ probability $p/10$, and each measured bit is wrong with probability $p$. Each ke
 a small grid in the exact simulation on other random seeds, so only the device changes. We use \NoiseDatasets{} generated datasets
 with \NoiseSamples{} samples and \NoiseSeeds{} seeds. No error mitigation is applied.
 
-\begin{figure}[!tb]
+\begin{figure*}[t]
 \centering
 \includegraphics{generated/fig_noise}
 \caption{Change in test accuracy when training and testing use measured kernel values, against
 the exact simulation on the same data and split. Mean over \NoiseDatasets{} datasets and
 \NoiseSeeds{} seeds, with a 95\% interval. $p$ is the error probability of a two-qubit gate.}
 \label{fig:noise}
-\end{figure}
+\end{figure*}
 
 Figure~\ref{fig:noise} shows the result. In the exact simulation the three kernels reach
 \NoiseExactIQP{}\%, \NoiseExactSep{}\% and \NoiseExactProj{}\% (IQP, separable, projected).
-With 100 shots and no noise every kernel loses accuracy: \NoiseFewShotsIQP{} points for the
-IQP kernel, \NoiseFewShotsSep{} for the separable and \NoiseFewShotsProj{} for the projected
-one. With 1000 shots the mean losses are at most 2 points, and all intervals contain zero,
-also with $p = 0.001$ and $p = 0.005$. With $p = 0.02$ the IQP kernel loses the most:
-\NoiseHighIQP{} points, against \NoiseHighSep{} for the separable and \NoiseHighProj{} for the
-projected kernel. For the kernels tested here, too few shots cost as much as strong noise.
+With 100 shots and no noise every kernel loses accuracy: the change is \NoiseFewShotsIQP{} points
+for the IQP kernel, \NoiseFewShotsSep{} for the separable and \NoiseFewShotsProj{} for the
+projected one. With 1000 shots the projected kernel is back at its exact score (\NoiseShotsProj),
+but the IQP kernel (\NoiseShotsIQP) and the separable kernel (\NoiseShotsSep) are not.
+Noise with $p = 0.001$ or $p = 0.005$ changes these means by at most one point. With $p = 0.02$
+the changes are \NoiseHighIQP{} points for the IQP, \NoiseHighSep{} for the separable and
+\NoiseHighProj{} for the projected kernel. For all three kernels, 100 shots without noise cost
+more accuracy on average than 1000 shots with the strongest noise.
 
-The intervals treat the \NoiseDatasets{} datasets times \NoiseSeeds{} seeds as independent
-runs, so they are a guide and not a test. The test sets have 15 points, so one point
-changes the accuracy of a run by 6.7 points.
+The settings were chosen in the exact simulation and not tuned again for measured values, so part
+of the loss could perhaps be avoided. The intervals treat the \NoiseRuns{} runs per kernel as
+independent, although seeds of one dataset are related, so they are a guide and not a test. The
+generator failed for one seed of one dataset, which is left out for all kernels.
 
 \section{Limitations}
 
@@ -595,15 +701,37 @@ changes the accuracy of a run by 6.7 points.
 \item State-vector simulation limits general circuits to a few tens of qubits at most.
 \item The checks in Section~\ref{sec:correct} cover small systems, where an exact answer is
   available. They do not prove that every option of every method is right.
-\item The studies use at most 8 qubits and \StudySamples{} samples. A quantum kernel that is
+\item The studies use at most \ScaleLargest{} qubits and \StudySamples{} samples. A quantum kernel that is
   useful only because it is hard to simulate cannot show its value at this size.
 \item Principal component analysis, needed for the datasets with more than 8 features, throws
   away information. All models get the same reduced data, but a classical model would not need
   the reduction.
+\item Earlier trial runs on the same datasets were seen before the final runs. Only the test about
+  entanglement was written down in advance.
 \item The noise model is simple: the same error for every qubit, and no drift in time.
 \end{itemize}
 
-\section{Availability and how to cite}
+\section{Conclusion}
+
+\qcml{} puts quantum and classical models under the same rules, checks its numbers against
+references from outside, and runs one circuit on several frameworks. In the studies here a tuned
+Gaussian kernel was not beaten significantly on any dataset that was not built for a quantum
+kernel, and with more qubits two of the four quantum kernels fell further behind it. This does not show that quantum models cannot help: many comparisons stay undecided, and
+the circuits are small. It shows how such a claim can be tested, and which mistakes to
+avoid. The next step is to repeat a kernel matrix on real quantum computers.
+
+\begin{acknowledgments}
+We thank the developers of PennyLane, Qiskit, Cirq, QuTiP, Qulacs, JAX, scikit-learn and
+qml-benchmarks, and the maintainers of the KEEL repository.
+
+AI coding assistants (Claude Code) were used to write parts of the library, the measurement
+scripts and a draft of this text. \todo{author: confirm that you checked the text, the
+references and the results, and take responsibility for them.}
+
+The author declares no competing interests.
+\end{acknowledgments}
+
+\section*{Data and code availability}
 
 The source code is at \url{https://github.com/albertnieto/qcml}, the documentation at
 \url{https://albertnieto.github.io/qcml/}, and the package is installed with
@@ -618,40 +746,13 @@ documentation.
 
 The folder \texttt{paper/} of the repository contains the scripts for all measurements, the
 result files, and a \texttt{Makefile} that rebuilds every table of this paper. The numbers
-here were measured on commit \texttt{\Commit} with PennyLane \VersionPennyLane, Qiskit
+here were measured on commit \texttt{\Commit}, and the times of Section~\ref{sec:timing} on
+\texttt{\TimingCommit}, which has a faster simulator, with PennyLane \VersionPennyLane, Qiskit
 \VersionQiskit, Cirq \VersionCirq, QuTiP \VersionQutip, Qulacs \VersionQulacs, JAX
 \VersionJax{} and scikit-learn \VersionSklearn.
 
-\section*{Use of AI tools}
-
-AI coding assistants (Claude Code) were used to write parts of the library, the measurement
-scripts and a draft of this text. \todo{author: confirm that you checked the text, the
-references and the results, and take responsibility for them.}
-
-\section*{Acknowledgements}
-
-We thank the developers of PennyLane, Qiskit, Cirq, QuTiP, Qulacs, JAX, scikit-learn and
-qml-benchmarks, and the maintainers of the KEEL repository.
-\todo{funding, if any}
-
-\appendix
-\clearpage
-\section{All scores of the kernel study}
-
-\begin{table}[!h]
-\centering
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\input{generated/study}
-\caption{Mean test accuracy over \StudySeeds{} seeds; $d$ is the number of features ($^{*}$:
-principal components of a larger number). Bold: best in the row. $^{+}$ and $^{-}$:
-significantly better or worse than the RBF kernel; $^{=}$: equal within \StudyMargin{}
-percentage points (each $p<0.05$ after Holm's correction); no mark: not decided. The last
-block is built to favour a quantum kernel and does not count for the mean rank (1 is best).}
-\label{tab:study}
-\end{table}
-
-\bibliographystyle{plainnat}
 \bibliography{references}
+
+\input{supplement}
 
 \end{document}

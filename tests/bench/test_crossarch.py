@@ -93,8 +93,9 @@ def test_measure_makes_the_first_call_warmup_and_repeats():
 
 
 def test_measure_stops_when_the_budget_is_spent_but_not_before_three_calls():
-    calls, workload = _counting(first=0.0, later=0.01)
-    _, seconds = measure(workload, Settings(repeats=200, warmup=0, budget=0.005))
+    calls, workload = _counting(first=0.0, later=0.2)
+    # a busy machine must not make the first call look slow
+    _, seconds = measure(workload, Settings(repeats=200, warmup=0, budget=0.1))
     assert seconds["repeats"] == 3
     assert len(calls) == 1 + 3
 

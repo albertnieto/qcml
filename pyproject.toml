@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "qcml"
-version = "0.4.1"
+version = "1.0.0"
 description = "Quantum Computational Methods Library: circuits on several backends, variational algorithms, quantum machine learning and fair benchmarks."
 readme = "README.md"
 license = "Apache-2.0"
@@ -21,7 +21,7 @@ keywords = [
     "jax",
 ]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Education",
     "Operating System :: MacOS",
@@ -52,10 +52,10 @@ jax = ["jax>=0.10.2,<0.11", "optax>=0.2.9", "flax>=0.12.8"]
 # The PennyLane backend, kernels and models from PennyLane circuits. PennyLane <=0.45
 # calls jax.core.is_concrete, which JAX 0.11 removed.
 pennylane = ["pennylane>=0.45.1", "qcml[jax]"]
-# PyTorch backend for classical kernels and the state-vector simulator.
+# PyTorch backend for the classical kernels.
 torch = ["torch>=2.2"]
-# Hybrid and quantum image networks (qcml.nn).
-nn = ["torch>=2.2", "schedulefree>=1.4"]
+# Hybrid and quantum image networks (qcml.nn); their quantum layers use PennyLane.
+nn = ["torch>=2.2", "schedulefree>=1.4", "qcml[pennylane]"]
 # Plotting helpers in qcml.visualization and qcml.utils.visualization.
 viz = ["matplotlib>=3.8", "seaborn>=0.13", "sympy>=1.12", "ipython>=8.0"]
 # The Qiskit backend (qcml.backends) and kernels from your own Qiskit circuits.
@@ -75,7 +75,7 @@ bloch = ["qiskit>=1.0", "qutip>=5.0"]
 # Image datasets (MNIST, EuroSAT, DeepSat).
 datasets = ["torch>=2.2", "torchvision>=0.17"]
 # Dimensionality reduction helpers (qcml.utils.dimensional).
-analysis = ["umap-learn>=0.5"]
+analysis = ["umap-learn>=0.5", "numba>=0.61"]  # numba: as for braket
 # GPU monitoring helpers (qcml.utils.gpu).
 gpu = ["nvidia-ml-py>=12.535", "numba>=0.59"]
 # Optional log sinks used by qcml.utils.log.
@@ -117,6 +117,10 @@ strip = true
 include = [
     { path = "tests/**/*.py", format = "sdist" },
     { path = "examples/**/*.py", format = "sdist" },
+    # read by the tests
+    { path = "docs/**/*", format = "sdist" },
+    { path = "benchmarks/**/*", format = "sdist" },
+    { path = "tools/**/*.py", format = "sdist" },
     { path = "CHANGELOG.md", format = "sdist" },
     { path = "CITATION.cff", format = "sdist" },
 ]

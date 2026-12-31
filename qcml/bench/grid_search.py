@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import itertools
 import logging
@@ -38,6 +39,16 @@ logger = logging.getLogger(__name__)
 
 def _name(classifier) -> str:
     return getattr(classifier, "__name__", type(classifier).__name__)
+
+
+def _labels(classifiers) -> list[str]:
+    """The name of each classifier, numbered from the second of the same name."""
+    labels, seen = [], {}
+    for classifier in classifiers:
+        name = _name(classifier)
+        seen[name] = seen.get(name, 0) + 1
+        labels.append(name if seen[name] == 1 else f"{name}_{seen[name]}")
+    return labels
 
 
 def _fingerprint(arrays, *settings) -> str:
@@ -312,19 +323,26 @@ class GridSearch:
         self.all_results = []
         self.summary_ = []
 
+        named = list(zip(self.classifiers, _labels(self.classifiers), strict=True))
         if datasets:
-            for cls, dataset in itertools.product(self.classifiers, datasets):
+            for (cls, label), dataset in itertools.product(named, datasets):
                 all_results.append(
                     self._process_dataset(
-                        cls, dataset, X_train, y_train, X_val, y_val, return_best
+                        cls,
+                        dataset,
+                        X_train,
+                        y_train,
+                        X_val,
+                        y_val,
+                        return_best,
+                        label=label,
                     )
                 )
         else:
-            for cls in self.classifiers:
+            for cls, label in named:
+                data = (X_train, y_train, X_val, y_val)
                 all_results.append(
-                    self._process_dataset(
-                        cls, None, X_train, y_train, X_val, y_val, return_best, X, y
-                    )
+                    self._process_dataset(cls, None, *data, return_best, X, y, label)
                 )
 
         return self._select_best_model() if return_best else all_results
@@ -346,8 +364,9 @@ class GridSearch:
         return_best: bool,
         X=None,
         y=None,
+        label: str | None = None,
     ):
-        classifier_name = _name(cls)
+        classifier_name = label or _name(cls)
         if dataset:
             dataset_name = dataset["name"]
             dataset_params = dataset.get("parameters") or {}
@@ -399,6 +418,12 @@ class GridSearch:
                 self.cv,
                 self.split_ratio or "80/20",
                 self.random_state,
+                # two partials have one name; their settings tell them apart
+                *(
+                    [(_name(cls.func), cls.args, cls.keywords)]
+                    if isinstance(cls, functools.partial)
+                    else []
+                ),
             )
             if os.path.exists(result_filepath):
                 if _same_run(result_filepath, fingerprint):

@@ -53,32 +53,32 @@ classical kernel,arc_cosine (torch),formula,1600,5.329070518200751e-15,1e-10
 classical kernel,spectral_mixture (numpy),formula,1600,0.0,1e-10
 classical kernel,spectral_mixture (jax),formula,1600,2.7755575615628914e-17,1e-10
 classical kernel,spectral_mixture (torch),formula,1600,2.710505431213761e-20,1e-10
-quantum kernel,IQP embedding,direct matrices,144,6.38378239159465e-16,1e-10
-quantum kernel,ZZ feature map,direct matrices,144,1.4988010832439613e-15,1e-10
-quantum kernel,Z feature map,closed form,144,3.885780586188048e-16,1e-10
-quantum kernel,"Pauli feature map (Y, YZ, ZX)",Qiskit,144,4.052314039881821e-15,1e-10
+quantum kernel,IQP embedding,direct matrices,144,1.7208456881689926e-15,1e-10
+quantum kernel,ZZ feature map,direct matrices,144,2.1094237467877974e-15,1e-10
+quantum kernel,Z feature map,closed form,144,5.551115123125783e-16,1e-10
+quantum kernel,"Pauli feature map (Y, YZ, ZX)",Qiskit,144,5.495603971894525e-15,1e-10
 quantum kernel,angle embedding,closed form,144,5.551115123125783e-16,1e-10
-quantum kernel,amplitude embedding,closed form,144,6.661338147750939e-16,1e-10
+quantum kernel,amplitude embedding,closed form,144,0.0,1e-10
 quantum kernel,separable,direct matrices,144,1.1102230246251565e-15,1e-10
-quantum kernel,projected (IQP),direct matrices,144,7.771561172376096e-16,1e-10
-algorithm,"VQE, 3-qubit Ising chain",exact diagonalisation,1,1.5799495045598633e-10,1e-05
-algorithm,"ADAPT-VQE, 3-qubit Ising chain",exact diagonalisation,1,7.549516567451064e-15,1e-05
-algorithm,"VQD, all 4 levels",exact diagonalisation,4,5.229150445984487e-14,0.0001
-algorithm,"QAOA on a ring, 1 and 2 layers",$(2p+1)/(2p+2)$,2,4.440892098500626e-15,1e-05
-algorithm,UCCSD energy of H$_2$,exact diagonalisation,1,7.327471962526033e-15,1e-05
+quantum kernel,projected (IQP),direct matrices,144,2.3314683517128287e-15,1e-10
+algorithm,"VQE, 3-qubit Ising chain",exact diagonalisation,1,1.5799317409914693e-10,1e-05
+algorithm,"ADAPT-VQE, 3-qubit Ising chain",exact diagonalisation,1,6.661338147750939e-15,1e-05
+algorithm,"VQD, all 4 levels",exact diagonalisation,4,5.1736392947532295e-14,0.0001
+algorithm,"QAOA on a ring, 1 and 2 layers",$(2p+1)/(2p+2)$,2,7.105427357601002e-15,1e-05
+algorithm,UCCSD energy of H$_2$,exact diagonalisation,1,5.995204332975845e-15,1e-05
 algorithm,"Trotter, order 4, 40 steps",matrix exponential,64,1.6063914765693227e-08,1e-06
 algorithm,"QFT, 4 qubits",Fourier matrix,256,2.222006751886933e-15,1e-10
-algorithm,phase estimation,"Nielsen and Chuang, Eq. 5.26",32,9.992007221626409e-16,1e-10
-algorithm,"Grover search, 0 to 5 steps",$\sin^2((2m+1)\theta)$,6,5.995204332975845e-15,1e-10
+algorithm,phase estimation,"Nielsen and Chuang, Eq. 5.26",32,1.4432899320127035e-15,1e-10
+algorithm,"Grover search, 0 to 5 steps",$\sin^2((2m+1)\theta)$,6,2.55351295663786e-15,1e-10
 algorithm,QSVT of a random matrix,singular values,16,7.423724743338481e-16,1e-07
 algorithm,continuous walk on a ring of 5,matrix exponential,5,2.983724378680108e-16,1e-10
 algorithm,"quantum Krylov, lowest level",exact diagonalisation,1,2.4202861936828413e-13,1e-05
 algorithm,"order finding, 8 pairs",repeated multiplication,8,0.0,1e-10
-algorithm,"HHL, 2 equations, exact eigenvalues",linear solve,2,5.593783906701905e-17,1e-10
+algorithm,"HHL, 2 equations, exact eigenvalues",linear solve,2,8.88178421628911e-16,1e-10
 algorithm,quantum metric tensor,finite differences,36,2.0882917617370822e-10,1e-06
-chemistry,"Hartree--Fock energy of H$_2$, LiH, H$_2$O",PySCF,3,2.433505130738922e-08,1e-06
-chemistry,"exact energy of H$_2$ and LiH, tapered",PySCF,2,1.3936078069320956e-08,1e-06
-noise,"density matrix, 6 noisy gates",Qiskit,64,6.938893903907228e-17,1e-10
+chemistry,"Hartree--Fock energy of H$_2$, LiH, H$_2$O",PySCF,3,2.433502288567979e-08,1e-06
+chemistry,"exact energy of H$_2$ and LiH, tapered",PySCF,2,1.3936076292964117e-08,1e-06
+noise,"density matrix, 6 noisy gates",Qiskit,64,1.1102230246251565e-16,1e-10
 noise,"Lindblad equation, relaxation",closed form,4,1.1102230246251565e-16,1e-10
 noise,surface code: every single error corrected,no logical error,26,0.0,1e-10
 simulator,"matrix product state, 10 circuits",Qiskit,10240,2.3316748572669237e-15,1e-09

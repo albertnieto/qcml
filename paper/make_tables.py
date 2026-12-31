@@ -27,6 +27,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import t as student
 
 HERE = Path(__file__).parent
 DATA, OUT = HERE / "data", HERE / "generated"
@@ -172,6 +173,27 @@ def timing(numbers: dict) -> None:
         for end, value in (("Min", ratio.loc[q].min()), ("Max", ratio.loc[q].max())):
             numbers[f"{size}Ratio{end}"] = f"{value:.{0 if value > 10 else 1}f}"
         numbers[f"FirstCall{size}"] = seconds(first.loc[q, "qcml"])
+    # Where another library is faster, the text says so.
+    numbers["TimingMiddleQubits"] = qubits[-2]
+    for name, qubit in (("Middle", qubits[-2]), ("Large", qubits[-1])):
+        numbers[f"{name}Next"] = ratio.loc[qubit].idxmin()
+        numbers[f"{name}Seconds"] = seconds(median.loc[qubit, "qcml"])
+        numbers[f"{name}NextSeconds"] = seconds(
+            ratio.loc[qubit].min() * median.loc[qubit, "qcml"]
+        )
+    fastest = median.idxmin(axis=1)
+    numbers["TimingFastestSizes"] = int((fastest == "qcml").sum())
+    everywhere = every[every["cores"] == most].pivot(
+        index=["map", "qubits"], columns="library", values="median_seconds"
+    )
+    cases = every.pivot(
+        index=["map", "cores", "qubits"], columns="library", values="median_seconds"
+    )
+    if (cases.idxmin(axis=1) != "qcml").any():
+        raise SystemExit("the text says that qcml is the fastest in every case")
+    ratio = everywhere.drop(columns="qcml").div(everywhere["qcml"], axis=0)
+    numbers["CoresRatioMin"] = f"{ratio.loc[('zz', qubits[-1])].min():.1f}"
+    numbers["CoresSeconds"] = seconds(everywhere.loc[("zz", qubits[-1]), "qcml"])
 
 
 SHORT = {
@@ -258,6 +280,7 @@ def study(numbers: dict) -> None:
     counts(numbers, "SeparableStudy", neutral[neutral["model"] == "Separable kernel"])
     entangled = [m for m in QUANTUM if m != "Separable kernel"]
     counts(numbers, "Entangled", neutral[neutral["model"].isin(entangled)])
+    mean_gaps(numbers, neutral[neutral["model"].isin(QUANTUM)])
     real = neutral[neutral["group"] == "KEEL"]
     counts(numbers, "Keel", real[real["model"].isin(QUANTUM)])
     keyed = tests.set_index(["dataset", "model"])
@@ -294,16 +317,37 @@ def study(numbers: dict) -> None:
         numbers[f"Rank{name}"] = f"{rank[model]:.1f}"
 
 
+def mean_gaps(numbers: dict, neutral: pd.DataFrame) -> None:
+    """Mean difference to the RBF kernel over datasets, with a 95% t interval."""
+    if ((neutral["p_value"] < 0.05) & (neutral["mean_diff"] > 0)).any():
+        raise SystemExit("the text says that no kernel is better, even uncorrected")
+    numbers["LargestGain"] = f"{100 * neutral['mean_diff'].max():.1f}"
+    for prefix, model in zip(("ZZ", "IQP", "Projected", "Separable"), QUANTUM):
+        gap = 100 * neutral.loc[neutral["model"] == model, "mean_diff"]
+        half = student.ppf(0.975, len(gap) - 1) * gap.std(ddof=1) / len(gap) ** 0.5
+        numbers[f"Gap{prefix}"] = f"{gap.mean():+.1f}".replace("-", "$-$")
+        numbers[f"Gap{prefix}Half"] = f"{half:.1f}"
+
+
+CIRCUITS = {
+    "Reup": "Data re-uploading",
+    "ReupSep": "Data re-uploading, no entanglement",
+    "IQPCircuit": "IQP circuit",
+    "Centric": "Circuit-centric",
+    "SepCircuit": "Separable circuit",
+}
+
+
 def networks(numbers: dict) -> None:
     means = score_table("networks")
     tests, info = verdicts("networks"), meta("networks_ranks")
     rank = pd.read_csv(DATA / "networks_ranks.csv").set_index("model")["mean_rank"]
     neutral = tests[tests["group"] != MADE]
-    names = {
-        "Reup": "Data re-uploading",
-        "ReupSep": "Data re-uploading, no entanglement",
-        "Mlp": "Neural network",
-    }
+    names = CIRCUITS | {"Mlp": "Neural network"}
+    trained = neutral[neutral["model"].isin(CIRCUITS.values())]
+    counts(numbers, "NetTrained", trained)
+    if numbers["NetTrainedBetter"]:
+        raise SystemExit("the text says that no trained circuit is better")
     for prefix, model in names.items():
         counts(numbers, f"Net{prefix}", neutral[neutral["model"] == model])
         numbers[f"NetRank{prefix}"] = f"{rank[model]:.1f}"
@@ -315,12 +359,17 @@ def networks(numbers: dict) -> None:
         tests.set_index("dataset")["n_features"].loc[lambda d: d > 3].index.unique()
     )
     gain = 100 * (means[names["Reup"]] - means[names["ReupSep"]])
+    judged = neutral.set_index("dataset")["n_features"].loc[lambda d: d > 3].index
+    gains = gain[judged.unique()].sort_values()
     numbers["NetOneQubit"] = len(means) - len(entangled)
     numbers["NetTwoQubits"] = len(entangled)
-    numbers["NetEntangledHigher"] = int((gain[entangled] > 0).sum())
-    numbers["NetGainLow"] = f"{gain[entangled].min():.1f}"
-    numbers["NetGainHigh"] = f"{gain[entangled].max():.1f}"
     test = pd.read_csv(DATA / "networks_entanglement.csv").iloc[0]
+    if len(gains) != test["datasets"]:
+        raise SystemExit("the entanglement test used other datasets")
+    numbers["NetGainTop"] = f"{gains.iloc[-1]:.1f}"
+    numbers["NetGainTopName"] = escape(gains.index[-1])
+    numbers["NetGainRest"] = f"{gains.iloc[:-1].mean():.1f}"
+    numbers["NetGainMedian"] = f"{gains.median():.1f}"
     numbers |= {
         "NetEntDatasets": int(test["datasets"]),
         "NetEntHigher": int(test["higher"]),
@@ -340,7 +389,7 @@ def networks(numbers: dict) -> None:
         "NetRankRBF": f"{rank['SVM (RBF)']:.1f}",
         "NetRankSeparable": f"{rank['Separable kernel']:.1f}",
         "NetRankLogistic": f"{rank['Logistic regression']:.1f}",
-        "NetFriedman": f"{info['friedman_p']:.3f}",
+        "NetFriedman": scientific(info["friedman_p"]),
         "NetCD": f"{info['critical_difference']:.1f}",
         "NetSecondsReup": f"{cost['Data re-uploading']:.0f}",
         "NetSecondsMlp": f"{cost['Neural network']:.0f}",
@@ -391,6 +440,17 @@ def noise(numbers: dict) -> None:
             mean = round(row["mean"], 1) + 0.0  # no "-0.0"
             text = rf"{mean:+.1f} $\pm$ {row['half']:.1f}".replace("-", "$-$", 1)
             numbers[f"Noise{tag}{prefix}"] = text
+    # The text states these three; stop if new results contradict it.
+    numbers["NoiseRuns"] = int(changes["size"].iloc[0])
+    for model in ("IQP kernel", "Separable kernel", "Projected kernel"):
+        rows = keyed.loc[model]
+        shots, few = rows.loc[(0.0, 1000)], rows.loc[(0.0, 100)]
+        if few["mean"] > rows.loc[(0.02, 1000), "mean"]:
+            raise SystemExit(f"{model}: 100 shots no longer cost more than p = 0.02")
+        if abs(rows.loc[(0.005, 1000), "mean"] - shots["mean"]) > 1:
+            raise SystemExit(f"{model}: p = 0.005 now costs more than a point")
+        if (shots["mean"] + shots["half"] < 0) == (model == "Projected kernel"):
+            raise SystemExit(f"{model}: the loss with 1000 shots changed")
 
 
 def scaling(numbers: dict) -> None:
@@ -417,7 +477,31 @@ def scaling(numbers: dict) -> None:
     table("scaling", "l" + "r" * len(sizes), ["Qubits", *map(str, sizes)], rows)
     info = meta(f"scaling_{sizes[0]}_ranks")
     numbers["ScaleDatasets"] = info["n_datasets"]
+    numbers["ScaleLargest"] = sizes[-1]
     numbers["ScaleSeeds"], numbers["ScaleSamples"] = info["seeds"], info["n_samples"]
+    numbers["ScaleCD"] = f"{info['critical_difference']:.1f}"
+    numbers["ScaleBudget"] = info["budget"]
+    worse = {}
+    for d in sizes:
+        tests = pd.read_csv(DATA / f"scaling_{d}_tests.csv")
+        if (tests[tests["model"].isin(QUANTUM)]["p_holm"] < 0.05).any():
+            raise SystemExit("a quantum kernel now differs significantly at one size")
+        if ranks[d].idxmin() != "SVM (RBF)":
+            raise SystemExit(f"the RBF kernel no longer has the best rank at {d}")
+        gaps = ranks[d][QUANTUM] - ranks[d]["SVM (RBF)"]
+        worse[d] = set(gaps.index[gaps > info["critical_difference"]])
+        mean = 100 * tests.groupby("model")["mean_diff"].mean()
+        size = {sizes[0]: "Small", sizes[-1]: "Large"}.get(d)
+        if size:
+            for model in QUANTUM:
+                text = f"{mean[model]:+.1f}".replace("-", "$-$")
+                numbers[f"Scale{size}{model.split()[0]}"] = text
+    projected = {"Projected kernel"}
+    expected = [projected, projected | {"ZZ kernel"}, projected | {"ZZ kernel"}]
+    if [worse[d] for d in sizes] != expected:
+        raise SystemExit(
+            f"the text on the ranks of the scaling study is wrong: {worse}"
+        )
 
 
 def main() -> None:
@@ -439,7 +523,12 @@ def main() -> None:
         ("VersionSklearn", "scikit-learn"),
     ):
         numbers[command] = libraries[name]
-    numbers["Commit"] = meta("timing")["commit"]
+    numbers["TimingCommit"] = meta("timing")["commit"]
+    others = {meta(p.name[: -len(".meta.json")])["commit"] for p in DATA.glob("*.json")}
+    others -= {numbers["TimingCommit"]}
+    if len(others) != 1:
+        raise SystemExit(f"the text names one commit for all studies: {others}")
+    numbers["Commit"] = others.pop()
     (OUT / "numbers.tex").write_text(
         "".join(rf"\newcommand{{\{k}}}{{{v}}}" + "\n" for k, v in numbers.items())
     )

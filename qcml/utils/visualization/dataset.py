@@ -27,15 +27,19 @@ def plot_decision_boundary(X, y, model, ax, palette, saturation_factor=1.5):
     y_min, y_max = X[:, 1].min() - 1, X[:, 1].max() + 1
     xx, yy = np.meshgrid(np.linspace(x_min, x_max, 500), np.linspace(y_min, y_max, 500))
 
-    Z = model.predict(np.c_[xx.ravel(), yy.ravel()])
-    Z = Z.reshape(xx.shape)
+    Z = np.asarray(model.predict(np.c_[xx.ravel(), yy.ravel()]))
+    # the contour levels need the classes as 0, 1, 2, ..., whatever the labels are
+    classes = np.unique(np.concatenate([np.asarray(y), Z]))
+    Z = np.searchsorted(classes, Z).reshape(xx.shape)
 
     # Adjust saturation of the palette
     saturated_palette = adjust_saturation(palette, factor=saturation_factor)
 
     cmap = ListedColormap(saturated_palette)
 
-    ax.contourf(xx, yy, Z, alpha=0.3, levels=np.arange(y.max() + 2) - 0.5, cmap=cmap)
+    ax.contourf(
+        xx, yy, Z, alpha=0.3, levels=np.arange(len(classes) + 1) - 0.5, cmap=cmap
+    )
 
 
 def plot_2d_dataset(

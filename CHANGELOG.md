@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-While the version is below 1.0, minor versions may contain breaking changes.
+Before 1.0, minor versions could contain breaking changes.
 
 ## [Unreleased]
 
@@ -20,6 +20,11 @@ While the version is below 1.0, minor versions may contain breaking changes.
   and whether entangling gates help a trained circuit.
 - `qcml.mqlib.read_mqlib`: a reader for MQLib MaxCut and QUBO files.
 - `qcml.qoblib`: readers for QOBLIB instances, and `load` for the small ones.
+
+## [1.0.0] - 2026-12-31
+
+### Added
+
 - The docstring of `qcml.circuits.amplitude_order` says how two orderings differ from the
   figure of their paper (they are its transpose); the numbers are unchanged.
 - Method modules name the source they implement, with the paper's version or the
@@ -48,6 +53,12 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Changed
 
+- qcml's simulator runs all phase gates of a layer (`rz`, `rzz`, `p`, `cp`, `crz`, `z`, `cz`) in
+  one pass over the state, however many there are, and a layer of `h` gates as a fast
+  Walsh-Hadamard transform. A fidelity kernel matrix of a data set with itself computes only
+  half of its overlaps. Kernel matrices of 50 points with the ZZ and IQP feature maps are 1.6 to
+  2.8 times faster on 4 and 8 qubits, 6 to 9 times on 12 and 10 to 14 times on 14 and 16 (one
+  core). The numbers are the same up to rounding (3e-14).
 - `fidelity_kernel`, `noisy_fidelity_kernel`, `shadow_kernel` and `projected_kernel` also
   take a `qcml.encoding.Encoding`, and then need neither PennyLane nor JAX. A PennyLane
   function works as before.
@@ -130,6 +141,60 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- `complex_matrix_to_string` writes `i`, not `I`, for a negative imaginary part (#85).
+- `qcml.utils.visualization.from_array.cartesian_to_spherical` converts Cartesian to spherical
+  coordinates, not the reverse, and leaves its input unchanged (#84).
+- `GridSearchAnalysis.plot_dataset_evolution` draws the datasets in the order given; it sorted
+  them by name, so `x_labels` named the wrong values (#83).
+- `GridSearchAnalysis.plot_kernel_accuracy_range` draws each point above its kernel's name;
+  from the second group on they were shifted (#82).
+- `QuantumState.from_complex_numbers` refuses a number of amplitudes that is not a power of 2;
+  3 amplitudes were called 1 qubit (#81).
+- `QuantumState.from_string` accepts any number of qubits; it refused 3, 5, 6, 7 and others
+  (#80).
+- `QuantumState.draw_circle_notation` labels each basis state with one bit per qubit; 3 qubits
+  got wrong labels, and from 5 qubits it ran out of memory (#79).
+- `plot_decision_boundary` (and `plot_2d_dataset`) colours every class for any labels; with
+  qcml's -1 and 1 one region stayed white (#93).
+- `merge_csv_files(delete_merged_files=True)` no longer deletes its own output; a second call on
+  the same folder lost every result (#94).
+- The source distribution now holds `docs/`, `benchmarks/` and `tools/`, which its tests
+  read; they failed without them (#75).
+- The install tables no longer say that the `torch` extra has a simulator; it was removed in
+  1.0.0 (#74).
+- `qcml.data.mnist.generate_mnist` raises `ValueError` for an unknown `preprocessing`; it
+  returned `None` (#73).
+- The README, getting started and the guides on custom kernels, differential equations,
+  encodings, kernels, models, quantum machine learning and speed say which extra their code
+  needs (#47).
+- `compute_gram_matrix` (and so `SVCCustom`) gave wrong values for a custom kernel written
+  for single vectors when the number of samples equalled the number of features (#58).
+- `molecule_integrals` says that its shells are Cartesian, so that energies with d functions,
+  such as cc-pVDZ, match PySCF only with `cart=True` (#46).
+- `GridSearch` runs two classifiers with the same name, such as two `functools.partial`: the
+  second one gets `_2` in its name. Before, it was skipped as already done (#55).
+- `HardwareBackend` says that it does not run circuits with `measure`, `reset`, `set`, `if`
+  or `while`; the error told you to use the method you had just called (#54).
+- `qcml.data.mnist` no longer needs keras, which `qcml[datasets]` does not install; it reads
+  MNIST with torchvision, the same images in the same order (#52).
+- `uv pip install "qcml[analysis]"` no longer fails while building an old numba (#53).
+- `qcml.data.get_dataset` refuses a file with a header row or other text in the features;
+  the header was read as a data sample (#56).
+- `run_benchmark` and experiment files refuse an `ordered` or `cost` that is not `True` or
+  `False`; the string `"false"` turned them on (#57).
+- The classical kernels compute integer and boolean inputs in floating point. They did the
+  arithmetic in the input type, so `uint8` data (pixels, counts) wrapped around and gave wrong
+  values; `gaussian_kernel`, `laplacian_kernel` and `anova_kernel` raised `OverflowError` (#45).
+- `qcml-benchmark` refuses `--datasets` together with `--csv-data`; `--datasets` was
+  ignored without a message (#49).
+- `qcml-benchmark --csv-data` refuses two files with the same name; only the last one was
+  run, without a message (#48).
+- `qcml.optim.icans` and `qcml.optim.circuit_fidelity` use the `"qcml"` backend by default,
+  as everything else does; they still asked for PennyLane and failed on a plain install.
+  The same seed gives other samples in `icans` than with PennyLane (#50).
+- `pip install "qcml[nn]"` now installs PennyLane (and JAX), which `qcml.nn` imports; before,
+  `import qcml.nn` failed after the documented install. A missing library now says which extra
+  to install (#51).
 - The scripts `qcml/data/generate_*.py` no longer write files when they are imported, and write to
   `--output` (default `datasets/`) and not to the current folder. The files are the same.
 - Six folders of generated data (about 50 MB) are gone from the root of the repository.
@@ -965,7 +1030,8 @@ suite, CI and contributor documentation.
 
 Last release of the 0.1 series on PyPI.
 
-[Unreleased]: https://github.com/albertnieto/qcml/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/albertnieto/qcml/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/albertnieto/qcml/compare/v0.4.1...v1.0.0
 [0.4.1]: https://github.com/albertnieto/qcml/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/albertnieto/qcml/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/albertnieto/qcml/compare/v0.3.1...v0.3.2
