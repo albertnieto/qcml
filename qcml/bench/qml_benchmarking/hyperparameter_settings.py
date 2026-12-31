@@ -181,10 +181,7 @@ hyper_parameter_settings = {
         "alpha": {"type": "list", "dtype": "float", "val": [0.01, 0.001, 0.0001]},
     },
     "Perceptron": {"eta0": {"type": "list", "dtype": "float", "val": [0.1, 1, 10]}},
-    "KernelPerceptron": {
-        "n_iter": {"type": "list", "dtype": "int", "val": [1]},
-        "max_iter": {"type": "list", "dtype": "int", "val": [1000]},
-    },
+    "KernelPerceptron": {"max_iter": {"type": "list", "dtype": "int", "val": [1]}},
     "SVCCustom": {
         "gamma": {"type": "list", "dtype": "float", "val": [0.001, 0.01, 0.1, 1]},
         "C": {"type": "list", "dtype": "float", "val": [0.1, 1, 10, 100]},
