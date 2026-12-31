@@ -61,3 +61,10 @@ def test_nn_extra_installs_what_qcml_nn_imports():
     project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
     nn = project["optional-dependencies"]["nn"]
     assert "qcml[pennylane]" in nn  # qcml.nn imports PennyLane (#51)
+
+
+@pytest.mark.parametrize("page", ["README.md", "docs/getting-started.md"])
+def test_the_torch_extra_is_not_said_to_have_a_simulator(page):
+    text = (Path(__file__).parents[1] / page).read_text(encoding="utf-8")
+    (row,) = [line for line in text.splitlines() if line.startswith("| `torch` |")]
+    assert "simulator" not in row  # there is none since 1.0.0 (#74)
