@@ -29,6 +29,10 @@ the thresholding of Epperly, Lin and Nakatsukasa (2021, arXiv:2110.07492).
 
 The matrix elements are computed from state vectors. With ``shots``, each
 measured number gets the sampling noise it would have on hardware.
+
+Versions read: arXiv:1603.05681v1 (Eqs. 6 and 7), arXiv:1911.05163v1 (Eqs. 6 and 7,
+Figure 2), arXiv:2302.11320v1 (Eqs. 2 to 5) and arXiv:2110.07492v2 (Algorithm 1.1).
+Differs: matrix elements come from state vectors, with sampling noise added when asked.
 """
 
 from __future__ import annotations

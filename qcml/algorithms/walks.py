@@ -12,7 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Quantum walks: the quantum versions of a random walk on a graph."""
+"""Quantum walks: the quantum versions of a random walk on a graph.
+
+Versions read: arXiv:quant-ph/9706062v2 (Farhi and Gutmann, continuous time),
+quant-ph/0012090v2 (Aharonov et al., coined walks on graphs) and quant-ph/0401053v1
+(Szegedy, Definition 1). Differs: one step here is SWAP times a reflection, so two
+steps make Szegedy's operator.
+"""
 
 from __future__ import annotations
 

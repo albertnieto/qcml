@@ -28,6 +28,10 @@ Energies are in hartree and lengths in bohr. :func:`hydrogen_integrals` covers
 hydrogen atoms in the STO-3G basis; :func:`qcml.algorithms.integrals.
 molecule_integrals` other molecules. Integrals from a chemistry program can be
 passed to :func:`molecular_hamiltonian` too.
+
+Versions read: arXiv:1208.5986v1 (mappings) and arXiv:1701.02691v2 (UCCSD, Eqs. 20-26).
+Differs: the mappings are built from one matrix of bits for the qubit states, and the
+STO-3G hydrogen integrals are computed here.
 """
 
 from __future__ import annotations

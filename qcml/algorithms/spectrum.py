@@ -30,6 +30,9 @@ Example:
     >>> from qcml.algorithms.spectrum import lie_algebra_dimension
     >>> lie_algebra_dimension(["X", "Z"])  # all rotations of one qubit
     3
+
+Versions read: arXiv:2008.08605v2, arXiv:2105.14377v3 and arXiv:2309.09342v3.
+Differs: the algebra is closed numerically, with a tolerance and a largest dimension.
 """
 
 from __future__ import annotations

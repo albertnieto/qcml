@@ -18,6 +18,10 @@ A circuit is always unitary; most matrices are not. A block encoding uses extra
 qubits so that the top-left corner of the circuit's matrix is ``A / alpha``:
 when the extra qubits start as 0 and are measured as 0, the system has been
 multiplied by ``A / alpha``.
+
+Sources: the linear combination of unitaries of Childs and Wiebe, arXiv:1202.5822v1.
+The one-qubit dilation of a matrix and the reflection that prepares the amplitudes are
+standard linear algebra; no paper was read for them.
 """
 
 from __future__ import annotations

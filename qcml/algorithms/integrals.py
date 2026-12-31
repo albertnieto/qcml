@@ -25,6 +25,10 @@ neon. Other basis sets and elements come from the optional package
 small molecules: it is plain Python, not a replacement for a chemistry program.
 
 Lengths are in bohr and energies in hartree.
+
+The scheme of McMurchie and Davidson (1978), STO-3G (1969) and DIIS (1980) are named
+from the literature; those papers were not read. The integrals are tested against
+reference values, not against equation numbers.
 """
 
 from __future__ import annotations

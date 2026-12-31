@@ -39,6 +39,9 @@ Each round does the following. ``N_s`` is the number of electrons of spin ``s``.
 
 The matrix elements follow the Slater-Condon rules, so nothing of size ``4^n`` is
 stored: the cost depends on the number of patterns, not on the number of qubits.
+
+Version read: arXiv:2405.05068v3. Differs: the optimisation of the orbitals that the
+paper describes is not done.
 """
 
 from __future__ import annotations

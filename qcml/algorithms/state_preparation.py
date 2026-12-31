@@ -16,6 +16,12 @@ r"""Circuits that build a chosen state from all zeros.
 
 Every function returns a :class:`~qcml.circuits.Circuit`; qubit 0 is the most
 significant bit of the basis state.
+
+Sources: Baertschi and Eidenbenz, arXiv:1904.07358v1 (Dicke states, the split and shift
+unitaries of Definition 3); Shukla and Vedula, arXiv:2306.11747v2, Algorithm 1 (uniform
+superposition); Moettoenen et al., arXiv:quant-ph/0407010v1, section III (any state).
+Differs: qubit 0 is the most significant bit, so the papers' qubit numbers are
+reversed. The GHZ circuit is the usual one; no paper was read for it.
 """
 
 from __future__ import annotations

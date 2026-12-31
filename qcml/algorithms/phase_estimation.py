@@ -12,7 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Phase estimation: read ``phi`` in ``U |psi> = exp(2 pi i phi) |psi>``."""
+"""Phase estimation: read ``phi`` in ``U |psi> = exp(2 pi i phi) |psi>``.
+
+Versions read: arXiv:quant-ph/9708016v1 (Cleve et al., the circuit), quant-ph/9511007v1
+(Griffiths and Niu, the semiclassical Fourier transform) and quant-ph/0610214v3
+(Dobsicek et al., one qubit used again for each bit). Differs: the probabilities are
+computed by a simulator, so no error bound or repeat count of those papers is used.
+"""
 
 from __future__ import annotations
 

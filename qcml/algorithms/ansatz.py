@@ -12,7 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Circuits with adjustable values, to search through."""
+"""Circuits with adjustable values, to search through.
+
+Source: the alternation of single-qubit rotations and entanglers of Kandala et al.,
+arXiv:1704.05018v2. Differs: the entangler is a chain of CNOT gates and the rotations
+are chosen by the caller; their circuit uses cross-resonance gates of the device.
+"""
 
 from __future__ import annotations
 

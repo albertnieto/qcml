@@ -38,6 +38,11 @@ Example:
     ... )
     >>> bool(abs(solver.predict([0.5])[0] - np.exp(-1.0)) < 1e-3)
     True
+
+Versions read: arXiv:2011.10395v2 (Kyriienko et al., the trained circuit) and
+arXiv:2203.08884v1 (Paine et al., the quantum kernel). Differs: any residual is solved
+by least squares, the start value included, and the circuit solver is fitted with
+L-BFGS.
 """
 
 from __future__ import annotations

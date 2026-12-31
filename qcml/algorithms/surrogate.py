@@ -20,6 +20,8 @@ possible to copy a trained model exactly (Schreiber, Eisert and Meyer,
 arXiv:2206.11740), or to train a classical model on the same frequencies, also
 a random part of them (Landman et al., arXiv:2210.13200). If the classical model
 does as well, the quantum one gives no advantage on that task.
+
+Versions read: arXiv:2206.11740v1 and arXiv:2210.13200v1.
 """
 
 from __future__ import annotations

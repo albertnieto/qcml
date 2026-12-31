@@ -33,6 +33,8 @@ Example:
     (4, 1)
     >>> round(float(small.hamiltonian.ground_energy()), 6)
     -1.137276
+
+Version read: arXiv:1701.08213v1. Differs: only symmetries made of Z are searched for.
 """
 
 from __future__ import annotations

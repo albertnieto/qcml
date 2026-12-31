@@ -23,6 +23,12 @@ significant bit.
   quantum Fourier transform and its inverse.
 * Beauregard (2002, arXiv:quant-ph/0205095): addition and multiplication
   modulo ``N``, with ``2n + 3`` qubits.
+
+Versions read: arXiv:quant-ph/0410184v1, the simple adder of Figure 4 with the MAJ of
+Figure 1 and the two-CNOT UMA of Figure 2a, followed exactly; arXiv:quant-ph/0008033v1,
+where adding a number known in advance is only mentioned; arXiv:quant-ph/0205095v3,
+the circuits of Figures 5 (modular adder), 6 (controlled multiplier) and 10 (controlled
+swap). Differs: the Fourier transforms are exact and have no final swaps.
 """
 
 from __future__ import annotations

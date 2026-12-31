@@ -22,6 +22,11 @@ an ``n``-bit ``N``, with one control qubit that is measured and reused ``2n``
 times.
 
 A simulator can only factor tiny numbers: this shows how the method works.
+
+Versions read: arXiv:quant-ph/9508027v2 and arXiv:quant-ph/0205095v3 (Figures 1 and 8,
+the one controlling qubit trick of section 2.4). Differs: the circuit's Fourier
+transforms are exact, and the order is searched among the multiples of the continued
+fraction's denominator.
 """
 
 from __future__ import annotations

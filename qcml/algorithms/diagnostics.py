@@ -18,6 +18,10 @@ Fisher information and effective dimension follow Abbas et al.
 (arXiv:2011.00027). Expressibility and entangling capability follow Sim, Johnson and Aspuru-Guzik
 (arXiv:1905.10876); the barren plateau test follows McClean et al.
 (arXiv:1803.11173).
+
+Versions read: arXiv:2011.00027v1 (Eq. 2), arXiv:1905.10876v1 (Eqs. 19 and 21) and
+arXiv:1803.11173v1 (Figure 2). Differs: the integral over the parameters in the
+effective dimension is replaced by an average over random samples.
 """
 
 from __future__ import annotations
