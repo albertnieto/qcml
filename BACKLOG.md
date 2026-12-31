@@ -477,3 +477,18 @@ the simulation.
       a clear message where they are needed (`qcml/_extras.py`).
 - [ ] A compiled file for Macs with an Intel chip. JAX has none, which was the reason not
       to make one; it no longer matters. Costs one more machine in every CI run.
+
+## Cross-architecture runs
+
+The harness is `python -m qcml.bench.crossarch` (guide: "Cross-architecture benchmark").
+Each machine adds `benchmarks/crossarch/<machine>/result.json`; the paper cites them.
+
+- [x] Apple Silicon (M3 Pro, CPU and Metal through PyTorch).
+- [ ] Intel macOS. JAX has no wheels for it (it is optional now, so the core install may
+      work without it). A workaround to install JAX there was found: the agent working
+      on an Intel Mac writes it down (install steps in the guide, and what the harness
+      does without JAX: the `*.jax-*` and `quantum.kernel.zz` cases skip), then runs the
+      harness and adds `benchmarks/crossarch/<machine>/result.json`.
+- [ ] Linux x86-64, and Linux ARM if a machine is available.
+- [ ] NVIDIA GPU (the `accel.*` cases with CUDA), and a JAX Metal plugin run on Apple.
+- [ ] Merge all machines with `compare` and keep the comparison with the paper's data.

@@ -12,6 +12,10 @@ Measure your own machine with the script in the repository:
 python tools/speed.py --qubits 4 10
 ```
 
+To compare several computers (Apple chip, Intel, Linux, a GPU) with the same workloads
+and check that they compute the same numbers, see the
+[cross-architecture benchmark](cross-architecture.md).
+
 ## What works
 
 Every backend (also your own) works with quantum kernels, kernel models,

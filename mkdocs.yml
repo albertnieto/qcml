@@ -59,6 +59,7 @@ nav:
       - How hard is an instance?: guides/instance-hardness.md
       - Image networks: guides/image-networks.md
       - Speed: guides/speed.md
+      - Cross-architecture benchmark: guides/cross-architecture.md
       - Reproducibility: guides/reproducibility.md
       - Troubleshooting: guides/troubleshooting.md
   - Examples: examples.md
