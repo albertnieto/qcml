@@ -152,6 +152,8 @@ def test_merging_a_missing_file_is_a_message_not_a_traceback(tmp_path, capsys):
 def test_a_yes_or_no_setting_must_be_a_boolean(name):
     with pytest.raises(ValueError, match=name):
         run_benchmark(["SVC"], ["circles"], seeds=1, n_samples=20, **{name: "false"})
+
+
 def test_command_line_refuses_datasets_with_csv_data(tmp_path, capsys):
     path = tmp_path / "d.csv"
     path.write_text("0.1,0\n0.2,1\n" * 10, encoding="utf-8")
