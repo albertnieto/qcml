@@ -342,7 +342,7 @@ class GridSearch:
             for cls, label in named:
                 data = (X_train, y_train, X_val, y_val)
                 all_results.append(
-                    self._process_dataset(cls, label, None, *data, return_best, X, y)
+                    self._process_dataset(cls, None, *data, return_best, X, y, label)
                 )
 
         return self._select_best_model() if return_best else all_results
