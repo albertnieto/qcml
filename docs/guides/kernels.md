@@ -30,6 +30,8 @@ fastest way automatically.
 
 ## Quantum kernels
 
+Code on this page with `backend="pennylane"` or a PennyLane circuit needs `pip install "qcml[pennylane]"`, and the Qiskit kernels need `pip install "qcml[qiskit]"`.
+
 All quantum kernels are *exact*: they use the state vector, so there is no
 measurement noise. Every one has `K(x, x) = 1`, is symmetric, and has values
 in `[0, 1]`.
