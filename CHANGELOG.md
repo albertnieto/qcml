@@ -128,6 +128,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- The source distribution now holds `docs/`, `benchmarks/` and `tools/`, which its tests
+  read; they failed without them (#75).
 - The install tables no longer say that the `torch` extra has a simulator; it was removed in
   1.0.0 (#74).
 - `qcml.data.mnist.generate_mnist` raises `ValueError` for an unknown `preprocessing`; it
