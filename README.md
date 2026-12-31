@@ -85,6 +85,8 @@ To work on qcml itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Classical kernels on any backend
 
+The `backend="jax"` line needs `pip install "qcml[jax]"`.
+
 ```python
 import numpy as np
 from qcml.kernels import rbf_kernel, polynomial_kernel

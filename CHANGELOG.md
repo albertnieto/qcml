@@ -128,6 +128,9 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- The README, getting started and the guides on custom kernels, differential equations,
+  encodings, kernels, models, quantum machine learning and speed say which extra their code
+  needs (#47).
 - `compute_gram_matrix` (and so `SVCCustom`) gave wrong values for a custom kernel written
   for single vectors when the number of samples equalled the number of features (#58).
 - `molecule_integrals` says that its shells are Cartesian, so that energies with d functions,

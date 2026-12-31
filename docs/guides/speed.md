@@ -111,6 +111,8 @@ at once, others one after the other.
 
 ## Faster repeated training with JAX
 
+The code in this section needs `pip install "qcml[jax]"`.
+
 This is for the neural networks and for models with `backend="pennylane"`: each `fit`
 compiles its circuit again. JAX can save compiled code in a folder
 and reuse it. In a measurement, a repeated `fit` went from 2.7 to 0.6 seconds.
