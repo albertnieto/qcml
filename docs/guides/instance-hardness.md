@@ -216,6 +216,51 @@ Read these with care:
 - LABS jumps between sizes because each size is a single instance.
 - A few sizes up to 16 do not establish a growth rate.
 
+## QAOA over sizes and depths
+
+From `tools/qaoa_hardness.py`: QAOA with up to 5 layers, each depth started from
+the one below (Zhou et al. [30]). Medians over 10 seeds (3 seeds at 16 qubits,
+one LABS instance per size, market split only at 10). The first table is the
+chance of measuring an optimal answer with 5 layers:
+
+| Family | 8 | 10 | 12 | 14 | 16 qubits |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| maxcut_regular | 0.8132 | 0.6186 | 0.3528 | 0.2767 | 0.2334 |
+| random_ksat | 0.4798 | 0.3881 | 0.3274 | 0.1001 | 0.3319 |
+| sherrington_kirkpatrick | 0.4342 | 0.3070 | 0.2448 | 0.1936 | 0.2513 |
+| maximum_independent_set | 0.3955 | 0.3862 | 0.1983 | 0.1980 | 0.1471 |
+| labs | 0.3851 | 0.2814 | 0.0178 | 0.0165 | 0.0005 |
+| wishart | 0.0622 | 0.0168 | 0.0083 | 0.0028 | 0.0006 |
+| xorsat_3regular | 0.0895 | 0.0504 | 0.0280 | 0.0155 | 0.0088 |
+| number_partitioning | 0.0278 | 0.0075 | 0.0020 | 0.0005 | 0.0003 |
+| market_split | | 0.0058 | | | |
+| portfolio | 0.0163 | 0.0042 | 0.0011 | 0.0003 | 0.0001 |
+
+And at 12 qubits, by number of layers: the chance of an optimal answer, and the
+**approximation ratio** of the average answer (1 is the best cost, 0 the worst).
+
+| Family | 1 | 3 | 5 layers | ratio, 5 layers |
+| --- | ---: | ---: | ---: | ---: |
+| maxcut_regular | 0.0281 | 0.1854 | 0.3528 | 0.935 |
+| random_ksat | 0.0274 | 0.1610 | 0.3274 | 0.925 |
+| sherrington_kirkpatrick | 0.0186 | 0.1174 | 0.2448 | 0.922 |
+| maximum_independent_set | 0.0089 | 0.0614 | 0.1983 | 0.968 |
+| xorsat_3regular | 0.0074 | 0.0191 | 0.0280 | 0.853 |
+| labs | 0.0036 | 0.0015 | 0.0178 | 0.903 |
+| wishart | 0.0021 | 0.0053 | 0.0083 | 0.972 |
+| number_partitioning | 0.0011 | 0.0017 | 0.0020 | 0.993 |
+| portfolio | 0.0006 | 0.0011 | 0.0011 | 0.998 |
+
+- **Do not judge by the approximation ratio alone.** Number partitioning and
+  portfolio reach 0.99 while the optimum is measured about once in 500 to 1000
+  runs: a few very bad answers stretch the scale.
+- More layers help a great deal on MaxCut, k-SAT, spin glasses and independent
+  sets, and little on portfolio and partitioning.
+- The optimizer finds local optima: the ratio sometimes fell when a layer was
+  added, so these are not the best values QAOA can reach at that depth.
+- Three seeds at 16 qubits and one LABS instance per size are too few to read a
+  trend from single entries.
+
 ## Choosing by use case
 
 | Use case | Family | Not covered |
