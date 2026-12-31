@@ -106,6 +106,7 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `uv pip install "qcml[analysis]"` no longer fails while building an old numba (#53).
 - `qcml.data.get_dataset` refuses a file with a header row or other text in the features;
   the header was read as a data sample (#56).
 - `run_benchmark` and experiment files refuse an `ordered` or `cost` that is not `True` or
