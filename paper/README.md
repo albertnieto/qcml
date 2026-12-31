@@ -5,6 +5,7 @@ LaTeX source of the paper that describes qcml, and everything needed to repeat i
 | Path | What it is |
 | --- | --- |
 | `main.tex`, `references.bib` | the text |
+| `revtex/` | a blank REVTeX 4.2 (APS two-column) template with Supplemental Material, for arXiv versions |
 | `experiments/agreement.py` | qcml against independent references |
 | `experiments/backends.py` | the same circuits on all six simulator backends |
 | `experiments/timing.py` | time for a kernel matrix in several libraries |
