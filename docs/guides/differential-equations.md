@@ -36,6 +36,8 @@ A *second-order* equation also uses how fast the speed changes, `d2f`. It needs
 two start values, the value and the speed. A swinging pendulum with small swings
 is an example:
 
+`CircuitODESolver` needs `pip install "qcml[pennylane]"`.
+
 ```python
 from qcml.algorithms.differential import CircuitODESolver
 

@@ -45,6 +45,8 @@ python -c "import qcml; print(qcml.__version__)"
 
 A kernel takes two data points and returns one number: how similar they are.
 
+The last line, with `backend="jax"`, needs `pip install "qcml[jax]"`.
+
 ```python
 import numpy as np
 from qcml.kernels import rbf_kernel

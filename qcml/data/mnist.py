@@ -38,6 +38,10 @@ from sklearn.preprocessing import StandardScaler
 def generate_mnist(
     digitA, digitB, preprocessing, n_features=None, n_samples=None, height=None
 ):
+    if preprocessing not in ("cg", "pca", "pca-"):
+        raise ValueError(
+            f"preprocessing must be 'cg', 'pca' or 'pca-', got {preprocessing!r}."
+        )
     if preprocessing == "cg":
         mnist_train = torchvision.datasets.MNIST(
             "mnist_original/", download=True, train=True
