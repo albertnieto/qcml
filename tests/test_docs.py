@@ -88,4 +88,4 @@ def test_the_code_of_a_page_runs(page, tmp_path, monkeypatch):
 )
 def test_pages_say_which_extra_their_code_needs(page, extra):
     text = (Path(__file__).parents[1] / page).read_text(encoding="utf-8")
-    assert f"needs `pip install \"qcml[{extra}]\"`" in " ".join(text.split())
+    assert f'needs `pip install "qcml[{extra}]"`' in " ".join(text.split())
