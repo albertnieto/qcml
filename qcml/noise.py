@@ -63,7 +63,13 @@ _NOT_GATES = ("delay", "barrier", "amplitudes", "set", "if", "while")
 
 
 def _probability(name: str, value) -> None:
-    if not 0 <= value <= 1:
+    try:
+        inside = bool(0 <= value <= 1)
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"{name} must be a number from 0 to 1, got a {type(value).__name__}"
+        ) from None
+    if not inside:
         raise ValueError(f"{name} must be between 0 and 1, got {value}")
 
 
