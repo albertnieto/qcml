@@ -52,6 +52,7 @@ Plain pip works too: `pip install -e . && pip install --group dev` (pip ≥ 25.1
 | One file / one test | `pytest tests/kernels/test_classical_kernels.py -k rbf` |
 | Coverage | `pytest --cov=qcml --cov-report=term-missing` |
 | Lint | `ruff check .` |
+| No stray files | `python tools/check_layout.py` |
 | Lint and format Rust | `cd rust && cargo clippy --release && cargo fmt` |
 | Format | `ruff format .` (check only: `ruff format --check .`) |
 | Doctests (examples in docstrings) | `pytest --doctest-modules qcml/kernels/classical/*_kernel.py qcml/kernels/quantum_kernels.py qcml/utils/circuits.py qcml/utils/kernel.py qcml/bench/grid_search.py qcml/bench/benchmark.py qcml/bench/experiment.py qcml/bench/conditions.py qcml/bench/cost.py qcml/bench/shards.py qcml/bench/report.py qcml/bench/statistics.py qcml/bench/crossarch.py qcml/bench/machine.py qcml/metrics.py qcml/kernels/custom.py qcml/kernels/analysis.py qcml/kernels/combine.py qcml/kernels/bandwidth.py qcml/kernels/approximation.py qcml/kernels/multiple.py qcml/kernels/qiskit_kernels.py qcml/models/classical/kernel_models.py qcml/data/two_curves.py qcml/data/hidden_manifold.py qcml/data/linearly_separable.py qcml/data/bars_and_stripes.py qcml/data/classical.py qcml/data/spins.py qcml/data/registry.py qcml/data/real.py qcml/data/regression.py qcml/data/quantum.py qcml/data/quantum_states.py qcml/data/timeseries.py qcml/models/classical/svc.py qcml/models/generative.py qcml/models/quantum/kernel_regression.py qcml/models/quantum/regression.py qcml/circuits/ir.py qcml/circuits/recording.py qcml/circuits/openqasm.py qcml/backends/__init__.py qcml/backends/conformance.py qcml/backends/pennylane_device.py qcml/backends/recorded.py qcml/operators.py qcml/encoding.py qcml/problems.py qcml/optim.py qcml/algorithms/ansatz.py qcml/algorithms/vqe.py qcml/algorithms/qaoa.py qcml/algorithms/vqd.py qcml/algorithms/adapt.py qcml/algorithms/ssvqe.py qcml/algorithms/variational_time.py qcml/noise.py qcml/measurement.py qcml/shadows.py qcml/mitigation.py qcml/hardware/device.py qcml/tomography.py qcml/circuits/decompose.py qcml/circuits/simplify.py qcml/circuits/synthesis.py qcml/cutting.py qcml/trajectories.py qcml/leakage.py qcml/lindblad.py qcml/calibration.py qcml/noise_learning.py qcml/device_tests.py qcml/error_correction.py qcml/stabilizer.py qcml/mps.py qcml/pulse/schedule.py qcml/algorithms/time_evolution.py qcml/algorithms/phase_estimation.py qcml/algorithms/amplitude.py qcml/algorithms/block_encoding.py qcml/algorithms/qsvt.py qcml/algorithms/walks.py qcml/algorithms/born_machine.py qcml/algorithms/autoencoder.py qcml/algorithms/diagnostics.py qcml/algorithms/surrogate.py qcml/algorithms/reservoir.py qcml/algorithms/state_preparation.py qcml/algorithms/chemistry.py qcml/algorithms/integrals.py qcml/algorithms/spectrum.py qcml/algorithms/tapering.py qcml/algorithms/linear_systems.py qcml/algorithms/subspace.py qcml/algorithms/sqd.py qcml/algorithms/arithmetic.py qcml/algorithms/differential.py qcml/algorithms/shor.py qcml/algorithms/natural_gradient.py qcml/visualization/circuit_drawing.py` |
@@ -109,6 +110,7 @@ qcml/
                           crossarch.py + machine.py (the same workloads on every machine,
                           merged and checked for agreement: python -m qcml.bench.crossarch)
   data/                   synthetic dataset generators; generate_*.py are scripts
+                          that write to datasets/, which git ignores
   utils/                  kernel.py (Gram matrices), model.py (training loop, helpers),
                           circuits.py (broadcast helper), logging, plotting, GPU helpers
   scripts/                command-line scripts (not imported by the library)
@@ -119,7 +121,25 @@ docs/                     MkDocs site: guides, tutorial, API reference (mkdocs.y
 examples/                 runnable scripts, run by tests/test_examples.py and shown in the docs
 tests/                    mirrors qcml/; conftest.py has shared fixtures
 tools/                    developer scripts, not shipped in the wheel
+design/                   plans and design notes
+paper/                    the paper: text, experiments and their result files
 ```
+
+## Where files go
+
+The root folder is closed. It holds the folders of the map above, the project files that
+are there now, and nothing else. `tools/check_layout.py` has the full list; pre-commit, CI and
+`tests/test_layout.py` run it, and a pull request with a stray file fails.
+
+- **Never add a folder or a file to the root** unless the maintainer asks for it. Then add it to
+  the list in `tools/check_layout.py` and to the map above in the same commit.
+- Data, results, logs and notebooks are made by scripts and stay out of git. The exceptions are
+  `benchmarks/` and `paper/data/`.
+- Scratch files go to a temporary folder outside the repository.
+- A script writes only where the user says (`--output`) or to a folder that git ignores, and
+  never when it is imported.
+- Look at `git status` before each commit, and add files by name: no `git add -A` and no
+  `git add .`.
 
 ## Rules that keep the library correct
 
@@ -248,7 +268,7 @@ tools/                    developer scripts, not shipped in the wheel
   in the changelog, it changes published benchmark results.
 - Don't add heavy dependencies to the core `dependencies` list; use an extra.
 - Don't commit datasets, results, checkpoints, logs or notebooks with outputs
-  (see `.gitignore`). The exceptions are `benchmarks/`, the reference results
+  (see `.gitignore` and "Where files go"). The exceptions are `paper/data/`, `benchmarks/`, the reference results
   that `tools/check_reference.py` verifies (replace them only on purpose, and say
   so in the changelog), and `benchmarks/crossarch/<machine>/result.json`, the
   cross-architecture runs the paper cites (add one per machine; never edit one).

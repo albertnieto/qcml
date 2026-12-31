@@ -15,33 +15,48 @@
 
 """Generate datasets for the BARS & STRIPES benchmark."""
 
-import os
+from pathlib import Path
 
 import numpy as np
 
 from qcml.data import generate_bars_and_stripes
+from qcml.data._output import output_folder
 
-os.makedirs("bars_and_stripes", exist_ok=True)
 
-n_samples_train = 1000
-n_samples_test = 200
-noise_std = 0.5
+def main(output: Path) -> None:
+    (output / "bars_and_stripes").mkdir(parents=True, exist_ok=True)
 
-for size in [4, 8, 16, 32]:
-    np.random.seed(42)
+    n_samples_train = 1000
+    n_samples_test = 200
+    noise_std = 0.5
 
-    width = size
-    height = size
+    for size in [4, 8, 16, 32]:
+        np.random.seed(42)
 
-    X_train, y_train = generate_bars_and_stripes(
-        n_samples_train, height, width, noise_std
-    )
-    X_test, y_test = generate_bars_and_stripes(n_samples_test, height, width, noise_std)
+        width = size
+        height = size
 
-    path_train = f"bars_and_stripes/bars_and_stripes_{height}_x_{width}_{noise_std}noise_train.csv"
-    data_train = np.c_[np.reshape(X_train, [n_samples_train, -1]), y_train]
-    np.savetxt(path_train, data_train, delimiter=",")
+        X_train, y_train = generate_bars_and_stripes(
+            n_samples_train, height, width, noise_std
+        )
+        X_test, y_test = generate_bars_and_stripes(
+            n_samples_test, height, width, noise_std
+        )
 
-    path_test = f"bars_and_stripes/bars_and_stripes_{height}_x_{width}_{noise_std}noise_test.csv"
-    data_test = np.c_[np.reshape(X_test, [n_samples_test, -1]), y_test]
-    np.savetxt(path_test, data_test, delimiter=",")
+        path_train = (
+            output
+            / f"bars_and_stripes/bars_and_stripes_{height}_x_{width}_{noise_std}noise_train.csv"
+        )
+        data_train = np.c_[np.reshape(X_train, [n_samples_train, -1]), y_train]
+        np.savetxt(path_train, data_train, delimiter=",")
+
+        path_test = (
+            output
+            / f"bars_and_stripes/bars_and_stripes_{height}_x_{width}_{noise_std}noise_test.csv"
+        )
+        data_test = np.c_[np.reshape(X_test, [n_samples_test, -1]), y_test]
+        np.savetxt(path_test, data_test, delimiter=",")
+
+
+if __name__ == "__main__":
+    main(output_folder(__doc__))

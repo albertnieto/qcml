@@ -120,6 +120,10 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- The scripts `qcml/data/generate_*.py` no longer write files when they are imported, and write to
+  `--output` (default `datasets/`) and not to the current folder. The files are the same.
+- Six folders of generated data (about 50 MB) are gone from the root of the repository.
+  `tools/check_layout.py` refuses stray files in pre-commit and CI.
 - `TreeTensorClassifier` compared each prediction with the labels of the whole batch
   instead of its own label, so it learned almost nothing. Scores of this model get
   better: from 0.57 to 0.80 in one test. No published score used it.
