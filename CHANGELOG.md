@@ -108,6 +108,28 @@ Before 1.0, minor versions could contain breaking changes.
 
 - `GridSearch` runs two classifiers with the same name, such as two `functools.partial`: the
   second one gets `_2` in its name. Before, it was skipped as already done (#55).
+- `HardwareBackend` says that it does not run circuits with `measure`, `reset`, `set`, `if`
+  or `while`; the error told you to use the method you had just called (#54).
+- `qcml.data.mnist` no longer needs keras, which `qcml[datasets]` does not install; it reads
+  MNIST with torchvision, the same images in the same order (#52).
+- `uv pip install "qcml[analysis]"` no longer fails while building an old numba (#53).
+- `qcml.data.get_dataset` refuses a file with a header row or other text in the features;
+  the header was read as a data sample (#56).
+- `run_benchmark` and experiment files refuse an `ordered` or `cost` that is not `True` or
+  `False`; the string `"false"` turned them on (#57).
+- The classical kernels compute integer and boolean inputs in floating point. They did the
+  arithmetic in the input type, so `uint8` data (pixels, counts) wrapped around and gave wrong
+  values; `gaussian_kernel`, `laplacian_kernel` and `anova_kernel` raised `OverflowError` (#45).
+- `qcml-benchmark` refuses `--datasets` together with `--csv-data`; `--datasets` was
+  ignored without a message (#49).
+- `qcml-benchmark --csv-data` refuses two files with the same name; only the last one was
+  run, without a message (#48).
+- `qcml.optim.icans` and `qcml.optim.circuit_fidelity` use the `"qcml"` backend by default,
+  as everything else does; they still asked for PennyLane and failed on a plain install.
+  The same seed gives other samples in `icans` than with PennyLane (#50).
+- `pip install "qcml[nn]"` now installs PennyLane (and JAX), which `qcml.nn` imports; before,
+  `import qcml.nn` failed after the documented install. A missing library now says which extra
+  to install (#51).
 - `TreeTensorClassifier` compared each prediction with the labels of the whole batch
   instead of its own label, so it learned almost nothing. Scores of this model get
   better: from 0.57 to 0.80 in one test. No published score used it.
