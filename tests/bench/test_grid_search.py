@@ -99,7 +99,7 @@ def test_run_with_return_best(data, tmp_path):
     assert isinstance(best_score, float)
 
 
-def test_run_invalid_classifier(data, caplog):
+def test_run_invalid_classifier(data, caplog, tmp_path):
     X_train, y_train, X_val, y_val = data
     classifiers = [None]  # Invalid classifier
     param_grid = {"C": [1.0]}
@@ -107,6 +107,7 @@ def test_run_invalid_classifier(data, caplog):
         classifiers=classifiers,
         param_grid=param_grid,
         experiment_name="test_experiment",
+        results_path=str(tmp_path),
         error_stop=False,  # To prevent the test from stopping
     )
     with caplog.at_level(logging.ERROR):
@@ -117,7 +118,7 @@ def test_run_invalid_classifier(data, caplog):
     assert len(grid_search.results) == 0
 
 
-def test_run_with_datasets(monkeypatch):
+def test_run_with_datasets(monkeypatch, tmp_path):
     classifiers = [SVC]
     param_grid = {"C": [1.0], "kernel": ["linear"]}
     datasets = [{"name": "synthetic_dataset", "parameters": {}}]
@@ -134,6 +135,7 @@ def test_run_with_datasets(monkeypatch):
         classifiers=classifiers,
         param_grid=param_grid,
         experiment_name="test_experiment",
+        results_path=str(tmp_path),
         split_ratio="80/20",  # Provide split_ratio to avoid ValueError
     )
     results = grid_search_instance.run(datasets=datasets)
