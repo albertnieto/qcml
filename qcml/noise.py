@@ -62,6 +62,11 @@ _VIRTUAL = ("rz", "p", "z", "s", "t", "gphase")  # no pulse on the hardware
 _NOT_GATES = ("delay", "barrier", "amplitudes", "set", "if", "while")
 
 
+def _is_one(value) -> bool:
+    """Whether ``value`` is a single value, not a string or a list of values."""
+    return not isinstance(value, (str, list, tuple)) and getattr(value, "ndim", 0) == 0
+
+
 def _probability(name: str, value) -> None:
     try:
         inside = bool(0 <= value <= 1)
@@ -437,7 +442,12 @@ class NoiseModel:
             if value is not None:
                 _probability(name, value)
         for name in ("two_qubit_zz", "detuning"):
-            check_finite(name, getattr(self, name))
+            value = getattr(self, name)
+            if not _is_one(value):
+                raise ValueError(
+                    f"{name} must be a number, got a {type(value).__name__}"
+                )
+            check_finite(name, value)
         for name in ("readout", "t1", "t2"):
             value = getattr(self, name)
             if isinstance(value, _LISTS):
@@ -453,7 +463,7 @@ class NoiseModel:
         for name in ("t1", "t2"):
             value = getattr(self, name)
             for time in value if isinstance(value, tuple) else (value,):
-                if time is not None and not time > 0:
+                if time is not None and not (_is_one(time) and time > 0):
                     raise ValueError(f"{name} must be a positive time, got {time}")
         if self.t1 is not None and self.t2 is not None:
             times = np.broadcast_arrays(np.array(self.t1), np.array(self.t2))
