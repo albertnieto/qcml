@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `run_benchmark` and experiment files refuse an `ordered` or `cost` that is not `True` or
+  `False`; the string `"false"` turned them on (#57).
 - The classical kernels compute integer and boolean inputs in floating point. They did the
   arithmetic in the input type, so `uint8` data (pixels, counts) wrapped around and gave wrong
   values; `gaussian_kernel`, `laplacian_kernel` and `anova_kernel` raised `OverflowError` (#45).

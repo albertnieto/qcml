@@ -729,6 +729,9 @@ def run_benchmark(
         raise ValueError(
             f"task must be 'classification' or 'regression', got {task!r}."
         )
+    for name, value in (("ordered", ordered), ("cost", cost)):
+        if not isinstance(value, (bool, np.bool_)):  # "false" would mean yes
+            raise ValueError(f"{name} must be True or False, got {value!r}.")
     for name, value, smallest in (
         ("n_samples", n_samples, 2),
         ("cv", cv, 2),
