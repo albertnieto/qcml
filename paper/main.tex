@@ -405,12 +405,12 @@ are run as tests too.
 Users of quantum kernels spend most of their time on the kernel matrix. We measure this
 step for two feature maps with two layers and all pairs of qubits: the ZZ
 map~\cite{havlicek} and the IQP map in the form that PennyLane gives it. All packages can
-compute them exactly from state vectors. The compared programs are \qcml{} with its own
-simulator, sQUlearn \VersionSqulearn{} with its three frameworks, Qiskit Machine Learning
+compute them exactly from state vectors. The compared programs are \qcml{} with its built-in
+simulator, which is written in Rust and is its default backend, sQUlearn \VersionSqulearn{} with its three frameworks, Qiskit Machine Learning
 \VersionQiskitML{} with its state-vector kernel, and three short programs written by hand:
 PennyLane \VersionPennyLane{} with its standard simulator, which takes all points in one
 batch, PennyLane with its compiled simulator Lightning, and Qulacs \VersionQulacs, both without
-a kernel library around them.
+a kernel library around them. The other backends of \qcml{} were not timed.
 
 The processor is an \TimingProcessor, and there are \TimingPoints{} data points. We measure on
 one core, and again on \TimingCores{} cores; the process is tied to these cores and every
@@ -420,7 +420,7 @@ calls with new data each time. A time is accepted only if the matrix equals the 
 
 \begin{table*}[t]
 \caption{Time for one kernel matrix of \TimingPoints{} data points with the ZZ map on one CPU
-core.}
+core. \qcml{} uses its built-in simulator.}
 \label{tab:timing}
 \centering
 \small
@@ -437,7 +437,8 @@ fastest to the slowest call.}
 \end{figure*}
 
 Table~\ref{tab:timing} and Figure~\ref{fig:timing} show the result for the ZZ map on one core;
-the other cases are in SM Sec.~\ref{app:timing}. \qcml{} is the fastest in every case we measured.
+the other cases are in SM Sec.~\ref{app:timing}. With its built-in simulator, \qcml{} is
+the fastest in every case we measured.
 On one core the other programs take \SmallRatioMin{} to \SmallRatioMax{} times as long at
 \SmallQubits{} qubits and \LargeRatioMin{} to \LargeRatioMax{} times at \LargeQubits{} qubits,
 where the next one, \LargeNext, takes \LargeNextSeconds{} and \qcml{} \LargeSeconds. On
@@ -724,7 +725,7 @@ avoid. The next step is to repeat a kernel matrix on real quantum computers.
 We thank the developers of PennyLane, Qiskit, Cirq, QuTiP, Qulacs, JAX, scikit-learn and
 qml-benchmarks, and the maintainers of the KEEL repository.
 
-AI coding assistants (Claude Code) were used to write parts of the library, the measurement
+AI coding assistants (Claude Code, Codex and Antigravity) were used to write parts of the library, the measurement
 scripts and a draft of this text. \todo{author: confirm that you checked the text, the
 references and the results, and take responsibility for them.}
 
