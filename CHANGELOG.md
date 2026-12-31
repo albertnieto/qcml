@@ -106,6 +106,9 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `qcml.optim.icans` and `qcml.optim.circuit_fidelity` use the `"qcml"` backend by default,
+  as everything else does; they still asked for PennyLane and failed on a plain install.
+  The same seed gives other samples in `icans` than with PennyLane (#50).
 - `TreeTensorClassifier` compared each prediction with the labels of the whole batch
   instead of its own label, so it learned almost nothing. Scores of this model get
   better: from 0.57 to 0.80 in one test. No published score used it.

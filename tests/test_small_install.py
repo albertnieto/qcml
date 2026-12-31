@@ -97,6 +97,16 @@ def test_kernels_circuits_and_algorithms():
     """)
 
 
+def test_shot_optimizers_need_no_extra():
+    _run("""
+        from qcml.circuits import Circuit, Parameter
+        from qcml.optim import circuit_fidelity, icans
+        circuit = Circuit(1, [("ry", (0,), Parameter(0))])
+        assert np.isclose(circuit_fidelity(circuit)([0.3], [0.3]), 1)
+        icans(circuit, [("Z", 1.0)], [0.3], total_shots=200)
+    """)
+
+
 @pytest.mark.parametrize(
     ("code", "extra"),
     [
