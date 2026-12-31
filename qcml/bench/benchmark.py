@@ -76,10 +76,10 @@ from qcml.backends import get_backend
 from qcml.bench.cost import CountingBackend, PeakMemory
 from qcml.bench.multiclass import OneVsRest, needs_one_vs_rest
 from qcml.bench.record import describe, update_record
-from qcml.bench.statistics import holm, rank_models
+from qcml.bench.statistics import _higher_is_better, holm, rank_models
 from qcml.bench.workers import run_in_workers
 from qcml.data.registry import REGISTRY, REGRESSION_REGISTRY
-from qcml.metrics import HIGHER_IS_BETTER, METRICS, compute_metrics
+from qcml.metrics import METRICS, compute_metrics
 
 logger = logging.getLogger(__name__)
 
@@ -1155,10 +1155,10 @@ def compare(
 def to_markdown(summary: pd.DataFrame, digits: int = 3) -> str:
     """Format :func:`summarize` output as a markdown table: datasets in rows,
     models in columns, each cell ``mean ± std``. The best mean in each row is bold
-    (the smallest for metrics where lower is better, such as ``log_loss``).
+    (the smallest for costs, such as ``fit_seconds``, and for metrics where lower
+    is better, such as ``log_loss``).
     """
-    metric = summary.attrs.get("metric", "").removeprefix("test_")
-    higher_is_better = HIGHER_IS_BETTER.get(metric, True)
+    higher_is_better = _higher_is_better(summary.attrs.get("metric", ""))
     models = list(dict.fromkeys(summary["model"]))
     keys = ["dataset"] + [k for k in ("n_train", "condition") if k in summary]
     lines = [

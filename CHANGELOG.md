@@ -128,6 +128,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `rank_models` and `to_markdown` treat `fit_seconds` and the cost columns as better when
+  smaller; the slowest model ranked first (#101).
 - `NoiseModel` raises a `ValueError` that names the argument when `detuning`, `two_qubit_zz`,
   `t1` or `t2` has the wrong type, such as a string; a list for `detuning` was accepted and
   failed during the simulation (#99).
