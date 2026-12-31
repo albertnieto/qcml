@@ -208,9 +208,10 @@ def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
         broadcast_error = None
         try:
             Gram_matrix = _blocked_broadcast_gram(A, B, kernel_func, **kernel_params)
-            if tuple(Gram_matrix.shape) != (A.shape[0], B.shape[0]):
-                Gram_matrix = None
-            elif not _agrees_with_single_pairs(
+            if tuple(Gram_matrix.shape) != (
+                A.shape[0],
+                B.shape[0],
+            ) or not _agrees_with_single_pairs(
                 Gram_matrix, A, B, kernel_func, **kernel_params
             ):
                 Gram_matrix = None
