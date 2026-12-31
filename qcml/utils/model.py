@@ -13,7 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Utility functions shared by models."""
+"""Utility functions shared by models.
+
+Source: adapted from XanaduAI/qml-benchmarks, commit 95e5a07e8e9e75ba7e24e67fb32b030112a1309a,
+``src/qml_benchmarks/model_utils.py``: ``train``, ``get_batch``, ``get_from_dict``,
+``set_in_dict``, ``get_nested_keys`` and the ``chunk_*`` functions. ``get_from_dict`` and
+``set_in_dict`` are the same; losses take no random key, and ``train`` has its own batch
+size and batch choice and needs JAX only when called. Everything else here is own design.
+"""
 
 import logging
 import operator

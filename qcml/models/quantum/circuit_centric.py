@@ -36,7 +36,12 @@ from qcml.utils import random
 
 class CircuitCentricClassifier(CircuitClassifier):
     r"""
-    A variational quantum model based on https://arxiv.org/pdf/1804.03680v2.pdf.
+    The circuit-centric classifier of Schuld, Bocharov, Svore and Wiebe,
+    arXiv:1804.00633, with the choices of Xanadu's ``qml-benchmarks``. It differs from
+    the paper: the two-qubit gates are plain controlled-NOTs, not trainable controlled
+    rotations (the layers are those of PennyLane's ``StronglyEntanglingLayers``), and the
+    padding value is ``1/len(x)``. ``qml-benchmarks`` links arXiv:1804.03680, which is
+    another paper (Grant et al., hierarchical quantum classifiers).
 
     Uses amplitude encoding as the data embedding, but implements several
     copies of the initial state. The data vector :math:`x` of size :math:`N`
@@ -53,7 +58,7 @@ class CircuitCentricClassifier(CircuitClassifier):
 
     The variational part of the circuit uses general single qubit rotations
     as trainable gates. Each layer in the ansatz first applies a rotation
-    to each qubit, and then controlled rotations connecting each qubit
+    to each qubit, and then controlled-NOT gates connecting each qubit
     :math:`i` to qubit :math:`i+r \text{mod } n`, where :math:`r` repeatedly runs
     through the range :math:`[0,...,n-1]`. The number of layers in the
     ansatz is a hyperparameter of the model.

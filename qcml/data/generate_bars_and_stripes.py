@@ -13,7 +13,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Generate datasets for the BARS & STRIPES benchmark."""
+"""Generate datasets for the BARS & STRIPES benchmark.
+
+Source: adapted from XanaduAI/qml-benchmarks, commit 95e5a07e8e9e75ba7e24e67fb32b030112a1309a,
+``paper/benchmarks/generate_bars_and_stripes.py``.
+Differs: the files go to a chosen output folder; sizes, seeds and settings are the same.
+"""
 
 from pathlib import Path
 

@@ -14,7 +14,12 @@
 # limitations under the License.
 
 
-"""Score a model using the best hyperparameters, using a command-line script."""
+"""Score a model using the best hyperparameters, using a command-line script.
+
+Source: adapted from XanaduAI/qml-benchmarks, commit 95e5a07e8e9e75ba7e24e67fb32b030112a1309a,
+``scripts/score_with_best_hyperparameters.py``.
+Differs: it runs qcml's models and helpers; the command-line options are the same.
+"""
 
 import argparse
 import logging

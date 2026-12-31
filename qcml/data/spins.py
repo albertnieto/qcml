@@ -15,7 +15,11 @@
 
 """Data made of spins (bits): "spin blobs" and Ising samples.
 
-Adapted from XanaduAI/qml-benchmarks. Values are returned as bits ``0, 1``.
+Source: adapted from XanaduAI/qml-benchmarks, commit 95e5a07e8e9e75ba7e24e67fb32b030112a1309a,
+``src/qml_benchmarks/data/spin_blobs.py`` and ``data/ising.py``. Differs: spin blobs flip
+every bit on its own (upstream draws how many to flip from the binomial distribution,
+which is the same law); Ising samples come from Gibbs sampling, not Metropolis steps.
+Values are returned as bits ``0, 1``.
 """
 
 from __future__ import annotations

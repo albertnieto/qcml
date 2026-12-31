@@ -21,7 +21,10 @@ the probabilities add up to 1. Training lowers the energy of strings that look
 like the data. They are classical baselines for quantum generative models and
 need no labels, so they are not part of the classifier list in ``qcml.models``.
 
-Adapted from XanaduAI/qml-benchmarks.
+Source: adapted from XanaduAI/qml-benchmarks, commit 95e5a07e8e9e75ba7e24e67fb32b030112a1309a,
+``src/qml_benchmarks/models/energy_based_model.py`` and ``models/base.py``. Differs: the
+network of ``DeepEBM`` and its training are written with NumPy, not flax and JAX; sampling
+and exact probabilities are written anew.
 """
 
 from __future__ import annotations

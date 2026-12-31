@@ -14,7 +14,12 @@
 # limitations under the License.
 
 
-"""Run hyperparameter search and store results with a command-line script."""
+"""Run hyperparameter search and store results with a command-line script.
+
+Source: adapted from XanaduAI/qml-benchmarks, commit 95e5a07e8e9e75ba7e24e67fb32b030112a1309a,
+``scripts/run_hyperparameter_search.py``.
+Differs: it runs qcml's models and helpers, and ``--model`` is ``--classifier-name``.
+"""
 
 import argparse
 import logging

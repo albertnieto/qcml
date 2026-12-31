@@ -13,7 +13,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Utility functions for hyperparameter search"""
+"""Utility functions for hyperparameter search
+
+Source: adapted from XanaduAI/qml-benchmarks, commit 95e5a07e8e9e75ba7e24e67fb32b030112a1309a,
+``src/qml_benchmarks/hyperparam_search_utils.py``.
+Differs: ``read_data`` always takes the last column as labels, and values are read with
+``ast.literal_eval`` in place of ``eval``.
+"""
 
 import ast
 import contextlib

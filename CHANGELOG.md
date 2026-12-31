@@ -21,6 +21,12 @@ Before 1.0, minor versions could contain breaking changes.
 - `qcml.mqlib.read_mqlib`: a reader for MQLib MaxCut and QUBO files.
 - `qcml.qoblib`: readers for QOBLIB instances, and `load` for the small ones.
 
+### Fixed
+
+- `CircuitCentricClassifier` cites its own paper (arXiv:1804.00633, not 1804.03680) and
+  says that its two-qubit gates are plain controlled-NOTs. Files adapted from
+  qml-benchmarks name the upstream file, commit and differences.
+
 ## [1.0.0] - 2026-12-31
 
 ### Added

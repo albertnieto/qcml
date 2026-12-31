@@ -13,7 +13,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Hyperparameter settings for all models"""
+"""Hyperparameter settings for all models
+
+Source: adapted from XanaduAI/qml-benchmarks, commit 95e5a07e8e9e75ba7e24e67fb32b030112a1309a,
+``src/qml_benchmarks/hyperparameter_settings.py``.
+Differs: the three kernel classifiers also search ``classifier``; ``SVClinear`` is
+``LinearSVC``; ``KernelPerceptron``, ``SVCCustom`` and ``AnsatzEmbeddingKernel`` are added;
+the generative models and the two models not in qcml are left out. Other values are the
+same.
+"""
 
 hyper_parameter_settings = {
     "CircuitCentricClassifier": {

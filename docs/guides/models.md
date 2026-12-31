@@ -67,7 +67,7 @@ regularisation: larger means a closer fit to the training data.
 | Model | Idea | Source |
 | --- | --- | --- |
 | `DataReuploadingClassifier` | Encodes the data several times between trainable layers | Pérez-Salinas et al. 2020, [arXiv:1907.02085](https://arxiv.org/abs/1907.02085) |
-| `CircuitCentricClassifier` | Amplitude-encoded copies and a trainable circuit | [arXiv:1804.03680](https://arxiv.org/abs/1804.03680) |
+| `CircuitCentricClassifier` | Amplitude-encoded copies and a trainable circuit | Schuld et al. 2020, [arXiv:1804.00633](https://arxiv.org/abs/1804.00633) |
 | `DressedQuantumCircuitClassifier` | Classical layer, quantum circuit, classical layer | [arXiv:1912.08278](https://arxiv.org/abs/1912.08278) |
 | `IQPVariationalClassifier` | IQP embedding and trainable gates | Havlíček et al. 2019, [arXiv:1804.11326](https://arxiv.org/abs/1804.11326) |
 | `SeparableVariationalClassifier` | Trainable gates without entanglement | Bowles et al. 2024 |
