@@ -16,6 +16,8 @@ not once per pair).
 | The number of qubits (extra qubits, entanglers) | `n_qubits=...` |
 | The simulator | `dev_type="default.qubit"` (any PennyLane device) |
 
+The code on this page needs `pip install "qcml[pennylane]"`.
+
 ## The circuit is a function
 
 Your circuit is a Python function that applies [PennyLane](https://pennylane.ai) gates.

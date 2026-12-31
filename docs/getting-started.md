@@ -15,7 +15,7 @@ in square brackets:
 | --- | --- | --- |
 | `jax` | JAX arrays in kernels, and the neural networks in `qcml.models` (JAX, Flax) | `pip install "qcml[jax]"` |
 | `pennylane` | PennyLane backend, kernels from PennyLane circuits | `pip install "qcml[pennylane]"` |
-| `torch` | PyTorch backend for kernels and the simulator | `pip install "qcml[torch]"` |
+| `torch` | PyTorch backend for the classical kernels | `pip install "qcml[torch]"` |
 | `viz` | Plotting helpers (matplotlib, seaborn) | `pip install "qcml[viz]"` |
 | `datasets` | Image datasets (MNIST, EuroSAT, DeepSat) | `pip install "qcml[datasets]"` |
 | `all` | Everything | `pip install "qcml[all]"` |
@@ -44,6 +44,8 @@ python -c "import qcml; print(qcml.__version__)"
 ## Step 1: a classical kernel
 
 A kernel takes two data points and returns one number: how similar they are.
+
+The last line, with `backend="jax"`, needs `pip install "qcml[jax]"`.
 
 ```python
 import numpy as np
