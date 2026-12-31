@@ -10,6 +10,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- The docstring of `qcml.circuits.amplitude_order` says how two orderings differ from the
+  figure of their paper (they are its transpose); the numbers are unchanged.
 - Method modules name the source they implement, with the paper's version or the
   repository's commit, and say where they differ or that the paper was not read.
 - `get_backend("qcml")`: qcml's own simulator, written in Rust. It needs no other

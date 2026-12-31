@@ -18,7 +18,11 @@ Two-qubit gates on neighbouring qubits mix fixed groups of amplitudes, so the
 order decides which pixels a "quantum convolution" combines
 (Lozano-Cruz et al., arXiv:2506.20355, appendix A).
 
-arXiv versions of the works named above: arXiv:2506.20355v2.
+Version read: arXiv:2506.20355v2, Figure 11. Differs: ``square`` and
+``vertical_horizontal`` are the transpose of the figure (pixel ``(row, column)`` gets the
+amplitude that the figure draws at ``(column, row)``), so which gate mixes which
+direction is swapped. The code follows the authors' tables, which are indexed that way.
+The ``random`` ordering is own design.
 """
 
 from __future__ import annotations
