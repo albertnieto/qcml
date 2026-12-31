@@ -263,6 +263,48 @@ And at 12 qubits, by number of layers: the chance of an optimal answer, and the
 - One LABS instance per size and 10 seeds elsewhere are too few to read a trend
   from single entries.
 
+## Do the measures predict QAOA?
+
+A generator that keeps the hardest of many instances is only as good as its
+score. For each family and size, `tools/qaoa_hardness.py predict` ranks the 10
+instances above by a measure and by how rarely QAOA with 5 layers finds an
+optimum. The **rank correlation** (Spearman) is 1 if both orders agree and 0 if
+they are unrelated. "Top is hard" is how often the instance scored hardest is in
+the harder half for QAOA; guessing gives about 0.5.
+
+| Measure | Mean rank correlation | Top is hard | Groups |
+| --- | ---: | ---: | ---: |
+| `random_probability` (fewer optimal answers) | 0.68 | 0.87 | 20 |
+| `annealing_gap` (smaller) | 0.36 | 0.64 | 33 |
+| `descent_probability`, `tts99` | 0.31 | 0.77 | 41 |
+| `gap` (smaller) | 0.18 | 0.54 | 32 |
+| `local_minima` (more) | 0.07 | 0.57 | 36 |
+
+A group is left out where all its instances have the same value, so the rows do
+not cover the same groups. By family, averaged over sizes:
+
+| Family | `annealing_gap` | `tts99` | `random_probability` |
+| --- | ---: | ---: | ---: |
+| random_ksat | 0.86 | 0.81 | 0.80 |
+| sherrington_kirkpatrick | 0.79 | 0.55 | |
+| maximum_independent_set | 0.54 | 0.65 | 0.83 |
+| maxcut_regular | 0.51 | 0.42 | 0.41 |
+| market_split | 0.37 | 0.29 | |
+| number_partitioning | 0.24 | 0.06 | 0.68 |
+| wishart | 0.15 | -0.24 | |
+| portfolio | 0.06 | 0.06 | |
+| xorsat_3regular | -0.28 | 0.14 | |
+
+- The best predictor is the simplest: how few of the answers are optimal. It
+  says nothing where every instance has the same number (spin glasses with
+  Gaussian couplings, planted families with one solution).
+- The annealing gap and `tts99` are useful on k-SAT, spin glasses, independent
+  sets and MaxCut, and **not** on xorsat, Wishart, portfolio or partitioning.
+  There, "the hardest of many" by these scores is close to a random choice.
+- This is QAOA up to 5 layers and 16 qubits without noise, with 10 instances per
+  group. One group's correlation is very uncertain; the family means are only
+  indications.
+
 ## Choosing by use case
 
 | Use case | Family | Not covered |
