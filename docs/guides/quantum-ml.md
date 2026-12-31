@@ -171,6 +171,8 @@ The largest cases can take about a minute.
 
 ## Effective dimension: how many settings actually matter
 
+The example in this section needs `pip install "qcml[pennylane]"`.
+
 A model has adjustable numbers (its *parameters*). Some may do nothing, or do the
 same as others. The **effective dimension** (Abbas and others, 2021) counts the
 directions that really change what the model says. It is built from the *Fisher

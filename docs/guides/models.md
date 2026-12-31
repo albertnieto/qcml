@@ -281,6 +281,8 @@ only match them when it sees the original features: it scores 1.0 with
 
 ## Running a quantum model on another backend
 
+`backend="pennylane"` needs `pip install "qcml[pennylane]"`, and `"qiskit"` needs `pip install "qcml[qiskit]"`.
+
 A **backend** is the library that runs a circuit. Every quantum model takes
 `backend=`: `"pennylane"`, `"qcml"`, `"qiskit"`, or [your own](circuits.md). The model
 learns the same as without it.

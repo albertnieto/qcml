@@ -106,8 +106,9 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
-- The README, getting started and the guides on custom kernels, differential equations and
-  encodings say which extra their code needs (#47).
+- The README, getting started and the guides on custom kernels, differential equations,
+  encodings, kernels, models, quantum machine learning and speed say which extra their code
+  needs (#47).
 - `molecule_integrals` says that its shells are Cartesian, so that energies with d functions,
   such as cc-pVDZ, match PySCF only with `cart=True` (#46).
 - `GridSearch` runs two classifiers with the same name, such as two `functools.partial`: the
