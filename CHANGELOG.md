@@ -106,6 +106,7 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `complex_matrix_to_string` writes `i`, not `I`, for a negative imaginary part (#85).
 - The source distribution now holds `docs/`, `benchmarks/` and `tools/`, which its tests
   read; they failed without them (#75).
 - The install tables no longer say that the `torch` extra has a simulator; it was removed in

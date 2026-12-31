@@ -163,7 +163,7 @@ def complex_matrix_to_string(matrix):
             return (
                 f"{x.real:.4f} + {x.imag:.4f}i"
                 if x.imag >= 0
-                else f"{x.real:.4f} - {-x.imag:.4f}I"
+                else f"{x.real:.4f} - {-x.imag:.4f}i"
             )
 
     formatted_matrix = np.vectorize(format_complex_number)(matrix)
