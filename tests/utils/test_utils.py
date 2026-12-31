@@ -221,3 +221,18 @@ def test_gram_matrix_keeps_the_kernel_s_own_error():
     X = np.array([[-1.0, 0.5], [0.5, 1.0]])
     with pytest.raises(ValueError, match="non-negative"):
         compute_gram_matrix(X, X, exponential_chi2_kernel)
+
+
+@pytest.mark.parametrize("shape", [(4, 4), (5, 3), (8, 8)])
+def test_gram_matrix_of_a_single_vector_kernel_for_any_shape(shape):
+    import jax.numpy as jnp
+
+    from qcml.utils.kernel import compute_gram_matrix
+
+    def first_feature_rbf(x, y):  # written for two single vectors
+        return jnp.exp(-((x[0] - y[0]) ** 2))
+
+    X = np.random.default_rng(0).uniform(-2, 2, shape)
+    expected = np.exp(-((X[:, None, 0] - X[None, :, 0]) ** 2))
+    K = np.asarray(compute_gram_matrix(X, X, first_feature_rbf))
+    np.testing.assert_allclose(K, expected, atol=1e-6)

@@ -137,6 +137,26 @@ def _blocked_broadcast_gram(X1, X2, kernel_func, block_size=100, **kernel_params
     return jnp.concatenate(rows, axis=0)
 
 
+def _agrees_with_single_pairs(matrix, X1, X2, kernel_func, **kernel_params) -> bool:
+    """Whether a few entries of ``matrix`` equal the kernel of the single pair.
+
+    A kernel for single vectors that indexes features (``x[0]``) picks rows when
+    it gets blocks, and the result can still have the right shape.
+    """
+    n1, n2 = matrix.shape
+    if not n1 or not n2:
+        return True
+    for i, j in {(0, 0), (0, n2 - 1), (n1 - 1, 0), (n1 - 1, n2 - 1)}:
+        try:
+            single = kernel_func(X1[i], X2[j], **kernel_params)
+            single, entry = float(single), float(matrix[i, j])
+        except Exception:  # takes blocks only, or is traced by JAX
+            return True
+        if not np.isclose(single, entry, rtol=1e-4, atol=1e-6, equal_nan=True):
+            return False
+    return True
+
+
 def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
     """Return the matrix ``K[i, j] = kernel_func(X1[i], X2[j], **kernel_params)``.
 
@@ -149,8 +169,9 @@ def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
        (``k(X1[:, None, :], X2[None, :, :])``). This works for every classical
        kernel in :mod:`qcml.kernels`, on the NumPy, JAX and PyTorch backends,
        and keeps the input's array type.
-    3. If broadcasting fails or gives the wrong shape (a custom kernel written
-       for single vectors), the kernel is vectorised with :func:`jax.vmap` in
+    3. If broadcasting fails, gives the wrong shape, or a few entries differ
+       from the kernel of the single pair (a custom kernel written for single
+       vectors), the kernel is vectorised with :func:`jax.vmap` in
        blocks of 100 x 100. The kernel must then be written with JAX.
 
     Args:
@@ -188,6 +209,10 @@ def compute_gram_matrix(X1, X2, kernel_func, **kernel_params):
         try:
             Gram_matrix = _blocked_broadcast_gram(A, B, kernel_func, **kernel_params)
             if tuple(Gram_matrix.shape) != (A.shape[0], B.shape[0]):
+                Gram_matrix = None
+            elif not _agrees_with_single_pairs(
+                Gram_matrix, A, B, kernel_func, **kernel_params
+            ):
                 Gram_matrix = None
         except Exception as error:  # not a broadcasting kernel: fall back to vmap
             broadcast_error = error

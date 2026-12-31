@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `compute_gram_matrix` (and so `SVCCustom`) gave wrong values for a custom kernel written
+  for single vectors when the number of samples equalled the number of features (#58).
 - `TreeTensorClassifier` compared each prediction with the labels of the whole batch
   instead of its own label, so it learned almost nothing. Scores of this model get
   better: from 0.57 to 0.80 in one test. No published score used it.
