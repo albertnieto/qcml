@@ -12,6 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""The cosine kernel, in JAX.
+
+Source: the formula of scikit-learn's ``sklearn.metrics.pairwise.cosine_similarity``
+(the test ``tests/kernels/test_kernel_sources.py`` checks it); the code is qcml's own.
+"""
+
 import jax.numpy as jnp
 
 

@@ -12,6 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""The rational quadratic kernel.
+
+Source: the formula of scikit-learn's
+``sklearn.gaussian_process.kernels.RationalQuadratic`` (the test
+``tests/kernels/test_kernel_sources.py`` checks it); the code is qcml's own.
+"""
+
 import numpy as np
 
 from .._backend import is_number

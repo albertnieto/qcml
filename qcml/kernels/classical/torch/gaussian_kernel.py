@@ -13,6 +13,13 @@
 # limitations under the License.
 
 
+"""The gaussian kernel, in PyTorch.
+
+Source: the formula of scikit-learn's ``sklearn.metrics.pairwise.rbf_kernel`` with
+``gamma=1`` (the test ``tests/kernels/test_kernel_sources.py`` checks it); the code is
+qcml's own.
+"""
+
 from .rbf_kernel import rbf_kernel
 
 

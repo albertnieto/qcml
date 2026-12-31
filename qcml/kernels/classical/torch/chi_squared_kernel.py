@@ -13,6 +13,12 @@
 # limitations under the License.
 
 
+"""The chi squared kernel, in PyTorch.
+
+Own code of ``sum 2 x y / (x + y)``; no paper was read for it. It is not scikit-learn's
+``additive_chi2_kernel``, which is ``-sum (x - y)^2 / (x + y)``.
+"""
+
 import torch
 
 

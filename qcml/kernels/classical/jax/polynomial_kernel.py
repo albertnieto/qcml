@@ -13,6 +13,13 @@
 # limitations under the License.
 
 
+"""The polynomial kernel, in JAX.
+
+Source: the formula of scikit-learn's ``sklearn.metrics.pairwise.polynomial_kernel``
+with ``gamma=1`` (the test ``tests/kernels/test_kernel_sources.py`` checks it); the code
+is qcml's own.
+"""
+
 import jax.numpy as jnp
 
 

@@ -13,6 +13,13 @@
 # limitations under the License.
 
 
+"""The laplacian kernel, in PyTorch.
+
+Source: the formula of scikit-learn's ``sklearn.metrics.pairwise.laplacian_kernel`` with
+the same ``gamma`` (the test ``tests/kernels/test_kernel_sources.py`` checks it); the
+code is qcml's own.
+"""
+
 import torch
 
 from .._backend import is_number

@@ -13,6 +13,13 @@
 # limitations under the License.
 
 
+"""The sigmoid kernel, in PyTorch.
+
+Source: the formula of scikit-learn's ``sklearn.metrics.pairwise.sigmoid_kernel`` with
+``gamma=alpha``, ``coef0=c`` (the test ``tests/kernels/test_kernel_sources.py`` checks
+it); the code is qcml's own.
+"""
+
 import torch
 
 
