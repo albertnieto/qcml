@@ -1,0 +1,426 @@
+{
+  "schema": "qcml-crossarch/1",
+  "label": "apple-m3-pro-all",
+  "created": "2026-12-31T11:46:21+00:00",
+  "settings": {
+    "size": "medium",
+    "threads": null,
+    "repeats": 7,
+    "warmup": 1,
+    "budget": 20.0,
+    "timeout": 900.0,
+    "seed": 0
+  },
+  "pinning": {
+    "cores": null,
+    "pinned": false
+  },
+  "machine": {
+    "hardware": {
+      "system": "Darwin",
+      "release": "25.6.0",
+      "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+      "hardware_arch": "arm64",
+      "python_arch": "arm64",
+      "translated": false,
+      "processor": "Apple M3 Pro",
+      "logical_cores": 12,
+      "physical_cores": 12,
+      "usable_cores": null,
+      "cpu_quota_cores": null,
+      "memory_bytes": 38654705664,
+      "cpu_features": [
+        "neon"
+      ],
+      "power_source": "ac",
+      "frequency_governor": null
+    },
+    "python": {
+      "version": "3.13.9",
+      "implementation": "CPython",
+      "build": "Clang 17.0.0 (clang-1700.0.13.3)",
+      "free_threaded": false
+    },
+    "libraries": {
+      "qcml": "0.4.1",
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "scikit-learn": "1.10.0",
+      "pandas": "3.1.2",
+      "jax": "0.10.2",
+      "jaxlib": "0.10.2",
+      "torch": "2.16.0",
+      "pennylane": "0.45.1",
+      "optax": "0.2.9",
+      "flax": "0.12.8",
+      "qiskit": "2.6.3",
+      "cirq-core": "1.8.0",
+      "qutip": "5.4.0",
+      "qulacs": "0.6.14"
+    },
+    "qcml": {
+      "commit": "eb640a4e53c9-dirty",
+      "native": {
+        "loaded": true
+      }
+    },
+    "environment": {},
+    "runtime": {
+      "numpy_blas": "accelerate unknown",
+      "jax": {
+        "default_backend": "cpu",
+        "devices": [
+          "cpu:cpu"
+        ],
+        "cpu_devices": 1,
+        "x64": false
+      },
+      "torch": {
+        "cuda": false,
+        "cuda_device": null,
+        "mps": true,
+        "threads": 6
+      }
+    }
+  },
+  "finished": "2026-12-31T11:47:14+00:00",
+  "summary": {
+    "ok": 9,
+    "skipped": 1,
+    "failed": 0,
+    "timeout": 0
+  },
+  "load_per_core": {
+    "start": 3.174,
+    "max": 3.062
+  },
+  "cases": [
+    {
+      "case": "blas.matmul",
+      "params": {
+        "n": 1024
+      },
+      "tolerance": 1e-09,
+      "status": "ok",
+      "seconds": {
+        "first": 0.013942666999355424,
+        "repeats": 7,
+        "median": 0.010513791999983368,
+        "min": 0.01033499999994092,
+        "max": 0.012710916000287398,
+        "mean": 0.01131044042852279,
+        "stdev": 0.0011291039538204595,
+        "mad": 0.00017879200004244922,
+        "iqr": 0.001977229499971145,
+        "cpu_to_wall": 1.0002100098629119
+      },
+      "digest": {
+        "frobenius_per_n": 31.946638407508793,
+        "trace_per_n": -1.1518588084589787
+      },
+      "info": {},
+      "peak_memory_mb": 210.5,
+      "elapsed": 0.21125487499921292,
+      "rate": {
+        "value": 204.25395975147666,
+        "unit": "GFLOP/s"
+      },
+      "finished": "2026-12-31T11:46:24+00:00",
+      "load_per_core": 3.062
+    },
+    {
+      "case": "blas.eigvalsh",
+      "params": {
+        "n": 512
+      },
+      "tolerance": 1e-09,
+      "status": "ok",
+      "seconds": {
+        "first": 0.03185300000041025,
+        "repeats": 7,
+        "median": 0.02520258299955458,
+        "min": 0.015945332999763195,
+        "max": 0.02754758400078572,
+        "mean": 0.022485595285745928,
+        "stdev": 0.004810968017550071,
+        "mad": 0.0023450010012311395,
+        "iqr": 0.0075505824993342685,
+        "cpu_to_wall": 1.0000959028860497
+      },
+      "digest": {
+        "sum_per_n": 0.05175370969543458,
+        "largest": 31.738400971604296,
+        "smallest": -31.263180436496693
+      },
+      "info": {},
+      "peak_memory_mb": 174.3,
+      "elapsed": 0.3109324580000248,
+      "finished": "2026-12-31T11:46:28+00:00",
+      "load_per_core": 2.89
+    },
+    {
+      "case": "kernel.rbf.numpy",
+      "params": {
+        "points": 2000,
+        "features": 20
+      },
+      "tolerance": 1e-09,
+      "status": "ok",
+      "seconds": {
+        "first": 0.2782057080003142,
+        "repeats": 7,
+        "median": 0.2771431669998492,
+        "min": 0.2376902500000142,
+        "max": 0.2780429579997872,
+        "mean": 0.27136436899984673,
+        "stdev": 0.014871779231438101,
+        "mad": 0.0004903340004602796,
+        "iqr": 0.0013088540003991511,
+        "cpu_to_wall": 1.0000030056672862
+      },
+      "digest": {
+        "mean": 0.5234871424724182,
+        "corner": 0.4462979882736328,
+        "min": 0.17397285526547118
+      },
+      "info": {},
+      "peak_memory_mb": 266.0,
+      "elapsed": 2.562091041999338,
+      "rate": {
+        "value": 14.432973554069894,
+        "unit": "M entries/s"
+      },
+      "finished": "2026-12-31T11:46:34+00:00",
+      "load_per_core": 2.812
+    },
+    {
+      "case": "kernel.rbf.jax-cpu",
+      "params": {
+        "points": 2000,
+        "features": 20
+      },
+      "tolerance": 1e-05,
+      "status": "ok",
+      "seconds": {
+        "first": 0.6391398340001615,
+        "repeats": 7,
+        "median": 0.21722904199941695,
+        "min": 0.20986133400037943,
+        "max": 0.2474054160002197,
+        "mean": 0.22224367842864012,
+        "stdev": 0.013494733577157348,
+        "mad": 0.0057521259996065055,
+        "iqr": 0.01418510450002941,
+        "cpu_to_wall": 1.517379982741372
+      },
+      "digest": {
+        "mean": 0.5234871371463165,
+        "corner": 0.4462980031967163,
+        "min": 0.17397285997867584
+      },
+      "info": {
+        "device": "cpu:0",
+        "x64": false
+      },
+      "peak_memory_mb": 408.3,
+      "elapsed": 3.59260733300016,
+      "rate": {
+        "value": 18.413744143891847,
+        "unit": "M entries/s"
+      },
+      "finished": "2026-12-31T11:46:41+00:00",
+      "load_per_core": 2.711
+    },
+    {
+      "case": "kernel.rbf.torch-cpu",
+      "params": {
+        "points": 2000,
+        "features": 20
+      },
+      "tolerance": 1e-09,
+      "status": "ok",
+      "seconds": {
+        "first": 0.1469842080005037,
+        "repeats": 7,
+        "median": 0.12380725000002712,
+        "min": 0.09762462500020774,
+        "max": 0.16646154200043384,
+        "mean": 0.1275112201428783,
+        "stdev": 0.020509962061146168,
+        "mad": 0.0037619999993694364,
+        "iqr": 0.008391895999466215,
+        "cpu_to_wall": 2.2456116261361045
+      },
+      "digest": {
+        "mean": 0.5234871424724182,
+        "corner": 0.4462979882736328,
+        "min": 0.17397285526547124
+      },
+      "info": {
+        "threads": 6
+      },
+      "peak_memory_mb": 447.2,
+      "elapsed": 3.481913749999876,
+      "rate": {
+        "value": 32.308285661777674,
+        "unit": "M entries/s"
+      },
+      "finished": "2026-12-31T11:46:48+00:00",
+      "load_per_core": 2.588
+    },
+    {
+      "case": "sim.state.qcml",
+      "params": {
+        "qubits": 16,
+        "layers": 4
+      },
+      "tolerance": 1e-09,
+      "status": "ok",
+      "seconds": {
+        "first": 0.03670258300007845,
+        "repeats": 7,
+        "median": 0.015848832999836304,
+        "min": 0.014710082999954466,
+        "max": 0.018262292000144953,
+        "mean": 0.015877785714240287,
+        "stdev": 0.001182404065723262,
+        "mad": 0.0006353329999910784,
+        "iqr": 0.000974186999428639,
+        "cpu_to_wall": 4.008370837187568
+      },
+      "digest": {
+        "norm_squared": 1.0000000000000007,
+        "inverse_participation": 4.2427122078492354e-05,
+        "first_probability": 2.238004922427973e-05
+      },
+      "info": {},
+      "peak_memory_mb": 170.9,
+      "elapsed": 0.2752397909998763,
+      "rate": {
+        "value": 793.9330296514553,
+        "unit": "M amplitude updates/s"
+      },
+      "finished": "2026-12-31T11:46:52+00:00",
+      "load_per_core": 2.547
+    },
+    {
+      "case": "sim.gradient.qcml",
+      "params": {
+        "qubits": 14,
+        "layers": 3
+      },
+      "tolerance": 1e-09,
+      "status": "ok",
+      "seconds": {
+        "first": 0.017922458000612096,
+        "repeats": 7,
+        "median": 0.016876000000593194,
+        "min": 0.015141207999477047,
+        "max": 0.018870249999963562,
+        "mean": 0.01705983342851271,
+        "stdev": 0.0012341223047339302,
+        "mad": 0.0007819169995855191,
+        "iqr": 0.001430646000244451,
+        "cpu_to_wall": 5.039819862349522
+      },
+      "digest": {
+        "value": 0.0016417615422185117,
+        "gradient_norm": 0.012554577207941665,
+        "gradient_sum": -0.018759376512229854
+      },
+      "info": {
+        "parameters": 84
+      },
+      "peak_memory_mb": 170.9,
+      "elapsed": 0.25668054099969595,
+      "rate": {
+        "value": 122.32661767761535,
+        "unit": "M amplitude updates/s"
+      },
+      "finished": "2026-12-31T11:46:56+00:00",
+      "load_per_core": 2.463
+    },
+    {
+      "case": "quantum.kernel.zz",
+      "params": {
+        "qubits": 8,
+        "points": 80
+      },
+      "tolerance": 1e-09,
+      "status": "ok",
+      "seconds": {
+        "first": 0.006815875000029337,
+        "repeats": 7,
+        "median": 0.004199665999294666,
+        "min": 0.0033300000004601316,
+        "max": 0.035015833000215935,
+        "mean": 0.008541898714091596,
+        "stdev": 0.01169133321369681,
+        "mad": 0.0006715829995300737,
+        "iqr": 0.0012585209997268976,
+        "cpu_to_wall": 1.6315583194355578
+      },
+      "digest": {
+        "mean": 0.01776665555697464,
+        "corner": 0.00402941374833954,
+        "min": 2.0301500245884686e-06
+      },
+      "info": {},
+      "peak_memory_mb": 172.8,
+      "elapsed": 0.1946927079998204,
+      "rate": {
+        "value": 1.5239307128411832,
+        "unit": "M entries/s"
+      },
+      "finished": "2026-12-31T11:47:00+00:00",
+      "load_per_core": 2.366
+    },
+    {
+      "case": "accel.matmul.torch",
+      "params": {
+        "n": 4096
+      },
+      "tolerance": 0.001,
+      "status": "ok",
+      "seconds": {
+        "first": 0.39911270900029194,
+        "repeats": 7,
+        "median": 0.2635578750005152,
+        "min": 0.22934991700003593,
+        "max": 0.2963053339999533,
+        "mean": 0.2631703752857512,
+        "stdev": 0.021039686672473523,
+        "mad": 0.01222266600052535,
+        "iqr": 0.01657258349996482,
+        "cpu_to_wall": 0.002037503148022103
+      },
+      "digest": {
+        "frobenius_per_n": 63.97982245042929,
+        "trace_per_n": -0.1965301339596408
+      },
+      "info": {
+        "device": "Apple GPU (Metal, MPS)",
+        "dtype": "float32"
+      },
+      "peak_memory_mb": 541.7,
+      "elapsed": 5.308822584000154,
+      "rate": {
+        "value": 521.4754196653442,
+        "unit": "GFLOP/s"
+      },
+      "finished": "2026-12-31T11:47:09+00:00",
+      "load_per_core": 2.237
+    },
+    {
+      "case": "accel.matmul.jax",
+      "params": {
+        "n": 4096
+      },
+      "tolerance": 0.001,
+      "status": "skipped",
+      "reason": "JAX finds no GPU device (install a GPU or Metal plugin)",
+      "finished": "2026-12-31T11:47:14+00:00",
+      "load_per_core": 2.104
+    }
+  ]
+}

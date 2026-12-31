@@ -15,52 +15,65 @@
 
 """Generate datasets for the TWO CURVES and TWO CURVES DIFF benchmarks."""
 
-import os
+from pathlib import Path
 
 import numpy as np
 from sklearn.model_selection import train_test_split
 
 from qcml.data import generate_two_curves
+from qcml.data._output import output_folder
 
-np.random.seed(3)
 
-os.makedirs("two_curves_diff", exist_ok=True)
+def main(output: Path) -> None:
+    np.random.seed(3)
 
-n_samples = 300
-degree = 5
-offset = 0.1
-noise = 0.01
+    (output / "two_curves_diff").mkdir(parents=True, exist_ok=True)
 
-for n_features in range(2, 21):
-    X, y = generate_two_curves(n_samples, n_features, degree, offset, noise)
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+    n_samples = 300
+    degree = 5
+    offset = 0.1
+    noise = 0.01
 
-    name_train = f"two_curves_diff/two_curves-5degree-0.1offset-{n_features}d_train.csv"
-    data_train = np.c_[X_train, y_train]
-    np.savetxt(name_train, data_train, delimiter=",")
+    for n_features in range(2, 21):
+        X, y = generate_two_curves(n_samples, n_features, degree, offset, noise)
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
 
-    name_test = f"two_curves_diff/two_curves-5degree-0.1offset-{n_features}d_test.csv"
-    data_test = np.c_[X_test, y_test]
-    np.savetxt(name_test, data_test, delimiter=",")
+        name_train = (
+            output
+            / f"two_curves_diff/two_curves-5degree-0.1offset-{n_features}d_train.csv"
+        )
+        data_train = np.c_[X_train, y_train]
+        np.savetxt(name_train, data_train, delimiter=",")
 
-# generate the TWO CURVES DIFF benchmark
+        name_test = (
+            output
+            / f"two_curves_diff/two_curves-5degree-0.1offset-{n_features}d_test.csv"
+        )
+        data_test = np.c_[X_test, y_test]
+        np.savetxt(name_test, data_test, delimiter=",")
 
-os.makedirs("two_curves_diff", exist_ok=True)
+    # generate the TWO CURVES DIFF benchmark
 
-n_samples = 300
-n_features = 10
-noise = 0.01
+    (output / "two_curves_diff").mkdir(parents=True, exist_ok=True)
 
-for degree in range(2, 21):
-    offset = 1 / (2 * degree)
+    n_samples = 300
+    n_features = 10
+    noise = 0.01
 
-    X, y = generate_two_curves(n_samples, n_features, degree, offset, noise)
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+    for degree in range(2, 21):
+        offset = 1 / (2 * degree)
 
-    name_train = f"two_curves_diff/two_curves-10d-{degree}degree_train.csv"
-    data_train = np.c_[X_train, y_train]
-    np.savetxt(name_train, data_train, delimiter=",")
+        X, y = generate_two_curves(n_samples, n_features, degree, offset, noise)
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
 
-    name_test = f"two_curves_diff/two_curves-10d-{degree}degree_test.csv"
-    data_test = np.c_[X_test, y_test]
-    np.savetxt(name_test, data_test, delimiter=",")
+        name_train = output / f"two_curves_diff/two_curves-10d-{degree}degree_train.csv"
+        data_train = np.c_[X_train, y_train]
+        np.savetxt(name_train, data_train, delimiter=",")
+
+        name_test = output / f"two_curves_diff/two_curves-10d-{degree}degree_test.csv"
+        data_test = np.c_[X_test, y_test]
+        np.savetxt(name_test, data_test, delimiter=",")
+
+
+if __name__ == "__main__":
+    main(output_folder(__doc__))
