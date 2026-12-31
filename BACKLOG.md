@@ -4,8 +4,9 @@ Planned work, done one item at a time, top to bottom. Tick a box only when the
 change has tests, docs and a `CHANGELOG.md` line, and CI is green. See `AGENTS.md`
 for the rules every change follows.
 
-The work after 1.0, and version 2 of the paper with real hardware, is planned in
-[design/v2-backlog.md](design/v2-backlog.md).
+The work after 1.0 is planned in two files: the
+[roadmap to qcml 2.0](design/qcml-2.0-roadmap.md) and the
+[backlog for version 2 of the paper](design/v2-backlog.md), with real hardware.
 
 ## 0.2.1
 
@@ -387,7 +388,8 @@ Existing results must not change.
       decide for 1.0: a few arguments have unusual names (`n_iter` in the perceptrons).
 - [x] Remove `qcml.simulator` (use `qcml.circuits` and `qcml.backends`).
 - [x] Evaluate what is missing, and decide about 1.0 (2026-12-31: 1.0.0 is released with
-      version 1 of the paper; what is missing is in [design/v2-backlog.md](design/v2-backlog.md)).
+      version 1 of the paper; what is missing is in the
+      [roadmap to 2.0](design/qcml-2.0-roadmap.md)).
 - [ ] Then polish, extend and improve the paper, including its comparison table.
 
 ## Speed: Rust for slow loops
