@@ -17,11 +17,16 @@
 Needs the ``nn`` extra: ``pip install "qcml[nn]"``.
 """
 
-from qcml.nn.estimator import ImageClassifier
-from qcml.nn.layers import QuantumConvolution, QuantumLinear
-from qcml.nn.models import HQNNParallel, HQNNQuanv, PureQuantumNet
-from qcml.nn.sweep import sweep
-from qcml.nn.training import train_network
+try:
+    from qcml.nn.estimator import ImageClassifier
+    from qcml.nn.layers import QuantumConvolution, QuantumLinear
+    from qcml.nn.models import HQNNParallel, HQNNQuanv, PureQuantumNet
+    from qcml.nn.sweep import sweep
+    from qcml.nn.training import train_network
+except ModuleNotFoundError as error:
+    raise ModuleNotFoundError(
+        f'qcml.nn needs: pip install "qcml[nn]" ({error})', name=error.name
+    ) from error
 
 __all__ = [
     "HQNNParallel",

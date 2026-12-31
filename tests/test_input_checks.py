@@ -110,3 +110,10 @@ def test_integrals_say_that_their_d_functions_are_cartesian():
 
     assert "Cartesian" in molecule_integrals.__doc__
     assert "cart=True" in molecule_integrals.__doc__
+def test_get_dataset_refuses_a_header_row(tmp_path):
+    from qcml.data import get_dataset
+
+    (tmp_path / "h").mkdir()
+    (tmp_path / "h" / "h.csv").write_text("x1,x2,label\n0.1,0.2,0\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="header"):
+        get_dataset("h", root_path=str(tmp_path))
