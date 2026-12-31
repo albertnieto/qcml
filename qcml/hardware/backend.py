@@ -176,7 +176,7 @@ class HardwareBackend(Backend):
         circuits = list(circuits)
         shots = self.shots if shots is None else int(shots)
         for circuit in circuits:
-            circuit.require_static()
+            self._require_static(circuit)
             if circuit.n_params:
                 raise ValueError("give the parameters of the circuit a value first")
         size = max(1, self.device.max_circuits)
@@ -271,9 +271,17 @@ class HardwareBackend(Backend):
     # -------------------------------------------------------------- results
 
     @staticmethod
+    def _require_static(circuit: Circuit) -> None:
+        if circuit.is_dynamic:
+            raise ValueError(
+                "a HardwareBackend does not run circuits with measure, reset, set, "
+                "if or while"
+            )
+
+    @staticmethod
     def _bound(circuit: Circuit, params) -> tuple[list, bool]:
         """One circuit without parameters per batch row."""
-        circuit.require_static()
+        HardwareBackend._require_static(circuit)
         params = np.asarray(circuit.check_params(params), dtype=float)
         if params.ndim == 1:
             return [circuit.bind(params) if circuit.n_params else circuit], False
