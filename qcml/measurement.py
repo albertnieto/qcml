@@ -12,7 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Measuring several Pauli words with the same circuit runs."""
+"""Measuring several Pauli words with the same circuit runs.
+
+Own implementation of qubit-wise grouping; no paper was read.
+"""
 
 from __future__ import annotations
 

@@ -251,3 +251,12 @@ tools/                    developer scripts, not shipped in the wheel
   so in the changelog.
 - Don't bump the version or publish releases unless asked; releases are made
   by pushing a `vX.Y.Z` tag (see `.github/workflows/release.yml`).
+
+## Exact sources
+
+Every implementation names the source it comes from, in its module or function docstring:
+a paper with its version and the equation or algorithm number, or a repository with its
+full commit, file and function. It says whether it follows the source exactly, or where
+it differs and why. Code with no source says "own design"; a method taken from the
+literature without reading the paper says so. Never write a reference from memory, and
+read the code before writing how it differs.

@@ -32,6 +32,8 @@ qubits:
 
 The gate moves a word ``b`` to another one ``b'``, so repeating it only shows
 the product :math:`f_b f_{b'}`; see ``pairs`` in :func:`learn_gate_noise`.
+
+Version read: arXiv:2201.09866v2.
 """
 
 from __future__ import annotations

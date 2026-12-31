@@ -31,6 +31,8 @@ The methods are the standard ones:
   gates to neighbouring sites.
 * A. Ferris and G. Vidal, "Perfect sampling with unitary tensor networks"
   (2012, arXiv:1201.3974): drawing samples one qubit after the other.
+
+Versions read: arXiv:1008.3477v2, arXiv:quant-ph/0301063v2 and arXiv:1201.3974v3.
 """
 
 from __future__ import annotations

@@ -12,7 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Waveforms, frames, schedules and their simulation; see :mod:`qcml.pulse`."""
+"""Waveforms, frames, schedules and their simulation; see :mod:`qcml.pulse`.
+
+arXiv versions of the works named above: arXiv:0901.0534v3 (Motzoi et al.).
+"""
 
 from __future__ import annotations
 

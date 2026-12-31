@@ -17,6 +17,8 @@
 Two-qubit gates on neighbouring qubits mix fixed groups of amplitudes, so the
 order decides which pixels a "quantum convolution" combines
 (Lozano-Cruz et al., arXiv:2506.20355, appendix A).
+
+arXiv versions of the works named above: arXiv:2506.20355v2.
 """
 
 from __future__ import annotations

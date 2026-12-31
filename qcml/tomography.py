@@ -12,7 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Rebuild the state of a circuit from measurements (state tomography)."""
+"""Rebuild the state of a circuit from measurements (state tomography).
+
+Own implementation of the standard linear inversion over all Pauli bases; no paper was
+read for it.
+"""
 
 from __future__ import annotations
 

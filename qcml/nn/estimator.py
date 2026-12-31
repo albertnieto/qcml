@@ -12,7 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The image networks as a scikit-learn classifier, for ``GridSearch``."""
+"""The image networks as a scikit-learn classifier, for ``GridSearch``.
+
+arXiv versions of the works named above: arXiv:2506.20355v2.
+"""
 
 from __future__ import annotations
 

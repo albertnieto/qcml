@@ -12,7 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Quantum circuits as PyTorch layers."""
+"""Quantum circuits as PyTorch layers.
+
+arXiv versions of the works named above: arXiv:2506.20355v2.
+"""
 
 from __future__ import annotations
 

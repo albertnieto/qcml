@@ -18,6 +18,8 @@ Distance kernels such as :math:`e^{-\gamma\,d(x,y)}` need a ``gamma`` that fits
 the data: too large and every point is unlike every other, too small and all look
 alike. A common starting point is one over the median distance between the
 training points, so that a typical pair gets the value :math:`e^{-1}`.
+
+The median heuristic is common practice; no paper was read for it.
 """
 
 from __future__ import annotations

@@ -24,6 +24,8 @@ a classical model always fails at the sizes that can be simulated.
 - :func:`engineered_labels` and :func:`generate_engineered`: Huang et al.
   (2021), labels chosen to separate two given kernels as much as possible.
 - :func:`generate_ising_phases`: tell two phases of a spin chain apart.
+
+arXiv versions of the works named above: arXiv:2105.03406v2.
 """
 
 from __future__ import annotations

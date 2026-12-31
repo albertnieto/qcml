@@ -19,6 +19,8 @@ of large quantum circuits with continuous parameters" (2018,
 arXiv:1710.07345): single-qubit and two-qubit gate cancellation past gates that
 commute, and rotation merging with phase polynomials. Their Hadamard reduction
 and special rules for Toffoli gates are not implemented.
+
+arXiv versions of the works named above: arXiv:1710.07345v2.
 """
 
 from __future__ import annotations

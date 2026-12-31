@@ -24,6 +24,9 @@ with one-qubit gates ``A``. The middle part needs at most three CNOT gates
 none if all are multiples of ``pi/2``, one if only one is left and it is
 ``pi/4``, two if one of them is zero (compare Vidal and Dawson, 2004,
 arXiv:quant-ph/0307177, and Shende, Markov and Bullock, arXiv:quant-ph/0308033).
+
+arXiv versions of the works named above: arXiv:quant-ph/0307177v2, quant-ph/0308006v3 and
+quant-ph/0308033v3.
 """
 
 from __future__ import annotations

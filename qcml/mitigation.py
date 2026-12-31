@@ -12,7 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Reducing the effect of errors on results: no extra qubits needed."""
+"""Reducing the effect of errors on results: no extra qubits needed.
+
+Versions read: arXiv:1612.02058v3, arXiv:2005.10921v2 (folding), arXiv:2006.14044v2,
+arXiv:1512.01098v3, arXiv:2005.10189v3 and arXiv:quant-ph/9809071v2.
+"""
 
 from __future__ import annotations
 

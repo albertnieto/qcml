@@ -27,6 +27,8 @@ units of :math:`1/\sqrt{\mathrm{second}}`.
 :class:`~qcml.noise.Channel` for circuits;
 :meth:`qcml.pulse.schedule.Schedule.density_matrix` solves the equation while
 pulses play.
+
+Version read: arXiv:1110.0573v2 (Eq. 9).
 """
 
 from __future__ import annotations

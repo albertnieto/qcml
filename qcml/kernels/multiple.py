@@ -17,6 +17,9 @@ r"""Learn how much each of several kernels should count.
 The weights maximise the **centred kernel alignment** with the labels: a number
 between -1 and 1 saying how well "similar by the kernel" agrees with "same
 label" (Cortes, Mohri and Rostamizadeh, 2012).
+
+Centred alignment as in Cortes, Mohri and Rostamizadeh (2012), named from the
+literature; the paper was not read.
 """
 
 from __future__ import annotations

@@ -18,6 +18,9 @@
 Each generator follows the paper named in its docstring and says where it
 differs. Everything is computed exactly on an ordinary computer, so none of these
 shows a quantum advantage by itself.
+
+arXiv versions of the works named above: arXiv:1810.03787v2, 2106.12627v4, 2109.03400v2,
+2207.05865v2 and 2210.09974v3.
 """
 
 import numbers

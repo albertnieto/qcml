@@ -32,6 +32,10 @@ Example:
     >>> K = np.outer(y, y)
     >>> round(kernel_target_alignment(K, y), 6)
     1.0
+
+Versions read: arXiv:2011.01938v2 (Huang et al., Eqs. F1 and G4) and arXiv:2106.12627v4
+(the shadow kernel, Eq. D17). The other measures are named from the literature; those
+papers were not read.
 """
 
 from __future__ import annotations

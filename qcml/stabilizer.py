@@ -23,6 +23,8 @@ S. Aaronson and D. Gottesman, "Improved simulation of stabilizer circuits"
 destabilizers (rows ``0`` to ``n-1``) and ``n`` stabilizers (rows ``n`` to
 ``2n-1``): Pauli words with a sign, stored as two bits ``x``, ``z`` per qubit and
 a sign bit ``r``. Row ``2n`` is working space.
+
+Version read: arXiv:quant-ph/0406196v5.
 """
 
 from __future__ import annotations

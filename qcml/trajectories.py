@@ -19,6 +19,8 @@ state). At each error, one of its Kraus operators ``K_i`` is picked with chance
 arXiv:2111.02396). The average over many trajectories is the exact noisy result,
 up to a statistical error that shrinks as one over the square root of their
 number.
+
+Version read: arXiv:2111.02396v1.
 """
 
 from __future__ import annotations

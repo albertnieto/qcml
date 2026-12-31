@@ -70,6 +70,9 @@ References:
     * J. Bowles, S. Ahmed and M. Schuld, "Better than classical? The subtle
       art of benchmarking quantum machine learning models" (2024).
       arXiv:2403.07059.
+
+arXiv versions of the works named above: arXiv:1804.11326v2, 2011.01938v2, 2105.03406v2,
+2111.05451v4, 2208.11060v2 and 2403.07059v2.
 """
 
 from __future__ import annotations

@@ -17,6 +17,8 @@
 Every rule gives exactly the same matrix, global phase included. Parameters stay
 parameters: each new angle is the old one times a number, plus a number.
 Controlled rotations use the multiplexed rotations of Mottonen et al. (2004).
+
+arXiv versions of the works named above: arXiv:quant-ph/0407010v1.
 """
 
 from __future__ import annotations

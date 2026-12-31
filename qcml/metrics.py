@@ -35,6 +35,9 @@ Example:
     >>> model = LogisticRegression().fit(X, y)
     >>> compute_metrics(model, X, y, ["accuracy", "specificity"])
     {'accuracy': 1.0, 'specificity': 1.0}
+
+The metrics come from scikit-learn; the maximum mean discrepancy is the unbiased
+estimate of Gretton et al. (2012), named from the literature; the paper was not read.
 """
 
 from __future__ import annotations

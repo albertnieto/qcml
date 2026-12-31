@@ -22,6 +22,8 @@ Eq. 44) with leakage rate :math:`L_1` and seepage rate :math:`L_2`: a qubit in
 
 A gate acts only if none of its qubits has leaked. A leaked qubit is read as 1,
 and ``reset`` brings it back to 0.
+
+Version read: arXiv:1704.03081v1 (Eq. 44).
 """
 
 from __future__ import annotations

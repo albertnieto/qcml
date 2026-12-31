@@ -19,6 +19,8 @@ of McKay et al., 2018, arXiv:1809.03452). The model built from them follows
 Georgopoulos, Emary and Zuliani (2021, arXiv:2101.02109): after each gate a
 depolarizing error, then relaxation and dephasing for the time of the gate; and
 errors when the qubits are read.
+
+Versions read: arXiv:1809.03452v1 and arXiv:2101.02109v4.
 """
 
 from __future__ import annotations

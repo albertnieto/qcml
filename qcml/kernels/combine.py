@@ -16,6 +16,8 @@ r"""Make new kernels by adding and multiplying kernels.
 
 A weighted sum (with weights :math:`\ge 0`) and a product of valid kernels are
 valid kernels again. The parts can be classical, quantum, or your own.
+
+Own implementation of standard closure rules; no paper was read.
 """
 
 from __future__ import annotations

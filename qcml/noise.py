@@ -21,6 +21,9 @@ turns the density matrix :math:`\rho` into
 Kraus form itself keeps them positive (Wood, Biamonte and Cory, 2011,
 arXiv:1111.6950). :class:`Channel` is such an error, :class:`GateError` says
 where it happens, and :class:`NoiseModel` collects all errors of a device.
+
+Versions read: arXiv:1111.6950v3, arXiv:2101.02109v4, arXiv:1908.09855v3,
+arXiv:2502.12296v2 and arXiv:1704.03081v1.
 """
 
 from __future__ import annotations

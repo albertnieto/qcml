@@ -12,7 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Minimize a function of real numbers."""
+"""Minimize a function of real numbers.
+
+Versions read: arXiv:1909.02108v3 (Eq. 13) and arXiv:1909.09083v3 (iCANS1). SPSA
+(Spall, 1998) and Rotosolve are named from the literature; those papers were not read.
+"""
 
 from __future__ import annotations
 

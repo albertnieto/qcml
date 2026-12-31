@@ -10,6 +10,8 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- Method modules name the source they implement, with the paper's version or the
+  repository's commit, and say where they differ or that the paper was not read.
 - `get_backend("qcml")`: qcml's own simulator, written in Rust. It needs no other
   library and finds the gradients of all parameters in one pass backwards through the
   circuit.

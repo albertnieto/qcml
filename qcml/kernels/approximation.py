@@ -23,6 +23,9 @@ numbers ``z(x)`` with :math:`z(x)\cdot z(y) \approx k(x, y)`. Then train any
   quantum ones included.
 - :class:`RandomFourierFeatures` (Rahimi and Recht, 2007): for a few
   shift-invariant kernels, without using the data.
+
+The methods of Williams and Seeger (2001) and Rahimi and Recht (2007), implemented from
+their standard forms; the papers were not read.
 """
 
 from __future__ import annotations

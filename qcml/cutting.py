@@ -28,6 +28,10 @@ each piece.
 
 The pieces are simulated exactly. On hardware every term would be estimated from
 shots, and their number grows by :attr:`CutResult.sampling_overhead`.
+
+Versions read: arXiv:1909.07534v2 (Mitarai and Fujii, gate cuts) and arXiv:1904.00102v2
+(Peng et al., wire cuts). Differs: both pieces are simulated exactly; no shots are
+sampled.
 """
 
 from __future__ import annotations

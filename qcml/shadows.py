@@ -18,6 +18,9 @@ A *shot* measures every qubit in a random basis, X, Y or Z. It is recorded per
 qubit as ``2 * basis + result`` with basis 0, 1, 2 for X, Y, Z and result 0 for
 the eigenvalue +1, 1 for -1. One set of shots can estimate many quantities. The
 shadow kernels in :mod:`qcml.kernels` use the same records.
+
+Version read: arXiv:2002.08953v2 (random Pauli measurements). Differs: an estimate is a
+plain mean unless ``blocks`` asks for the paper's median of means.
 """
 
 from __future__ import annotations

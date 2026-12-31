@@ -29,6 +29,10 @@ check that reports 1 (the *syndrome*) shows that an error happened next to it. A
 
 ``X`` and ``Z`` errors are decoded separately: ``errors="x"`` uses the ``Z``
 checks, ``errors="z"`` the ``X`` checks.
+
+Versions read: arXiv:1208.0928v2, arXiv:1709.06218v3 and arXiv:1703.01517v1. Differs:
+logical error rates draw wrong data qubits and wrong check readings at random, not from
+errors on the gates of the measurement circuit.
 """
 
 from __future__ import annotations
