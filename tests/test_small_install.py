@@ -109,6 +109,7 @@ def test_kernels_circuits_and_algorithms():
          "IQPKernelClassifier(dev_type='lightning.qubit').fit(X, y)", "pennylane"),
         ("from qcml.models import QuanvolutionalNeuralNetwork", "pennylane"),
         ("from qcml.models import ConvolutionalNeuralNetwork", "jax"),
+        ("from qcml.nn import ImageClassifier", "nn"),
         ("from qcml.models import KernelMLPClassifier", "jax"),
         ("from qcml.kernels import fidelity_kernel; fidelity_kernel(lambda x, wires: 0)",
          "pennylane"),
