@@ -20,6 +20,8 @@ import re
 import subprocess
 import sys
 
+import pytest
+
 import qcml
 
 
@@ -36,3 +38,10 @@ def test_importing_qcml_has_no_side_effects_on_logging():
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert out.stdout.split() == ["0", str(30)]  # no handlers, default WARNING
+
+
+def test_mnist_needs_only_what_the_datasets_extra_installs():
+    pytest.importorskip("torchvision")
+    code = "import sys; sys.modules['keras'] = None\nimport qcml.data.mnist"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
