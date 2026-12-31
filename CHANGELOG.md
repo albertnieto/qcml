@@ -109,6 +109,16 @@ Before 1.0, minor versions could contain breaking changes.
 - The classical kernels compute integer and boolean inputs in floating point. They did the
   arithmetic in the input type, so `uint8` data (pixels, counts) wrapped around and gave wrong
   values; `gaussian_kernel`, `laplacian_kernel` and `anova_kernel` raised `OverflowError` (#45).
+- `qcml-benchmark` refuses `--datasets` together with `--csv-data`; `--datasets` was
+  ignored without a message (#49).
+- `qcml-benchmark --csv-data` refuses two files with the same name; only the last one was
+  run, without a message (#48).
+- `qcml.optim.icans` and `qcml.optim.circuit_fidelity` use the `"qcml"` backend by default,
+  as everything else does; they still asked for PennyLane and failed on a plain install.
+  The same seed gives other samples in `icans` than with PennyLane (#50).
+- `pip install "qcml[nn]"` now installs PennyLane (and JAX), which `qcml.nn` imports; before,
+  `import qcml.nn` failed after the documented install. A missing library now says which extra
+  to install (#51).
 - `TreeTensorClassifier` compared each prediction with the labels of the whole batch
   instead of its own label, so it learned almost nothing. Scores of this model get
   better: from 0.57 to 0.80 in one test. No published score used it.
