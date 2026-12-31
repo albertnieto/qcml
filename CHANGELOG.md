@@ -108,6 +108,14 @@ Before 1.0, minor versions could contain breaking changes.
 
 - `GridSearchAnalysis.plot_dataset_evolution` draws the datasets in the order given; it sorted
   them by name, so `x_labels` named the wrong values (#83).
+- `GridSearchAnalysis.plot_kernel_accuracy_range` draws each point above its kernel's name;
+  from the second group on they were shifted (#82).
+- `QuantumState.from_complex_numbers` refuses a number of amplitudes that is not a power of 2;
+  3 amplitudes were called 1 qubit (#81).
+- `QuantumState.from_string` accepts any number of qubits; it refused 3, 5, 6, 7 and others
+  (#80).
+- `QuantumState.draw_circle_notation` labels each basis state with one bit per qubit; 3 qubits
+  got wrong labels, and from 5 qubits it ran out of memory (#79).
 - The source distribution now holds `docs/`, `benchmarks/` and `tools/`, which its tests
   read; they failed without them (#75).
 - The install tables no longer say that the `torch` extra has a simulator; it was removed in

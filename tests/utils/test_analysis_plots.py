@@ -46,3 +46,30 @@ def test_datasets_are_drawn_in_the_given_order(
     drawn = {names[int(i)]: value for i, value in zip(x, y, strict=True)}
     assert drawn == dict(zip(x_labels or datasets, [0.9, 0.6, 0.3], strict=True))
     plt.close("all")
+
+
+def test_every_point_stands_above_its_kernel(tmp_path, monkeypatch):
+    accuracy = {"rbf": 0.9, "linear": 0.5, "iqp": 0.7, "angle": 0.6}
+    pd.DataFrame(
+        [
+            {
+                "experiment_name": "d",
+                "classifier": "SVC",
+                "accuracy": a,
+                "params": "{}",
+                "transf_params": str({"kernel_func": f"{k}_kernel"}),
+            }
+            for k, a in accuracy.items()
+        ]
+    ).to_csv(tmp_path / "r.csv")
+    monkeypatch.setattr(plt, "show", lambda: None)
+    plt.close("all")
+    analysis = GridSearchAnalysis(str(tmp_path / "r.csv"))
+    groups = [["rbf", "linear"], ["iqp", "angle"]]
+    analysis.plot_kernel_accuracy_range("d", "SVC", groups)
+    axes = plt.gca()
+    names = [t.get_text() for t in axes.get_xticklabels()]
+    points = [xy for c in axes.collections for xy in c.get_offsets().tolist()]
+    drawn = {names[int(x)]: y for x, y in points if y in accuracy.values()}
+    assert drawn == accuracy
+    plt.close("all")
