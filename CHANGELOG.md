@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `HardwareBackend` says that it does not run circuits with `measure`, `reset`, `set`, `if`
+  or `while`; the error told you to use the method you had just called (#54).
 - `qcml.data.mnist` no longer needs keras, which `qcml[datasets]` does not install; it reads
   MNIST with torchvision, the same images in the same order (#52).
 - `uv pip install "qcml[analysis]"` no longer fails while building an old numba (#53).
