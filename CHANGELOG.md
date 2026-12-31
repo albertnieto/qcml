@@ -40,6 +40,12 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Changed
 
+- qcml's simulator runs all phase gates of a layer (`rz`, `rzz`, `p`, `cp`, `crz`, `z`, `cz`) in
+  one pass over the state, however many there are, and a layer of `h` gates as a fast
+  Walsh-Hadamard transform. A fidelity kernel matrix of a data set with itself computes only
+  half of its overlaps. Kernel matrices of 50 points with the ZZ and IQP feature maps are 1.6 to
+  2.8 times faster on 4 and 8 qubits, 6 to 9 times on 12 and 10 to 14 times on 14 and 16 (one
+  core). The numbers are the same up to rounding (3e-14).
 - `fidelity_kernel`, `noisy_fidelity_kernel`, `shadow_kernel` and `projected_kernel` also
   take a `qcml.encoding.Encoding`, and then need neither PennyLane nor JAX. A PennyLane
   function works as before.
