@@ -106,6 +106,8 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Fixed
 
+- `qcml.data.get_dataset` refuses a file with a header row or other text in the features;
+  the header was read as a data sample (#56).
 - `run_benchmark` and experiment files refuse an `ordered` or `cost` that is not `True` or
   `False`; the string `"false"` turned them on (#57).
 - The classical kernels compute integer and boolean inputs in floating point. They did the
