@@ -19,9 +19,11 @@ The numbers in the guide "How hard is an instance?" come from::
     OMP_NUM_THREADS=1 python tools/qaoa_hardness.py run qaoa.csv
     python tools/qaoa_hardness.py table qaoa.csv
 
-Depth ``p + 1`` starts from the parameters of depth ``p``, stretched by the
-INTERP rule of Zhou et al., arXiv:1812.01041v2, Eq. (B1), and is then optimized
-with L-BFGS-B (they use BFGS). Depth 1 starts from three points (own choice).
+Depth ``p + 1`` is optimized with L-BFGS-B (they use BFGS) from two points, and
+the lower energy is kept: the parameters of depth ``p`` stretched by the INTERP
+rule of Zhou et al., arXiv:1812.01041v2, Eq. (B1), and the same parameters with
+one layer of zeros added (own design: that layer does nothing, so more depth
+never gives a worse energy). Depth 1 starts from three points (own choice).
 Each instance uses its normalized cost.
 """
 
@@ -38,7 +40,7 @@ from qcml.algorithms import qaoa
 from qcml.instances import FAMILIES, generate
 
 SIZES = (8, 10, 12, 14, 16)
-SEEDS = {8: 10, 10: 10, 12: 10, 14: 10, 16: 3}
+SEEDS = 10
 DEPTHS = 5
 FIELDS = ["family", "n", "seed", "p", "p_optimal", "ratio", "random"]
 
@@ -56,9 +58,13 @@ def study(family: str, n: int, seed: int) -> list[dict]:
     values = cost.diagonal()
     low, high = values.min(), values.max()
     optimal = np.isclose(values, low, rtol=0, atol=1e-12)
-    rows, start = [], None
+    rows, starts = [], [None]
     for p in range(1, DEPTHS + 1):
-        result = qaoa(cost, layers=p, initial_params=start, seed=0, shots=1)
+        results = [
+            qaoa(cost, layers=p, initial_params=start, seed=0, shots=1)
+            for start in starts
+        ]
+        result = min(results, key=lambda r: r.energy)
         rows.append(
             {
                 "family": family,
@@ -71,7 +77,11 @@ def study(family: str, n: int, seed: int) -> list[dict]:
                 "random": float(optimal.mean()),
             }
         )
-        start = np.concatenate([interp(result.params[:p]), interp(result.params[p:])])
+        gammas, betas = result.params[:p], result.params[p:]
+        starts = [
+            np.concatenate([interp(gammas), interp(betas)]),
+            np.concatenate([gammas, [0.0], betas, [0.0]]),
+        ]
     return rows
 
 
@@ -81,7 +91,7 @@ def run(path: str, workers: int) -> None:
         for n in SIZES
         for family in FAMILIES
         if family != "market_split" or n == 10
-        for seed in range(1 if family == "labs" else SEEDS[n])
+        for seed in range(1 if family == "labs" else SEEDS)
     ]
     with open(path, "w", newline="") as file, ProcessPoolExecutor(workers) as pool:
         writer = csv.DictWriter(file, FIELDS)

@@ -296,7 +296,8 @@ have, of any size. QOBLIB's low autocorrelation sequences are
 `qcml.instances.labs`. The other classes (portfolio, routing and so on) need more
 variables than can be simulated.
 
-Not read by qcml:
+For MQLib, `qcml.mqlib.read_mqlib(path, "maxcut")` (or `"qubo"`) reads a file
+you have downloaded; most of its instances are too large to simulate.
 
 - MQLib: MaxCut and QUBO instances collected for a systematic comparison of
   heuristics (Dunning, Gupta and Silberholz [41]).

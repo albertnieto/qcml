@@ -91,7 +91,7 @@ qcml/
   encoding.py             data encodings as objects: circuit, kernel, derivatives
   operators.py            PauliSum; problems.py: spin and graph problems
   instances.py            hard-instance generators; hardness.py: measures of one instance
-  qoblib.py               readers for the public QOBLIB instances
+  qoblib.py               readers for the public QOBLIB instances; mqlib.py for MQLib files
   optim.py                optimizers (gradients come from Backend.objective)
   kernels/
     classical/            one file per kernel = dispatcher with `backend=` arg

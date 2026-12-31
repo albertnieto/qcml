@@ -137,3 +137,5 @@
 ::: qcml.hardness
 
 ::: qcml.qoblib
+
+::: qcml.mqlib
