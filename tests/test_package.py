@@ -47,6 +47,8 @@ def test_mnist_needs_only_what_the_datasets_extra_installs():
     code = "import sys; sys.modules['keras'] = None\nimport qcml.data.mnist"
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
 def test_analysis_extra_sets_a_numba_floor():
     path = Path(__file__).parents[1] / "pyproject.toml"
     project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
