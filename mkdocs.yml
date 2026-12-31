@@ -56,6 +56,7 @@ nav:
       - Your own quantum kernel: guides/custom-kernels.md
       - Metrics: guides/metrics.md
       - Datasets: guides/datasets.md
+      - How hard is an instance?: guides/instance-hardness.md
       - Image networks: guides/image-networks.md
       - Speed: guides/speed.md
       - Reproducibility: guides/reproducibility.md

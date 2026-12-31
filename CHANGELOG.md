@@ -10,6 +10,13 @@ While the version is below 1.0, minor versions may contain breaking changes.
 
 ### Added
 
+- `qcml.instances`: seeded generators of optimization instances from ten families
+  (independent sets, number partitioning, market split, LABS, 3-XORSAT, Wishart,
+  k-SAT, MaxCut, portfolio, Sherrington-Kirkpatrick), each recording what kind of
+  evidence says it is hard or easy, with no extra qubits.
+- `qcml.hardness`: exact measures of one instance (optimal answers, local minima,
+  time to solution of greedy search, annealing gap) and `hardest` to filter draws.
+- The guide "How hard is an instance?", a review of the literature behind both.
 - The docstring of `qcml.circuits.amplitude_order` says how two orderings differ from the
   figure of their paper (they are its transpose); the numbers are unchanged.
 - Method modules name the source they implement, with the paper's version or the

@@ -131,3 +131,7 @@
 ## Frequencies and Lie algebra
 
 ::: qcml.algorithms.spectrum
+
+::: qcml.instances
+
+::: qcml.hardness
