@@ -29,8 +29,9 @@ We present \qcml, the Quantum Computational Methods Library, an open-source Pyth
 package for research on quantum algorithms and quantum machine learning. It has three
 aims. First, quantum and classical models are used through the same scikit-learn
 interface, and a benchmark engine tunes them with the same rules and compares them with
-statistical tests. Second, a circuit is described once and runs on PennyLane, Qiskit,
-Cirq, QuTiP or Qulacs, and can be read and written as OpenQASM~3. Third, the numbers are
+statistical tests. Second, a circuit is described once and runs on the library's own
+compiled simulator, PennyLane, Qiskit, Cirq, QuTiP or Qulacs, and can be read and written as
+OpenQASM~3. Third, the numbers are
 checked: we compare kernels, algorithms and simulators with \AgreementChecks{} independent
 references (exact solutions, published formulas and other libraries), and every compared
 kernel value agrees within \KernelWorst{}. We describe the design, measure
@@ -79,7 +80,8 @@ qubit order still gives plausible numbers.
   scikit-learn interface~\cite{sklearn}. A benchmark engine applies the same tuning rules
   and tests to all of them.
 \item \textbf{Circuits that do not depend on one framework.} The same circuit object runs
-  on five frameworks and is converted from and to OpenQASM~3~\cite{openqasm3}.
+  on \qcml's own simulator and on five frameworks, and is converted from and to
+  OpenQASM~3~\cite{openqasm3}.
 \item \textbf{Checked numbers.} Results are compared with references that do not use
   \qcml.
 \end{enumerate}
@@ -103,25 +105,25 @@ follows the paper or documentation of each project.
  & \qcml & sQUlearn & Qiskit & qml- & Penny- & TF & Qiboml \\
  &       &          & ML     & benchmarks & Lane & Quantum & \\
 \midrule
-Version checked & \VersionQcml$^{a}$ & \VersionSqulearn & \VersionQiskitML
+Version checked & \VersionQcml{} & \VersionSqulearn & \VersionQiskitML
   & \texttt{95e5a07} & \VersionPennyLane & 0.7.6 & 0.1.1 \\
-Circuits run on$^{b}$ & P, Q, C, T, U & P, Q, U & Q & P & P & C & B \\
+Circuits run on$^{a}$ & own, P, Q, C, T, U & P, Q, U & Q & P & P & C & B \\
 scikit-learn estimators & yes & yes & yes & yes & -- & -- & -- \\
 Quantum kernels & yes & yes & yes & yes & yes & -- & -- \\
-Layers for deep learning$^{c}$ & yes & -- & yes & -- & yes & yes & yes \\
+Layers for deep learning$^{b}$ & yes & -- & yes & -- & yes & yes & yes \\
 Tuned runs over many models and data & yes & -- & -- & scripts & -- & -- & -- \\
 Statistical tests between models & yes & -- & -- & -- & -- & -- & -- \\
-Algorithms outside learning$^{d}$ & yes & -- & -- & -- & yes & -- & -- \\
-Runs on quantum hardware & yes$^{e}$ & yes & yes & -- & yes & yes & yes \\
+Algorithms outside learning$^{c}$ & yes & -- & -- & -- & yes & -- & -- \\
+Runs on quantum hardware & yes$^{d}$ & yes & yes & -- & yes & yes & yes \\
 \bottomrule
 \end{tabular}
 \caption{Features of \qcml{} and related packages, checked in December 2026.
-$^{a}$Development version after this release.
-$^{b}$P: PennyLane, Q: Qiskit, C: Cirq, T: QuTiP, U: Qulacs, B: Qibo. PennyLane reaches other
-frameworks through plugins.
-$^{c}$PyTorch, Keras or TensorFlow.
-$^{d}$For example phase estimation or singular value transformation.
-$^{e}$IBM and Amazon Braket; tested with their simulators and with imitations of real
+$^{a}$Own: a simulator that is part of \qcml, P: PennyLane, Q: Qiskit, C: Cirq, T: QuTiP,
+U: Qulacs, B: Qibo. PennyLane reaches other frameworks through plugins, and has simulators of
+its own.
+$^{b}$PyTorch, Keras or TensorFlow.
+$^{c}$For example phase estimation or singular value transformation.
+$^{d}$IBM and Amazon Braket; tested with their simulators and with imitations of real
 chips, not yet on a real quantum computer.}
 \label{tab:compare}
 \end{table}
@@ -144,15 +146,16 @@ the statistical tests. Two recent works treat neighbouring questions. FermiML~\c
 replaces a quantum model by a similar one that is easy to simulate, to see whether the
 quantum part matters; our kernels and circuits without entanglement play the same role here.
 Qkabrine~\cite{qkabrine} searches automatically over circuits, encodings and settings, and
-its authors leave a systematic comparison with classical models to future work.
+its author leaves a systematic comparison with classical models to future work.
 
 Running one model on several frameworks is also the aim of Kumaresan et
-al.~\cite{agnostic}, who export trained quantum neural networks between Qiskit, Cirq,
-PennyLane and Braket and ran them on hardware of several makers. In \qcml{} the same circuit
+al.~\cite{agnostic}, who translate trained quantum neural networks to Qiskit, Cirq,
+PennyLane and Braket and also estimate gradients on quantum hardware. In \qcml{} the same circuit
 object also serves the algorithms outside machine learning.
 
-Among general packages, \textbf{PennyLane} and \textbf{Qiskit} are the frameworks on
-which \qcml{} is built. \textbf{OpenQARP}~\cite{openqarp} is close in scope for algorithms,
+Among general packages, \textbf{PennyLane} and \textbf{Qiskit} are the most widely used. Both
+can run the circuits of \qcml, but neither is needed: they are optional installs.
+\textbf{OpenQARP}~\cite{openqarp} is close in scope for algorithms,
 circuit cutting and resource counting. It has a compiled simulator and also checks
 numerical features against independent references. By its own description it has no
 machine-learning interface, which is the main use of \qcml.
@@ -173,7 +176,8 @@ machine-learning interface, which is the main use of \qcml.
 \node[box,text width=4.05cm,below=4mm of models.south west,anchor=north west,fill=orange!9]
   (arrays) {\textbf{Array libraries}\\NumPy, JAX, PyTorch};
 \node[box,text width=8.72cm,right=4mm of arrays,fill=orange!9] (circuit)
-  {\textbf{Circuit}, OpenQASM 3\\PennyLane, Qiskit, Cirq, QuTiP, Qulacs, hardware};
+  {\textbf{Circuit}, OpenQASM 3\\own simulator, PennyLane, Qiskit, Cirq, QuTiP, Qulacs,
+  hardware};
 \coordinate (middle) at ([xshift=-2.2cm]models.south east);
 \draw[->] (models.south -| arrays) -- (arrays);
 \draw[->] (middle) -- (middle |- circuit.north);
@@ -181,8 +185,8 @@ machine-learning interface, which is the main use of \qcml.
 \draw[->] (bench.south -| models) -- (models);
 \end{tikzpicture}
 \caption{Main parts of \qcml. An arrow means ``uses''. The algorithms use only the circuit
-object, so each runs on every framework. Quantum kernels and quantum models have a fast
-built-in simulation in JAX and PennyLane and can also be sent to any other framework.}
+object, so each runs on every backend. Everything runs on \qcml's own simulator unless the
+user names another one.}
 \label{fig:design}
 \end{figure}
 
@@ -190,11 +194,14 @@ Figure~\ref{fig:design} shows the main parts.
 
 \paragraph{Circuits and backends.} A \texttt{Circuit} is a list of gates on numbered
 qubits, without any framework object inside. A \emph{backend} turns it into a state
-vector, probabilities, expectation values or samples. There are five backends: PennyLane,
-Qiskit~\cite{qiskit}, Cirq~\cite{cirq}, QuTiP~\cite{qutip} and Qulacs~\cite{qulacs}. All use
-the same qubit order, although their own orders differ. A new backend needs one method, and
-a test function checks it. The PennyLane backend also works inside JAX, which gives compiled
-code and gradients. Circuits can contain free parameters, measurement during the circuit,
+vector, probabilities, expectation values or samples. The default backend is a state-vector
+simulator that is part of \qcml{} and written in Rust, a compiled language. It needs no other
+quantum library, runs one circuit for a whole table of parameter values in one call, and finds
+the gradient for all parameters in one pass backwards through the
+circuit~\cite{adjoint}. Five more backends use PennyLane, Qiskit~\cite{qiskit},
+Cirq~\cite{cirq}, QuTiP~\cite{qutip} and Qulacs~\cite{qulacs}. All use the same qubit order,
+although their own orders differ. A new backend needs one method, and a test function checks
+it. The PennyLane backend also works inside JAX. Circuits can contain free parameters, measurement during the circuit,
 and noise. A further backend sends circuits to a real quantum computer from IBM or through
 Amazon Braket. It returns counts only, stops at a limit on the number of measurements that
 the user sets, and writes down each job, so that a program that stops does not pay twice.
@@ -204,7 +211,7 @@ from qcml.backends import get_backend
 from qcml.circuits import Circuit, Parameter, to_openqasm3
 
 circuit = Circuit(2, [("h", (0,)), ("cx", (0, 1)), ("rz", (1,), Parameter(0))])
-for name in ("pennylane", "qiskit", "cirq", "qutip", "qulacs"):
+for name in ("qcml", "pennylane", "qiskit", "cirq", "qutip", "qulacs"):
     print(get_backend(name).expectation(circuit, [("XX", 1.0)], [0.3]))
 print(to_openqasm3(circuit.bind([0.3])))
 \end{lstlisting}
@@ -347,7 +354,7 @@ libraries.}
 \end{table}
 
 \paragraph{Agreement between backends.} Table~\ref{tab:backends} compares the state
-vectors of the same circuit on PennyLane and on the four other frameworks. The random circuits contain 17 gate
+vectors of the same circuit on PennyLane and on the five other backends. The random circuits contain 17 gate
 types and random two-qubit matrices. The named circuits run after a random circuit, so that
 an error in any amplitude is visible and not only an error for the start state. In one row
 the circuit goes through OpenQASM~3 text before it reaches the other backend. The largest
@@ -359,7 +366,7 @@ detected as an error.
 \small
 \input{generated/backends}
 \caption{Largest difference between the amplitudes from PennyLane and from each other
-framework for the same circuit.}
+backend for the same circuit.}
 \label{tab:backends}
 \end{table}
 
