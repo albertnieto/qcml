@@ -27,6 +27,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import t as student
 
 HERE = Path(__file__).parent
 DATA, OUT = HERE / "data", HERE / "generated"
@@ -276,6 +277,7 @@ def study(numbers: dict) -> None:
     counts(numbers, "SeparableStudy", neutral[neutral["model"] == "Separable kernel"])
     entangled = [m for m in QUANTUM if m != "Separable kernel"]
     counts(numbers, "Entangled", neutral[neutral["model"].isin(entangled)])
+    mean_gaps(numbers, neutral[neutral["model"].isin(QUANTUM)])
     real = neutral[neutral["group"] == "KEEL"]
     counts(numbers, "Keel", real[real["model"].isin(QUANTUM)])
     keyed = tests.set_index(["dataset", "model"])
@@ -312,16 +314,37 @@ def study(numbers: dict) -> None:
         numbers[f"Rank{name}"] = f"{rank[model]:.1f}"
 
 
+def mean_gaps(numbers: dict, neutral: pd.DataFrame) -> None:
+    """Mean difference to the RBF kernel over datasets, with a 95% t interval."""
+    if ((neutral["p_value"] < 0.05) & (neutral["mean_diff"] > 0)).any():
+        raise SystemExit("the text says that no kernel is better, even uncorrected")
+    numbers["LargestGain"] = f"{100 * neutral['mean_diff'].max():.1f}"
+    for prefix, model in zip(("ZZ", "IQP", "Projected", "Separable"), QUANTUM):
+        gap = 100 * neutral.loc[neutral["model"] == model, "mean_diff"]
+        half = student.ppf(0.975, len(gap) - 1) * gap.std(ddof=1) / len(gap) ** 0.5
+        numbers[f"Gap{prefix}"] = f"{gap.mean():+.1f}".replace("-", "$-$")
+        numbers[f"Gap{prefix}Half"] = f"{half:.1f}"
+
+
+CIRCUITS = {
+    "Reup": "Data re-uploading",
+    "ReupSep": "Data re-uploading, no entanglement",
+    "IQPCircuit": "IQP circuit",
+    "Centric": "Circuit-centric",
+    "SepCircuit": "Separable circuit",
+}
+
+
 def networks(numbers: dict) -> None:
     means = score_table("networks")
     tests, info = verdicts("networks"), meta("networks_ranks")
     rank = pd.read_csv(DATA / "networks_ranks.csv").set_index("model")["mean_rank"]
     neutral = tests[tests["group"] != MADE]
-    names = {
-        "Reup": "Data re-uploading",
-        "ReupSep": "Data re-uploading, no entanglement",
-        "Mlp": "Neural network",
-    }
+    names = CIRCUITS | {"Mlp": "Neural network"}
+    trained = neutral[neutral["model"].isin(CIRCUITS.values())]
+    counts(numbers, "NetTrained", trained)
+    if numbers["NetTrainedBetter"]:
+        raise SystemExit("the text says that no trained circuit is better")
     for prefix, model in names.items():
         counts(numbers, f"Net{prefix}", neutral[neutral["model"] == model])
         numbers[f"NetRank{prefix}"] = f"{rank[model]:.1f}"
@@ -333,12 +356,17 @@ def networks(numbers: dict) -> None:
         tests.set_index("dataset")["n_features"].loc[lambda d: d > 3].index.unique()
     )
     gain = 100 * (means[names["Reup"]] - means[names["ReupSep"]])
+    judged = neutral.set_index("dataset")["n_features"].loc[lambda d: d > 3].index
+    gains = gain[judged.unique()].sort_values()
     numbers["NetOneQubit"] = len(means) - len(entangled)
     numbers["NetTwoQubits"] = len(entangled)
-    numbers["NetEntangledHigher"] = int((gain[entangled] > 0).sum())
-    numbers["NetGainLow"] = f"{gain[entangled].min():.1f}"
-    numbers["NetGainHigh"] = f"{gain[entangled].max():.1f}"
     test = pd.read_csv(DATA / "networks_entanglement.csv").iloc[0]
+    if len(gains) != test["datasets"]:
+        raise SystemExit("the entanglement test used other datasets")
+    numbers["NetGainTop"] = f"{gains.iloc[-1]:.1f}"
+    numbers["NetGainTopName"] = escape(gains.index[-1])
+    numbers["NetGainRest"] = f"{gains.iloc[:-1].mean():.1f}"
+    numbers["NetGainMedian"] = f"{gains.median():.1f}"
     numbers |= {
         "NetEntDatasets": int(test["datasets"]),
         "NetEntHigher": int(test["higher"]),
@@ -358,7 +386,7 @@ def networks(numbers: dict) -> None:
         "NetRankRBF": f"{rank['SVM (RBF)']:.1f}",
         "NetRankSeparable": f"{rank['Separable kernel']:.1f}",
         "NetRankLogistic": f"{rank['Logistic regression']:.1f}",
-        "NetFriedman": f"{info['friedman_p']:.3f}",
+        "NetFriedman": scientific(info["friedman_p"]),
         "NetCD": f"{info['critical_difference']:.1f}",
         "NetSecondsReup": f"{cost['Data re-uploading']:.0f}",
         "NetSecondsMlp": f"{cost['Neural network']:.0f}",

@@ -504,6 +504,14 @@ decided. All the significant losses are on generated data with two features. On 
 the corrected test is strict, and \KeelOpen{} of \KeelTests{} comparisons stay undecided; this
 is not evidence that the models are equal.
 
+Two checks were added after we saw the results. First, the correction for many tests does not
+hide a win: also without it, no quantum kernel is significantly better on any of these datasets,
+and the largest mean gain is \LargestGain{} points. Second, the mean difference to the RBF kernel
+over the \RankDatasets{} datasets, with a 95\% interval, is \GapZZ{} $\pm$ \GapZZHalf{} points for
+the ZZ kernel, \GapIQP{} $\pm$ \GapIQPHalf{} for the IQP kernel, \GapProjected{} $\pm$
+\GapProjectedHalf{} for the projected kernel and \GapSeparable{} $\pm$ \GapSeparableHalf{} for the
+separable kernel.
+
 The mean ranks differ (Friedman test, $p=$~\RankFriedman). Two mean ranks differ
 significantly when they are more than \RankCD{} apart. The Mat\'ern kernel has the best rank
 (\RankMatern), followed by the RBF kernel (\RankRBF) and the separable quantum kernel
@@ -523,51 +531,64 @@ the other quantum kernels are not better than the RBF kernel.
 \label{sec:networks}
 
 A quantum kernel is fixed, but a quantum circuit can also be trained like a neural network.
-We test the data re-uploading classifier~\cite{reuploading}, which enters the data several
-times between trained gates, in the implementation adapted from Bowles et al.~\cite{bowles}.
-A second version has no entangling gates. They are compared with the RBF kernel, the
-separable quantum kernel, logistic regression and a classical neural network.
+We test four kinds of trained circuit, in the implementations adapted from Bowles et
+al.~\cite{bowles}. The data re-uploading classifier~\cite{reuploading} enters the data
+several times between trained gates. The IQP circuit enters the data once with the IQP
+map~\cite{havlicek} and then applies trained gates. The circuit-centric
+classifier~\cite{circuitcentric} writes the data into the amplitudes of the state. The
+separable circuit has no gates between qubits. We also test the re-uploading circuit without
+its entangling gates. They are compared with the RBF kernel, the separable quantum kernel,
+logistic regression and a classical neural network.
 
 Training one circuit takes much longer than computing a kernel, so this study is smaller:
-the \NetDatasets{} datasets with at most 6 features, \NetSamples{} samples, \NetSeeds{} seeds
-and \NetBudget{} settings per model. The tests are the same as before. With
-\NetSeeds{} seeds a Wilcoxon test cannot give a $p$-value below 0.06, so on generated data
-the tests of single datasets cannot decide, and there we rely on the mean ranks.
+the same \NetDatasets{} datasets, but \NetSamples{} samples and only \NetBudget{} settings per
+model, with \NetSeeds{} seeds. The tests are the same as before.
 
 \begin{table}[!tb]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{3pt}
 \input{generated/networks}
 \caption{Trained circuits: mean test accuracy over \NetSeeds{} seeds, marked as in
-Table~\ref{tab:study}. Re-up.: data re-uploading; (sep.): without entangling gates; Sep.:
-separable quantum kernel; MLP: classical neural network.}
+Table~\ref{tab:study}. Re-up.: data re-uploading; (sep.): without entangling gates; IQP
+circ., Centric, Sep. circ.: the other trained circuits; Sep.: separable quantum kernel; MLP:
+classical neural network.}
 \label{tab:networks}
 \end{table}
 
-Table~\ref{tab:networks} shows the scores of the \NetRuns{} runs; none failed. On the
-\NetNeutral{} datasets that were not built for a quantum kernel, no trained circuit is
-significantly better or worse than the RBF kernel on any dataset. With \NetSeeds{} seeds this
-is expected, and it is not evidence that the models are equal. The mean ranks differ (Friedman test,
-$p=$~\NetFriedman), and here two of them differ significantly when they are more than \NetCD{}
-apart. The classical neural network has the best rank (\NetRankMlp), followed by the RBF kernel
-(\NetRankRBF), the re-uploading circuit (\NetRankReup), the separable kernel
-(\NetRankSeparable), the circuit without entangling gates (\NetRankReupSep) and logistic
-regression (\NetRankLogistic). The re-uploading circuit is not significantly worse than the two
-best models. The circuit without entangling gates is significantly worse than the neural
-network, but not than the RBF kernel.
+\paragraph{Result.} Table~\ref{tab:networks} shows the scores of the \NetRuns{} runs; none
+failed. On the \NetNeutral{} datasets that were not built for a quantum kernel, no trained
+circuit is significantly better than the RBF kernel on any dataset. Of these \NetTrainedTests{}
+comparisons \NetTrainedWorse{} are significantly worse, \NetTrainedEqual{} are equal within the
+margin, and \NetTrainedOpen{} are not decided.
 
-The two circuits can be compared only on part of the data. The model puts three features on
-one qubit, so for the \NetOneQubit{} datasets with two features there is a single qubit,
-nothing can be entangled, and both versions are the same circuit. The other \NetTwoQubits{}
-datasets use two qubits. There the version with entangling gates has the higher mean accuracy
-on \NetEntangledHigher{} of \NetTwoQubits, by \NetGainLow{} to \NetGainHigh{} points. We did not
-plan a test for this comparison, and two qubits are easy to simulate, so it does not show a
-quantum advantage.
+The mean ranks differ (Friedman test, $p=$~\NetFriedman), and two of them differ significantly
+when they are more than \NetCD{} apart. The RBF kernel has the best rank (\NetRankRBF), followed
+by the neural network (\NetRankMlp), the separable kernel (\NetRankSeparable) and the
+re-uploading circuit (\NetRankReup), which is the best trained circuit and not significantly
+behind these three. The re-uploading circuit without entangling gates (\NetRankReupSep), the
+separable circuit (\NetRankSepCircuit), the circuit-centric classifier (\NetRankCentric) and
+the IQP circuit (\NetRankIQPCircuit) are significantly worse than the RBF kernel, and so is
+logistic regression (\NetRankLogistic). With only \NetBudget{} settings per model, a circuit that
+needs careful tuning may score below its best.
 
-The cost differs much more than the accuracy. Tuning and training on one dataset took
-\NetSecondsReup~s (median) for the re-uploading circuit, \NetSecondsMlp~s for the neural
-network and \NetSecondsRBF~s for the RBF kernel, with four runs in parallel on the same
+\paragraph{Does entanglement help?} In a first run on other seeds, the re-uploading circuit
+looked better with its entangling gates than without them. We therefore wrote down one test
+before the runs reported here, with new seeds. It uses the \NetEntDatasets{} datasets that
+were not built for a quantum kernel and have at least four features; with fewer, the model
+has a single qubit and nothing can be entangled. The circuit with entangling gates has the
+higher mean accuracy on \NetEntHigher{} of them, and the mean difference is \NetEntMean{} points
+(two-sided Wilcoxon test over datasets, $p=\NetEntP$). By the rule fixed in advance,
+entanglement helped this circuit, but a difference below \StudyMargin{} points is called small.
+The mean depends on one dataset: on \texttt{\NetGainTopName} the gain is \NetGainTop{} points, and on
+the others \NetGainRest{} points on average (median of all: \NetGainMedian). The generated data
+are new for this test, but for the KEEL datasets only the splits are. The result does not show a
+quantum advantage: the circuits have at most three qubits, and the RBF kernel has the better
+rank.
+
+\paragraph{Cost.} The cost differs much more than the accuracy. Tuning and training on one
+dataset took \NetSecondsReup~s (median) for the re-uploading circuit, \NetSecondsMlp~s for the
+neural network and \NetSecondsRBF~s for the RBF kernel, with four runs in parallel on the same
 processor. The circuits were simulated, so this says nothing about the time on a quantum
 computer.
 
@@ -617,6 +638,8 @@ changes the accuracy of a run by 6.7 points.
 \item Principal component analysis, needed for the datasets with more than 8 features, throws
   away information. All models get the same reduced data, but a classical model would not need
   the reduction.
+\item Earlier trial runs on the same datasets were seen before the final runs. Only the test about
+  entanglement was written down in advance.
 \item The noise model is simple: the same error for every qubit, and no drift in time.
 \end{itemize}
 
