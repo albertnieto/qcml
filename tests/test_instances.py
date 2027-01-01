@@ -366,3 +366,12 @@ def test_traveling_salesman_optimum_is_the_shortest_trip(n_qubits):
 def test_extra_qubit_families_refuse_sizes(family, n_qubits):
     with pytest.raises(ValueError, match="n_qubits"):
         generate(family, n_qubits)
+
+
+def test_hardest_by_simulated_annealing():
+    chosen = hardest(
+        "maximum_independent_set", 12, trials=6, keep=6, key="simulated_annealing"
+    )
+    sweeps = [simulated_annealing(i.cost)["tts99"] for i in chosen]
+    assert sweeps == sorted(sweeps, reverse=True)
+    assert sweeps[0] > sweeps[-1]

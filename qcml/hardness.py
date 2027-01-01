@@ -44,6 +44,8 @@ _GAP_LIMIT = 14
 # correlation below 0.3 (docs/research/instance-hardness.md).
 _WEAK_FAMILIES = ("number_partitioning", "portfolio", "wishart", "xorsat_3regular")
 _WEAK_KEYS = ("tts99", "descent_probability", "local_minima", "annealing_gap")
+# The same for simulated annealing, which did rank 3-XORSAT.
+_WEAK_FOR_ANNEALING = ("number_partitioning", "portfolio", "wishart")
 
 
 def _rounding(cost: PauliSum) -> float:
@@ -279,7 +281,8 @@ def hardest(
         keep: How many to return, hardest first.
         key: ``"tts99"``, ``"local_minima"`` (higher is harder) or
             ``"descent_probability"``, ``"random_probability"``,
-            ``"annealing_gap"`` (lower is harder).
+            ``"annealing_gap"`` (lower is harder), or ``"simulated_annealing"``
+            (more sweeps, as :func:`simulated_annealing` counts them, is harder).
         seed: First seed.
         **options: Passed to the generator.
 
@@ -290,7 +293,7 @@ def hardest(
         UserWarning: If the key did not predict QAOA for this family in the
             research page, or gives every instance the same score.
     """
-    higher = ("tts99", "local_minima")
+    higher = ("tts99", "local_minima", "simulated_annealing")
     lower = ("descent_probability", "random_probability", "annealing_gap")
     if key not in higher + lower:
         raise ValueError(f"key must be one of {higher + lower}, got {key!r}")
@@ -301,6 +304,8 @@ def hardest(
     ]
     if key == "annealing_gap":
         scores = [annealing_gap(i.cost) for i in instances]
+    elif key == "simulated_annealing":
+        scores = [simulated_annealing(i.cost)["tts99"] for i in instances]
     else:
         scores = [measure(i.cost)[key] for i in instances]
     if trials > 1 and np.ptp(scores) == 0:
@@ -308,7 +313,9 @@ def hardest(
             f"{key} is the same for all {trials} instances: they are not ranked",
             stacklevel=2,
         )
-    elif family in _WEAK_FAMILIES and key in _WEAK_KEYS:
+    elif (family in _WEAK_FAMILIES and key in _WEAK_KEYS) or (
+        family in _WEAK_FOR_ANNEALING and key == "simulated_annealing"
+    ):
         warnings.warn(
             f"{key} did not predict which {family} instances are hard for QAOA",
             stacklevel=2,
