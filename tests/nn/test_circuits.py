@@ -98,16 +98,17 @@ def _written_out(name, x):
     return h + ry + [("cx", pair) for pair in pairs] + rz  # waterfall
 
 
+@pytest.mark.parametrize("layers", [1, 2])
 @pytest.mark.parametrize("name", ["iqp", "nqe", "ring", "waterfall"])
-def test_encoding_is_the_written_circuit(name):
+def test_encoding_is_the_written_circuit(name, layers):
     x = np.array([0.3, 1.1, 2.4])
 
     @qml.qnode(qml.device("default.qubit", wires=3))
     def circuit():
-        get_encoding(name)(x[None], range(3), 1, None)
+        get_encoding(name)(x[None], range(3), layers, None)
         return qml.state()
 
-    expected = get_backend("qcml").state(Circuit(3, _written_out(name, x)))
+    expected = get_backend("qcml").state(Circuit(3, _written_out(name, x) * layers))
     overlap = abs(np.vdot(np.asarray(circuit()).reshape(-1), expected))
     assert overlap == pytest.approx(1.0, abs=1e-12)
 

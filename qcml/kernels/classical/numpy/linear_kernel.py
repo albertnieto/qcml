@@ -13,6 +13,12 @@
 # limitations under the License.
 
 
+"""The linear kernel.
+
+Source: the formula of scikit-learn's ``sklearn.metrics.pairwise.linear_kernel`` (the
+test ``tests/kernels/test_kernel_sources.py`` checks it); the code is qcml's own.
+"""
+
 import numpy as np
 
 

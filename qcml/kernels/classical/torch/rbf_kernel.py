@@ -13,6 +13,12 @@
 # limitations under the License.
 
 
+"""The rbf kernel, in PyTorch.
+
+Source: the formula of scikit-learn's ``sklearn.metrics.pairwise.rbf_kernel`` (the test
+``tests/kernels/test_kernel_sources.py`` checks it); the code is qcml's own.
+"""
+
 import torch
 
 from .._backend import is_number

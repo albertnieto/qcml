@@ -13,6 +13,11 @@
 # limitations under the License.
 
 
+"""The cauchy kernel.
+
+Own code of a standard formula from the literature; no paper was read for it.
+"""
+
 import numpy as np
 
 from .._backend import is_number
