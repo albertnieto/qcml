@@ -10,14 +10,18 @@ Before 1.0, minor versions could contain breaking changes.
 
 ### Added
 
-- `qcml.instances`: seeded generators of optimization instances from ten families
+- `qcml.instances`: seeded generators of optimization instances from twelve families
   (independent sets, number partitioning, market split, LABS, 3-XORSAT, Wishart,
-  k-SAT, MaxCut, portfolio, Sherrington-Kirkpatrick), each recording what kind of
-  evidence says it is hard or easy, with no extra qubits.
+  k-SAT, MaxCut, portfolio, Sherrington-Kirkpatrick, knapsack, travelling salesman),
+  each recording what kind of evidence says it is hard or easy. Knapsack and the
+  travelling salesman use extra qubits; the others one per variable.
 - `qcml.hardness`: exact measures of one instance (optimal answers, local minima,
   time to solution of greedy search, annealing gap) and `hardest` to filter draws.
 - A guide to both, and a "Research" section in the docs: how hard an instance is,
   and whether entangling gates help a trained circuit.
+- `qoblib.load_portfolio`: portfolios from real stock prices.
+- `qcml.hardness.simulated_annealing`, a classical baseline; `hardest` warns when
+  its score says little.
 - `qcml.mqlib.read_mqlib`: a reader for MQLib MaxCut and QUBO files.
 - `qcml.qoblib`: readers for QOBLIB instances, and `load` for the small ones.
 

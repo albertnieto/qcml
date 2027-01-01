@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import gzip
 import io
 import lzma
 from itertools import product
@@ -88,3 +89,40 @@ def test_load_downloads_once(tmp_path, monkeypatch):
 def test_load_unknown_name(tmp_path):
     with pytest.raises(ValueError, match="unknown instance"):
         qoblib.load("nothing", root=tmp_path)
+
+
+PRICES = (
+    "# comment\n0 A 10\n0 B 20\n0 C 5\n1 A 11\n1 B 19\n1 C 5\n2 A 12.1\n2 B 19\n2 C 6\n"
+)
+
+
+def test_load_portfolio(tmp_path):
+    folder = tmp_path / "06-portfolio/instances/po_tiny"
+    folder.mkdir(parents=True)
+    with gzip.open(folder / "stock_prices.txt.gz", "wt") as file:
+        file.write(PRICES)
+    instance = qoblib.load_portfolio("tiny", root=tmp_path, budget=1)
+    assert instance.data["symbols"] == ["A", "B", "C"]
+    # returns: A 0.1, 0.1; B -0.05, 0; C 0, 0.2; summed over the two days
+    np.testing.assert_allclose(instance.data["returns"], [0.2, -0.05, 0.2])
+    np.testing.assert_allclose(instance.data["covariance"][0], [0, 0, 0], atol=1e-15)
+    mu, c = instance.data["returns"], instance.data["covariance"]
+    best = min(c[i, i] - mu[i] for i in range(3))
+    assert instance.optimum == pytest.approx(best)
+    two = qoblib.load_portfolio("tiny", root=tmp_path, assets=["C", "A"], budget=1)
+    assert two.n_qubits == 2
+    for options, match in [
+        ({"assets": ["Z"]}, "unknown symbols"),
+        ({"assets": 1}, "2 to 24"),
+        ({"budget": 3}, "budget"),
+        ({"risk_aversion": -1}, "risk_aversion"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            qoblib.load_portfolio("tiny", root=tmp_path, **options)
+
+
+def test_read_prices_with_a_missing_day(tmp_path):
+    path = tmp_path / "p.txt"
+    path.write_text("0 A 1\n0 B 1\n1 A 1\n")
+    with pytest.raises(ValueError, match="no price"):
+        qoblib.read_prices(path)

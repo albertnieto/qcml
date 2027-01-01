@@ -19,6 +19,8 @@ The numbers in the research page "How hard is an optimization instance?" come fr
     OMP_NUM_THREADS=1 python tools/qaoa_hardness.py run qaoa.csv
     python tools/qaoa_hardness.py table qaoa.csv
     OMP_NUM_THREADS=1 python tools/qaoa_hardness.py predict qaoa.csv
+    OMP_NUM_THREADS=1 python tools/qaoa_hardness.py classical classical.csv
+    OMP_NUM_THREADS=1 python tools/qaoa_hardness.py transfer transfer.csv
 
 Depth ``p + 1`` is optimized with L-BFGS-B (they use BFGS) from two points, and
 the lower energy is kept: the parameters of depth ``p`` stretched by the INTERP
@@ -29,6 +31,11 @@ Each instance uses its normalized cost.
 
 ``predict`` asks whether the measures of :mod:`qcml.hardness` rank instances of
 one family and size the way QAOA with 5 layers does (own design).
+``classical`` times simulated annealing on the same families, up to 20 qubits.
+
+``transfer`` reaches sizes where optimizing every instance is too slow, and adds
+noise (own design): the angles optimized on 12-qubit instances are reused on
+other sizes and instances, without and with depolarizing noise.
 """
 
 from __future__ import annotations
@@ -41,9 +48,15 @@ import numpy as np
 import pandas as pd
 
 from qcml.algorithms import qaoa
-from qcml.hardness import annealing_gap, measure
+from qcml.algorithms.qaoa import qaoa_circuit
+from qcml.backends import get_backend
+from qcml.hardness import annealing_gap, measure, simulated_annealing
 from qcml.instances import FAMILIES, generate
+from qcml.noise import NoiseModel
 
+#: Knapsack and the travelling salesman came later and have other sizes: only
+#: ``classical`` includes them.
+STUDIED = [f for f in FAMILIES if f not in ("knapsack", "traveling_salesman")]
 SIZES = (8, 10, 12, 14, 16)
 SEEDS = 10
 DEPTHS = 5
@@ -56,6 +69,12 @@ def interp(values: np.ndarray) -> np.ndarray:
     padded = np.concatenate([[0.0], values, [0.0]])
     i = np.arange(1, p + 2)
     return (i - 1) / p * padded[i - 1] + (p - i + 1) / p * padded[i]
+
+
+#: Error rates after one- and two-qubit gates, and of readout.
+NOISE = NoiseModel(depolarizing=0.001, two_qubit_depolarizing=0.01, readout=0.01)
+#: Seeds of the instances that give the transferred angles: not evaluated.
+DONORS = (100, 101, 102)
 
 
 def study(family: str, n: int, seed: int) -> list[dict]:
@@ -94,7 +113,7 @@ def run(path: str, workers: int) -> None:
     jobs = [
         (family, n, seed)
         for n in SIZES
-        for family in FAMILIES
+        for family in STUDIED
         if family != "market_split" or n == 10
         for seed in range(1 if family == "labs" else SEEDS)
     ]
@@ -116,12 +135,14 @@ SCORES = {
     "annealing_gap": -1,
     "gap": -1,
     "random_probability": -1,
+    "simulated_annealing": 1,
 }
 
 
 def scores(family: str, n: int, seed: int) -> dict:
     cost = generate(family, n, seed=seed).normalized()
     values = measure(cost)
+    values["simulated_annealing"] = simulated_annealing(cost)["tts99"]
     if n <= 14:
         values["annealing_gap"] = annealing_gap(cost)
     return {"family": family, "n": n, "seed": seed} | {
@@ -167,6 +188,102 @@ def predict(path: str, workers: int) -> None:
     print(families.round(2).to_string())
 
 
+def _has_size(family: str, n: int) -> bool:
+    if family == "traveling_salesman":
+        return n in (9, 16)
+    if family == "market_split":
+        return n in (10, 20)
+    return n != 9
+
+
+def classical_one(family: str, n: int, seed: int) -> dict:
+    cost = generate(family, n, seed=seed).normalized()
+    result = simulated_annealing(cost)
+    return {"family": family, "n": n, "seed": seed} | result
+
+
+def classical(path: str, workers: int) -> None:
+    jobs = [
+        (family, n, seed)
+        for family in FAMILIES
+        for n in (8, 9, 10, 12, 14, 16, 18, 20)
+        if _has_size(family, n)
+        for seed in range(1 if family == "labs" else 20)
+    ]
+    with ProcessPoolExecutor(workers) as pool:
+        rows = pd.DataFrame(pool.map(classical_one, *zip(*jobs, strict=True)))
+    rows.to_csv(path, index=False)
+    median = rows.groupby(["family", "n"]).tts99.median()
+    print("Simulated annealing: median sweeps for 99% success, by qubits")
+    print(median.unstack().round(0).to_string())
+
+
+def evaluate(family: str, n: int, seed: int, angles: np.ndarray, noise) -> float:
+    """The chance that QAOA with these angles measures an optimal answer."""
+    cost = generate(family, n, seed=seed).normalized()
+    values = cost.diagonal()
+    optimal = np.isclose(values, values.min(), rtol=0, atol=1e-12)
+    circuit = qaoa_circuit(cost, DEPTHS).bind(angles)
+    probabilities = get_backend("qcml").probabilities(circuit, noise=noise)
+    return float(np.asarray(probabilities)[optimal].sum())
+
+
+def angles_from_donors(family: str) -> np.ndarray:
+    """Optimize on each donor; keep the angles that are best on all of them."""
+    costs = [generate(family, 12, seed=seed).normalized() for seed in DONORS]
+    candidates = []
+    for cost in costs:
+        starts, result = [None], None
+        for p in range(1, DEPTHS + 1):
+            result = min(
+                (
+                    qaoa(cost, layers=p, initial_params=start, seed=0, shots=1)
+                    for start in starts
+                ),
+                key=lambda r: r.energy,
+            )
+            gammas, betas = result.params[:p], result.params[p:]
+            starts = [np.concatenate([interp(gammas), interp(betas)])]
+        candidates.append(result.params)
+    backend = get_backend("qcml")
+
+    def energy(angles: np.ndarray) -> float:
+        total = 0.0
+        for cost in costs:
+            circuit = qaoa_circuit(cost, DEPTHS).bind(angles)
+            total += float(backend.probabilities(circuit) @ cost.diagonal())
+        return total
+
+    return min(candidates, key=energy)
+
+
+def transfer_one(family: str) -> list[dict]:
+    angles = angles_from_donors(family)
+    sizes = (10,) if family == "market_split" else (8, 10, 12, 14, 16, 18, 20)
+    rows = []
+    for n in sizes:
+        for seed in range(1 if family == "labs" else 5):
+            row = {"family": family, "n": n, "seed": seed}
+            row["ideal"] = evaluate(family, n, seed, angles, None)
+            if n <= 10:
+                row["noisy"] = evaluate(family, n, seed, angles, NOISE)
+            rows.append(row)
+    return rows
+
+
+def transfer(path: str, workers: int) -> None:
+    families = [f for f in STUDIED if f != "market_split"]
+    with ProcessPoolExecutor(workers) as pool:
+        rows = [row for part in pool.map(transfer_one, families) for row in part]
+    data = pd.DataFrame(rows)
+    data.to_csv(path, index=False)
+    median = data.groupby(["family", "n"])[["ideal", "noisy"]].median()
+    print("Transferred angles, 5 layers: chance of an optimal answer, by qubits")
+    print(median.ideal.unstack().round(4).to_string())
+    print("\nWithout and with noise")
+    print(median.dropna().round(4).to_string())
+
+
 def table(path: str) -> None:
     data = pd.read_csv(path)
     median = data.groupby(["family", "p", "n"])[["p_optimal", "ratio"]].median()
@@ -180,7 +297,9 @@ def table(path: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["run", "table", "predict"])
+    parser.add_argument(
+        "command", choices=["run", "table", "predict", "classical", "transfer"]
+    )
     parser.add_argument("path", help="the CSV file of the results")
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
@@ -189,4 +308,5 @@ if __name__ == "__main__":
     elif args.command == "table":
         table(args.path)
     else:
-        predict(args.path, args.workers)
+        commands = {"predict": predict, "classical": classical, "transfer": transfer}
+        commands[args.command](args.path, args.workers)
